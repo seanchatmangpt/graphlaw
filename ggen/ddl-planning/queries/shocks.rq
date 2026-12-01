@@ -1,0 +1,9 @@
+# Reference copy; the executed query is the sparql: block in each template frontmatter.
+PREFIX ddl: <https://graphlaw.dev/ddl#>
+PREFIX xsd: <http://www.w3.org/2001/XMLSchema#>
+SELECT ?pred ?dec WHERE {
+  ?m a ddl:Model ; ddl:hasShock ?s . ?s ddl:predicate ?p ; ddl:ppm ?ppm . ?p ddl:name ?pred .
+  BIND(xsd:integer(FLOOR(xsd:decimal(?ppm) / 1000000)) AS ?wi)
+  BIND(STR(xsd:integer(?ppm) - ?wi * 1000000) AS ?frs)
+  BIND(CONCAT(STR(?wi), ".", SUBSTR(CONCAT("000000", ?frs), STRLEN(?frs) + 1)) AS ?dec)
+} ORDER BY ?pred ?ppm

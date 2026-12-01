@@ -1,0 +1,69 @@
+@prefix rdf:  <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix owl:  <http://www.w3.org/2002/07/owl#> .
+@prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
+@prefix ddl:  <https://graphlaw.dev/ddl#> .
+
+# Vocabulary mirrors src/ddl/model.rs field-for-field (v26.11.30).
+# Ordered collections are explicit nodes carrying ddl:ordinal (0-based), never rdf:List.
+
+<https://graphlaw.dev/ddl> a owl:Ontology ;
+    rdfs:label "GraphLaw DDL (planning + storage) vocabulary" ;
+    owl:versionInfo "26.11.30" .
+
+# ---- Classes ----
+ddl:Model a owl:Class ; rdfs:comment "Model: name, types, objects, predicates, actions, tasks, methods, init, goal, shocks, tables." .
+ddl:Type a owl:Class ; rdfs:comment "TypeDecl {name, parent}." .
+ddl:Object a owl:Class ; rdfs:comment "Obj {name, ty}." .
+ddl:Predicate a owl:Class ; rdfs:comment "Pred {name, args}." .
+ddl:Parameter a owl:Class ; rdfs:comment "(name, type) pair at ordinal; used by Predicate, Action, Task, Method." .
+ddl:Literal a owl:Class ; rdfs:comment "Lit {pred, args, neg}." .
+ddl:Argument a owl:Class ; rdfs:comment "Argument at ordinal of a Literal or Subtask; ddl:value is a variable/object name." .
+ddl:Action a owl:Class ; rdfs:comment "Action {name, params, pre, eff, duration}." .
+ddl:Task a owl:Class ; rdfs:comment "Task {name, params}." .
+ddl:Method a owl:Class ; rdfs:comment "Method {name, task, params, pre, subtasks, order}." .
+ddl:Subtask a owl:Class ; rdfs:comment "Method subtask at ordinal: ddl:ref names a task or action; ddl:argument gives variables." .
+ddl:Ordering a owl:Class ; rdfs:comment "Ordering constraint (before, after) over Subtask ordinals." .
+ddl:Shock a owl:Class ; rdfs:comment "Shock {pred, ppm}." .
+ddl:Table a owl:Class ; rdfs:comment "Table {name, columns, pred}." .
+ddl:Column a owl:Class ; rdfs:comment "Column {name, xsd, not_null, primary_key, references}." .
+ddl:ColumnReference a owl:Class ; rdfs:comment "Column.references (table, column)." .
+
+# ---- Properties ----
+ddl:name a owl:DatatypeProperty ; rdfs:range xsd:string .
+ddl:ordinal a owl:DatatypeProperty ; rdfs:range xsd:nonNegativeInteger .
+ddl:value a owl:DatatypeProperty ; rdfs:range xsd:string .
+ddl:ref a owl:DatatypeProperty ; rdfs:range xsd:string .
+ddl:negated a owl:DatatypeProperty ; rdfs:range xsd:boolean .
+ddl:duration a owl:DatatypeProperty ; rdfs:range xsd:nonNegativeInteger .
+ddl:ppm a owl:DatatypeProperty ; rdfs:range xsd:nonNegativeInteger .
+ddl:before a owl:DatatypeProperty ; rdfs:range xsd:nonNegativeInteger .
+ddl:after a owl:DatatypeProperty ; rdfs:range xsd:nonNegativeInteger .
+ddl:xsd a owl:DatatypeProperty ; rdfs:range xsd:string ; rdfs:comment "XSD datatype local name." .
+ddl:notNull a owl:DatatypeProperty ; rdfs:range xsd:boolean .
+ddl:primaryKey a owl:DatatypeProperty ; rdfs:range xsd:boolean .
+ddl:refTable a owl:DatatypeProperty ; rdfs:range xsd:string .
+ddl:refColumn a owl:DatatypeProperty ; rdfs:range xsd:string .
+
+ddl:parent a owl:ObjectProperty ; rdfs:domain ddl:Type ; rdfs:range ddl:Type .
+ddl:type a owl:ObjectProperty ; rdfs:range ddl:Type ; rdfs:comment "Object type; Parameter type." .
+ddl:parameter a owl:ObjectProperty ; rdfs:range ddl:Parameter .
+ddl:precondition a owl:ObjectProperty ; rdfs:range ddl:Literal .
+ddl:effect a owl:ObjectProperty ; rdfs:domain ddl:Action ; rdfs:range ddl:Literal .
+ddl:argument a owl:ObjectProperty ; rdfs:range ddl:Argument .
+ddl:predicate a owl:ObjectProperty ; rdfs:range ddl:Predicate ; rdfs:comment "Literal/Shock/Table predicate." .
+ddl:task a owl:ObjectProperty ; rdfs:domain ddl:Method ; rdfs:range ddl:Task .
+ddl:subtask a owl:ObjectProperty ; rdfs:domain ddl:Method ; rdfs:range ddl:Subtask .
+ddl:ordering a owl:ObjectProperty ; rdfs:domain ddl:Method ; rdfs:range ddl:Ordering .
+ddl:column a owl:ObjectProperty ; rdfs:domain ddl:Table ; rdfs:range ddl:Column .
+ddl:references a owl:ObjectProperty ; rdfs:domain ddl:Column ; rdfs:range ddl:ColumnReference .
+ddl:hasType a owl:ObjectProperty ; rdfs:domain ddl:Model ; rdfs:range ddl:Type .
+ddl:hasObject a owl:ObjectProperty ; rdfs:domain ddl:Model ; rdfs:range ddl:Object .
+ddl:hasPredicate a owl:ObjectProperty ; rdfs:domain ddl:Model ; rdfs:range ddl:Predicate .
+ddl:hasAction a owl:ObjectProperty ; rdfs:domain ddl:Model ; rdfs:range ddl:Action .
+ddl:hasTask a owl:ObjectProperty ; rdfs:domain ddl:Model ; rdfs:range ddl:Task .
+ddl:hasMethod a owl:ObjectProperty ; rdfs:domain ddl:Model ; rdfs:range ddl:Method .
+ddl:hasShock a owl:ObjectProperty ; rdfs:domain ddl:Model ; rdfs:range ddl:Shock .
+ddl:hasTable a owl:ObjectProperty ; rdfs:domain ddl:Model ; rdfs:range ddl:Table .
+ddl:init a owl:ObjectProperty ; rdfs:domain ddl:Model ; rdfs:range ddl:Literal .
+ddl:goal a owl:ObjectProperty ; rdfs:domain ddl:Model ; rdfs:range ddl:Literal .

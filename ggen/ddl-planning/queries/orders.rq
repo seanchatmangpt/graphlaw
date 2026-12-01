@@ -1,0 +1,11 @@
+# Reference copy (HDDL variant); the executed query is the sparql: block in each template frontmatter.
+# Ordinals are used as subtask indices: valid for contiguous 0..n-1 ordinals (the extract.rs
+# position map equals the ordinal exactly then).
+PREFIX ddl: <https://graphlaw.dev/ddl#>
+SELECT ?method ?b1 ?a1 ?chain WHERE {
+  ?m a ddl:Model ; ddl:hasMethod ?me . ?me ddl:name ?method ; ddl:ordering ?o .
+  ?o ddl:before ?b ; ddl:after ?a .
+  BIND(STR(?b + 1) AS ?b1)
+  BIND(STR(?a + 1) AS ?a1)
+  BIND(IF(?a = ?b + 1, "true", "false") AS ?chain)
+} ORDER BY ?method ?b ?a

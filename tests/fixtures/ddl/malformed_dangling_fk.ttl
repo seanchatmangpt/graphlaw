@@ -1,0 +1,22 @@
+# FIXTURE malformed_dangling_fk.ttl
+# Exercises: dangling FK. Column shipment.carrier_id has ddl:references ex:noSuchColumnRef, a node
+# that is not a ddl:ColumnReference (undeclared). Exactly one shape violation: ColumnShape
+# ddl:references sh:class ddl:ColumnReference. Storage emitters must refuse, never emit a
+# REFERENCES clause to nothing.
+@prefix ddl:  <https://graphlaw.dev/ddl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
+@prefix ex:   <urn:graphlaw:ddl:fixture:bad-fk#> .
+
+ex:Bad a ddl:Model ;
+    ddl:name "bad_fk" ;
+    ddl:hasType ex:TThing ;
+    ddl:hasTable ex:tblShip .
+
+ex:TThing a ddl:Type ; ddl:name "thing" .
+
+ex:tblShip a ddl:Table ;
+    ddl:name "shipment" ;
+    ddl:column [ a ddl:Column ; ddl:ordinal 0 ; ddl:name "shipment_id" ; ddl:xsd "integer" ; ddl:notNull true ; ddl:primaryKey true ] ;
+    ddl:column [ a ddl:Column ; ddl:ordinal 1 ; ddl:name "carrier_id" ; ddl:xsd "integer" ; ddl:notNull true ; ddl:primaryKey false ;
+        ddl:references ex:noSuchColumnRef ] .

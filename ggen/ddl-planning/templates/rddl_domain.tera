@@ -1,0 +1,119 @@
+---
+to: generated/domain.rddl
+force: true
+sparql:
+  model: |
+    PREFIX ddl: <https://graphlaw.dev/ddl#>
+    SELECT ?name WHERE { ?m a ddl:Model ; ddl:name ?name }
+  types: |
+    PREFIX ddl: <https://graphlaw.dev/ddl#>
+    SELECT ?name WHERE { ?m a ddl:Model ; ddl:hasType ?t . ?t ddl:name ?name } ORDER BY ?name
+  objects: |
+    PREFIX ddl: <https://graphlaw.dev/ddl#>
+    SELECT ?name ?ty WHERE {
+      ?m a ddl:Model ; ddl:hasObject ?o . ?o ddl:name ?name ; ddl:type ?t . ?t ddl:name ?ty .
+    } ORDER BY ?name
+  preds: |
+    PREFIX ddl: <https://graphlaw.dev/ddl#>
+    SELECT ?name WHERE { ?m a ddl:Model ; ddl:hasPredicate ?p . ?p ddl:name ?name } ORDER BY ?name
+  actions: |
+    PREFIX ddl: <https://graphlaw.dev/ddl#>
+    SELECT ?name WHERE { ?m a ddl:Model ; ddl:hasAction ?a . ?a ddl:name ?name } ORDER BY ?name
+  params: |
+    PREFIX ddl: <https://graphlaw.dev/ddl#>
+    SELECT ?grp ?name ?ty WHERE {
+      { ?o a ddl:Action ; ddl:name ?on . BIND(CONCAT("action/", ?on) AS ?grp) }
+      UNION { ?o a ddl:Predicate ; ddl:name ?on . BIND(CONCAT("pred/", ?on) AS ?grp) }
+      ?o ddl:parameter ?p . ?p ddl:ordinal ?ord ; ddl:name ?name ; ddl:type ?t . ?t ddl:name ?ty .
+    } ORDER BY ?grp ?ord
+  lits: |
+    PREFIX ddl: <https://graphlaw.dev/ddl#>
+    SELECT ?grp ?key ?pred ?neg WHERE {
+      { ?o a ddl:Action ; ddl:name ?on ; ddl:effect ?l . BIND(CONCAT("action/", ?on, "/eff") AS ?grp) }
+      UNION { ?o a ddl:Model ; ddl:init ?l . BIND("init" AS ?grp) }
+      UNION { ?o a ddl:Model ; ddl:goal ?l . BIND("goal" AS ?grp) }
+      ?l ddl:predicate ?pn . ?pn ddl:name ?pred .
+      OPTIONAL { ?l ddl:negated ?n0 }
+      OPTIONAL { ?l ddl:argument ?x0 . ?x0 ddl:ordinal 0 ; ddl:value ?a0 }
+      OPTIONAL { ?l ddl:argument ?x1 . ?x1 ddl:ordinal 1 ; ddl:value ?a1 }
+      OPTIONAL { ?l ddl:argument ?x2 . ?x2 ddl:ordinal 2 ; ddl:value ?a2 }
+      OPTIONAL { ?l ddl:argument ?x3 . ?x3 ddl:ordinal 3 ; ddl:value ?a3 }
+      BIND(CONCAT(?grp, "|", STR(?l)) AS ?key)
+      BIND(IF(COALESCE(STR(?n0), "false") IN ("true", "1"), "true", "false") AS ?neg)
+    } ORDER BY ?grp ?pred ?a0 ?a1 ?a2 ?a3 ?neg
+  terms: |
+    PREFIX ddl: <https://graphlaw.dev/ddl#>
+    SELECT ?key ?value WHERE {
+      { ?o a ddl:Action ; ddl:name ?on ; ddl:effect ?l . BIND(CONCAT("action/", ?on, "/eff") AS ?grp) }
+      UNION { ?o a ddl:Model ; ddl:init ?l . BIND("init" AS ?grp) }
+      UNION { ?o a ddl:Model ; ddl:goal ?l . BIND("goal" AS ?grp) }
+      ?l ddl:argument ?a . ?a ddl:ordinal ?ao ; ddl:value ?value .
+      BIND(CONCAT(?grp, "|", STR(?l)) AS ?key)
+    } ORDER BY ?key ?ao
+  shocks: |
+    PREFIX ddl: <https://graphlaw.dev/ddl#>
+    PREFIX xsd: <http://www.w3.org/2001/XMLSchema#>
+    SELECT ?pred ?dec WHERE {
+      ?m a ddl:Model ; ddl:hasShock ?s . ?s ddl:predicate ?p ; ddl:ppm ?ppm . ?p ddl:name ?pred .
+      BIND(xsd:integer(FLOOR(xsd:decimal(?ppm) / 1000000)) AS ?wi)
+      BIND(STR(xsd:integer(?ppm) - ?wi * 1000000) AS ?frs)
+      BIND(CONCAT(STR(?wi), ".", SUBSTR(CONCAT("000000", ?frs), STRLEN(?frs) + 1)) AS ?dec)
+    } ORDER BY ?pred ?ppm
+---
+{%- macro effterms(pn, neg, actions, params, lits, terms) -%}
+{%- set_global tn = 0 -%}
+{%- for a in actions -%}
+{%- set eff_g = "action/" ~ a.name ~ "/eff" -%}
+{%- set pg = "action/" ~ a.name -%}
+{%- set ps = params | filter(attribute="grp", value=pg) -%}
+{%- for l in lits | filter(attribute="grp", value=eff_g) | filter(attribute="pred", value=pn) | filter(attribute="neg", value=neg) -%}
+{%- if tn > 0 %} | {% endif -%}
+{%- set_global tn = tn + 1 -%}
+{%- set ts = terms | filter(attribute="key", value=l.key) -%}
+{%- if ps | length > 0 -%}(exists_{{ "{" }}{% for p in ps %}{% if not loop.first %}, {% endif %}?q_{{ p.name }} : {{ p.ty }}{% endfor %}} [{{ a.name }}({% for p in ps %}{% if not loop.first %}, {% endif %}?q_{{ p.name }}{% endfor %}){% for t in ts %} ^ (?v{{ loop.index0 }} == ?q_{{ t.value }}){% endfor %}])
+{%- else -%}{{ a.name }}{% for t in ts %} ^ (?v{{ loop.index0 }} == ?q_{{ t.value }}){% endfor %}
+{%- endif -%}
+{%- endfor -%}
+{%- endfor -%}
+{%- endmacro effterms -%}
+{%- set_global dname = "" -%}
+{%- for m in model -%}{%- set_global dname = m.name -%}{%- endfor -%}
+domain {{ dname }} {
+    requirements = {
+        reward-deterministic
+    };
+
+    types {
+{% for t in types %}        {{ t.name }} : object;
+{% endfor %}    };
+
+    pvariables {
+{% for p in preds %}{% set pg = "pred/" ~ p.name %}{% set pa = params | filter(attribute="grp", value=pg) %}        {{ p.name }}{% if pa | length > 0 %}({% for a in pa %}{% if not loop.first %}, {% endif %}{{ a.ty }}{% endfor %}){% endif %} : { state-fluent, bool, default = false };
+{% endfor %}{% for a in actions %}{% set pg = "action/" ~ a.name %}{% set pa = params | filter(attribute="grp", value=pg) %}        {{ a.name }}{% if pa | length > 0 %}({% for x in pa %}{% if not loop.first %}, {% endif %}{{ x.ty }}{% endfor %}){% endif %} : { action-fluent, bool, default = false };
+{% endfor %}    };
+
+    cpfs {
+{% for p in preds %}{% set pg = "pred/" ~ p.name %}{% set pa = params | filter(attribute="grp", value=pg) %}{% set shock = shocks | filter(attribute="pred", value=p.name) %}{% set_global nadd = 0 %}{% set_global ndel = 0 %}{% for a in actions %}{% set eff_g = "action/" ~ a.name ~ "/eff" %}{% set ca = lits | filter(attribute="grp", value=eff_g) | filter(attribute="pred", value=p.name) | filter(attribute="neg", value="false") %}{% set cd = lits | filter(attribute="grp", value=eff_g) | filter(attribute="pred", value=p.name) | filter(attribute="neg", value="true") %}{% set lca = ca | length %}{% set lcd = cd | length %}{% set_global nadd = nadd + lca %}{% set_global ndel = ndel + lcd %}{% endfor %}        {{ p.name }}'{% if pa | length > 0 %}({% for a in pa %}{% if not loop.first %}, {% endif %}?v{{ loop.index0 }}{% endfor %}){% endif %} = {% if ndel > 0 %}if ({{ self::effterms(pn=p.name, neg="true", actions=actions, params=params, lits=lits, terms=terms) }}) then false else {% endif %}{% if nadd > 0 %}if ({{ self::effterms(pn=p.name, neg="false", actions=actions, params=params, lits=lits, terms=terms) }}) then true else {% endif %}{% if shock | length > 0 %}Bernoulli({{ shock[0].dec }}){% else %}{{ p.name }}{% if pa | length > 0 %}({% for a in pa %}{% if not loop.first %}, {% endif %}?v{{ loop.index0 }}{% endfor %}){% endif %}{% endif %};
+{% endfor %}    };
+
+{% set goals = lits | filter(attribute="grp", value="goal") %}{% if goals | length == 0 %}    reward = 0;
+{% else %}    reward = if ({% for l in goals %}{% if not loop.first %} ^ {% endif %}{% if l.neg == "true" %}~{% endif %}{{ l.pred }}{% set ts = terms | filter(attribute="key", value=l.key) %}{% if ts | length > 0 %}({% for t in ts %}{% if not loop.first %}, {% endif %}@{{ t.value }}{% endfor %}){% endif %}{% endfor %}) then 1 else 0;
+{% endif %}}
+
+non-fluents {{ dname }}_nf {
+    domain = {{ dname }};
+    objects {
+{% for t in types %}        {{ t.name }} : {{ "{" }}{% for o in objects | filter(attribute="ty", value=t.name) %}{% if not loop.first %}, {% endif %}{{ o.name }}{% endfor %}};
+{% endfor %}    };
+}
+
+instance {{ dname }}_inst {
+    domain = {{ dname }};
+    non-fluents = {{ dname }}_nf;
+{% set inits = lits | filter(attribute="grp", value="init") | filter(attribute="neg", value="false") %}{% if inits | length > 0 %}    init-state {
+{% for l in inits %}        {{ l.pred }}{% set ts = terms | filter(attribute="key", value=l.key) %}{% if ts | length > 0 %}({% for t in ts %}{% if not loop.first %}, {% endif %}{{ t.value }}{% endfor %}){% endif %};
+{% endfor %}    };
+{% endif %}    max-nondef-actions = pos-inf;
+    horizon = 40;
+    discount = 1.0;
+}

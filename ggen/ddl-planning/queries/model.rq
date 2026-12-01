@@ -1,0 +1,3 @@
+# Reference copy; the executed query is the sparql: block in each template frontmatter.
+PREFIX ddl: <https://graphlaw.dev/ddl#>
+SELECT ?name WHERE { ?m a ddl:Model ; ddl:name ?name }

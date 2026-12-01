@@ -1,0 +1,180 @@
+# FIXTURE logistics_min.ttl
+# Exercises: minimal solvable flat planning domain, 5 objects (l1 l2 l3 t1 p1), for a real planner.
+# Road line l1-l2-l3 (static road facts in init); truck t1 and package p1 at l1; goal pkg_at(p1,l3).
+# Shortest plan: load(p1,t1,l1) drive(t1,l1,l2) drive(t1,l2,l3) unload(p1,t1,l3).
+# No tasks, methods, shocks or tables: exercises the PDDL path only.
+@prefix ddl:  <https://graphlaw.dev/ddl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
+@prefix ex:   <urn:graphlaw:ddl:fixture:logistics#> .
+
+ex:Logistics a ddl:Model ;
+    ddl:name "logistics_min" ;
+    ddl:hasType ex:TLoc, ex:TTruck, ex:TPkg ;
+    ddl:hasObject ex:l1, ex:l2, ex:l3, ex:t1, ex:p1 ;
+    ddl:hasPredicate ex:pRoad, ex:pTruckAt, ex:pPkgAt, ex:pIn ;
+    ddl:hasAction ex:aDrive, ex:aLoad, ex:aUnload ;
+    ddl:init ex:i1, ex:i2, ex:i3, ex:i4, ex:i5, ex:i6 ;
+    ddl:goal ex:g1 .
+
+ex:TLoc a ddl:Type ; ddl:name "location" .
+
+ex:TTruck a ddl:Type ; ddl:name "truck" .
+
+ex:TPkg a ddl:Type ; ddl:name "package" .
+
+ex:l1 a ddl:Object ; ddl:name "l1" ; ddl:type ex:TLoc .
+
+ex:l2 a ddl:Object ; ddl:name "l2" ; ddl:type ex:TLoc .
+
+ex:l3 a ddl:Object ; ddl:name "l3" ; ddl:type ex:TLoc .
+
+ex:t1 a ddl:Object ; ddl:name "t1" ; ddl:type ex:TTruck .
+
+ex:p1 a ddl:Object ; ddl:name "p1" ; ddl:type ex:TPkg .
+
+ex:pRoad a ddl:Predicate ;
+    ddl:name "road" ;
+    ddl:parameter [ a ddl:Parameter ; ddl:ordinal 0 ; ddl:name "a" ; ddl:type ex:TLoc ] ;
+    ddl:parameter [ a ddl:Parameter ; ddl:ordinal 1 ; ddl:name "b" ; ddl:type ex:TLoc ] .
+
+ex:pTruckAt a ddl:Predicate ;
+    ddl:name "truck_at" ;
+    ddl:parameter [ a ddl:Parameter ; ddl:ordinal 0 ; ddl:name "t" ; ddl:type ex:TTruck ] ;
+    ddl:parameter [ a ddl:Parameter ; ddl:ordinal 1 ; ddl:name "l" ; ddl:type ex:TLoc ] .
+
+ex:pPkgAt a ddl:Predicate ;
+    ddl:name "pkg_at" ;
+    ddl:parameter [ a ddl:Parameter ; ddl:ordinal 0 ; ddl:name "p" ; ddl:type ex:TPkg ] ;
+    ddl:parameter [ a ddl:Parameter ; ddl:ordinal 1 ; ddl:name "l" ; ddl:type ex:TLoc ] .
+
+ex:pIn a ddl:Predicate ;
+    ddl:name "in_truck" ;
+    ddl:parameter [ a ddl:Parameter ; ddl:ordinal 0 ; ddl:name "p" ; ddl:type ex:TPkg ] ;
+    ddl:parameter [ a ddl:Parameter ; ddl:ordinal 1 ; ddl:name "t" ; ddl:type ex:TTruck ] .
+
+ex:i1 a ddl:Literal ;
+    ddl:predicate ex:pRoad ;
+    ddl:argument [ a ddl:Argument ; ddl:ordinal 0 ; ddl:value "l1" ] ;
+    ddl:argument [ a ddl:Argument ; ddl:ordinal 1 ; ddl:value "l2" ] ;
+    ddl:negated false .
+
+ex:i2 a ddl:Literal ;
+    ddl:predicate ex:pRoad ;
+    ddl:argument [ a ddl:Argument ; ddl:ordinal 0 ; ddl:value "l2" ] ;
+    ddl:argument [ a ddl:Argument ; ddl:ordinal 1 ; ddl:value "l1" ] ;
+    ddl:negated false .
+
+ex:i3 a ddl:Literal ;
+    ddl:predicate ex:pRoad ;
+    ddl:argument [ a ddl:Argument ; ddl:ordinal 0 ; ddl:value "l2" ] ;
+    ddl:argument [ a ddl:Argument ; ddl:ordinal 1 ; ddl:value "l3" ] ;
+    ddl:negated false .
+
+ex:i4 a ddl:Literal ;
+    ddl:predicate ex:pRoad ;
+    ddl:argument [ a ddl:Argument ; ddl:ordinal 0 ; ddl:value "l3" ] ;
+    ddl:argument [ a ddl:Argument ; ddl:ordinal 1 ; ddl:value "l2" ] ;
+    ddl:negated false .
+
+ex:i5 a ddl:Literal ;
+    ddl:predicate ex:pTruckAt ;
+    ddl:argument [ a ddl:Argument ; ddl:ordinal 0 ; ddl:value "t1" ] ;
+    ddl:argument [ a ddl:Argument ; ddl:ordinal 1 ; ddl:value "l1" ] ;
+    ddl:negated false .
+
+ex:i6 a ddl:Literal ;
+    ddl:predicate ex:pPkgAt ;
+    ddl:argument [ a ddl:Argument ; ddl:ordinal 0 ; ddl:value "p1" ] ;
+    ddl:argument [ a ddl:Argument ; ddl:ordinal 1 ; ddl:value "l1" ] ;
+    ddl:negated false .
+
+ex:g1 a ddl:Literal ;
+    ddl:predicate ex:pPkgAt ;
+    ddl:argument [ a ddl:Argument ; ddl:ordinal 0 ; ddl:value "p1" ] ;
+    ddl:argument [ a ddl:Argument ; ddl:ordinal 1 ; ddl:value "l3" ] ;
+    ddl:negated false .
+
+ex:lRoad a ddl:Literal ;
+    ddl:predicate ex:pRoad ;
+    ddl:argument [ a ddl:Argument ; ddl:ordinal 0 ; ddl:value "a" ] ;
+    ddl:argument [ a ddl:Argument ; ddl:ordinal 1 ; ddl:value "b" ] ;
+    ddl:negated false .
+
+ex:lTA a ddl:Literal ;
+    ddl:predicate ex:pTruckAt ;
+    ddl:argument [ a ddl:Argument ; ddl:ordinal 0 ; ddl:value "t" ] ;
+    ddl:argument [ a ddl:Argument ; ddl:ordinal 1 ; ddl:value "a" ] ;
+    ddl:negated false .
+
+ex:lTB a ddl:Literal ;
+    ddl:predicate ex:pTruckAt ;
+    ddl:argument [ a ddl:Argument ; ddl:ordinal 0 ; ddl:value "t" ] ;
+    ddl:argument [ a ddl:Argument ; ddl:ordinal 1 ; ddl:value "b" ] ;
+    ddl:negated false .
+
+ex:lNTA a ddl:Literal ;
+    ddl:predicate ex:pTruckAt ;
+    ddl:argument [ a ddl:Argument ; ddl:ordinal 0 ; ddl:value "t" ] ;
+    ddl:argument [ a ddl:Argument ; ddl:ordinal 1 ; ddl:value "a" ] ;
+    ddl:negated true .
+
+ex:lTL a ddl:Literal ;
+    ddl:predicate ex:pTruckAt ;
+    ddl:argument [ a ddl:Argument ; ddl:ordinal 0 ; ddl:value "t" ] ;
+    ddl:argument [ a ddl:Argument ; ddl:ordinal 1 ; ddl:value "l" ] ;
+    ddl:negated false .
+
+ex:lPL a ddl:Literal ;
+    ddl:predicate ex:pPkgAt ;
+    ddl:argument [ a ddl:Argument ; ddl:ordinal 0 ; ddl:value "p" ] ;
+    ddl:argument [ a ddl:Argument ; ddl:ordinal 1 ; ddl:value "l" ] ;
+    ddl:negated false .
+
+ex:lNPL a ddl:Literal ;
+    ddl:predicate ex:pPkgAt ;
+    ddl:argument [ a ddl:Argument ; ddl:ordinal 0 ; ddl:value "p" ] ;
+    ddl:argument [ a ddl:Argument ; ddl:ordinal 1 ; ddl:value "l" ] ;
+    ddl:negated true .
+
+ex:lIn a ddl:Literal ;
+    ddl:predicate ex:pIn ;
+    ddl:argument [ a ddl:Argument ; ddl:ordinal 0 ; ddl:value "p" ] ;
+    ddl:argument [ a ddl:Argument ; ddl:ordinal 1 ; ddl:value "t" ] ;
+    ddl:negated false .
+
+ex:lNIn a ddl:Literal ;
+    ddl:predicate ex:pIn ;
+    ddl:argument [ a ddl:Argument ; ddl:ordinal 0 ; ddl:value "p" ] ;
+    ddl:argument [ a ddl:Argument ; ddl:ordinal 1 ; ddl:value "t" ] ;
+    ddl:negated true .
+
+ex:aDrive a ddl:Action ;
+    ddl:name "drive" ;
+    ddl:parameter [ a ddl:Parameter ; ddl:ordinal 0 ; ddl:name "t" ; ddl:type ex:TTruck ] ;
+    ddl:parameter [ a ddl:Parameter ; ddl:ordinal 1 ; ddl:name "a" ; ddl:type ex:TLoc ] ;
+    ddl:parameter [ a ddl:Parameter ; ddl:ordinal 2 ; ddl:name "b" ; ddl:type ex:TLoc ] ;
+    ddl:precondition ex:lTA ;
+    ddl:precondition ex:lRoad ;
+    ddl:effect ex:lTB ;
+    ddl:effect ex:lNTA .
+
+ex:aLoad a ddl:Action ;
+    ddl:name "load" ;
+    ddl:parameter [ a ddl:Parameter ; ddl:ordinal 0 ; ddl:name "p" ; ddl:type ex:TPkg ] ;
+    ddl:parameter [ a ddl:Parameter ; ddl:ordinal 1 ; ddl:name "t" ; ddl:type ex:TTruck ] ;
+    ddl:parameter [ a ddl:Parameter ; ddl:ordinal 2 ; ddl:name "l" ; ddl:type ex:TLoc ] ;
+    ddl:precondition ex:lTL ;
+    ddl:precondition ex:lPL ;
+    ddl:effect ex:lIn ;
+    ddl:effect ex:lNPL .
+
+ex:aUnload a ddl:Action ;
+    ddl:name "unload" ;
+    ddl:parameter [ a ddl:Parameter ; ddl:ordinal 0 ; ddl:name "p" ; ddl:type ex:TPkg ] ;
+    ddl:parameter [ a ddl:Parameter ; ddl:ordinal 1 ; ddl:name "t" ; ddl:type ex:TTruck ] ;
+    ddl:parameter [ a ddl:Parameter ; ddl:ordinal 2 ; ddl:name "l" ; ddl:type ex:TLoc ] ;
+    ddl:precondition ex:lTL ;
+    ddl:precondition ex:lIn ;
+    ddl:effect ex:lPL ;
+    ddl:effect ex:lNIn .

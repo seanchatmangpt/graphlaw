@@ -1,0 +1,13 @@
+# Reference copy; the executed query is the sparql: block in each template frontmatter.
+# isVar: the argument value names a ddl:parameter of the owning action/method.
+PREFIX ddl: <https://graphlaw.dev/ddl#>
+SELECT ?key ?value ?isVar WHERE {
+  { ?o a ddl:Action ; ddl:name ?on ; ddl:precondition ?l . BIND(CONCAT("action/", ?on, "/pre") AS ?grp) }
+  UNION { ?o a ddl:Action ; ddl:name ?on ; ddl:effect ?l . BIND(CONCAT("action/", ?on, "/eff") AS ?grp) }
+  UNION { ?o a ddl:Method ; ddl:name ?on ; ddl:precondition ?l . BIND(CONCAT("method/", ?on, "/pre") AS ?grp) }
+  UNION { ?o a ddl:Model ; ddl:init ?l . BIND("init" AS ?grp) }
+  UNION { ?o a ddl:Model ; ddl:goal ?l . BIND("goal" AS ?grp) }
+  ?l ddl:argument ?a . ?a ddl:ordinal ?ao ; ddl:value ?value .
+  BIND(CONCAT(?grp, "|", STR(?l)) AS ?key)
+  BIND(IF(EXISTS { ?o ddl:parameter ?pp . ?pp ddl:name ?value }, "true", "false") AS ?isVar)
+} ORDER BY ?key ?ao

@@ -1,0 +1,3 @@
+# Intentionally no triples. The ddl: vocabulary is /ontologies/ddl.ttl (lane 13, closed shapes in
+# /ontologies/shapes/ddl.shacl.ttl); the model projected by this pack is the [ontology] source in
+# ../ggen.toml (tests/fixtures/ddl/*.ttl). Kept to avoid a second, drifting vocabulary copy.

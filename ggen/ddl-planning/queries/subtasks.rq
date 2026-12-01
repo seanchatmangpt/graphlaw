@@ -1,0 +1,7 @@
+# Reference copy; the executed query is the sparql: block in each template frontmatter.
+PREFIX ddl: <https://graphlaw.dev/ddl#>
+SELECT ?method ?pos ?pos1 ?ref WHERE {
+  ?m a ddl:Model ; ddl:hasMethod ?me . ?me ddl:name ?method ; ddl:subtask ?s .
+  ?s ddl:ordinal ?pos ; ddl:ref ?ref .
+  BIND(STR(?pos + 1) AS ?pos1)
+} ORDER BY ?method ?pos

@@ -1,0 +1,46 @@
+---
+to: generated/problem.pddl
+force: true
+sparql:
+  model: |
+    PREFIX ddl: <https://graphlaw.dev/ddl#>
+    SELECT ?name WHERE { ?m a ddl:Model ; ddl:name ?name }
+  objects: |
+    PREFIX ddl: <https://graphlaw.dev/ddl#>
+    SELECT ?name ?ty WHERE {
+      ?m a ddl:Model ; ddl:hasObject ?o . ?o ddl:name ?name ; ddl:type ?t . ?t ddl:name ?ty .
+    } ORDER BY ?name
+  lits: |
+    PREFIX ddl: <https://graphlaw.dev/ddl#>
+    SELECT ?grp ?key ?pred ?neg WHERE {
+      { ?o a ddl:Model ; ddl:init ?l . BIND("init" AS ?grp) }
+      UNION { ?o a ddl:Model ; ddl:goal ?l . BIND("goal" AS ?grp) }
+      ?l ddl:predicate ?pn . ?pn ddl:name ?pred .
+      OPTIONAL { ?l ddl:negated ?n0 }
+      OPTIONAL { ?l ddl:argument ?x0 . ?x0 ddl:ordinal 0 ; ddl:value ?a0 }
+      OPTIONAL { ?l ddl:argument ?x1 . ?x1 ddl:ordinal 1 ; ddl:value ?a1 }
+      OPTIONAL { ?l ddl:argument ?x2 . ?x2 ddl:ordinal 2 ; ddl:value ?a2 }
+      OPTIONAL { ?l ddl:argument ?x3 . ?x3 ddl:ordinal 3 ; ddl:value ?a3 }
+      BIND(CONCAT(?grp, "|", STR(?l)) AS ?key)
+      BIND(IF(COALESCE(STR(?n0), "false") IN ("true", "1"), "true", "false") AS ?neg)
+    } ORDER BY ?grp ?pred ?a0 ?a1 ?a2 ?a3 ?neg
+  terms: |
+    PREFIX ddl: <https://graphlaw.dev/ddl#>
+    SELECT ?key ?value WHERE {
+      { ?o a ddl:Model ; ddl:init ?l . BIND("init" AS ?grp) }
+      UNION { ?o a ddl:Model ; ddl:goal ?l . BIND("goal" AS ?grp) }
+      ?l ddl:argument ?a . ?a ddl:ordinal ?ao ; ddl:value ?value .
+      BIND(CONCAT(?grp, "|", STR(?l)) AS ?key)
+    } ORDER BY ?key ?ao
+---
+{%- macro lit(l, terms) -%}
+{% if l.neg == "true" %}(not {% endif %}({{ l.pred }}{% for t in terms | filter(attribute="key", value=l.key) %} {{ t.value }}{% endfor %}){% if l.neg == "true" %}){% endif %}
+{%- endmacro lit -%}
+{%- set_global dname = "" -%}
+{%- for m in model -%}{%- set_global dname = m.name -%}{%- endfor -%}
+(define (problem {{ dname }}-problem)
+  (:domain {{ dname }})
+{% if objects | length > 0 %}  (:objects{% for o in objects %} {{ o.name }} - {{ o.ty }}{% endfor %})
+{% endif %}  (:init {% for l in lits | filter(attribute="grp", value="init") %}{% if not loop.first %} {% endif %}{{ self::lit(l=l, terms=terms) }}{% endfor %})
+  (:goal (and{% for l in lits | filter(attribute="grp", value="goal") %} {{ self::lit(l=l, terms=terms) }}{% endfor %}))
+)

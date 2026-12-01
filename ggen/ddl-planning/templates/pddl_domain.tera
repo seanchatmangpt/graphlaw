@@ -1,0 +1,78 @@
+---
+to: generated/domain.pddl
+force: true
+sparql:
+  model: |
+    PREFIX ddl: <https://graphlaw.dev/ddl#>
+    SELECT ?name WHERE { ?m a ddl:Model ; ddl:name ?name }
+  types: |
+    PREFIX ddl: <https://graphlaw.dev/ddl#>
+    SELECT ?name ?parent WHERE {
+      ?m a ddl:Model ; ddl:hasType ?t . ?t ddl:name ?name .
+      OPTIONAL { ?t ddl:parent ?p . ?p ddl:name ?parent }
+    } ORDER BY ?name
+  preds: |
+    PREFIX ddl: <https://graphlaw.dev/ddl#>
+    SELECT ?name WHERE { ?m a ddl:Model ; ddl:hasPredicate ?p . ?p ddl:name ?name } ORDER BY ?name
+  actions: |
+    PREFIX ddl: <https://graphlaw.dev/ddl#>
+    SELECT ?name ?dur WHERE {
+      ?m a ddl:Model ; ddl:hasAction ?a . ?a ddl:name ?name .
+      OPTIONAL { ?a ddl:duration ?dur }
+    } ORDER BY ?name
+  params: |
+    PREFIX ddl: <https://graphlaw.dev/ddl#>
+    SELECT ?grp ?name ?ty WHERE {
+      { ?o a ddl:Action ; ddl:name ?on . BIND(CONCAT("action/", ?on) AS ?grp) }
+      UNION { ?o a ddl:Predicate ; ddl:name ?on . BIND(CONCAT("pred/", ?on) AS ?grp) }
+      ?o ddl:parameter ?p . ?p ddl:ordinal ?ord ; ddl:name ?name ; ddl:type ?t . ?t ddl:name ?ty .
+    } ORDER BY ?grp ?ord
+  lits: |
+    PREFIX ddl: <https://graphlaw.dev/ddl#>
+    SELECT ?grp ?key ?pred ?neg WHERE {
+      { ?o a ddl:Action ; ddl:name ?on ; ddl:precondition ?l . BIND(CONCAT("action/", ?on, "/pre") AS ?grp) }
+      UNION { ?o a ddl:Action ; ddl:name ?on ; ddl:effect ?l . BIND(CONCAT("action/", ?on, "/eff") AS ?grp) }
+      ?l ddl:predicate ?pn . ?pn ddl:name ?pred .
+      OPTIONAL { ?l ddl:negated ?n0 }
+      OPTIONAL { ?l ddl:argument ?x0 . ?x0 ddl:ordinal 0 ; ddl:value ?a0 }
+      OPTIONAL { ?l ddl:argument ?x1 . ?x1 ddl:ordinal 1 ; ddl:value ?a1 }
+      OPTIONAL { ?l ddl:argument ?x2 . ?x2 ddl:ordinal 2 ; ddl:value ?a2 }
+      OPTIONAL { ?l ddl:argument ?x3 . ?x3 ddl:ordinal 3 ; ddl:value ?a3 }
+      BIND(CONCAT(?grp, "|", STR(?l)) AS ?key)
+      BIND(IF(COALESCE(STR(?n0), "false") IN ("true", "1"), "true", "false") AS ?neg)
+    } ORDER BY ?grp ?pred ?a0 ?a1 ?a2 ?a3 ?neg
+  terms: |
+    PREFIX ddl: <https://graphlaw.dev/ddl#>
+    SELECT ?key ?value ?isVar WHERE {
+      { ?o a ddl:Action ; ddl:name ?on ; ddl:precondition ?l . BIND(CONCAT("action/", ?on, "/pre") AS ?grp) }
+      UNION { ?o a ddl:Action ; ddl:name ?on ; ddl:effect ?l . BIND(CONCAT("action/", ?on, "/eff") AS ?grp) }
+      ?l ddl:argument ?a . ?a ddl:ordinal ?ao ; ddl:value ?value .
+      BIND(CONCAT(?grp, "|", STR(?l)) AS ?key)
+      BIND(IF(EXISTS { ?o ddl:parameter ?pp . ?pp ddl:name ?value }, "true", "false") AS ?isVar)
+    } ORDER BY ?key ?ao
+---
+{%- macro lit(l, terms) -%}
+{% if l.neg == "true" %}(not {% endif %}({{ l.pred }}{% for t in terms | filter(attribute="key", value=l.key) %}{% if t.isVar == "true" %} ?{{ t.value }}{% else %} {{ t.value }}{% endif %}{% endfor %}){% if l.neg == "true" %}){% endif %}
+{%- endmacro lit -%}
+{%- set_global dname = "" -%}
+{%- for m in model -%}{%- set_global dname = m.name -%}{%- endfor -%}
+{%- set_global has_neg = false -%}
+{%- for l in lits -%}{%- if l.neg == "true" and l.grp is ending_with("/pre") -%}{%- set_global has_neg = true -%}{%- endif -%}{%- endfor -%}
+{%- set_global has_dur = false -%}
+{%- for a in actions -%}{%- if a.dur -%}{%- set_global has_dur = true -%}{%- endif -%}{%- endfor -%}
+(define (domain {{ dname }})
+  (:requirements :strips{% if types | length > 0 %} :typing{% endif %}{% if has_neg %} :negative-preconditions{% endif %}{% if has_dur %} :durative-actions{% endif %})
+{% if types | length > 0 %}  (:types{% for t in types %}{% if t.name != "object" %} {{ t.name }} - {% if t.parent and t.parent != "" %}{{ t.parent }}{% else %}object{% endif %}{% endif %}{% endfor %})
+{% endif %}{% if preds | length > 0 %}  (:predicates{% for p in preds %}{% set pg = "pred/" ~ p.name %}
+    ({{ p.name }}{% for a in params | filter(attribute="grp", value=pg) %} ?{{ a.name }} - {{ a.ty }}{% endfor %}){% endfor %}
+  )
+{% endif %}{% for a in actions %}{% set pg = "action/" ~ a.name %}{% set pre_g = "action/" ~ a.name ~ "/pre" %}{% set eff_g = "action/" ~ a.name ~ "/eff" %}{% if not a.dur %}  (:action {{ a.name }}
+    :parameters ({% for p in params | filter(attribute="grp", value=pg) %}{% if not loop.first %} {% endif %}?{{ p.name }} - {{ p.ty }}{% endfor %})
+    :precondition (and{% for l in lits | filter(attribute="grp", value=pre_g) %} {{ self::lit(l=l, terms=terms) }}{% endfor %})
+    :effect (and{% for l in lits | filter(attribute="grp", value=eff_g) %} {{ self::lit(l=l, terms=terms) }}{% endfor %}))
+{% else %}  (:durative-action {{ a.name }}
+    :parameters ({% for p in params | filter(attribute="grp", value=pg) %}{% if not loop.first %} {% endif %}?{{ p.name }} - {{ p.ty }}{% endfor %})
+    :duration (= ?duration {{ a.dur }})
+    :condition (and{% for l in lits | filter(attribute="grp", value=pre_g) %} (at start {{ self::lit(l=l, terms=terms) }}){% endfor %})
+    :effect (and{% for l in lits | filter(attribute="grp", value=eff_g) %} (at end {{ self::lit(l=l, terms=terms) }}){% endfor %}))
+{% endif %}{% endfor %})

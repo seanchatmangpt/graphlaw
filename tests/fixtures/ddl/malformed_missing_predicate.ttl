@@ -1,0 +1,51 @@
+# FIXTURE malformed_missing_predicate.ttl
+# Exercises: missing precondition predicate. The precondition literal's ddl:predicate (ex:pGhost) is
+# never typed ddl:Predicate. Exactly one shape violation: LiteralShape ddl:predicate sh:class
+# ddl:Predicate. Extraction must refuse; emission must never produce PDDL with an unbound symbol.
+@prefix ddl:  <https://graphlaw.dev/ddl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
+@prefix ex:   <urn:graphlaw:ddl:fixture:bad-pred#> .
+
+ex:Bad a ddl:Model ;
+    ddl:name "bad" ;
+    ddl:hasType ex:TThing ;
+    ddl:hasObject ex:oX ;
+    ddl:hasPredicate ex:pReady ;
+    ddl:hasAction ex:aGo ;
+    ddl:init ex:iR ;
+    ddl:goal ex:gR .
+
+ex:TThing a ddl:Type ; ddl:name "thing" .
+
+ex:oX a ddl:Object ; ddl:name "x" ; ddl:type ex:TThing .
+
+ex:pReady a ddl:Predicate ;
+    ddl:name "ready" ;
+    ddl:parameter [ a ddl:Parameter ; ddl:ordinal 0 ; ddl:name "t" ; ddl:type ex:TThing ] .
+
+ex:iR a ddl:Literal ;
+    ddl:predicate ex:pReady ;
+    ddl:argument [ a ddl:Argument ; ddl:ordinal 0 ; ddl:value "x" ] ;
+    ddl:negated false .
+
+ex:gR a ddl:Literal ;
+    ddl:predicate ex:pReady ;
+    ddl:argument [ a ddl:Argument ; ddl:ordinal 0 ; ddl:value "x" ] ;
+    ddl:negated false .
+
+ex:lReady a ddl:Literal ;
+    ddl:predicate ex:pReady ;
+    ddl:argument [ a ddl:Argument ; ddl:ordinal 0 ; ddl:value "t" ] ;
+    ddl:negated false .
+
+ex:lGhost a ddl:Literal ;
+    ddl:predicate ex:pGhost ;
+    ddl:argument [ a ddl:Argument ; ddl:ordinal 0 ; ddl:value "t" ] ;
+    ddl:negated false .
+
+ex:aGo a ddl:Action ;
+    ddl:name "go" ;
+    ddl:parameter [ a ddl:Parameter ; ddl:ordinal 0 ; ddl:name "t" ; ddl:type ex:TThing ] ;
+    ddl:precondition ex:lGhost ;
+    ddl:effect ex:lReady .

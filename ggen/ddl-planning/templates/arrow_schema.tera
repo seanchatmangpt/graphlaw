@@ -1,0 +1,40 @@
+---
+to: generated/schema.arrow.json
+force: true
+sparql:
+  tables: |
+    PREFIX ddl: <https://graphlaw.dev/ddl#>
+    SELECT ?name WHERE { ?m a ddl:Model ; ddl:hasTable ?t . ?t ddl:name ?name } ORDER BY ?name
+  columns: |
+    PREFIX ddl: <https://graphlaw.dev/ddl#>
+    SELECT ?owner ?name ?xsd ?nullable WHERE {
+      ?m a ddl:Model ; ddl:hasTable ?t . ?t ddl:name ?owner ; ddl:column ?c .
+      ?c ddl:ordinal ?ord ; ddl:name ?name ; ddl:xsd ?xsd .
+      OPTIONAL { ?c ddl:notNull ?nn }
+      OPTIONAL { ?c ddl:primaryKey ?pk }
+      BIND(IF(COALESCE(STR(?nn), "false") IN ("true", "1") || COALESCE(STR(?pk), "false") IN ("true", "1"), "false", "true") AS ?nullable)
+    } ORDER BY ?owner ?ord
+---
+{%- macro atype(x) -%}
+{%- if x == "string" or x == "anyURI" or x == "normalizedString" or x == "token" or x == "language" -%}{"name":"utf8"}
+{%- elif x == "boolean" -%}{"name":"bool"}
+{%- elif x == "integer" or x == "long" or x == "nonNegativeInteger" or x == "positiveInteger" or x == "negativeInteger" or x == "nonPositiveInteger" -%}{"name":"int","bitWidth":64,"isSigned":true}
+{%- elif x == "unsignedLong" -%}{"name":"int","bitWidth":64,"isSigned":false}
+{%- elif x == "unsignedInt" -%}{"name":"int","bitWidth":32,"isSigned":false}
+{%- elif x == "unsignedShort" -%}{"name":"int","bitWidth":16,"isSigned":false}
+{%- elif x == "unsignedByte" -%}{"name":"int","bitWidth":8,"isSigned":false}
+{%- elif x == "duration" -%}{"name":"interval","unit":"MONTH_DAY_NANO"}
+{%- elif x == "hexBinary" or x == "base64Binary" -%}{"name":"binary"}
+{%- elif x == "int" -%}{"name":"int","bitWidth":32,"isSigned":true}
+{%- elif x == "short" -%}{"name":"int","bitWidth":16,"isSigned":true}
+{%- elif x == "byte" -%}{"name":"int","bitWidth":8,"isSigned":true}
+{%- elif x == "double" -%}{"name":"floatingpoint","precision":"DOUBLE"}
+{%- elif x == "float" -%}{"name":"floatingpoint","precision":"SINGLE"}
+{%- elif x == "decimal" -%}{"name":"decimal","precision":38,"scale":9,"bitWidth":128}
+{%- elif x == "date" -%}{"name":"date","unit":"DAY"}
+{%- elif x == "dateTime" or x == "dateTimeStamp" -%}{"name":"timestamp","unit":"MICROSECOND"}
+{%- elif x == "time" -%}{"name":"time","unit":"MICROSECOND","bitWidth":64}
+{%- else -%}{{ REFUSED_unmapped_xsd_type_has_no_arrow_type }}
+{%- endif -%}
+{%- endmacro atype -%}
+{"tables":[{% for t in tables %}{% if not loop.first %},{% endif %}{"name":"{{ t.name }}","schema":{"fields":[{% for c in columns | filter(attribute="owner", value=t.name) %}{% if not loop.first %},{% endif %}{"name":"{{ c.name }}","nullable":{{ c.nullable }},"type":{{ self::atype(x=c.xsd) }},"children":[]}{% endfor %}]}}{% endfor %}]}

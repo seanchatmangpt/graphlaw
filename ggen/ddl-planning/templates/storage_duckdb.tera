@@ -1,0 +1,54 @@
+---
+to: generated/schema.duckdb.ddl
+force: true
+sparql:
+  model: |
+    PREFIX ddl: <https://graphlaw.dev/ddl#>
+    SELECT ?name WHERE { ?m a ddl:Model ; ddl:name ?name }
+  tables: |
+    PREFIX ddl: <https://graphlaw.dev/ddl#>
+    SELECT ?name WHERE { ?m a ddl:Model ; ddl:hasTable ?t . ?t ddl:name ?name } ORDER BY ?name
+  columns: |
+    PREFIX ddl: <https://graphlaw.dev/ddl#>
+    SELECT ?owner ?name ?xsd ?nn ?pk ?refTable ?refColumn WHERE {
+      ?m a ddl:Model ; ddl:hasTable ?t . ?t ddl:name ?owner ; ddl:column ?c .
+      ?c ddl:ordinal ?ord ; ddl:name ?name ; ddl:xsd ?xsd .
+      OPTIONAL { ?c ddl:notNull ?nn0 }
+      OPTIONAL { ?c ddl:primaryKey ?pk0 }
+      OPTIONAL { ?c ddl:references ?r . ?r ddl:refTable ?refTable ; ddl:refColumn ?refColumn }
+      BIND(IF(COALESCE(STR(?nn0), "false") IN ("true", "1"), "true", "false") AS ?nn)
+      BIND(IF(COALESCE(STR(?pk0), "false") IN ("true", "1"), "true", "false") AS ?pk)
+    } ORDER BY ?owner ?ord
+---
+{%- macro dtype(x) -%}
+{%- if x == "string" or x == "normalizedString" or x == "token" or x == "anyURI" or x == "language" -%}VARCHAR
+{%- elif x == "integer" or x == "long" or x == "nonNegativeInteger" or x == "positiveInteger" or x == "negativeInteger" or x == "nonPositiveInteger" -%}BIGINT
+{%- elif x == "int" -%}INTEGER
+{%- elif x == "short" -%}SMALLINT
+{%- elif x == "byte" -%}TINYINT
+{%- elif x == "unsignedLong" -%}UBIGINT
+{%- elif x == "unsignedInt" -%}UINTEGER
+{%- elif x == "unsignedShort" -%}USMALLINT
+{%- elif x == "unsignedByte" -%}UTINYINT
+{%- elif x == "decimal" -%}DECIMAL(38,9)
+{%- elif x == "double" -%}DOUBLE
+{%- elif x == "float" -%}FLOAT
+{%- elif x == "boolean" -%}BOOLEAN
+{%- elif x == "date" -%}DATE
+{%- elif x == "dateTime" or x == "dateTimeStamp" -%}TIMESTAMP
+{%- elif x == "time" -%}TIME
+{%- elif x == "duration" -%}INTERVAL
+{%- elif x == "hexBinary" or x == "base64Binary" -%}BLOB
+{%- else -%}{{ REFUSED_unmapped_xsd_type_has_no_duckdb_type }}
+{%- endif -%}
+{%- endmacro dtype -%}
+{%- set_global dname = "" -%}
+{%- for m in model -%}{%- set_global dname = m.name -%}{%- endfor -%}
+-- graphlaw ddl: duckdb storage for {{ dname }}
+{% for t in tables %}{% set cols = columns | filter(attribute="owner", value=t.name) %}{% set_global pks = "" %}{% set_global pkn = 0 %}{% for c in cols %}{% if c.pk == "true" %}{% if pks != "" %}{% set_global pks = pks ~ ", " %}{% endif %}{% set_global pks = pks ~ '"' ~ c.name ~ '"' %}{% set_global pkn = pkn + 1 %}{% endif %}{% endfor %}CREATE TABLE "{{ t.name }}" (
+{% for c in cols %}{% if not loop.first %},
+{% endif %}  "{{ c.name }}" {{ self::dtype(x=c.xsd) }}{% if pkn == 1 and c.pk == "true" %} PRIMARY KEY{% elif c.nn == "true" or c.pk == "true" %} NOT NULL{% endif %}{% endfor %}{% if pkn > 1 %},
+  PRIMARY KEY ({{ pks }}){% endif %}{% for c in cols %}{% if c.refTable and c.refTable != "" %},
+  FOREIGN KEY ("{{ c.name }}") REFERENCES "{{ c.refTable }}" ("{{ c.refColumn }}"){% endif %}{% endfor %}
+);
+{% endfor -%}

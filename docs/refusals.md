@@ -202,6 +202,21 @@ coordinator-run). Name the receipt here when the court run lands.
 |---|---|---|---|---|
 | `SHACL-JS-REFUSED` | `ShapesError::ShaclJs` (purrdf shapes engine, `ShaclJsRefusal`), surfaced by ABI op `shacl` (`src/abi/ops/query_engines.rs` `op_shacl`) | A shapes graph carries `sh:js` / `sh:JSConstraint` (SHACL-JS). The engine refuses typed at `parse_shapes`; the constraint is never evaluated and never silently treated as absent. | `{"ok":false,"error":{"kind":"ShaclJs","details":{"code":"SHACL-JS-REFUSED",...}}}` (`RefusalKind::ShaclJs`, `src/dialect/refusal.rs`). Court: `tests/shacl_js_refusal_court.rs`. | Remove the `sh:js` constraint, or express it as `sh:sparql` / core components; re-admit. |
 
+### Appended DDL projection refusals (2026-11-30, lane 16) — appended, never renumbered
+
+Status: wired in source 2026-11-30 (`src/ddl/refusal.rs`, `DdlRefusal`); no receipt yet (court
+not run by this lane — cargo is coordinator-run). Name the receipt here when the run lands.
+`From<DdlRefusal> for dialect::Refusal` maps Unsupported/Drift to `RefusalKind::Unsupported`,
+Malformed/Validator to `EngineRejected`, ResourceLimit to `ResourceLimit`.
+
+| code | name | trigger | carrier | recovery |
+|---|---|---|---|---|
+| `DDL-REFUSAL-01` | `DdlUnsupported` | The ontology uses a construct the DDL projection does not support. | `DdlRefusal::Unsupported { construct }`. Court: `tests/ddl_refusal_court.rs`. | Remove the construct or extend the projection behind a receipted ticket. |
+| `DDL-REFUSAL-02` | `DdlMalformed` | The input graph or model is structurally malformed. | `DdlRefusal::Malformed { detail }` | Fix the input graph/model; re-project. |
+| `DDL-REFUSAL-03` | `DdlResourceLimit` | A documented DDL projection resource limit was exceeded (`limit` names it). | `DdlRefusal::ResourceLimit { limit }` | Shrink the ontology or split the projection. |
+| `DDL-REFUSAL-04` | `DdlValidator` | A downstream validator (SQL engine, parser, shape check) rejected the emitted output. | `DdlRefusal::Validator { detail }` | Fix the model or emitter named in `detail`; re-validate. |
+| `DDL-REFUSAL-05` | `DdlDrift` | Re-emission differs from the pinned or previous output. | `DdlRefusal::Drift { detail }` | Re-pin only with a receipt, or fix the nondeterministic emitter. |
+
 ## Harness refusal surfaces
 
 Typed refusals emitted by repo gates and harnesses. These are NOT kernel

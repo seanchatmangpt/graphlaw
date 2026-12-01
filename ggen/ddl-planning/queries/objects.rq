@@ -1,0 +1,5 @@
+# Reference copy; the executed query is the sparql: block in each template frontmatter.
+PREFIX ddl: <https://graphlaw.dev/ddl#>
+SELECT ?name ?ty WHERE {
+  ?m a ddl:Model ; ddl:hasObject ?o . ?o ddl:name ?name ; ddl:type ?t . ?t ddl:name ?ty .
+} ORDER BY ?name

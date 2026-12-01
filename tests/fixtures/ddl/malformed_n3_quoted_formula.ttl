@@ -1,0 +1,47 @@
+# FIXTURE malformed_n3_quoted_formula.ttl
+# Exercises: typed Unsupported refusal (ARD-4) for an N3 quoted formula { ... } as an action
+# precondition; N3 graph terms have no PDDL analogue. This file is N3, not Turtle: a Turtle parser
+# rejecting it, or the N3 path refusing it as Unsupported, are both lawful refusals; emission must
+# never succeed.
+@prefix ddl:  <https://graphlaw.dev/ddl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
+@prefix ex:   <urn:graphlaw:ddl:fixture:bad-n3#> .
+
+ex:Bad a ddl:Model ;
+    ddl:name "bad" ;
+    ddl:hasType ex:TThing ;
+    ddl:hasObject ex:oX ;
+    ddl:hasPredicate ex:pReady ;
+    ddl:hasAction ex:aGo ;
+    ddl:init ex:iR ;
+    ddl:goal ex:gR .
+
+ex:TThing a ddl:Type ; ddl:name "thing" .
+
+ex:oX a ddl:Object ; ddl:name "x" ; ddl:type ex:TThing .
+
+ex:pReady a ddl:Predicate ;
+    ddl:name "ready" ;
+    ddl:parameter [ a ddl:Parameter ; ddl:ordinal 0 ; ddl:name "t" ; ddl:type ex:TThing ] .
+
+ex:iR a ddl:Literal ;
+    ddl:predicate ex:pReady ;
+    ddl:argument [ a ddl:Argument ; ddl:ordinal 0 ; ddl:value "x" ] ;
+    ddl:negated false .
+
+ex:gR a ddl:Literal ;
+    ddl:predicate ex:pReady ;
+    ddl:argument [ a ddl:Argument ; ddl:ordinal 0 ; ddl:value "x" ] ;
+    ddl:negated false .
+
+ex:lReady a ddl:Literal ;
+    ddl:predicate ex:pReady ;
+    ddl:argument [ a ddl:Argument ; ddl:ordinal 0 ; ddl:value "t" ] ;
+    ddl:negated false .
+
+ex:aGo a ddl:Action ;
+    ddl:name "go" ;
+    ddl:parameter [ a ddl:Parameter ; ddl:ordinal 0 ; ddl:name "t" ; ddl:type ex:TThing ] ;
+    ddl:precondition { ex:oX ddl:believes { ex:oX a ex:Ready } . } ;
+    ddl:effect ex:lReady .

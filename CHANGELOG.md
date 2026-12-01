@@ -8,6 +8,15 @@ Versioning policy (stated once, applies to every entry): the N3 engine is purrdf
 rev-pinned in `Cargo.toml`); the workspace stays on calendar versioning; graphlaw does
 not publish to crates.io — distribution is this repository and GitHub releases.
 
+## [v26.11.30] - Unreleased
+
+### Added
+
+- **ddl:** ontology-to-`*DDL` projection (PDDL, HDDL, RDDL, POWL, Postgres `.sql`,
+  frozen-duckdb `.ddl`, Arrow schema) under `src/ddl/`, with `ddl_*` courts and a
+  per-projection receipt. UNVERIFIED until receipts exist; see `docs/DDL.md` and
+  `docs/jira/v26.11.30/ARD-PRD.md`.
+
 ## [Unreleased]
 
 ### Breaking

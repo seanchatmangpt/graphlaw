@@ -1,0 +1,19 @@
+# Frontmatter schema: each templates/*.tera declares to:, force:, sparql:.
+# No [[generation.rules]]; do not set [project].version (FM-CONFIG-101).
+# The ontology is the admitted ddl: graph to project (vocabulary: ontologies/ddl.ttl).
+# tests/ddl_ggen_pack_court.rs rewrites this path in a temp copy to project each fixture.
+
+[project]
+name = "graphlaw-ddl-planning"
+
+[ontology]
+source = "../../tests/fixtures/ddl/logistics_min.ttl"
+
+[ontology.prefixes]
+rdf = "http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+rdfs = "http://www.w3.org/2000/01/rdf-schema#"
+xsd = "http://www.w3.org/2001/XMLSchema#"
+ddl = "https://graphlaw.dev/ddl#"
+
+[templates]
+dir = "templates"

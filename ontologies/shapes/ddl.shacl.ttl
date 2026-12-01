@@ -1,0 +1,147 @@
+@prefix sh:  <http://www.w3.org/ns/shacl#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+@prefix ddl: <https://graphlaw.dev/ddl#> .
+@prefix ddls: <https://graphlaw.dev/ddl/shapes#> .
+
+# Closed shapes over ontologies/ddl.ttl; mirrors src/ddl/model.rs. Malformed graphs are refused.
+
+<https://graphlaw.dev/ddl/shapes> a owl:Ontology ; rdfs:label "DDL SHACL shapes (closed)" .
+
+ddls:ModelShape a sh:NodeShape ;
+    sh:targetClass ddl:Model ;
+    sh:closed true ;
+    sh:ignoredProperties ( rdf:type ) ;
+    sh:property [ sh:path ddl:name ; sh:datatype xsd:string ; sh:minCount 1 ; sh:maxCount 1 ; ] ;
+    sh:property [ sh:path ddl:hasType ; sh:class ddl:Type ; ] ;
+    sh:property [ sh:path ddl:hasObject ; sh:class ddl:Object ; ] ;
+    sh:property [ sh:path ddl:hasPredicate ; sh:class ddl:Predicate ; ] ;
+    sh:property [ sh:path ddl:hasAction ; sh:class ddl:Action ; ] ;
+    sh:property [ sh:path ddl:hasTask ; sh:class ddl:Task ; ] ;
+    sh:property [ sh:path ddl:hasMethod ; sh:class ddl:Method ; ] ;
+    sh:property [ sh:path ddl:hasShock ; sh:class ddl:Shock ; ] ;
+    sh:property [ sh:path ddl:hasTable ; sh:class ddl:Table ; ] ;
+    sh:property [ sh:path ddl:init ; sh:class ddl:Literal ; ] ;
+    sh:property [ sh:path ddl:goal ; sh:class ddl:Literal ; ] .
+
+ddls:TypeShape a sh:NodeShape ;
+    sh:targetClass ddl:Type ;
+    sh:closed true ;
+    sh:ignoredProperties ( rdf:type ) ;
+    sh:property [ sh:path ddl:name ; sh:datatype xsd:string ; sh:minCount 1 ; sh:maxCount 1 ; ] ;
+    sh:property [ sh:path ddl:parent ; sh:class ddl:Type ; sh:maxCount 1 ; ] .
+
+ddls:ObjectShape a sh:NodeShape ;
+    sh:targetClass ddl:Object ;
+    sh:closed true ;
+    sh:ignoredProperties ( rdf:type ) ;
+    sh:property [ sh:path ddl:name ; sh:datatype xsd:string ; sh:minCount 1 ; sh:maxCount 1 ; ] ;
+    sh:property [ sh:path ddl:type ; sh:class ddl:Type ; sh:minCount 1 ; sh:maxCount 1 ; ] .
+
+ddls:PredicateShape a sh:NodeShape ;
+    sh:targetClass ddl:Predicate ;
+    sh:closed true ;
+    sh:ignoredProperties ( rdf:type ) ;
+    sh:property [ sh:path ddl:name ; sh:datatype xsd:string ; sh:minCount 1 ; sh:maxCount 1 ; ] ;
+    sh:property [ sh:path ddl:parameter ; sh:class ddl:Parameter ; ] .
+
+ddls:ParameterShape a sh:NodeShape ;
+    sh:targetClass ddl:Parameter ;
+    sh:closed true ;
+    sh:ignoredProperties ( rdf:type ) ;
+    sh:property [ sh:path ddl:ordinal ; sh:datatype xsd:nonNegativeInteger ; sh:minCount 1 ; sh:maxCount 1 ; ] ;
+    sh:property [ sh:path ddl:name ; sh:datatype xsd:string ; sh:minCount 1 ; sh:maxCount 1 ; ] ;
+    sh:property [ sh:path ddl:type ; sh:class ddl:Type ; sh:minCount 1 ; sh:maxCount 1 ; ] .
+
+ddls:LiteralShape a sh:NodeShape ;
+    sh:targetClass ddl:Literal ;
+    sh:closed true ;
+    sh:ignoredProperties ( rdf:type ) ;
+    sh:property [ sh:path ddl:predicate ; sh:class ddl:Predicate ; sh:minCount 1 ; sh:maxCount 1 ; ] ;
+    sh:property [ sh:path ddl:negated ; sh:datatype xsd:boolean ; sh:minCount 1 ; sh:maxCount 1 ; ] ;
+    sh:property [ sh:path ddl:argument ; sh:class ddl:Argument ; ] .
+
+ddls:ArgumentShape a sh:NodeShape ;
+    sh:targetClass ddl:Argument ;
+    sh:closed true ;
+    sh:ignoredProperties ( rdf:type ) ;
+    sh:property [ sh:path ddl:ordinal ; sh:datatype xsd:nonNegativeInteger ; sh:minCount 1 ; sh:maxCount 1 ; ] ;
+    sh:property [ sh:path ddl:value ; sh:datatype xsd:string ; sh:minCount 1 ; sh:maxCount 1 ; ] .
+
+ddls:ActionShape a sh:NodeShape ;
+    sh:targetClass ddl:Action ;
+    sh:closed true ;
+    sh:ignoredProperties ( rdf:type ) ;
+    sh:property [ sh:path ddl:name ; sh:datatype xsd:string ; sh:minCount 1 ; sh:maxCount 1 ; ] ;
+    sh:property [ sh:path ddl:parameter ; sh:class ddl:Parameter ; ] ;
+    sh:property [ sh:path ddl:precondition ; sh:class ddl:Literal ; ] ;
+    sh:property [ sh:path ddl:effect ; sh:class ddl:Literal ; ] ;
+    sh:property [ sh:path ddl:duration ; sh:datatype xsd:nonNegativeInteger ; sh:maxCount 1 ; ] .
+
+ddls:TaskShape a sh:NodeShape ;
+    sh:targetClass ddl:Task ;
+    sh:closed true ;
+    sh:ignoredProperties ( rdf:type ) ;
+    sh:property [ sh:path ddl:name ; sh:datatype xsd:string ; sh:minCount 1 ; sh:maxCount 1 ; ] ;
+    sh:property [ sh:path ddl:parameter ; sh:class ddl:Parameter ; ] .
+
+ddls:MethodShape a sh:NodeShape ;
+    sh:targetClass ddl:Method ;
+    sh:closed true ;
+    sh:ignoredProperties ( rdf:type ) ;
+    sh:property [ sh:path ddl:name ; sh:datatype xsd:string ; sh:minCount 1 ; sh:maxCount 1 ; ] ;
+    sh:property [ sh:path ddl:task ; sh:class ddl:Task ; sh:minCount 1 ; sh:maxCount 1 ; ] ;
+    sh:property [ sh:path ddl:parameter ; sh:class ddl:Parameter ; ] ;
+    sh:property [ sh:path ddl:precondition ; sh:class ddl:Literal ; ] ;
+    sh:property [ sh:path ddl:subtask ; sh:class ddl:Subtask ; ] ;
+    sh:property [ sh:path ddl:ordering ; sh:class ddl:Ordering ; ] .
+
+ddls:SubtaskShape a sh:NodeShape ;
+    sh:targetClass ddl:Subtask ;
+    sh:closed true ;
+    sh:ignoredProperties ( rdf:type ) ;
+    sh:property [ sh:path ddl:ordinal ; sh:datatype xsd:nonNegativeInteger ; sh:minCount 1 ; sh:maxCount 1 ; ] ;
+    sh:property [ sh:path ddl:ref ; sh:datatype xsd:string ; sh:minCount 1 ; sh:maxCount 1 ; ] ;
+    sh:property [ sh:path ddl:argument ; sh:class ddl:Argument ; ] .
+
+ddls:OrderingShape a sh:NodeShape ;
+    sh:targetClass ddl:Ordering ;
+    sh:closed true ;
+    sh:ignoredProperties ( rdf:type ) ;
+    sh:property [ sh:path ddl:before ; sh:datatype xsd:nonNegativeInteger ; sh:minCount 1 ; sh:maxCount 1 ; ] ;
+    sh:property [ sh:path ddl:after ; sh:datatype xsd:nonNegativeInteger ; sh:minCount 1 ; sh:maxCount 1 ; ] .
+
+ddls:ShockShape a sh:NodeShape ;
+    sh:targetClass ddl:Shock ;
+    sh:closed true ;
+    sh:ignoredProperties ( rdf:type ) ;
+    sh:property [ sh:path ddl:predicate ; sh:class ddl:Predicate ; sh:minCount 1 ; sh:maxCount 1 ; ] ;
+    sh:property [ sh:path ddl:ppm ; sh:datatype xsd:nonNegativeInteger ; sh:minCount 1 ; sh:maxCount 1 ; sh:maxInclusive 1000000 ; ] .
+
+ddls:TableShape a sh:NodeShape ;
+    sh:targetClass ddl:Table ;
+    sh:closed true ;
+    sh:ignoredProperties ( rdf:type ) ;
+    sh:property [ sh:path ddl:name ; sh:datatype xsd:string ; sh:minCount 1 ; sh:maxCount 1 ; ] ;
+    sh:property [ sh:path ddl:column ; sh:class ddl:Column ; sh:minCount 1 ; ] ;
+    sh:property [ sh:path ddl:predicate ; sh:class ddl:Predicate ; sh:maxCount 1 ; ] .
+
+ddls:ColumnShape a sh:NodeShape ;
+    sh:targetClass ddl:Column ;
+    sh:closed true ;
+    sh:ignoredProperties ( rdf:type ) ;
+    sh:property [ sh:path ddl:ordinal ; sh:datatype xsd:nonNegativeInteger ; sh:minCount 1 ; sh:maxCount 1 ; ] ;
+    sh:property [ sh:path ddl:name ; sh:datatype xsd:string ; sh:minCount 1 ; sh:maxCount 1 ; ] ;
+    sh:property [ sh:path ddl:xsd ; sh:datatype xsd:string ; sh:minCount 1 ; sh:maxCount 1 ; sh:in ( "string" "integer" "int" "long" "decimal" "double" "float" "boolean" "date" "dateTime" "time" "nonNegativeInteger" ) ; ] ;
+    sh:property [ sh:path ddl:notNull ; sh:datatype xsd:boolean ; sh:minCount 1 ; sh:maxCount 1 ; ] ;
+    sh:property [ sh:path ddl:primaryKey ; sh:datatype xsd:boolean ; sh:minCount 1 ; sh:maxCount 1 ; ] ;
+    sh:property [ sh:path ddl:references ; sh:class ddl:ColumnReference ; sh:maxCount 1 ; ] .
+
+ddls:ColumnReferenceShape a sh:NodeShape ;
+    sh:targetClass ddl:ColumnReference ;
+    sh:closed true ;
+    sh:ignoredProperties ( rdf:type ) ;
+    sh:property [ sh:path ddl:refTable ; sh:datatype xsd:string ; sh:minCount 1 ; sh:maxCount 1 ; ] ;
+    sh:property [ sh:path ddl:refColumn ; sh:datatype xsd:string ; sh:minCount 1 ; sh:maxCount 1 ; ] .

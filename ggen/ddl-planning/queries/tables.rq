@@ -1,0 +1,4 @@
+# Reference copy; the executed query is the sparql: block in each template frontmatter.
+# Tables are listed by name; Postgres/DuckDB emitters reorder by FK dependency (see court notes).
+PREFIX ddl: <https://graphlaw.dev/ddl#>
+SELECT ?name WHERE { ?m a ddl:Model ; ddl:hasTable ?t . ?t ddl:name ?name } ORDER BY ?name

@@ -1,0 +1,9 @@
+# Reference copy; the executed query is the sparql: block in each template frontmatter.
+PREFIX ddl: <https://graphlaw.dev/ddl#>
+SELECT ?grp ?name ?ty WHERE {
+  { ?o a ddl:Action ; ddl:name ?on . BIND(CONCAT("action/", ?on) AS ?grp) }
+  UNION { ?o a ddl:Task ; ddl:name ?on . BIND(CONCAT("task/", ?on) AS ?grp) }
+  UNION { ?o a ddl:Method ; ddl:name ?on . BIND(CONCAT("method/", ?on) AS ?grp) }
+  UNION { ?o a ddl:Predicate ; ddl:name ?on . BIND(CONCAT("pred/", ?on) AS ?grp) }
+  ?o ddl:parameter ?p . ?p ddl:ordinal ?ord ; ddl:name ?name ; ddl:type ?t . ?t ddl:name ?ty .
+} ORDER BY ?grp ?ord

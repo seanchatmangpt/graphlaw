@@ -1,0 +1,50 @@
+---
+to: generated/net.powl
+force: true
+sparql:
+  tasks: |
+    PREFIX ddl: <https://graphlaw.dev/ddl#>
+    SELECT ?name WHERE { ?m a ddl:Model ; ddl:hasTask ?t . ?t ddl:name ?name } ORDER BY ?name
+  methods: |
+    PREFIX ddl: <https://graphlaw.dev/ddl#>
+    SELECT ?name ?task WHERE {
+      ?m a ddl:Model ; ddl:hasMethod ?me . ?me ddl:name ?name ; ddl:task ?t . ?t ddl:name ?task .
+    } ORDER BY ?name
+  subtasks: |
+    PREFIX ddl: <https://graphlaw.dev/ddl#>
+    SELECT ?method ?label WHERE {
+      ?m a ddl:Model ; ddl:hasMethod ?me . ?me ddl:name ?method ; ddl:subtask ?s .
+      ?s ddl:ordinal ?pos ; ddl:ref ?ref .
+      BIND(IF(EXISTS { ?me ddl:subtask ?s2 . ?s2 ddl:ordinal ?o2 ; ddl:ref ?ref . FILTER(?o2 < ?pos) },
+              CONCAT(?ref, "_", STR(?pos)), ?ref) AS ?label)
+    } ORDER BY ?method ?pos
+  edges: |
+    PREFIX ddl: <https://graphlaw.dev/ddl#>
+    SELECT ?method ?bl ?al WHERE {
+      ?m a ddl:Model ; ddl:hasMethod ?me . ?me ddl:name ?method ; ddl:ordering ?o .
+      ?o ddl:before ?b ; ddl:after ?a .
+      ?me ddl:subtask ?sb . ?sb ddl:ordinal ?b ; ddl:ref ?rb .
+      ?me ddl:subtask ?sa . ?sa ddl:ordinal ?a ; ddl:ref ?ra .
+      BIND(IF(EXISTS { ?me ddl:subtask ?x . ?x ddl:ordinal ?ox ; ddl:ref ?rb . FILTER(?ox < ?b) },
+              CONCAT(?rb, "_", STR(?b)), ?rb) AS ?bl)
+      BIND(IF(EXISTS { ?me ddl:subtask ?y . ?y ddl:ordinal ?oy ; ddl:ref ?ra . FILTER(?oy < ?a) },
+              CONCAT(?ra, "_", STR(?a)), ?ra) AS ?al)
+    } ORDER BY ?method ?b ?a
+---
+{%- macro method_text(m, subtasks, edges) -%}
+{%- set subs = subtasks | filter(attribute="method", value=m) -%}
+{%- set es = edges | filter(attribute="method", value=m) -%}
+{%- if subs | length == 0 -%}tau
+{%- else -%}PO=(nodes={{ "{" }}{% for s in subs %}{% if not loop.first %}, {% endif %}'{{ s.label }}'{% endfor %}}, order={{ "{" }}{% for e in es %}{% if not loop.first %}, {% endif %}'{{ e.bl }}'-->'{{ e.al }}'{% endfor %}})
+{%- endif -%}
+{%- endmacro method_text -%}
+{%- macro task_text(t, methods, subtasks, edges) -%}
+{%- set ms = methods | filter(attribute="task", value=t) -%}
+{%- if ms | length == 0 -%}'{{ t }}'
+{%- elif ms | length == 1 -%}{{ self::method_text(m=ms[0].name, subtasks=subtasks, edges=edges) }}
+{%- else -%}X ({% for me in ms %}{% if not loop.first %}, {% endif %}{{ self::method_text(m=me.name, subtasks=subtasks, edges=edges) }}{% endfor %})
+{%- endif -%}
+{%- endmacro task_text -%}
+{%- if tasks | length == 1 -%}{{ self::task_text(t=tasks[0].name, methods=methods, subtasks=subtasks, edges=edges) }}
+{%- else -%}PO=(nodes={{ "{" }}{% for t in tasks %}{% if not loop.first %}, {% endif %}{{ self::task_text(t=t.name, methods=methods, subtasks=subtasks, edges=edges) }}{% endfor %}}, order={{ "{" }}})
+{%- endif -%}

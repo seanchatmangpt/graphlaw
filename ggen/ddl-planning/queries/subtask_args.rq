@@ -1,0 +1,8 @@
+# Reference copy; the executed query is the sparql: block in each template frontmatter.
+PREFIX ddl: <https://graphlaw.dev/ddl#>
+SELECT ?key ?value ?isVar WHERE {
+  ?m a ddl:Model ; ddl:hasMethod ?me . ?me ddl:name ?mn ; ddl:subtask ?s .
+  ?s ddl:ordinal ?so ; ddl:argument ?a . ?a ddl:ordinal ?ao ; ddl:value ?value .
+  BIND(CONCAT(?mn, "/", STR(?so)) AS ?key)
+  BIND(IF(EXISTS { ?me ddl:parameter ?pp . ?pp ddl:name ?value }, "true", "false") AS ?isVar)
+} ORDER BY ?key ?ao

@@ -1,0 +1,117 @@
+---
+to: generated/domain.hddl
+force: true
+sparql:
+  model: |
+    PREFIX ddl: <https://graphlaw.dev/ddl#>
+    SELECT ?name WHERE { ?m a ddl:Model ; ddl:name ?name }
+  types: |
+    PREFIX ddl: <https://graphlaw.dev/ddl#>
+    SELECT ?name ?parent WHERE {
+      ?m a ddl:Model ; ddl:hasType ?t . ?t ddl:name ?name .
+      OPTIONAL { ?t ddl:parent ?p . ?p ddl:name ?parent }
+    } ORDER BY ?name
+  preds: |
+    PREFIX ddl: <https://graphlaw.dev/ddl#>
+    SELECT ?name WHERE { ?m a ddl:Model ; ddl:hasPredicate ?p . ?p ddl:name ?name } ORDER BY ?name
+  tasks: |
+    PREFIX ddl: <https://graphlaw.dev/ddl#>
+    SELECT ?name WHERE { ?m a ddl:Model ; ddl:hasTask ?t . ?t ddl:name ?name } ORDER BY ?name
+  actions: |
+    PREFIX ddl: <https://graphlaw.dev/ddl#>
+    SELECT ?name ?dur WHERE {
+      ?m a ddl:Model ; ddl:hasAction ?a . ?a ddl:name ?name .
+      OPTIONAL { ?a ddl:duration ?dur }
+    } ORDER BY ?name
+  methods: |
+    PREFIX ddl: <https://graphlaw.dev/ddl#>
+    SELECT ?name ?task WHERE {
+      ?m a ddl:Model ; ddl:hasMethod ?me . ?me ddl:name ?name ; ddl:task ?t . ?t ddl:name ?task .
+    } ORDER BY ?name
+  params: |
+    PREFIX ddl: <https://graphlaw.dev/ddl#>
+    SELECT ?grp ?name ?ty WHERE {
+      { ?o a ddl:Action ; ddl:name ?on . BIND(CONCAT("action/", ?on) AS ?grp) }
+      UNION { ?o a ddl:Task ; ddl:name ?on . BIND(CONCAT("task/", ?on) AS ?grp) }
+      UNION { ?o a ddl:Method ; ddl:name ?on . BIND(CONCAT("method/", ?on) AS ?grp) }
+      UNION { ?o a ddl:Predicate ; ddl:name ?on . BIND(CONCAT("pred/", ?on) AS ?grp) }
+      ?o ddl:parameter ?p . ?p ddl:ordinal ?ord ; ddl:name ?name ; ddl:type ?t . ?t ddl:name ?ty .
+    } ORDER BY ?grp ?ord
+  lits: |
+    PREFIX ddl: <https://graphlaw.dev/ddl#>
+    SELECT ?grp ?key ?pred ?neg WHERE {
+      { ?o a ddl:Action ; ddl:name ?on ; ddl:precondition ?l . BIND(CONCAT("action/", ?on, "/pre") AS ?grp) }
+      UNION { ?o a ddl:Action ; ddl:name ?on ; ddl:effect ?l . BIND(CONCAT("action/", ?on, "/eff") AS ?grp) }
+      UNION { ?o a ddl:Method ; ddl:name ?on ; ddl:precondition ?l . BIND(CONCAT("method/", ?on, "/pre") AS ?grp) }
+      ?l ddl:predicate ?pn . ?pn ddl:name ?pred .
+      OPTIONAL { ?l ddl:negated ?n0 }
+      OPTIONAL { ?l ddl:argument ?x0 . ?x0 ddl:ordinal 0 ; ddl:value ?a0 }
+      OPTIONAL { ?l ddl:argument ?x1 . ?x1 ddl:ordinal 1 ; ddl:value ?a1 }
+      OPTIONAL { ?l ddl:argument ?x2 . ?x2 ddl:ordinal 2 ; ddl:value ?a2 }
+      OPTIONAL { ?l ddl:argument ?x3 . ?x3 ddl:ordinal 3 ; ddl:value ?a3 }
+      BIND(CONCAT(?grp, "|", STR(?l)) AS ?key)
+      BIND(IF(COALESCE(STR(?n0), "false") IN ("true", "1"), "true", "false") AS ?neg)
+    } ORDER BY ?grp ?pred ?a0 ?a1 ?a2 ?a3 ?neg
+  terms: |
+    PREFIX ddl: <https://graphlaw.dev/ddl#>
+    SELECT ?key ?value ?isVar WHERE {
+      { ?o a ddl:Action ; ddl:name ?on ; ddl:precondition ?l . BIND(CONCAT("action/", ?on, "/pre") AS ?grp) }
+      UNION { ?o a ddl:Action ; ddl:name ?on ; ddl:effect ?l . BIND(CONCAT("action/", ?on, "/eff") AS ?grp) }
+      UNION { ?o a ddl:Method ; ddl:name ?on ; ddl:precondition ?l . BIND(CONCAT("method/", ?on, "/pre") AS ?grp) }
+      ?l ddl:argument ?a . ?a ddl:ordinal ?ao ; ddl:value ?value .
+      BIND(CONCAT(?grp, "|", STR(?l)) AS ?key)
+      BIND(IF(EXISTS { ?o ddl:parameter ?pp . ?pp ddl:name ?value }, "true", "false") AS ?isVar)
+    } ORDER BY ?key ?ao
+  subtasks: |
+    PREFIX ddl: <https://graphlaw.dev/ddl#>
+    SELECT ?method ?pos ?pos1 ?ref WHERE {
+      ?m a ddl:Model ; ddl:hasMethod ?me . ?me ddl:name ?method ; ddl:subtask ?s .
+      ?s ddl:ordinal ?pos ; ddl:ref ?ref .
+      BIND(STR(?pos + 1) AS ?pos1)
+    } ORDER BY ?method ?pos
+  subtask_args: |
+    PREFIX ddl: <https://graphlaw.dev/ddl#>
+    SELECT ?key ?value ?isVar WHERE {
+      ?m a ddl:Model ; ddl:hasMethod ?me . ?me ddl:name ?mn ; ddl:subtask ?s .
+      ?s ddl:ordinal ?so ; ddl:argument ?a . ?a ddl:ordinal ?ao ; ddl:value ?value .
+      BIND(CONCAT(?mn, "/", STR(?so)) AS ?key)
+      BIND(IF(EXISTS { ?me ddl:parameter ?pp . ?pp ddl:name ?value }, "true", "false") AS ?isVar)
+    } ORDER BY ?key ?ao
+  edges: |
+    PREFIX ddl: <https://graphlaw.dev/ddl#>
+    SELECT ?method ?b1 ?a1 ?chain WHERE {
+      ?m a ddl:Model ; ddl:hasMethod ?me . ?me ddl:name ?method ; ddl:ordering ?o .
+      ?o ddl:before ?b ; ddl:after ?a .
+      BIND(STR(?b + 1) AS ?b1)
+      BIND(STR(?a + 1) AS ?a1)
+      BIND(IF(?a = ?b + 1, "true", "false") AS ?chain)
+    } ORDER BY ?method ?b ?a
+---
+{%- macro lit(l, terms) -%}
+{% if l.neg == "true" %}(not {% endif %}({{ l.pred }}{% for t in terms | filter(attribute="key", value=l.key) %}{% if t.isVar == "true" %} ?{{ t.value }}{% else %} {{ t.value }}{% endif %}{% endfor %}){% if l.neg == "true" %}){% endif %}
+{%- endmacro lit -%}
+{%- macro conj(ls, terms) -%}
+{% if ls | length == 1 %}{{ self::lit(l=ls[0], terms=terms) }}{% else %}(and{% for l in ls %} {{ self::lit(l=l, terms=terms) }}{% endfor %}){% endif %}
+{%- endmacro conj -%}
+{%- set_global dname = "" -%}
+{%- for m in model -%}{%- set_global dname = m.name -%}{%- endfor -%}
+(define (domain {{ dname }})
+{% if types | length > 0 %}  (:types{% for t in types %} {{ t.name }}{% if t.parent and t.parent != "" %} - {{ t.parent }}{% endif %}{% endfor %})
+{% endif %}{% if preds | length > 0 %}  (:predicates{% for p in preds %}{% set pg = "pred/" ~ p.name %}
+    ({{ p.name }}{% for a in params | filter(attribute="grp", value=pg) %} ?{{ a.name }} - {{ a.ty }}{% endfor %}){% endfor %}
+  )
+{% endif %}{% for t in tasks %}{% set pg = "task/" ~ t.name %}  (:task {{ t.name }} :parameters ({% for p in params | filter(attribute="grp", value=pg) %}{% if not loop.first %} {% endif %}?{{ p.name }} - {{ p.ty }}{% endfor %}))
+{% endfor %}{% for a in actions %}{% set pg = "action/" ~ a.name %}{% set pre_g = "action/" ~ a.name ~ "/pre" %}{% set eff_g = "action/" ~ a.name ~ "/eff" %}{% set pres = lits | filter(attribute="grp", value=pre_g) %}{% set effs = lits | filter(attribute="grp", value=eff_g) %}{% if a.dur %}  ; duration {{ a.dur }}
+{% endif %}  (:action {{ a.name }}
+    :parameters ({% for p in params | filter(attribute="grp", value=pg) %}{% if not loop.first %} {% endif %}?{{ p.name }} - {{ p.ty }}{% endfor %})
+{% if pres | length > 0 %}    :precondition {{ self::conj(ls=pres, terms=terms) }}
+{% endif %}{% if effs | length > 0 %}    :effect {{ self::conj(ls=effs, terms=terms) }}
+{% endif %}  )
+{% endfor %}{% for me in methods %}{% set mg = "method/" ~ me.name %}{% set pre_g = "method/" ~ me.name ~ "/pre" %}{% set pres = lits | filter(attribute="grp", value=pre_g) %}{% set subs = subtasks | filter(attribute="method", value=me.name) %}{% set es = edges | filter(attribute="method", value=me.name) %}{% set bad = es | filter(attribute="chain", value="false") %}{% set_global total = false %}{% if subs | length < 2 %}{% if es | length == 0 %}{% set_global total = true %}{% endif %}{% elif bad | length == 0 and es | length == subs | length - 1 %}{% set_global total = true %}{% endif %}  (:method {{ me.name }}
+    :parameters ({% for p in params | filter(attribute="grp", value=mg) %}{% if not loop.first %} {% endif %}?{{ p.name }} - {{ p.ty }}{% endfor %})
+    :task ({{ me.task }}{% for p in params | filter(attribute="grp", value=mg) %} ?{{ p.name }}{% endfor %})
+{% if pres | length > 0 %}    :precondition {{ self::conj(ls=pres, terms=terms) }}
+{% endif %}{% if total %}    :ordered-subtasks (and{% for s in subs %}{% set sk = me.name ~ "/" ~ s.pos %} (t{{ s.pos1 }} ({{ s.ref }}{% for a in subtask_args | filter(attribute="key", value=sk) %}{% if a.isVar == "true" %} ?{{ a.value }}{% else %} {{ a.value }}{% endif %}{% endfor %})){% endfor %}))
+{% else %}    :subtasks (and{% for s in subs %}{% set sk = me.name ~ "/" ~ s.pos %} (t{{ s.pos1 }} ({{ s.ref }}{% for a in subtask_args | filter(attribute="key", value=sk) %}{% if a.isVar == "true" %} ?{{ a.value }}{% else %} {{ a.value }}{% endif %}{% endfor %})){% endfor %})
+    :ordering (and{% for e in es %} (< t{{ e.b1 }} t{{ e.a1 }}){% endfor %}))
+{% endif %}{% endfor %})

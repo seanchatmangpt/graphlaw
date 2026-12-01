@@ -1,0 +1,11 @@
+# Reference copy; the executed query is the sparql: block in each template frontmatter.
+PREFIX ddl: <https://graphlaw.dev/ddl#>
+SELECT ?owner ?name ?xsd ?nn ?pk ?refTable ?refColumn WHERE {
+  ?m a ddl:Model ; ddl:hasTable ?t . ?t ddl:name ?owner ; ddl:column ?c .
+  ?c ddl:ordinal ?ord ; ddl:name ?name ; ddl:xsd ?xsd .
+  OPTIONAL { ?c ddl:notNull ?nn0 }
+  OPTIONAL { ?c ddl:primaryKey ?pk0 }
+  OPTIONAL { ?c ddl:references ?r . ?r ddl:refTable ?refTable ; ddl:refColumn ?refColumn }
+  BIND(IF(COALESCE(STR(?nn0), "false") IN ("true", "1"), "true", "false") AS ?nn)
+  BIND(IF(COALESCE(STR(?pk0), "false") IN ("true", "1"), "true", "false") AS ?pk)
+} ORDER BY ?owner ?ord

@@ -1,0 +1,19 @@
+# Reference copy; the executed query is the sparql: block in each template frontmatter.
+# Literal nodes are shared (one ddl:Literal may be a precondition of several actions), so the
+# key is grp|literal-IRI. Order mirrors extract.rs: (pred, args, neg); arity <= 4 is ordered.
+PREFIX ddl: <https://graphlaw.dev/ddl#>
+SELECT ?grp ?key ?pred ?neg WHERE {
+  { ?o a ddl:Action ; ddl:name ?on ; ddl:precondition ?l . BIND(CONCAT("action/", ?on, "/pre") AS ?grp) }
+  UNION { ?o a ddl:Action ; ddl:name ?on ; ddl:effect ?l . BIND(CONCAT("action/", ?on, "/eff") AS ?grp) }
+  UNION { ?o a ddl:Method ; ddl:name ?on ; ddl:precondition ?l . BIND(CONCAT("method/", ?on, "/pre") AS ?grp) }
+  UNION { ?o a ddl:Model ; ddl:init ?l . BIND("init" AS ?grp) }
+  UNION { ?o a ddl:Model ; ddl:goal ?l . BIND("goal" AS ?grp) }
+  ?l ddl:predicate ?pn . ?pn ddl:name ?pred .
+  OPTIONAL { ?l ddl:negated ?n0 }
+  OPTIONAL { ?l ddl:argument ?x0 . ?x0 ddl:ordinal 0 ; ddl:value ?a0 }
+  OPTIONAL { ?l ddl:argument ?x1 . ?x1 ddl:ordinal 1 ; ddl:value ?a1 }
+  OPTIONAL { ?l ddl:argument ?x2 . ?x2 ddl:ordinal 2 ; ddl:value ?a2 }
+  OPTIONAL { ?l ddl:argument ?x3 . ?x3 ddl:ordinal 3 ; ddl:value ?a3 }
+  BIND(CONCAT(?grp, "|", STR(?l)) AS ?key)
+  BIND(IF(COALESCE(STR(?n0), "false") IN ("true", "1"), "true", "false") AS ?neg)
+} ORDER BY ?grp ?pred ?a0 ?a1 ?a2 ?a3 ?neg

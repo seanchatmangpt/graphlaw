@@ -1,0 +1,182 @@
+# FIXTURE step0_gate.ttl
+# Exercises: full ddl: vocabulary on the Step 0 counterparty gate (from tests/fixtures/step0/:
+# aleph-plan:Step0_CounterpartyGate, FINRA/EDGAR admission). Covers: type hierarchy, typed objects,
+# 4 predicates, 4 actions (negative precondition, one durative), HTN task admit_counterparty with
+# two methods (m_full_gate: 4 ordered subtasks, partial order; m_cached_gate: guarded), init/goal
+# (init = negated literal not-sanctioned(acme); goal admitted(acme)), two RDDL shocks (ppm),
+# two tables (PK, NOT NULL, FK counterparty_check.cp_id -> counterparty.cp_id).
+# Ordered collections use ddl:ordinal nodes (ontologies/ddl.ttl), never rdf:List.
+@prefix ddl:  <https://graphlaw.dev/ddl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
+@prefix ex:   <urn:graphlaw:ddl:fixture:step0#> .
+
+ex:Step0Gate a ddl:Model ;
+    ddl:name "step0_gate" ;
+    ddl:hasType ex:TEntity, ex:TCounterparty, ex:TRegistry ;
+    ddl:hasObject ex:oAcme, ex:oFinra, ex:oEdgar ;
+    ddl:hasPredicate ex:pProfileLoaded, ex:pChecked, ex:pSanctioned, ex:pAdmitted ;
+    ddl:hasAction ex:aLoadProfile, ex:aCheckRegistry, ex:aAdmit, ex:aAdmitCached ;
+    ddl:hasTask ex:tAdmit ;
+    ddl:hasMethod ex:mFull, ex:mCached ;
+    ddl:init ex:iAcmeSanctioned ;
+    ddl:goal ex:gAdmitted ;
+    ddl:hasShock ex:shFinra, ex:shEdgar ;
+    ddl:hasTable ex:tblCp, ex:tblCheck .
+
+ex:TEntity a ddl:Type ; ddl:name "entity" .
+
+ex:TCounterparty a ddl:Type ; ddl:name "counterparty" ; ddl:parent ex:TEntity .
+
+ex:TRegistry a ddl:Type ; ddl:name "registry" ; ddl:parent ex:TEntity .
+
+ex:oAcme a ddl:Object ; ddl:name "acme" ; ddl:type ex:TCounterparty .
+
+ex:oFinra a ddl:Object ; ddl:name "finra" ; ddl:type ex:TRegistry .
+
+ex:oEdgar a ddl:Object ; ddl:name "edgar" ; ddl:type ex:TRegistry .
+
+ex:pProfileLoaded a ddl:Predicate ;
+    ddl:name "profile_loaded" ;
+    ddl:parameter [ a ddl:Parameter ; ddl:ordinal 0 ; ddl:name "cp" ; ddl:type ex:TCounterparty ] .
+
+ex:pChecked a ddl:Predicate ;
+    ddl:name "checked" ;
+    ddl:parameter [ a ddl:Parameter ; ddl:ordinal 0 ; ddl:name "cp" ; ddl:type ex:TCounterparty ] ;
+    ddl:parameter [ a ddl:Parameter ; ddl:ordinal 1 ; ddl:name "reg" ; ddl:type ex:TRegistry ] .
+
+ex:pSanctioned a ddl:Predicate ;
+    ddl:name "sanctioned" ;
+    ddl:parameter [ a ddl:Parameter ; ddl:ordinal 0 ; ddl:name "cp" ; ddl:type ex:TCounterparty ] .
+
+ex:pAdmitted a ddl:Predicate ;
+    ddl:name "admitted" ;
+    ddl:parameter [ a ddl:Parameter ; ddl:ordinal 0 ; ddl:name "cp" ; ddl:type ex:TCounterparty ] .
+
+ex:lProfile a ddl:Literal ;
+    ddl:predicate ex:pProfileLoaded ;
+    ddl:argument [ a ddl:Argument ; ddl:ordinal 0 ; ddl:value "cp" ] ;
+    ddl:negated false .
+
+ex:lFinra a ddl:Literal ;
+    ddl:predicate ex:pChecked ;
+    ddl:argument [ a ddl:Argument ; ddl:ordinal 0 ; ddl:value "cp" ] ;
+    ddl:argument [ a ddl:Argument ; ddl:ordinal 1 ; ddl:value "finra" ] ;
+    ddl:negated false .
+
+ex:lEdgar a ddl:Literal ;
+    ddl:predicate ex:pChecked ;
+    ddl:argument [ a ddl:Argument ; ddl:ordinal 0 ; ddl:value "cp" ] ;
+    ddl:argument [ a ddl:Argument ; ddl:ordinal 1 ; ddl:value "edgar" ] ;
+    ddl:negated false .
+
+ex:lReg a ddl:Literal ;
+    ddl:predicate ex:pChecked ;
+    ddl:argument [ a ddl:Argument ; ddl:ordinal 0 ; ddl:value "cp" ] ;
+    ddl:argument [ a ddl:Argument ; ddl:ordinal 1 ; ddl:value "reg" ] ;
+    ddl:negated false .
+
+ex:lNotSanc a ddl:Literal ;
+    ddl:predicate ex:pSanctioned ;
+    ddl:argument [ a ddl:Argument ; ddl:ordinal 0 ; ddl:value "cp" ] ;
+    ddl:negated true .
+
+ex:lAdm a ddl:Literal ;
+    ddl:predicate ex:pAdmitted ;
+    ddl:argument [ a ddl:Argument ; ddl:ordinal 0 ; ddl:value "cp" ] ;
+    ddl:negated false .
+
+ex:iAcmeSanctioned a ddl:Literal ;
+    ddl:predicate ex:pSanctioned ;
+    ddl:argument [ a ddl:Argument ; ddl:ordinal 0 ; ddl:value "acme" ] ;
+    ddl:negated true .
+
+ex:gAdmitted a ddl:Literal ;
+    ddl:predicate ex:pAdmitted ;
+    ddl:argument [ a ddl:Argument ; ddl:ordinal 0 ; ddl:value "acme" ] ;
+    ddl:negated false .
+
+ex:aLoadProfile a ddl:Action ;
+    ddl:name "load_profile" ;
+    ddl:parameter [ a ddl:Parameter ; ddl:ordinal 0 ; ddl:name "cp" ; ddl:type ex:TCounterparty ] ;
+    ddl:precondition ex:lNotSanc ;
+    ddl:effect ex:lProfile .
+
+ex:aCheckRegistry a ddl:Action ;
+    ddl:name "check_registry" ;
+    ddl:parameter [ a ddl:Parameter ; ddl:ordinal 0 ; ddl:name "cp" ; ddl:type ex:TCounterparty ] ;
+    ddl:parameter [ a ddl:Parameter ; ddl:ordinal 1 ; ddl:name "reg" ; ddl:type ex:TRegistry ] ;
+    ddl:precondition ex:lProfile ;
+    ddl:effect ex:lReg ;
+    ddl:duration 2 .
+
+ex:aAdmit a ddl:Action ;
+    ddl:name "admit" ;
+    ddl:parameter [ a ddl:Parameter ; ddl:ordinal 0 ; ddl:name "cp" ; ddl:type ex:TCounterparty ] ;
+    ddl:precondition ex:lFinra ;
+    ddl:precondition ex:lEdgar ;
+    ddl:precondition ex:lNotSanc ;
+    ddl:effect ex:lAdm .
+
+ex:aAdmitCached a ddl:Action ;
+    ddl:name "admit_cached" ;
+    ddl:parameter [ a ddl:Parameter ; ddl:ordinal 0 ; ddl:name "cp" ; ddl:type ex:TCounterparty ] ;
+    ddl:precondition ex:lFinra ;
+    ddl:precondition ex:lNotSanc ;
+    ddl:effect ex:lAdm .
+
+ex:tAdmit a ddl:Task ;
+    ddl:name "admit_counterparty" ;
+    ddl:parameter [ a ddl:Parameter ; ddl:ordinal 0 ; ddl:name "cp" ; ddl:type ex:TCounterparty ] .
+
+ex:mFull a ddl:Method ;
+    ddl:name "m_full_gate" ;
+    ddl:task ex:tAdmit ;
+    ddl:parameter [ a ddl:Parameter ; ddl:ordinal 0 ; ddl:name "cp" ; ddl:type ex:TCounterparty ] ;
+    ddl:precondition ex:lNotSanc ;
+    ddl:subtask [ a ddl:Subtask ; ddl:ordinal 0 ; ddl:ref "load_profile" ;
+        ddl:argument [ a ddl:Argument ; ddl:ordinal 0 ; ddl:value "cp" ] ] ;
+    ddl:subtask [ a ddl:Subtask ; ddl:ordinal 1 ; ddl:ref "check_registry" ;
+        ddl:argument [ a ddl:Argument ; ddl:ordinal 0 ; ddl:value "cp" ] ;
+        ddl:argument [ a ddl:Argument ; ddl:ordinal 1 ; ddl:value "finra" ] ] ;
+    ddl:subtask [ a ddl:Subtask ; ddl:ordinal 2 ; ddl:ref "check_registry" ;
+        ddl:argument [ a ddl:Argument ; ddl:ordinal 0 ; ddl:value "cp" ] ;
+        ddl:argument [ a ddl:Argument ; ddl:ordinal 1 ; ddl:value "edgar" ] ] ;
+    ddl:subtask [ a ddl:Subtask ; ddl:ordinal 3 ; ddl:ref "admit" ;
+        ddl:argument [ a ddl:Argument ; ddl:ordinal 0 ; ddl:value "cp" ] ] ;
+    ddl:ordering [ a ddl:Ordering ; ddl:before 0 ; ddl:after 1 ] ;
+    ddl:ordering [ a ddl:Ordering ; ddl:before 0 ; ddl:after 2 ] ;
+    ddl:ordering [ a ddl:Ordering ; ddl:before 1 ; ddl:after 3 ] ;
+    ddl:ordering [ a ddl:Ordering ; ddl:before 2 ; ddl:after 3 ] .
+
+ex:mCached a ddl:Method ;
+    ddl:name "m_cached_gate" ;
+    ddl:task ex:tAdmit ;
+    ddl:parameter [ a ddl:Parameter ; ddl:ordinal 0 ; ddl:name "cp" ; ddl:type ex:TCounterparty ] ;
+    ddl:precondition ex:lFinra, ex:lNotSanc ;
+    ddl:subtask [ a ddl:Subtask ; ddl:ordinal 0 ; ddl:ref "admit_cached" ;
+        ddl:argument [ a ddl:Argument ; ddl:ordinal 0 ; ddl:value "cp" ] ] .
+
+ex:shFinra a ddl:Shock ;
+    ddl:predicate ex:pSanctioned ;
+    ddl:ppm 20000 .
+
+ex:shEdgar a ddl:Shock ;
+    ddl:predicate ex:pProfileLoaded ;
+    ddl:ppm 5000 .
+
+ex:tblCp a ddl:Table ;
+    ddl:name "counterparty" ;
+    ddl:predicate ex:pProfileLoaded ;
+    ddl:column [ a ddl:Column ; ddl:ordinal 0 ; ddl:name "cp_id" ; ddl:xsd "string" ; ddl:notNull true ; ddl:primaryKey true ] ;
+    ddl:column [ a ddl:Column ; ddl:ordinal 1 ; ddl:name "legal_name" ; ddl:xsd "string" ; ddl:notNull true ; ddl:primaryKey false ] ;
+    ddl:column [ a ddl:Column ; ddl:ordinal 2 ; ddl:name "lei" ; ddl:xsd "string" ; ddl:notNull false ; ddl:primaryKey false ] .
+
+ex:tblCheck a ddl:Table ;
+    ddl:name "counterparty_check" ;
+    ddl:predicate ex:pChecked ;
+    ddl:column [ a ddl:Column ; ddl:ordinal 0 ; ddl:name "check_id" ; ddl:xsd "integer" ; ddl:notNull true ; ddl:primaryKey true ] ;
+    ddl:column [ a ddl:Column ; ddl:ordinal 1 ; ddl:name "cp_id" ; ddl:xsd "string" ; ddl:notNull true ; ddl:primaryKey false ;
+        ddl:references [ a ddl:ColumnReference ; ddl:refTable "counterparty" ; ddl:refColumn "cp_id" ] ] ;
+    ddl:column [ a ddl:Column ; ddl:ordinal 2 ; ddl:name "registry" ; ddl:xsd "string" ; ddl:notNull true ; ddl:primaryKey false ] ;
+    ddl:column [ a ddl:Column ; ddl:ordinal 3 ; ddl:name "checked_at" ; ddl:xsd "dateTime" ; ddl:notNull false ; ddl:primaryKey false ] .
