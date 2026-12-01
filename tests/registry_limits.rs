@@ -1,6 +1,6 @@
 //! Limits-registry parity court (feature `abi`, Chicago: real `graphlaw::registry`, no doubles).
 //!
-//! The `limits` map of `graphlaw.capability-registry/1` must list all 33 engine limits (19 legacy + 14 added in v26.11.25),
+//! The `limits` map of `graphlaw.capability-registry/1` must list all 39 engine limits (19 legacy + 14 added in v26.11.25 + 6 added in V2611-3755),
 //! each read from its real source constant, and each entry in `limit_meta` must carry
 //! `scope`, `unit`, `source` and (where one exists) the machine `refusal_name`.
 #![cfg(feature = "abi")]
@@ -8,7 +8,9 @@
 use graphlaw::registry;
 use serde_json::{Value, json};
 
-/// The 15 limits, each paired with the real constant it is emitted from.
+/// The 19 legacy limits (a subset of the 39 registry rows; the 20 added later
+/// are pinned by their own courts and counted via `limits.len()`), each paired
+/// with the real constant it is emitted from.
 const EXPECTED: &[(&str, usize)] = &[
     ("max_request_bytes", graphlaw::abi::MAX_REQUEST_BYTES),
     ("max_json_depth", graphlaw::abi::MAX_JSON_DEPTH),
@@ -21,7 +23,10 @@ const EXPECTED: &[(&str, usize)] = &[
     ("n3_max_term_bytes", graphlaw::law::N3_MAX_TERM_BYTES),
     ("n3_max_match_steps", graphlaw::law::N3_MAX_MATCH_STEPS),
     ("n3_max_total_steps", graphlaw::law::N3_MAX_TOTAL_STEPS),
-    ("n3_max_backward_depth", graphlaw::law::N3_MAX_BACKWARD_DEPTH),
+    (
+        "n3_max_backward_depth",
+        graphlaw::law::N3_MAX_BACKWARD_DEPTH,
+    ),
     (
         "n3_max_backward_solutions_per_goal",
         graphlaw::law::N3_MAX_BACKWARD_SOLUTIONS_PER_GOAL,
@@ -38,14 +43,18 @@ const EXPECTED: &[(&str, usize)] = &[
 ];
 
 #[test]
-fn registry_surfaces_all_15_engine_limits_at_their_source_values() {
+fn registry_surfaces_all_engine_limits_at_their_source_values() {
     let doc = registry::registry_value();
     let limits = doc
         .get("limits")
         .and_then(Value::as_object)
         .expect("registry document has a `limits` object");
 
-    assert_eq!(limits.len(), 33, "registry must surface exactly 33 limits (19 legacy + 14 added in v26.11.25)");
+    assert_eq!(
+        limits.len(),
+        39,
+        "registry must surface exactly 39 limits (19 legacy + 14 added in v26.11.25 + 6 added in V2611-3755)"
+    );
     for (name, value) in EXPECTED {
         let emitted = limits
             .get(*name)
@@ -70,7 +79,11 @@ fn registry_surfaces_all_15_engine_limits_at_their_source_values() {
         .collect();
     assert_eq!(
         scopes,
-        ["abi", "duckdb", "hooks", "law", "n3", "plan", "shacl", "wasm"].into_iter().collect(),
+        [
+            "abi", "duckdb", "hooks", "law", "n3", "plan", "shacl", "wasm"
+        ]
+        .into_iter()
+        .collect(),
         "limit scopes must cover abi, duckdb, hooks, law, n3, plan, shacl and wasm"
     );
 }
@@ -83,12 +96,27 @@ fn limit_meta_carries_scope_unit_source_refusal_for_every_limit() {
         .and_then(Value::as_object)
         .expect("registry document has a `limit_meta` object");
 
-    assert_eq!(meta.len(), 33);
-    let limits: Vec<&str> = EXPECTED.iter().map(|(n, _)| *n).collect();
-    for name in limits {
-        let entry = meta
-            .get(name)
-            .unwrap_or_else(|| panic!("limit_meta missing `{name}`"));
+    assert_eq!(meta.len(), 39);
+    // Every limit row (not just the 19 legacy EXPECTED ones) must carry meta,
+    // and limit_meta must describe exactly the `limits` key set.
+    let limit_keys: std::collections::BTreeSet<&str> = doc["limits"]
+        .as_object()
+        .expect("registry document has a `limits` object")
+        .keys()
+        .map(String::as_str)
+        .collect();
+    let meta_keys: std::collections::BTreeSet<&str> = meta.keys().map(String::as_str).collect();
+    assert_eq!(
+        limit_keys, meta_keys,
+        "limit_meta keys must equal limits keys"
+    );
+    for (name, _) in EXPECTED {
+        assert!(
+            meta.contains_key(*name),
+            "limit_meta missing legacy `{name}`"
+        );
+    }
+    for (name, entry) in meta.iter().map(|(k, v)| (k.as_str(), v)) {
         for key in ["scope", "unit", "source"] {
             let v = entry
                 .get(key)
@@ -121,6 +149,48 @@ fn limit_meta_carries_scope_unit_source_refusal_for_every_limit() {
     assert_eq!(alloc["refusal_name"], Value::Null);
 }
 
+/// The hashed registry must be target-uniform: `duckdb_max_sessions` is emitted
+/// from the uniform native-envelope constant, never from the cfg-dual
+/// `duckdb_op::MAX_SESSIONS` (16 native / 2 wasm32).
+#[test]
+fn duckdb_max_sessions_is_target_uniform() {
+    assert_eq!(registry::REGISTRY_DUCKDB_MAX_SESSIONS, 16);
+    let doc = registry::registry_value();
+    assert_eq!(
+        doc["limits"]["duckdb_max_sessions"].as_u64(),
+        Some(registry::REGISTRY_DUCKDB_MAX_SESSIONS),
+        "emitted value must equal the uniform constant on every target"
+    );
+    // Behavioural pin: the emitted limit and its metadata agree through the
+    // public registry API (scope duckdb, non-empty unit/source).
+    let meta = &doc["limit_meta"]["duckdb_max_sessions"];
+    assert_eq!(meta["scope"], "duckdb", "{meta}");
+    assert!(
+        meta["unit"].as_str().is_some_and(|u| !u.is_empty()),
+        "{meta}"
+    );
+    assert!(
+        meta["source"].as_str().is_some_and(|s| !s.is_empty()),
+        "{meta}"
+    );
+    // A second registry_value() call yields the identical value (no
+    // per-call/cfg-dependent drift).
+    assert_eq!(
+        registry::registry_value()["limits"]["duckdb_max_sessions"],
+        doc["limits"]["duckdb_max_sessions"]
+    );
+    // Source-level pin: the emit site must not read the cfg-dual const.
+    let src = include_str!("../src/registry/emit_json.rs");
+    assert!(
+        src.contains("\"duckdb_max_sessions\": REGISTRY_DUCKDB_MAX_SESSIONS,"),
+        "emit site must use REGISTRY_DUCKDB_MAX_SESSIONS"
+    );
+    assert!(
+        !src.contains("\"duckdb_max_sessions\": crate::duckdb_op::MAX_SESSIONS"),
+        "emit site reads the cfg-dual duckdb_op::MAX_SESSIONS"
+    );
+}
+
 /// F12: purrdf-n3 enforces a per-premise-search matcher step cap
 /// (`ReasonerOptions::max_match_steps`, library default 200_000) that is
 /// distinct from the run-wide `max_total_steps` cap. The registry's
@@ -140,7 +210,8 @@ fn n3_max_match_steps_emits_the_cap_the_reasoner_actually_fires() {
          and regenerate the registry artifacts"
     );
     assert_eq!(
-        graphlaw::law::N3_MAX_MATCH_STEPS, wired,
+        graphlaw::law::N3_MAX_MATCH_STEPS,
+        wired,
         "N3_MAX_MATCH_STEPS mirror diverged from the wired purrdf-n3 default"
     );
 
@@ -183,9 +254,7 @@ fn n3_limit_receipt(text: &str) -> Value {
 /// re-triggers it, so only the fixpoint-iteration cap (4000) can stop it.
 #[test]
 fn n3_iterations_receipt_carries_its_true_name_and_ceiling() {
-    let r = n3_limit_receipt(
-        "@prefix : <urn:n:> .\n:a :s :b .\n{ ?x :s ?y } => { ?y :s _:n } .\n",
-    );
+    let r = n3_limit_receipt("@prefix : <urn:n:> .\n:a :s :b .\n{ ?x :s ?y } => { ?y :s _:n } .\n");
     let d = &r["error"]["details"];
     assert_eq!(d["limit"], "n3_iterations");
     assert_eq!(d["max"], graphlaw::law::N3_MAX_ITERATIONS);
@@ -262,7 +331,8 @@ fn n3_match_steps_receipt_carries_the_per_search_ceiling_that_fired() {
     let d = &r["error"]["details"];
     assert_eq!(d["limit"], "n3_match_steps");
     assert_eq!(
-        d["max"], graphlaw::law::N3_MAX_MATCH_STEPS,
+        d["max"],
+        graphlaw::law::N3_MAX_MATCH_STEPS,
         "a per-search breach must report the per-search ceiling, got {r}"
     );
     let observed = d["observed"]

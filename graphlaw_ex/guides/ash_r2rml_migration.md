@@ -46,11 +46,11 @@ BLAKE3 is not checked at boot. Run `mix graphlaw_ex.verify` in CI or before publ
 ## 3. Usage
 
 ```elixir
-alias GraphlawEx.Capability.{Canonical, Graph, Sparql}
+alias GraphlawEx.Capability.{Canonical, Graph, SparqlQuery}
 
 # SPARQL over N-Quads/Turtle text (dialect sniffed unless :dialect is given)
 {:ok, %GraphlawEx.Result.Sparql{variables: vars, rows: rows}} =
-  Sparql.query(nquads, "SELECT ?s ?o WHERE { ?s ?p ?o }", max_rows: 10_000)
+  SparqlQuery.query(nquads, "SELECT ?s ?o WHERE { ?s ?p ?o }", max_rows: 10_000)
 
 # CONSTRUCT results arrive as result.nquads / result.quads; ASK as result.value.
 
@@ -110,13 +110,13 @@ The kind table equals the registry's `refusal_kind_classes` (tested). Kind and c
 differ only for `ResourceLimit` (`:forbidden`) vs `:REFUSED_RESOURCE_BOUND` (`:invalid`) and
 `Unsupported` (`:unknown`) vs `:REFUSED_UNSUPPORTED_SPARQL_FEATURE` (`:invalid`).
 
-Special codes: `:REFUSED_UNSUPPORTED_SPARQL_FEATURE` (from `Sparql.query/3`, a
+Special codes: `:REFUSED_UNSUPPORTED_SPARQL_FEATURE` (from `SparqlQuery.query/3`, a
 re-coded `:engine_refused`/`:not_admitted`) and `:ceiling_unmet` (authority pre-gate).
 Pass a refusal code through `GraphlawEx.Error.wrap/1` before `Error.Class.of/1`; both are total.
 The full register is `GraphlawEx.Refusal.codes/0` and `docs/refusals.md`.
 
 ```elixir
-case Sparql.query(nq, q) do
+case SparqlQuery.query(nq, q) do
   {:ok, r} -> r.rows
   {:error, %{code: :resource_limit, details: d}} -> {:too_big, d}
   {:error, refusal} -> {:error, refusal}
@@ -125,7 +125,7 @@ end
 
 ## 5. Limits
 
-- `:max_rows` on `Sparql.query/3`: default 10_000; above it, `:resource_limit`.
+- `:max_rows` on `SparqlQuery.query/3`: default 10_000; above it, `:resource_limit`.
 - Request size cap: 16 MiB (`GraphlawEx.Capability.Limits.max_request_bytes/0`).
 - JSON depth 64, outstanding alloc 16 MiB; read `Limits.all/0` for the full list.
 - Calls are fuel- and timeout-bounded; a trap or timeout recycles the instance, and a

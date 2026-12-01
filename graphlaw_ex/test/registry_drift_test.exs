@@ -124,25 +124,22 @@ defmodule GraphlawEx.RegistryDriftTest do
   test "every JSON model is present when Registry exposes models/0", %{json: json} do
     Code.ensure_loaded!(Registry)
 
-    if function_exported?(Registry, :models, 0) do
-      # the registry JSON is namespace-neutral (AshGraphLaw.*); the projection renames it to GraphlawEx.*
-      json_names =
-        json["models"]
-        |> Enum.map(&String.replace_prefix(&1["elixir_module"], "AshGraphLaw.", "GraphlawEx."))
-        |> Enum.sort()
+    require_fun!(:models, 0)
 
-      actual_names =
-        Registry.models()
-        |> Enum.map(fn m -> m[:elixir_module] || m["elixir_module"] end)
-        |> Enum.map(&to_string/1)
-        |> Enum.map(&String.replace_prefix(&1, "Elixir.", ""))
-        |> Enum.sort()
+    # the registry JSON is namespace-neutral (AshGraphLaw.*); the projection renames it to GraphlawEx.*
+    json_names =
+      json["models"]
+      |> Enum.map(&String.replace_prefix(&1["elixir_module"], "AshGraphLaw.", "GraphlawEx."))
+      |> Enum.sort()
 
-      assert_same("models", json_names, actual_names)
-    else
-      # Optional surface: models are not exposed by the registry module at this revision.
-      assert is_list(json["models"])
-    end
+    actual_names =
+      Registry.models()
+      |> Enum.map(fn m -> m[:elixir_module] || m["elixir_module"] end)
+      |> Enum.map(&to_string/1)
+      |> Enum.map(&String.replace_prefix(&1, "Elixir.", ""))
+      |> Enum.sort()
+
+    assert_same("models", json_names, actual_names)
   end
 
   test "MANIFEST graphlaw_version == mix project version == JSON version", %{json: json} do

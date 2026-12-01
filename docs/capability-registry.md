@@ -77,9 +77,15 @@ with a `.blake3` file.
 }
 ```
 
+- In the shape above, `"rdf_dialects": []`, `"other_dialects": []` and `"ops": []` are
+  illustrative empty arrays. The emitted registry carries 9 RDF dialects
+  (`RDF_DIALECTS`, `src/registry/definitions.rs:181`), 5 other dialects (`OTHER_DIALECTS`,
+  `:239`; together the 14 `Dialect` variants of `src/dialect.rs:29-58`) and 14 ops
+  (`OPS`, `:306`; `duckdb` is dispatched at `src/abi.rs:383` but is not in the hashed table).
+  Count command: `awk 'NR>=306' src/registry/definitions.rs | grep -cE '^    Op \{'` -> 14.
 - `limits` (integers; 33 keys on 2026-11-25) includes `datalog_derived_facts` 200000,
   `datalog_join_steps` 50000000, `datalog_output_bytes` 8388608, `max_datalog_rules` 10000,
-  `max_datalog_facts` 100000, `max_law_steps` 1000, `n3_max_iterations` 4000000,
+  `max_datalog_facts` 100000, `max_law_steps` 1000, `n3_max_iterations` 4000,
   `max_outstanding_alloc_bytes` 16777216, plus `hooks_*`, `n3_*`, `shacl_*`, `duckdb_*` keys.
   Values: see [ABI reference](abi-reference.md#Constants); per-key scope, source and unit are in
   the top-level `limit_meta`.

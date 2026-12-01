@@ -198,7 +198,7 @@ reasoner.rs 919-921: BackwardDepth, BackwardSolutionsPerGoal, (no arm)
 ### C6 — registry pins an unenforced cap (prior wave: unadjudicated, now confirmed)
 
 `src/registry/emit_json.rs:169` pins `"n3_max_match_steps"` to
-`crate::law::N3_MAX_TOTAL_STEPS` (50,000,000; `src/law.rs:466`), and
+`crate::law::N3_MAX_TOTAL_STEPS` (50,000,000; `src/law.rs:530`), and
 `tests/registry_limits.rs:22` re-pins the same value. But
 `ReasonerLimit::MatchSteps` is raised by two different caps: the per-search
 budget (`DEFAULT_MAX_MATCH_STEPS = 200_000`, reasoner.rs:43, wired as

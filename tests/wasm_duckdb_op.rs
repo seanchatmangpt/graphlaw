@@ -17,8 +17,23 @@
 
 use serde_json::{Value, json};
 
+/// View mounts are fail-closed without `GRAPHLAW_ATTACH_ROOTS`; this court's
+/// CSV fixtures live in `temp_dir()`, so the allowlist is that directory. Set
+/// once, before any request in this process reads the env (every `call`
+/// passes through the `Once`), never mutated again.
+fn allow_temp_dir_roots() {
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    ONCE.call_once(|| {
+        let root = std::env::temp_dir();
+        // SAFETY: runs once under `Once` before any ABI call in this process
+        // reads the env; no other code in this file mutates it.
+        unsafe { std::env::set_var("GRAPHLAW_ATTACH_ROOTS", root) };
+    });
+}
+
 /// Run one request through the ABI and return the parsed response.
 fn call(req: &Value) -> Value {
+    allow_temp_dir_roots();
     serde_json::from_slice(&graphlaw::abi::call(req.to_string().as_bytes()))
         .expect("response is JSON")
 }

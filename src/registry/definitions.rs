@@ -152,6 +152,7 @@ pub const REFUSAL_KINDS: &[&str] = &[
     "DuckDb",
     "BareSql",
     "Fuse",
+    "ShaclJs",
 ];
 /// Entailment regimes.
 pub const REGIMES: &[&str] = &["simple", "rdf", "rdfs", "owl-rl", "d"];

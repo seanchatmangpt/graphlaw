@@ -142,6 +142,7 @@ gle:ecm-TierMismatch a gle:ErrorClassMap ; gle:refusalKind "TierMismatch" ; gle:
 gle:ecm-DuckDb a gle:ErrorClassMap ; gle:refusalKind "DuckDb" ; gle:errorClass "invalid" .
 gle:ecm-BareSql a gle:ErrorClassMap ; gle:refusalKind "BareSql" ; gle:errorClass "invalid" .
 gle:ecm-Fuse a gle:ErrorClassMap ; gle:refusalKind "Fuse" ; gle:errorClass "forbidden" .
+gle:ecm-ShaclJs a gle:ErrorClassMap ; gle:refusalKind "ShaclJs" ; gle:errorClass "invalid" .
 gle:ecm-other a gle:ErrorClassMap ; gle:refusalKind "*" ; gle:errorClass "unknown" ; rdfs:comment "Any kind not listed above." .
 gle:ls-n3 a gle:LimitScope ; gle:limitPrefix "n3_" ; gle:scopedToOp gle:op-n3 .
 gle:ls-hooks a gle:LimitScope ; gle:limitPrefix "hooks_" ; gle:scopedToOp gle:op-hooks .

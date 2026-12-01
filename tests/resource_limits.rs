@@ -148,12 +148,13 @@ fn nonterminating_n3_rules_refuse_with_resource_limit_not_a_hang() {
     assert_eq!(r["ok"], false, "{r}");
     assert_eq!(r["error"]["kind"], "ResourceLimit", "{r}");
     assert_eq!(r["error"]["details"]["code"], "ResourceLimit");
-    // The fork's matcher charges match-steps before the fixpoint counter
-    // ticks, so the nonterminating shape trips the matcher ceiling first.
-    assert_eq!(r["error"]["details"]["limit"], "n3_match_steps");
+    // The fixpoint iteration cap (N3_MAX_ITERATIONS = 4_000, restored from the lowered 4_000_000
+    // pin) now trips before the matcher's total-step ceiling: each round mints one triple, so
+    // iterations reach the cap long before 50M match steps. Premise rot repin, not a revert.
+    assert_eq!(r["error"]["details"]["limit"], "n3_iterations");
     assert_eq!(
         r["error"]["details"]["max"],
-        graphlaw::law::N3_MAX_TOTAL_STEPS
+        graphlaw::law::N3_MAX_ITERATIONS
     );
     // a terminating rule set is unaffected
     let ok = call_json(&json!({"op": "n3",

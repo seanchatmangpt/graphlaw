@@ -295,16 +295,26 @@ pub(super) fn parse_batch(
     let mut c = Cur { b: bytes, i: 0 };
     c.eat("{\"parent\":\"").ok_or_else(malformed)?;
     let parent_start = c.i;
-    while c.b.get(c.i) != Some(&b'"') {
-        c.i += 1;
+    loop {
+        match c.b.get(c.i) {
+            Some(&b'"') => break,
+            Some(_) => c.i += 1,
+            None => return Err(malformed()),
+        }
     }
     let parent = String::from_utf8(c.b[parent_start..c.i].to_vec()).map_err(|_| malformed())?;
     c.i += 1;
     c.eat(",\"first_seq\":").ok_or_else(malformed)?;
     let first_seq = c.u().ok_or_else(malformed)?;
     c.eat(",\"count\":").ok_or_else(malformed)?;
-    let count = c.u().ok_or_else(malformed)? as u32;
+    let count = u32::try_from(c.u().ok_or_else(malformed)?).map_err(|_| malformed())?;
     c.eat(",\"records\":[").ok_or_else(malformed)?;
+    // Each record is at least MIN_RECORD bytes; reject counts the buffer cannot hold.
+    const MIN_RECORD: usize = 64;
+    let remaining = bytes.len().saturating_sub(c.i);
+    if count as usize > remaining / MIN_RECORD {
+        return Err(malformed());
+    }
     let mut records = Vec::with_capacity(count as usize);
     for idx in 0..count {
         if idx > 0 {
@@ -313,9 +323,9 @@ pub(super) fn parse_batch(
         c.eat("{\"h_query\":\"").ok_or_else(malformed)?;
         let h = c.hex32().ok_or_else(malformed)?;
         c.eat("\",\"rows_emitted\":").ok_or_else(malformed)?;
-        let rows = c.u().ok_or_else(malformed)? as u32;
+        let rows = u32::try_from(c.u().ok_or_else(malformed)?).map_err(|_| malformed())?;
         c.eat(",\"flags\":").ok_or_else(malformed)?;
-        let flags = c.u().ok_or_else(malformed)? as u8;
+        let flags = u8::try_from(c.u().ok_or_else(malformed)?).map_err(|_| malformed())?;
         c.eat(",\"ts_unix_ms\":").ok_or_else(malformed)?;
         let ts = c.u().ok_or_else(malformed)?;
         c.eat(",\"epoch\":").ok_or_else(malformed)?;
@@ -366,8 +376,12 @@ pub(super) fn parse_agg(bytes: &[u8], batch: &str) -> Result<BatchAgg, LedgerErr
     };
     let mut c = Cur { b: bytes, i: 0 };
     c.eat("{\"batch\":\"").ok_or_else(malformed)?;
-    while c.b.get(c.i) != Some(&b'"') {
-        c.i += 1;
+    loop {
+        match c.b.get(c.i) {
+            Some(&b'"') => break,
+            Some(_) => c.i += 1,
+            None => return Err(malformed()),
+        }
     }
     c.i += 1;
     c.eat(",\"rows_emitted_sum\":{").ok_or_else(malformed)?;

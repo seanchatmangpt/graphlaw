@@ -49,8 +49,8 @@ use serde_json::{Value, json};
 use wasmtime::{
     Config, Engine, Instance, Linker, Memory, Module, OptLevel, ResourceLimiter, Store, TypedFunc,
 };
-use wasmtime_wasi::p1::{WasiP1Ctx, add_to_linker_sync};
 use wasmtime_wasi::WasiCtxBuilder;
+use wasmtime_wasi::p1::{WasiP1Ctx, add_to_linker_sync};
 
 /// The spec hard wall (smalt WASM-SANDBOX-SPEC): 64 MiB of linear memory,
 /// enforced at the host layer — `memory.grow` past the wall is denied, the
@@ -232,7 +232,7 @@ impl Watchdog {
         // Drop (join, no orphaned ticker).
         let handle = std::thread::spawn(move || {
             while !flag.load(Ordering::Acquire) {
-                std::thread::sleep(WATCHDOG_INTERVAL);
+                std::thread::sleep(WATCHDOG_INTERVAL); // SLEEP-CLASS: SCHEDULING
                 if flag.load(Ordering::Acquire) {
                     break;
                 }
@@ -435,7 +435,8 @@ impl EnclosureHost {
             .probe(req)
             .unwrap_or_else(|e| panic!("enclosure exec failed for {req}: {e:?}"));
         assert_eq!(
-            r["ok"], json!(true),
+            r["ok"],
+            json!(true),
             "enclosure exec request failed: {req} -> {r}"
         );
         r
@@ -635,12 +636,7 @@ pub fn next_pow2_ceil(x: u64) -> u64 {
 
 /// Classify a wasmtime error: `Trap::OutOfFuel` first, then
 /// `Trap::Interrupt`, then everything else.
-fn classify(
-    stage: &str,
-    e: wasmtime::Error,
-    fuel: Option<u64>,
-    ticks: u64,
-) -> EnclosureError {
+fn classify(stage: &str, e: wasmtime::Error, fuel: Option<u64>, ticks: u64) -> EnclosureError {
     if let Some(trap) = e.downcast_ref::<wasmtime::Trap>() {
         match trap {
             wasmtime::Trap::OutOfFuel => {

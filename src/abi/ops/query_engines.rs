@@ -52,12 +52,44 @@ pub(in crate::abi) fn op_shacl(v: &Value) -> Res<Value> {
             over.cap(),
         ));
     }
-    let shapes = crate::shacl::engine::parse_shapes(shapes_text, opt_str(v, "base"))
-        .map_err(|e| Refusal::engine(Dialect::Turtle, e))?;
+    let shapes = crate::law::parse_shapes_selecting_recursion(shapes_text, opt_str(v, "base"))
+        .map_err(|e| match e {
+            purrdf::shapes::ShapesError::ShaclJs(js) => super::super::fail_with_details(
+                Refusal {
+                    kind: RefusalKind::ShaclJs,
+                    dialect: Some(Dialect::Turtle),
+                    engine: Some(Dialect::Turtle.engine()),
+                    message: js.message().to_owned().into(),
+                },
+                json!({"code": "SHACL-JS-REFUSED", "message": js.message()}),
+            ),
+            other => Fail::from(Refusal::engine(Dialect::Turtle, other)),
+        })?;
     let report = crate::shacl::engine::validate_dataset(data.dataset(), &shapes)
         .map_err(|e| Refusal::engine(Dialect::Turtle, e))?;
+    // SHACL-AF rules run only under a declared sh:entailment regime (same gate
+    // as validation); `inferred` is the N-Quads lines the rules added to the data.
+    let inferred: Vec<String> = if shapes.rules.entailment
+        || !shapes.rules.entailment_rule_sets.is_empty()
+    {
+        let entailed = purrdf::shapes::entail_dataset(data.dataset(), &shapes)
+            .map_err(|e| Refusal::engine(Dialect::Turtle, e))?;
+        let base: std::collections::HashSet<String> =
+            nquads_of(data.dataset())?.lines().map(str::to_owned).collect();
+        let mut out: Vec<String> = nquads_of(&entailed)?
+            .lines()
+            .filter(|l| !l.is_empty() && !base.contains(*l))
+            .map(str::to_owned)
+            .collect();
+        out.sort();
+        out.dedup();
+        out
+    } else {
+        Vec::new()
+    };
     Ok(json!({
         "conforms": report.conforms,
+        "inferred": inferred,
         "results": report.results.iter().map(|r| json!({
             "focus": r.focus_node.to_string(),
             "path": r.result_path.as_ref().map(ToString::to_string),
@@ -100,9 +132,61 @@ pub(in crate::abi) fn op_shex(v: &Value) -> Res<Value> {
     }))
 }
 
+/// Maximum input quads accepted by `entail`.
+pub const ENTAIL_MAX_INPUT_QUADS: usize = 20_000;
+/// Maximum estimated closure size (transitive subClassOf/subPropertyOf pairs
+/// plus type-propagation) accepted by `entail`.
+pub const ENTAIL_MAX_CLOSURE_ESTIMATE: usize = 200_000;
+
+/// Cheap, bounded closure-size estimate; stops counting once `cap` is exceeded.
+fn entail_closure_estimate(nq: &str, cap: usize) -> usize {
+    use std::collections::{HashMap, HashSet};
+    const SUB: [&str; 2] = [
+        "<http://www.w3.org/2000/01/rdf-schema#subClassOf>",
+        "<http://www.w3.org/2000/01/rdf-schema#subPropertyOf>",
+    ];
+    const TYPE: &str = "<http://www.w3.org/1999/02/22-rdf-syntax-ns#type>";
+    let mut adj: HashMap<&str, Vec<&str>> = HashMap::new();
+    let mut types = 0usize;
+    for line in nq.lines() {
+        let mut it = line.splitn(3, ' ');
+        let (Some(s), Some(p), Some(o)) = (it.next(), it.next(), it.next()) else {
+            continue;
+        };
+        if SUB.contains(&p) {
+            let o = o.trim_end_matches(" .").split(' ').next().unwrap_or(o);
+            adj.entry(s).or_default().push(o);
+        } else if p == TYPE {
+            types += 1;
+        }
+    }
+    let mut total = 0usize;
+    let mut max_reach = 0usize;
+    for &start in adj.keys() {
+        let mut seen: HashSet<&str> = HashSet::new();
+        let mut stack = vec![start];
+        while let Some(n) = stack.pop() {
+            for &m in adj.get(n).map_or(&[][..], Vec::as_slice) {
+                if seen.insert(m) {
+                    total += 1;
+                    if total > cap {
+                        return total;
+                    }
+                    stack.push(m);
+                }
+            }
+        }
+        max_reach = max_reach.max(seen.len());
+    }
+    total.saturating_add(types.saturating_mul(max_reach))
+}
+
 pub(in crate::abi) fn op_entail(v: &Value) -> Res<Value> {
     use crate::entailment::Materialization as M;
     let data = state_field(v, "data")?;
+    check_limit("entail_input_quads", data.quad_count(), ENTAIL_MAX_INPUT_QUADS)?;
+    let est = entail_closure_estimate(&nquads_of(data.dataset().as_ref())?, ENTAIL_MAX_CLOSURE_ESTIMATE);
+    check_limit("entail_closure_estimate", est, ENTAIL_MAX_CLOSURE_ESTIMATE)?;
     let plan = match str_field(v, "regime")? {
         "simple" => M::Simple,
         "rdf" => M::Rdf,

@@ -756,7 +756,7 @@ fn limits_track_source_constants() {
     let doc = json_doc();
     let s = schema();
     let limits = doc["limits"].as_object().expect("limits object");
-    let expected: [(&str, usize); 33] = [
+    let expected: [(&str, usize); 39] = [
         ("max_request_bytes", graphlaw::abi::MAX_REQUEST_BYTES),
         ("max_json_depth", graphlaw::abi::MAX_JSON_DEPTH),
         ("max_plan_actions", graphlaw::abi::MAX_PLAN_ACTIONS),
@@ -791,6 +791,12 @@ fn limits_track_source_constants() {
         ("shacl_quads", graphlaw::shacl_guard::MAX_SHACL_QUADS),
         ("duckdb_max_chunk_rows", graphlaw::duckdb_op::MAX_CHUNK_ROWS),
         ("duckdb_max_chunk_bytes", graphlaw::duckdb_op::MAX_CHUNK_BYTES),
+        ("duckdb_max_cursors", graphlaw::duckdb_op::MAX_CURSORS),
+        ("duckdb_max_retained_rows", graphlaw::duckdb_op::MAX_RETAINED_ROWS),
+        ("duckdb_max_exec_rows", graphlaw::duckdb_op::MAX_EXEC_ROWS),
+        ("duckdb_max_sessions", 16),
+        ("duckdb_max_views", graphlaw::duckdb_op::MAX_VIEWS),
+        ("sql_ast_max_depth", graphlaw::sql_ast::SQL_AST_MAX_DEPTH),
         ("max_law_steps", graphlaw::abi::MAX_LAW_STEPS),
         ("max_datalog_rules", graphlaw::abi::MAX_DATALOG_RULES),
         ("max_datalog_facts", graphlaw::abi::MAX_DATALOG_FACTS),
@@ -850,6 +856,7 @@ fn limit_meta_keys_equal_limit_keys() {
                 | "max_datalog_rules"
                 | "max_datalog_facts"
                 | "default_max_skew_secs"
+                | "sql_ast_max_depth"
         );
         match m.get("refusal_name") {
             None => assert!(unnamed, "limit_meta.{name} lost its refusal_name"),
@@ -932,6 +939,7 @@ fn models_cover_the_typed_surface() {
     }
     assert_eq!(classes["DuckDb"]["error_class"], "invalid");
     assert_eq!(classes["Fuse"]["error_class"], "forbidden");
+    assert_eq!(classes["ShaclJs"]["error_class"], "invalid");
     assert_eq!(doc["model_enums"][0]["values"], doc["lease_ceilings"]);
     let policy_enum = doc["model_enums"]
         .as_array()
@@ -940,7 +948,7 @@ fn models_cover_the_typed_surface() {
         .find(|m| m["name"] == "PolicyRefusalKind")
         .expect("PolicyRefusalKind enum present");
     assert_eq!(policy_enum["values"], doc["policy_refusal_kinds"]);
-    // The registry-wide vocabulary (9 kinds) is distinct from the policy one.
+    // The registry-wide vocabulary (10 kinds) is distinct from the policy one.
     assert_eq!(
         doc["refusal_kinds"],
         json!([
@@ -952,7 +960,8 @@ fn models_cover_the_typed_surface() {
             "TierMismatch",
             "DuckDb",
             "BareSql",
-            "Fuse"
+            "Fuse",
+            "ShaclJs"
         ])
     );
 }

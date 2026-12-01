@@ -133,32 +133,21 @@ fn probe_jsonld_remote_context_no_network() {
   "http://example.org/knows": { "@id": "http://example.org/bob" }
 }
 "#;
-    let result = parse_rdf(bytes, Dialect::JsonLd, None);
-    match &result {
-        Ok(ds) => println!(
-            "json-ld remote-context: PARSED with {} quads (remote @context silently ignored)",
-            count_quads(ds)
+    // Pinned outcome (src/dialect.rs parse_rdf routing guard): the typed
+    // RemoteContext refusal, surfaced as RefusalKind::Unsupported, before any
+    // backend parse. Silent acceptance or EngineRejected both FAIL.
+    let err = match parse_rdf(bytes, Dialect::JsonLd, None) {
+        Ok(ds) => panic!(
+            "remote @context must be refused, but parsed with {} quads",
+            count_quads(&ds)
         ),
-        Err(e) => println!("json-ld remote-context: refused with {}", describe(e)),
-    }
-    // The load-bearing assertion: the call RETURNS (no network hang) and, if
-    // it succeeds, the remote context's terms were NOT silently dropped into
-    // a wrong-but-Ok shape without our noticing. Either outcome is recorded;
-    // the invariant under test is termination without network fetch.
-    match result {
-        Ok(ds) => {
-            let n = count_quads(&ds);
-            println!("remote-context verdict: Ok, {n} quads");
-        }
-        Err(e) => {
-            println!("remote-context verdict: {}", describe(&e));
-            // A refusal is acceptable ONLY if it is the engine rejecting the
-            // document (or, since R07, the typed RemoteContext refusal surfaced
-            // as Unsupported), never a panic/abort path.
-            assert!(matches!(
-                e.kind,
-                RefusalKind::EngineRejected | RefusalKind::Unsupported
-            ));
-        }
-    }
+        Err(e) => e,
+    };
+    assert_eq!(err.kind, RefusalKind::Unsupported, "{}", describe(&err));
+    assert_eq!(err.dialect, Some(Dialect::JsonLd), "{}", describe(&err));
+    assert!(
+        describe(&err).contains("remote"),
+        "refusal must name the remote context: {}",
+        describe(&err)
+    );
 }

@@ -1,0 +1,16 @@
+{
+  "artifact_blake3": "2b97ddad90451c3d3dde5351d0fbe7ed89cce8154a56d7ed5030648a8b361e82",
+  "chain": {
+    "mode": "append-only-fold",
+    "script": "scripts/receipt_chain_sync.sh"
+  },
+  "schema": "v2030-step3",
+  "signature": {
+    "attestation": "/Users/sac/graphlaw/receipts/transition-2026-12-01T000136Z-Edit-2b97ddad.json.attest.json",
+    "status": "UNSIGNED-NO-KEY"
+  },
+  "target": "/Users/sac/fmam/crates/fmam-core/src/lib.rs",
+  "timestamp_utc": "2026-12-01T000136Z",
+  "tool": "Edit",
+  "type": "transition-receipt"
+}

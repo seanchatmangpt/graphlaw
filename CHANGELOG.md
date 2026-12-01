@@ -10,9 +10,30 @@ not publish to crates.io — distribution is this repository and GitHub releases
 
 ## [Unreleased]
 
+### Breaking
+
+- **pccf:** removed the `admit_pccf` stub and `PccfRefusal::NotImplemented`; `pccf` now
+  exposes only the `parse_pccf` length fence (V2611-955).
+- **law:** `N3_MAX_ITERATIONS` restored to 4,000 (was 4,000,000 mutation residue from
+  82814ac, `SKV-REVERT-TEST-B`) (V2611-898).
+
+### Added
+
+- **tests:** host-dialect courts `tests/host_dialect_matrix.rs`, `host_sparql_court.rs`,
+  `host_shacl_extensions_court.rs`, `host_n3_shacl_hooks_prompt_court.rs`,
+  `rdf_star_probe_court.rs`, `rdf12_direction_court.rs`, `jsonld_remote_context_court.rs`.
 
 ### Changed
 
+- **law:** cyclic SHACL shapes are admitted via a parse-time `Gfp` retry
+  (`parse_shapes_selecting_recursion`, `src/law.rs:119`).
+- **dialect:** RDF-star documents whose quoted triples would be dropped from the quad view
+  (including zero-quad documents) are refused `NotSemanticContent` (`src/dialect.rs:570-596`).
+- **hooks:** a trigger binding a blank node is refused `Unsupported` (`src/hooks.rs:353-361`);
+  work is capped by `MAX_WORK_QUADS` (200,000) and `MAX_ADDED_QUADS` (2,048).
+- **entail:** capped by `ENTAIL_MAX_INPUT_QUADS` (20,000) and `ENTAIL_MAX_CLOSURE_ESTIMATE`
+  (200,000) (`src/abi/ops/query_engines.rs:136`, `:139`).
+- **n3:** `N3_MAX_ITERATIONS` pinned at 4,000 (`src/law.rs:502`).
 - **docs:** archived superseded milestone docs/receipts (the v26.10.22–v26.10.26
   `docs/jira/` windows, the pre-v26.10.28 `receipts/*.md` witnesses, generated
   `docs/reference-generated/`, thesis/whitepaper material) and refreshed the living docs
@@ -32,7 +53,7 @@ not publish to crates.io — distribution is this repository and GitHub releases
   (`graphlaw_ex/config/config.exs:3`); the test env sets `:none_allowed`
   (`graphlaw_ex/config/test.exs:5`).
 - **refusals:** `RECEIPT-IRI-INVALID` (`src/receipt.rs:34`), `LeaseRequired`, and
-  `hook-refused` (`src/hooks.rs:341`) registered in `docs/refusals.md`.
+  `hook-refused` (`src/hooks.rs:371-375`) registered in `docs/refusals.md`.
 - **elixir:** `mix graphlaw_ex.fetch` and `GRAPHLAW_WASM_PATH` (air-gapped override) supply
   the wasm module, which is excluded from the Hex tarball
   (`graphlaw_ex/lib/graphlaw_ex.ex:12`, `graphlaw_ex/lib/graphlaw_ex/wasm_config.ex:8-13`).
@@ -59,7 +80,7 @@ not publish to crates.io — distribution is this repository and GitHub releases
 ### Security
 
 - **hooks:** `Effect::Refuse` hooks always evaluate; a caller-supplied `kh:Firing` marker
-  can no longer pre-suppress them (`src/hooks.rs:318-320`).
+  can no longer pre-suppress them (`src/hooks.rs:332-336`).
 - **elixir:** a wasm path from the environment or application config stays pinned to
   `priv/graphlaw/MANIFEST.json`; only an explicit `opts[:wasm_path]` or `:unpinned` opts out
   (`graphlaw_ex/lib/graphlaw_ex/wasm_config.ex:21-32`).

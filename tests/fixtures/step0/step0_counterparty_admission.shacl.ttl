@@ -1,0 +1,519 @@
+@prefix rdf:     <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs:    <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd:     <http://www.w3.org/2001/XMLSchema#> .
+@prefix sh:      <http://www.w3.org/ns/shacl#> .
+@prefix owl:     <http://www.w3.org/2002/07/owl#> .
+@prefix dcterms: <http://purl.org/dc/terms/> .
+@prefix prov:    <http://www.w3.org/ns/prov#> .
+@prefix p-plan:  <http://purl.org/net/p-plan#> .
+@prefix org:     <http://www.w3.org/ns/org#> .
+
+# OMG Commons 1.2 (FIBO 2026Q3 Foundation Layer)
+@prefix cmns-id:    <https://www.omg.org/spec/Commons/Identifiers/> .
+@prefix cmns-ra:    <https://www.omg.org/spec/Commons/RegistrationAuthorities/> .
+@prefix cmns-dsg:   <https://www.omg.org/spec/Commons/Designations/> .
+@prefix cmns-rlcmp: <https://www.omg.org/spec/Commons/RolesAndCompositions/> .
+@prefix cmns-col:   <https://www.omg.org/spec/Commons/Collections/> .
+@prefix cmns-dt:    <https://www.omg.org/spec/Commons/DatesAndTimes/> .
+
+# Official EDM Council FIBO Module Namespaces
+@prefix fibo-be-le-lp:      <https://spec.edmcouncil.org/fibo/ontology/BE/LegalEntities/LegalPersons/> .
+@prefix fibo-be-oac-cpty:   <https://spec.edmcouncil.org/fibo/ontology/BE/OwnershipAndControl/ControlParties/> .
+@prefix fibo-fbc-pas-fpas:  <https://spec.edmcouncil.org/fibo/ontology/FBC/ProductsAndServices/FinancialProductsAndServices/> .
+@prefix fibo-fbc-fct-breg:  <https://spec.edmcouncil.org/fibo/ontology/FBC/FunctionalEntities/BusinessRegistries/> .
+@prefix fibo-fbc-fct-rga:   <https://spec.edmcouncil.org/fibo/ontology/FBC/FunctionalEntities/RegulatoryAgencies/> .
+@prefix fibo-fbc-fct-usjrga:<https://spec.edmcouncil.org/fibo/ontology/FBC/FunctionalEntities/NorthAmericanEntities/USRegulatoryAgencies/> .
+@prefix fibo-sec-sec-iss:   <https://spec.edmcouncil.org/fibo/ontology/SEC/Securities/SecuritiesIssuance/> .
+@prefix fibo-fnd-acc-cur:   <https://spec.edmcouncil.org/fibo/ontology/FND/Accounting/CurrencyAmount/> .
+
+# Foundry Plan & Shapes Graph IRIs (Zero Custom Domain Classes)
+@prefix aleph-plan: <urn:aleph:foundry:origination:2027:> .
+@prefix aleph-sh:   <urn:aleph:foundry:shacl:step0:2027:> .
+
+# =============================================================================
+# 0. SHACL-SPARQL PREFIX DECLARATIONS & ANTI-VACUITY ENVELOPE
+# =============================================================================
+
+aleph-sh:Step0Ontology a owl:Ontology ;
+    dcterms:title "Aleph Step 0 Counterparty FINRA & SEC EDGAR Admission Shapes"@en ;
+    sh:declare [
+        sh:prefix "prov" ;
+        sh:namespace "http://www.w3.org/ns/prov#"^^xsd:anyURI
+    ] , [
+        sh:prefix "p-plan" ;
+        sh:namespace "http://purl.org/net/p-plan#"^^xsd:anyURI
+    ] , [
+        sh:prefix "org" ;
+        sh:namespace "http://www.w3.org/ns/org#"^^xsd:anyURI
+    ] , [
+        sh:prefix "dcterms" ;
+        sh:namespace "http://purl.org/dc/terms/"^^xsd:anyURI
+    ] , [
+        sh:prefix "xsd" ;
+        sh:namespace "http://www.w3.org/2001/XMLSchema#"^^xsd:anyURI
+    ] , [
+        sh:prefix "cmns-id" ;
+        sh:namespace "https://www.omg.org/spec/Commons/Identifiers/"^^xsd:anyURI
+    ] , [
+        sh:prefix "cmns-ra" ;
+        sh:namespace "https://www.omg.org/spec/Commons/RegistrationAuthorities/"^^xsd:anyURI
+    ] , [
+        sh:prefix "cmns-dsg" ;
+        sh:namespace "https://www.omg.org/spec/Commons/Designations/"^^xsd:anyURI
+    ] , [
+        sh:prefix "cmns-rlcmp" ;
+        sh:namespace "https://www.omg.org/spec/Commons/RolesAndCompositions/"^^xsd:anyURI
+    ] , [
+        sh:prefix "cmns-col" ;
+        sh:namespace "https://www.omg.org/spec/Commons/Collections/"^^xsd:anyURI
+    ] , [
+        sh:prefix "cmns-dt" ;
+        sh:namespace "https://www.omg.org/spec/Commons/DatesAndTimes/"^^xsd:anyURI
+    ] , [
+        sh:prefix "fibo-be-le-lp" ;
+        sh:namespace "https://spec.edmcouncil.org/fibo/ontology/BE/LegalEntities/LegalPersons/"^^xsd:anyURI
+    ] , [
+        sh:prefix "fibo-be-oac-cpty" ;
+        sh:namespace "https://spec.edmcouncil.org/fibo/ontology/BE/OwnershipAndControl/ControlParties/"^^xsd:anyURI
+    ] , [
+        sh:prefix "fibo-fbc-pas-fpas" ;
+        sh:namespace "https://spec.edmcouncil.org/fibo/ontology/FBC/ProductsAndServices/FinancialProductsAndServices/"^^xsd:anyURI
+    ] , [
+        sh:prefix "fibo-fbc-fct-breg" ;
+        sh:namespace "https://spec.edmcouncil.org/fibo/ontology/FBC/FunctionalEntities/BusinessRegistries/"^^xsd:anyURI
+    ] , [
+        sh:prefix "fibo-fbc-fct-rga" ;
+        sh:namespace "https://spec.edmcouncil.org/fibo/ontology/FBC/FunctionalEntities/RegulatoryAgencies/"^^xsd:anyURI
+    ] , [
+        sh:prefix "fibo-fbc-fct-usjrga" ;
+        sh:namespace "https://spec.edmcouncil.org/fibo/ontology/FBC/FunctionalEntities/NorthAmericanEntities/USRegulatoryAgencies/"^^xsd:anyURI
+    ] , [
+        sh:prefix "fibo-sec-sec-iss" ;
+        sh:namespace "https://spec.edmcouncil.org/fibo/ontology/SEC/Securities/SecuritiesIssuance/"^^xsd:anyURI
+    ] , [
+        sh:prefix "fibo-fnd-acc-cur" ;
+        sh:namespace "https://spec.edmcouncil.org/fibo/ontology/FND/Accounting/CurrencyAmount/"^^xsd:anyURI
+    ] .
+
+# Anti-Vacuity Gate: Anchors on the constant Step 0 IRI so an empty graph fails closed
+aleph-sh:Step0ExecutionEnvelopeShape a sh:NodeShape ;
+    sh:targetNode aleph-plan:Step0_CounterpartyGate ;
+    sh:severity sh:Violation ;
+    sh:property [
+        sh:path [ sh:inversePath p-plan:correspondsToStep ] ;
+        sh:minCount 1 ;
+        sh:node [
+            a sh:NodeShape ;
+            sh:class p-plan:Activity ;
+            sh:property [
+                sh:path prov:wasAssociatedWith ;
+                sh:minCount 1 ;
+                sh:node aleph-sh:Step0CounterpartyRouterShape ;
+                sh:message "E500-VACUITY: Step 0 Activity must bind at least one prov:Agent evaluated by Step0CounterpartyRouterShape."@en
+            ] ;
+            sh:property [
+                sh:path dcterms:identifier ;
+                sh:minCount 1 ;
+                sh:maxCount 1 ;
+                sh:datatype xsd:string ;
+                sh:pattern "^blake3:[0-9a-f]{64}$" ;
+                sh:message "E501-RECEIPT: Step 0 intake snapshot lacks a canonical 256-bit BLAKE3 provenance digest."@en
+            ]
+        ] ;
+        sh:message "E500-EMPTY-GRAPH: No p-plan:Activity corresponds to Step0_CounterpartyGate; empty or disconnected RDF graph rejected."@en
+    ] .
+
+# =============================================================================
+# 1. TOP-LEVEL STEP 0 COUNTERPARTY ROUTER (STRICT EXCLUSIVE-OR ACROSS RUNGS)
+# =============================================================================
+
+aleph-sh:Step0CounterpartyRouterShape a sh:NodeShape ;
+    sh:targetSubjectsOf p-plan:correspondsToVariable ;
+    sh:severity sh:Violation ;
+    sh:property [
+        sh:path rdf:type ;
+        sh:hasValue prov:Agent ;
+        sh:message "E502-AGENT: Counterparty applicant must be explicitly typed as prov:Agent."@en
+    ] ;
+    sh:xone (
+        aleph-sh:Rung2PlacementMandateGateShape
+        aleph-sh:Rung3IndependentSponsorGateShape
+        aleph-sh:Rung4VentureStudioGateShape
+        aleph-sh:Rung1DirectToolingCustomerShape
+    ) ;
+    sh:message "E503-RUNG-REJECT: Counterparty failed all three regulated capital gates (FINRA BrokerCheck, SEC Form D SPV, Venture Studio) and violates Rung 1 direct-customer quarantine."@en .
+
+# Rung 1 Quarantine: Admitted ONLY if zero third-party capital/offering claims exist
+aleph-sh:Rung1DirectToolingCustomerShape a sh:NodeShape ;
+    sh:property [
+        sh:path cmns-rlcmp:playsRole ;
+        sh:qualifiedValueShape [ sh:class fibo-fbc-pas-fpas:Customer ] ;
+        sh:qualifiedMinCount 1 ;
+        sh:message "E504-RUNG1-ROLE: Unregistered counterparty must enter strictly as direct fibo-fbc-pas-fpas:Customer."@en
+    ] ;
+    sh:property [
+        sh:path [ sh:inversePath prov:wasAssociatedWith ] ;
+        sh:qualifiedValueShape [ sh:class fibo-sec-sec-iss:SecuritiesOffering ] ;
+        sh:qualifiedMaxCount 0 ;
+        sh:message "E505-SEC15A-VIOLATION: Unregistered Rung 1 finder claimed third-party SecuritiesOffering placement capacity without FINRA Broker-Dealer registration."@en
+    ] .
+
+# =============================================================================
+# 2. RUNG 2: FINRA BROKERCHECK & RULE 3280 / 2040 PLACEMENT AGENT SHAPES
+# =============================================================================
+
+aleph-sh:Rung2PlacementMandateGateShape a sh:NodeShape ;
+    sh:property [
+        sh:path org:hasMembership ;
+        sh:minCount 1 ;
+        sh:node aleph-sh:AssociatedRepresentativeShape ;
+        sh:message "E510-FINRA-REP: Individual outreach contact lacks verified FINRA BrokerCheck representative membership."@en
+    ] ;
+    sh:property [
+        sh:path [ sh:inversePath prov:wasAssociatedWith ] ;
+        sh:qualifiedValueShape aleph-sh:PlacementOfferingMandateShape ;
+        sh:qualifiedMinCount 1 ;
+        sh:message "E511-FINRA-MANDATE: Rung 2 placement agent must bind a compliant SecuritiesOffering mandate free of Rule 2040 finder splits."@en
+    ] .
+
+# Validates the Individual Representative / SDR on FINRA BrokerCheck (CRD + Series 79/82 + Active Firm Link)
+aleph-sh:AssociatedRepresentativeShape a sh:NodeShape ;
+    sh:class org:Membership ;
+    sh:property [
+        sh:path org:organization ;
+        sh:minCount 1 ;
+        sh:maxCount 1 ;
+        sh:node aleph-sh:FinraBrokerDealerFirmShape ;
+        sh:message "E512-FINRA-FIRM: Representative's employing organization is not an active FINRA-registered Broker-Dealer."@en
+    ] ;
+    sh:property [
+        sh:path cmns-id:isIdentifiedBy ;
+        sh:qualifiedValueShape aleph-sh:FinraCrdEntryShape ;
+        sh:qualifiedMinCount 1 ;
+        sh:message "E513-REP-CRD: Outreach contact has no active individual FINRA Central Registration Depository (CRD) record."@en
+    ] ;
+    sh:property [
+        sh:path cmns-ra:isRegisteredBy ;
+        sh:qualifiedValueShape [
+            a sh:NodeShape ;
+            sh:class fibo-fbc-fct-rga:GovernmentIssuedLicense ;
+            sh:property [
+                sh:path cmns-dsg:hasTextValue ;
+                sh:minCount 1 ;
+                sh:in ( "Series 79" "Series 82" "Series 7" "Series 24" ) ;
+                sh:message "E514-SERIES-EXAM: Representative lacks qualifying investment-banking or private-placement license (Series 79 / Series 82 / Series 7)."@en
+            ] ;
+            sh:property [
+                sh:path fibo-fbc-fct-breg:hasRegistrationStatus ;
+                sh:hasValue "ACTIVE"
+            ]
+        ] ;
+        sh:qualifiedMinCount 1 ;
+        sh:message "E514-NO-ACTIVE-SERIES: Representative holds zero active FINRA Series 79/82/7 licenses on BrokerCheck."@en
+    ] .
+
+# Validates the Broker-Dealer Firm Record on FINRA BrokerCheck (CRD + SEC BD Number + Clean Bar Status)
+aleph-sh:FinraBrokerDealerFirmShape a sh:NodeShape ;
+    sh:class fibo-be-le-lp:LegalEntity ;
+    sh:property [
+        sh:path cmns-rlcmp:playsRole ;
+        sh:qualifiedValueShape [ sh:class fibo-fbc-pas-fpas:BrokerDealer ] ;
+        sh:qualifiedMinCount 1 ;
+        sh:message "E515-NOT-BD: Employing entity does not play fibo-fbc-pas-fpas:BrokerDealer role."@en
+    ] ;
+    sh:property [
+        sh:path cmns-id:isIdentifiedBy ;
+        sh:qualifiedValueShape aleph-sh:FinraCrdEntryShape ;
+        sh:qualifiedMinCount 1 ;
+        sh:message "E516-FIRM-CRD: Firm lacks an active FINRA BrokerCheck CRD registry entry."@en
+    ] ;
+    sh:property [
+        sh:path cmns-id:isIdentifiedBy ;
+        sh:qualifiedValueShape [
+            a sh:NodeShape ;
+            sh:class cmns-ra:RegisteredIdentifier ;
+            sh:property [
+                sh:path cmns-dsg:hasTextValue ;
+                sh:minCount 1 ;
+                sh:pattern "^8-[0-9]{1,6}$" ;
+                sh:message "E517-SEC-BD-NUM: Broker-Dealer lacks canonical SEC File Number matching 8-XXXXXX."@en
+            ]
+        ] ;
+        sh:qualifiedMinCount 1 ;
+        sh:message "E517-MISSING-SEC-BD: Broker-Dealer firm record missing SEC Form BD 8-number."@en
+    ] .
+
+# Canonical FINRA Central Registration Depository (CRD) Entry Shape
+aleph-sh:FinraCrdEntryShape a sh:NodeShape ;
+    sh:class cmns-ra:RegisteredIdentifier ;
+    sh:property [
+        sh:path cmns-dsg:hasTextValue ;
+        sh:minCount 1 ;
+        sh:maxCount 1 ;
+        sh:datatype xsd:string ;
+        sh:pattern "^[1-9][0-9]{0,7}$" ;
+        sh:message "E518-CRD-FORMAT: FINRA CRD identifier must be a 1-to-8-digit positive integer string."@en
+    ] ;
+    sh:property [
+        sh:path fibo-fbc-fct-breg:hasRegistrationStatus ;
+        sh:minCount 1 ;
+        sh:hasValue "ACTIVE" ;
+        sh:message "E519-CRD-INACTIVE: FINRA BrokerCheck status is TERMINATED, SUSPENDED, BARRED, or EXPELLED."@en
+    ] ;
+    sh:property [
+        sh:path cmns-ra:isRegisteredBy ;
+        sh:minCount 1 ;
+        sh:class fibo-fbc-fct-usjrga:FinancialIndustryRegulator ;
+        sh:message "E520-CRD-AUTHORITY: CRD record must be registered by a US FinancialIndustryRegulator (FINRA)."@en
+    ] .
+
+# Enforces FINRA Rule 3280 (No Selling Away) & FINRA Rule 2040 (No Unregistered Finder Splits)
+aleph-sh:PlacementOfferingMandateShape a sh:NodeShape ;
+    sh:class fibo-sec-sec-iss:SecuritiesOffering ;
+    sh:sparql [
+        a sh:SPARQLConstraint ;
+        sh:prefixes aleph-sh:Step0Ontology ;
+        sh:message "E521-RULE3280-SELLING-AWAY: Representative {?agent} pitched offering {$this}, which is not supervised by their employing FINRA Broker-Dealer {?empFirm}."@en ;
+        sh:select """
+            SELECT $this ?agent ?empFirm
+            WHERE {
+                $this prov:wasAssociatedWith ?agent .
+                ?agent org:hasMembership ?mem .
+                ?mem org:organization ?empFirm .
+                ?empFirm cmns-rlcmp:playsRole ?bdRole .
+                ?bdRole a fibo-fbc-pas-fpas:BrokerDealer .
+                FILTER NOT EXISTS {
+                    $this prov:wasAttributedTo ?empFirm .
+                }
+            }
+        """
+    ] ;
+    sh:sparql [
+        a sh:SPARQLConstraint ;
+        sh:prefixes aleph-sh:Step0Ontology ;
+        sh:message "E522-RULE2040-FINDER-SPLIT: Offering {$this} lists sales compensation recipient {?payee} lacking an active FINRA CRD registration."@en ;
+        sh:select """
+            SELECT $this ?payee
+            WHERE {
+                $this prov:qualifiedAssociation ?compAssoc .
+                ?compAssoc prov:agent ?payee ;
+                           prov:hadRole fibo-fbc-pas-fpas:BrokerDealer .
+                FILTER NOT EXISTS {
+                    ?payee cmns-id:isIdentifiedBy ?crd .
+                    ?crd fibo-fbc-fct-breg:hasRegistrationStatus "ACTIVE" ;
+                         cmns-ra:isRegisteredBy ?reg .
+                    ?reg a fibo-fbc-fct-usjrga:FinancialIndustryRegulator .
+                }
+            }
+        """
+    ] .
+
+# =============================================================================
+# 3. RUNG 3: SEC EDGAR FORM D & SPV TRACK-RECORD SHAPES
+# =============================================================================
+
+aleph-sh:Rung3IndependentSponsorGateShape a sh:NodeShape ;
+    sh:property [
+        sh:path [ sh:inversePath fibo-be-oac-cpty:hasControllingParty ] ;
+        sh:qualifiedValueShape aleph-sh:VerifiedSpvEntityShape ;
+        sh:qualifiedMinCount 1 ;
+        sh:message "E530-NO-SPV-HISTORY: Independent Sponsor principal controls zero verified SEC EDGAR Form D SpecialPurposeVehicles."@en
+    ] ;
+    # Anti-Shelf-SPV Aggregate Check: Total closed capital across verified Form D SPVs >= $1,000,000 USD
+    sh:sparql [
+        a sh:SPARQLConstraint ;
+        sh:prefixes aleph-sh:Step0Ontology ;
+        sh:message "E531-SHELF-SPV-FLOOR: Aggregate closed capital across Sponsor's verified Form D SPVs is {$totalSold} USD (minimum $1,000,000.00 closed track record required)."@en ;
+        sh:select """
+            SELECT $this (COALESCE(SUM(?amt), 0.0) AS ?totalSold)
+            WHERE {
+                OPTIONAL {
+                    ?spv a fibo-be-le-lp:SpecialPurposeVehicle ;
+                         fibo-be-oac-cpty:hasControllingParty $this .
+                    ?offering a fibo-sec-sec-iss:ExemptOffering ;
+                              prov:wasAttributedTo ?spv ;
+                              cmns-col:comprises ?formD ;
+                              fibo-fnd-acc-cur:hasMonetaryAmount ?soldNode .
+                    ?soldNode fibo-fnd-acc-cur:hasAmount ?amt .
+                }
+            }
+            GROUP BY $this
+            HAVING (COALESCE(SUM(?amt), 0.0) < 1000000.00)
+        """
+    ] ;
+    # Item 3 Identity Tie-Out: Applicant must personally appear in Form D relatedPersonsList
+    sh:sparql [
+        a sh:SPARQLConstraint ;
+        sh:prefixes aleph-sh:Step0Ontology ;
+        sh:message "E532-BORROWED-SPV: Counterparty {$this} is absent from SEC Form D Item 3 (relatedPersonsList Executive Officer / Director / Promoter) on SPV {?spv}."@en ;
+        sh:select """
+            SELECT $this ?spv
+            WHERE {
+                ?spv a fibo-be-le-lp:SpecialPurposeVehicle ;
+                     fibo-be-oac-cpty:hasControllingParty $this .
+                ?offering a fibo-sec-sec-iss:ExemptOffering ;
+                          prov:wasAttributedTo ?spv ;
+                          cmns-col:comprises ?formD .
+                ?formD a fibo-sec-sec-iss:OfferingDocument .
+                FILTER NOT EXISTS {
+                    ?formD prov:wasAssociatedWith $this .
+                }
+            }
+        """
+    ] .
+
+# Validates the Special Purpose Vehicle (10-Digit SEC CIK + Accepted Exempt Offering)
+aleph-sh:VerifiedSpvEntityShape a sh:NodeShape ;
+    sh:class fibo-be-le-lp:SpecialPurposeVehicle ;
+    sh:property [
+        sh:path cmns-id:isIdentifiedBy ;
+        sh:qualifiedValueShape aleph-sh:SecCikIdentifierShape ;
+        sh:qualifiedMinCount 1 ;
+        sh:message "E533-MISSING-CIK: SPV lacks a 10-digit zero-padded SEC Central Index Key (CIK) registered in EDGAR."@en
+    ] ;
+    sh:property [
+        sh:path [ sh:inversePath prov:wasAttributedTo ] ;
+        sh:qualifiedValueShape aleph-sh:RegDExemptOfferingShape ;
+        sh:qualifiedMinCount 1 ;
+        sh:message "E534-NO-REGD-OFFERING: SPV has zero Regulation D ExemptOffering filings recorded in SEC EDGAR."@en
+    ] .
+
+# SEC 10-Digit Central Index Key (CIK) Registered in fibo-fbc-fct-usjrga:EDGARRepository
+aleph-sh:SecCikIdentifierShape a sh:NodeShape ;
+    sh:class cmns-ra:RegisteredIdentifier ;
+    sh:property [
+        sh:path cmns-dsg:hasTextValue ;
+        sh:minCount 1 ;
+        sh:maxCount 1 ;
+        sh:datatype xsd:string ;
+        sh:pattern "^[0-9]{10}$" ;
+        sh:message "E535-CIK-FORMAT: SEC CIK must be an exact 10-digit zero-padded numeric string (e.g., 0001849201)."@en
+    ] ;
+    sh:property [
+        sh:path cmns-ra:isRegisteredIn ;
+        sh:minCount 1 ;
+        sh:class fibo-fbc-fct-usjrga:EDGARRepository ;
+        sh:message "E536-NOT-IN-EDGAR: CIK identifier is not registered in fibo-fbc-fct-usjrga:EDGARRepository."@en
+    ] .
+
+# Validates Regulation D Rule 506(b)/506(c) Exempt Offering, Non-Zero Sales, & Form D Notice
+aleph-sh:RegDExemptOfferingShape a sh:NodeShape ;
+    sh:class fibo-sec-sec-iss:ExemptOffering ;
+    sh:property [
+        sh:path dcterms:conformsTo ;
+        sh:minCount 1 ;
+        sh:in ( "Rule 506(b)" "Rule 506(c)" ) ;
+        sh:message "E537-REGD-EXEMPTION: SPV offering must claim federal preemption under Regulation D Rule 506(b) or Rule 506(c)."@en
+    ] ;
+    # Blocks $0 Pre-Sale Paper Shelf Filings (Item 13 totalAmountSold > $0)
+    sh:property [
+        sh:path fibo-fnd-acc-cur:hasMonetaryAmount ;
+        sh:minCount 1 ;
+        sh:node [
+            a sh:NodeShape ;
+            sh:class fibo-fnd-acc-cur:MonetaryAmount ;
+            sh:property [
+                sh:path fibo-fnd-acc-cur:hasAmount ;
+                sh:minCount 1 ;
+                sh:datatype xsd:decimal ;
+                sh:minExclusive 0.00 ;
+                sh:message "E538-ZERO-SOLD-SHELF: Form D Item 13 totalAmountSold is $0.00; unfunded shelf SPV rejected."@en
+            ]
+        ] ;
+        sh:message "E538-MISSING-AMOUNT-SOLD: ExemptOffering must report verified Form D Item 13 totalAmountSold."@en
+    ] ;
+    sh:property [
+        sh:path cmns-col:comprises ;
+        sh:qualifiedValueShape aleph-sh:SecFormDFilingShape ;
+        sh:qualifiedMinCount 1 ;
+        sh:message "E539-MISSING-FORM-D: ExemptOffering lacks an accepted SEC EDGAR Form D OfferingDocument."@en
+    ] .
+
+# Validates Canonical EDGAR Form D Filing, Rule 503 15-Day Clock, & Item 12 Unregistered Finder Taint
+aleph-sh:SecFormDFilingShape a sh:NodeShape ;
+    sh:class fibo-sec-sec-iss:OfferingDocument ;
+    sh:property [
+        sh:path dcterms:type ;
+        sh:minCount 1 ;
+        sh:in ( "D" "D/A" ) ;
+        sh:message "E540-EDGAR-FORM-TYPE: EDGAR submission type must be Form D or Form D/A."@en
+    ] ;
+    sh:property [
+        sh:path dcterms:identifier ;
+        sh:minCount 1 ;
+        sh:maxCount 1 ;
+        sh:datatype xsd:string ;
+        sh:pattern "^[0-9]{10}-[0-9]{2}-[0-9]{6}$" ;
+        sh:message "E541-ACCESSION-FORMAT: Form D lacks a valid 18-digit SEC EDGAR accession number (NNNNNNNNNN-YY-NNNNNN)."@en
+    ] ;
+    sh:property [
+        sh:path cmns-col:isIncludedIn ;
+        sh:minCount 1 ;
+        sh:class fibo-fbc-fct-usjrga:EDGARRepository ;
+        sh:message "E542-UNFILED-FORM-D: Form D document is not archived inside fibo-fbc-fct-usjrga:EDGARRepository."@en
+    ] ;
+    sh:property [
+        sh:path dcterms:issued ;
+        sh:minCount 1 ;
+        sh:maxCount 1 ;
+        sh:datatype xsd:date ;
+        sh:message "E543-MISSING-FILING-DATE: Form D requires an xsd:date EDGAR acceptance date."@en
+    ] ;
+    # Rule 503 Timeliness Warning (Form D filed > 15 calendar days after Date of First Sale)
+    sh:sparql [
+        a sh:SPARQLConstraint ;
+        sh:prefixes aleph-sh:Step0Ontology ;
+        sh:severity sh:Warning ;
+        sh:message "W544-RULE503-LATE-FILING: Form D {$this} accepted on {?filedDate} exceeded 15 calendar days after first sale date {?firstSaleDate}."@en ;
+        sh:select """
+            SELECT $this ?firstSaleDate ?filedDate
+            WHERE {
+                $this dcterms:issued ?filedDate .
+                ?offering cmns-col:comprises $this ;
+                          cmns-dt:hasStartDate ?startNode .
+                ?startNode cmns-dt:hasDateValue ?firstSaleDate .
+                BIND(xsd:date(?firstSaleDate) + "P15D"^^xsd:dayTimeDuration AS ?deadline)
+                FILTER(xsd:date(?filedDate) > ?deadline)
+            }
+        """
+    ] ;
+    # Item 12 Rescission-Taint Gate: Rejects SPVs that paid sales commissions to non-CRD finders
+    sh:sparql [
+        a sh:SPARQLConstraint ;
+        sh:prefixes aleph-sh:Step0Ontology ;
+        sh:severity sh:Violation ;
+        sh:message "E545-ITEM12-RESCISSION-TAINT: Form D {$this} discloses Item 12 sales compensation to {?recipient} with no active FINRA CRD number, creating Exchange Act Section 29(b) rescission exposure."@en ;
+        sh:select """
+            SELECT $this ?recipient
+            WHERE {
+                $this prov:qualifiedUsage ?item12SalesComp .
+                ?item12SalesComp prov:entity ?recipient .
+                FILTER NOT EXISTS {
+                    ?recipient cmns-id:isIdentifiedBy ?crd .
+                    ?crd cmns-ra:isRegisteredBy ?finra .
+                    ?finra a fibo-fbc-fct-usjrga:FinancialIndustryRegulator .
+                }
+            }
+        """
+    ] .
+
+# =============================================================================
+# 4. RUNG 4: INSTITUTIONAL VENTURE STUDIO ORIGINATOR GATE
+# =============================================================================
+
+aleph-sh:Rung4VentureStudioGateShape a sh:NodeShape ;
+    sh:class org:FormalOrganization ;
+    sh:property [
+        sh:path [ sh:inversePath prov:wasGeneratedBy ] ;
+        sh:qualifiedValueShape [
+            a sh:NodeShape ;
+            sh:class fibo-be-le-lp:LegalEntity ;
+            sh:property [
+                sh:path cmns-id:isIdentifiedBy ;
+                sh:qualifiedValueShape aleph-sh:SecCikIdentifierShape ;
+                sh:qualifiedMinCount 1
+            ]
+        ] ;
+        sh:qualifiedMinCount 2 ;
+        sh:message "E550-STUDIO-SPINOUTS: Venture Studio must verify at least 2 incorporated spinout LegalEntities with EDGAR CIK filings."@en
+    ] .

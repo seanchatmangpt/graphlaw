@@ -246,9 +246,9 @@ pub mod evidence_ring;
 pub mod query_cache;
 /// SQL builtins; they call `duckdb_eval`.
 pub mod rules;
-/// PCCf server admission leaf — **FAKE-ALIVE / stub** (`admit_pccf` →
-/// `NotImplemented`). Stratified SRL only when wired; not a [`law::Step`]
-/// variant. Client verify is `pccf-verifier-wasm`, not this wasm.
+/// PCCf wire-frame leaf (736-byte length fence only; no admission entry
+/// point). Not a [`law::Step`] variant. Client verify is `pccf-verifier-wasm`,
+/// not this wasm.
 pub mod pccf;
 pub mod sql_ast;
 pub mod sql_statement_kinds;

@@ -45,6 +45,7 @@ defmodule GraphlawEx.Refusal.Table do
     :lease_refused,
     :unverified_lease_refused,
     :fuse,
+    :shacl_js_refused,
     :duckdb_failure,
     :batch_member_failed
   ]
@@ -125,6 +126,9 @@ defmodule GraphlawEx.Refusal.Table do
     fuse:
       {:refused_structure, :mu_on_O,
        "The engine's fuse tripped on a malformed or unadmitted structure before any evaluation."},
+    shacl_js_refused:
+      {:refused_structure, :mu_on_O,
+       "The shapes graph carries SHACL-JS (sh:js), which the engine refuses typed and never evaluates."},
     duckdb_failure:
       {:blocked_resource, :R_missing_consequence,
        "The engine's DuckDB statement failed to execute, so no consequence was produced."},
@@ -148,8 +152,24 @@ defmodule GraphlawEx.Refusal.Table do
     "UnverifiedLeaseRefused" => :unverified_lease_refused,
     "Refused" => :engine_refused,
     "Fuse" => :fuse,
+    "SHACL-JS-REFUSED" => :shacl_js_refused,
     "DuckDb" => :duckdb_failure,
     "BatchMemberFailed" => :batch_member_failed
+  }
+
+  # Rust `RefusalKind` variant names (the `error.kind` wire string is the Debug
+  # name, src/abi.rs) => Elixir atom. Total over all 10 arms.
+  @kinds %{
+    "NotSemanticContent" => :not_semantic_content,
+    "Ambiguous" => :ambiguous,
+    "EngineRejected" => :engine_rejected,
+    "Unsupported" => :unsupported,
+    "ResourceLimit" => :resource_limit,
+    "TierMismatch" => :tier_mismatch,
+    "DuckDb" => :duckdb,
+    "BareSql" => :bare_sql,
+    "Fuse" => :fuse,
+    "ShaclJs" => :shacl_js
   }
 
   @capability_client_codes [
@@ -197,6 +217,10 @@ defmodule GraphlawEx.Refusal.Table do
   @doc "Engine wire code string to refusal code."
   @spec engine_codes() :: %{String.t() => atom()}
   def engine_codes, do: @engine_codes
+
+  @doc "Rust `RefusalKind` wire name (`error.kind`) to Elixir atom, all 10 arms."
+  @spec kinds() :: %{String.t() => atom()}
+  def kinds, do: @kinds
 
   @doc "Capability-layer client codes (subset of `codes/0`)."
   @spec capability_client_codes() :: [atom()]

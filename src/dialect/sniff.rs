@@ -281,6 +281,10 @@ pub fn sniff(bytes: &[u8], hint: Option<&str>) -> Result<Dialect, Refusal> {
         Some("shex" | "shexc") => return Ok(Dialect::ShExC),
         Some("trig") => return Ok(Dialect::TriG),
         Some("sql") => return Ok(Dialect::SqlRdf),
+        // YAML-LD is hint-required: without a hint its text is
+        // indistinguishable from plain YAML or Turtle-shaped text, so there is
+        // deliberately no content route to `Dialect::YamlLd`.
+        Some("yamlld" | "yaml-ld") => return Ok(Dialect::YamlLd),
         _ => {}
     }
     if head.contains("<TriX") {

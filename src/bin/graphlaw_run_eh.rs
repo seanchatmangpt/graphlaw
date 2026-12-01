@@ -76,7 +76,7 @@ impl Watchdog {
         let flag = stop.clone();
         let handle = std::thread::spawn(move || {
             while !flag.load(Ordering::Acquire) {
-                std::thread::sleep(WATCHDOG_INTERVAL);
+                std::thread::sleep(WATCHDOG_INTERVAL); // SLEEP-CLASS: SCHEDULING
                 if flag.load(Ordering::Acquire) {
                     break;
                 }
@@ -275,7 +275,7 @@ fn run() -> Result<ExitCode, RunError> {
                 // Simulated guest infinite loop: never reply, never exit.
                 // (SLEEP-CLASS: SCHEDULING — the fail-closed timeout fixture.)
                 loop {
-                    std::thread::sleep(std::time::Duration::from_secs(3600));
+                    std::thread::sleep(std::time::Duration::from_secs(3600)); // SLEEP-CLASS: SCHEDULING
                 }
             }
             Mode::Crash => {

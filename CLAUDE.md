@@ -75,11 +75,11 @@ cannot exit 1 is the failure.
 - The purrdf family is git-sourced from [seanchatmangpt/purrdf](https://github.com/seanchatmangpt/purrdf)
   at the rev pinned in root `Cargo.toml` (branch `graphlaw-carried`: WASI clock gate + P01
   n3 hardening live there); no vendored copies, no crates.io fallback
-- `docs/refusals.md` — the typed refusal register (REFUSAL-01..04 etc.),
+- `docs/refusals.md` — the typed refusal register (REFUSAL-01..05),
   every refusal has a stable code + trigger + recovery; flips are receipt-gated
-- `docs/jira/v<version>/` — active milestone window (newest dir; currently
-  `docs/jira/v26.10.28/`: INDEX.md, GL28-BACKLOG.md, RECEIPTS.md). Older windows
-  were archived out of the tree 2026-11-09; recover from git history.
+- `docs/jira/v<version>/` — active milestone window (the newest `docs/jira/v*`
+  directory; list it to find the current one). Older windows were archived out of
+  the tree 2026-11-09; recover from git history.
 - `receipts/` — durable receipts (per-file blake3 digests; `receipts/CHAIN.blake3`
   is the sidecar chain written by `scripts/receipt_chain_sync.sh`, re-run after
   any receipts/ change; the in-memory OCEL frame chain rule lives in

@@ -14,7 +14,7 @@ rely on, how deprecations work, and how the minimum supported Rust version moves
   sql_statement_kinds, tier}` and, with `--features abi`, `graphlaw::abi` (module list from
   `src/lib.rs:76-254`; `abi`, `abi_manifest`, `qualification`, `registry` need feature `abi`,
   `smon` needs `pack-tools`, `evidence_ring` needs `evidentiary-ring` and a non-wasm target;
-  `pccf` is a stub, `admit_pccf` returns `NotImplemented`). Crate-root items:
+  `pccf` is a wire-frame leaf: `parse_pccf` length fence only, no admit entry point). Crate-root items:
   `LawState`, `ReceiptRecord`, `ReceiptValidator`.
   Lease policy API (`abi::LeasePolicy`, `abi::set_lease_policy`, `abi::lease_policy`,
   `src/abi.rs:48`) is part of the `abi` surface. Removing or changing the signature

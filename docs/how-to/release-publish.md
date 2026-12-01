@@ -41,7 +41,7 @@ job end to end — deterministic pack of the scoped tarball
 (`seanchatmangpt-graphlaw-26.10.22.tgz` shape), the pack-step tarball
 assertion, and the cross-job blake3 gate — before the publish job's
 registry `PUT` failed E404 on the then-unconfigured Trusted Publisher
-(milestone context: `docs/jira/v26.10.28/INDEX.md`). The former "known name
+(milestone context: `docs/archive/jira/v26.10.28/INDEX.md`). The former "known name
 discrepancy" section here described a pre-`29c6d98` state of
 `publish-npm.yml`; the scoped-name resolution is proven green in that run
 and no naming fix is owed. Configure the Trusted Publisher on

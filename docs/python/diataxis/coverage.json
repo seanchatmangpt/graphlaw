@@ -7,7 +7,7 @@
     "limit:n3_max_backward_depth": "needs a recursive backward-chaining N3 program deeper than 32",
     "limit:n3_max_backward_solutions_per_goal": "needs a goal with >1024 backward solutions",
     "limit:n3_max_derived_facts": "needs an N3 program deriving >500000 facts (heavy)",
-    "limit:n3_max_iterations": "needs a >4M-iteration N3 fixpoint (heavy)",
+    "limit:n3_max_iterations": "needs an N3 fixpoint exceeding N3_MAX_ITERATIONS (4000) iterations",
     "limit:n3_max_match_steps": "needs >200000 match steps in one rule (heavy)",
     "limit:n3_max_total_bytes": "268435456 B exceeds the 16 MiB request cap; unreachable through the ABI",
     "limit:n3_max_total_steps": "needs >50M total N3 steps (heavy)"

@@ -409,7 +409,11 @@ pub enum SqlExpr {
 /// Maximum nesting depth of composite literal / accessor nodes
 /// (`StructLiteral` / `ListLiteral` / `IndexAccess` / `SliceAccess`).
 /// Mirrors the depth-capped RDF-list unroll discipline (cap 64).
-pub(super) const MAX_COMPOSITE_DEPTH: usize = 64;
+pub(super) const MAX_COMPOSITE_DEPTH: usize = SQL_AST_MAX_DEPTH;
+
+/// Single SQL-AST nesting-depth ceiling shared by composite-literal depth
+/// ([`MAX_COMPOSITE_DEPTH`]) and the serializer recursion cap.
+pub const SQL_AST_MAX_DEPTH: usize = 64;
 
 impl SqlExpr {
     /// Validates composite literals and accessors (SQLRDF-25 Row 4):

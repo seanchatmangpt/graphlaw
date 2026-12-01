@@ -33,12 +33,26 @@
 
 use std::path::PathBuf;
 
-use graphlaw::abi::call_json;
+use graphlaw::abi::call_json as abi_call_json;
 use graphlaw::duckdb_eval::{
     DEFAULT_ROW_ENVELOPE, EvaluatorError, GraphLawDuckDB, ROW_ENVELOPE_LIMIT,
 };
 use graphlaw::sql_ast::{CompiledQuery, compile_turtle};
 use serde_json::{Value, json};
+
+/// Wire view mounts are fail-closed without `GRAPHLAW_ATTACH_ROOTS`; the
+/// court's Parquet artifacts live in `temp_dir()`, so the allowlist is that
+/// directory, set once before any wire call reads the env (every wire call
+/// passes through the `Once`) and never mutated again.
+fn call_json(req: &Value) -> Value {
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    ONCE.call_once(|| {
+        // SAFETY: runs once under `Once` before any wire call in this process
+        // reads the env; nothing else in this file mutates it.
+        unsafe { std::env::set_var("GRAPHLAW_ATTACH_ROOTS", std::env::temp_dir()) };
+    });
+    abi_call_json(req)
+}
 
 const SUBJECT: &str = "urn:s/";
 const VOCAB: &str = "urn:v/";

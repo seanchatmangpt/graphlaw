@@ -1,0 +1,16 @@
+{
+  "artifact_blake3": "f766f6387e790de5c5a8409b79d7b4bedd38e326a44451490e435b65385bf828",
+  "chain": {
+    "mode": "append-only-fold",
+    "script": "scripts/receipt_chain_sync.sh"
+  },
+  "schema": "v2030-step3",
+  "signature": {
+    "attestation": "/Users/sac/graphlaw/receipts/transition-2026-11-30T235849Z-Edit-f766f638.json.attest.json",
+    "status": "UNSIGNED-NO-KEY"
+  },
+  "target": "/Users/sac/fmam/gates/001_aleph_closure.rq",
+  "timestamp_utc": "2026-11-30T235849Z",
+  "tool": "Edit",
+  "type": "transition-receipt"
+}

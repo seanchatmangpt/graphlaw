@@ -1,6 +1,13 @@
 #!/usr/bin/env bash
 # dod_check.sh - read-only Definition-of-Done probes for v26.11.25.
-# Cheap non-compiling checks only. Exit 1 if any FAIL. SKIP is loud, not a pass.
+# Cheap non-compiling checks only. SKIP is loud, not a pass.
+# Exit taxonomy: 0 all pass (plain SKIPs allowed, listed) / 1 any FAIL /
+# 2 rg absent / 3 any loud_skip (tool-absence of a probe that should run, e.g.
+# 'reuse lint'; GRAPHLAW_REQUIRE_REUSE=1 upgrades it to FAIL -> exit 1).
+# FAIL outranks loud_skip.
+# Exit 9 (REFUSED_ENV) is the sibling scripts' code (mutation_families.sh,
+# count_gate.sh: bash < 4); it is not emitted here, but a caller wrapping those
+# scripts should treat 9 as an environment refusal, distinct from 3 (loud_skip).
 set -euo pipefail
 command -v rg >/dev/null 2>&1 || { echo "refusing to fake-pass: rg absent"; exit 2; }
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -11,6 +18,8 @@ fails=0; skips=0; passes=0
 pass() { echo "PASS  $1"; passes=$((passes+1)); }
 fail() { echo "FAIL  $1 -- $2"; fails=$((fails+1)); }
 skip() { echo "SKIP  $1 -- $2 (NOT a pass)"; skips=$((skips+1)); }
+loud_skips=0
+loud_skip() { echo "LOUD-SKIP  $1 -- $2 (NOT a pass; exit 3)" >&2; loud_skips=$((loud_skips+1)); }
 
 exists() { # label path
   if [ -e "$2" ]; then pass "$1 exists ($2)"; else fail "$1 exists" "missing $2"; fi
@@ -42,7 +51,7 @@ if [ -f "$W" ] && [ -f "$M" ]; then
   if command -v b3sum >/dev/null 2>&1; then
     have_b3=$(b3sum "$W" | awk '{print $1}')
     if rg -q "\"blake3\": \"$have_b3\"" "$M"; then pass "wasm blake3 matches MANIFEST.json"; else fail "wasm blake3 vs MANIFEST.json" "$have_b3 not in $M"; fi
-  else skip "wasm blake3" "b3sum absent"; fi
+  else loud_skip "wasm blake3" "b3sum absent (remedy: brew install b3sum)"; fi
 else fail "wasm + MANIFEST present" "missing $W or $M"; fi
 
 echo "== Stage 2: Elixir =="
@@ -61,12 +70,15 @@ for g in count_gate doc_staleness_gate exit_capture_check machine_shaped_gate wi
 done
 if command -v reuse >/dev/null 2>&1; then
   if (cd graphlaw_ex && reuse lint >/dev/null 2>&1); then pass "reuse lint"; else fail "reuse lint" "non-zero"; fi
-else skip "reuse lint" "reuse not installed"; fi
+elif [ "${GRAPHLAW_REQUIRE_REUSE:-0}" = "1" ]; then
+  fail "reuse lint" "reuse not installed and GRAPHLAW_REQUIRE_REUSE=1"
+else loud_skip "reuse lint" "reuse not installed"; fi
 T=graphlaw_ex/graphlaw_ex-$V.tar
 if [ -f "$T" ]; then
   sz=$(wc -c < "$T" | tr -d ' ')
   if [ "$sz" -lt 8000000 ]; then pass "hex tarball $sz B < 8000000"; else fail "hex tarball < 8000000 B" "$sz B"; fi
-  if tar -tf "$T" 2>/dev/null | rg -q 'graphlaw\.wasm$'; then fail "tarball excludes wasm" "wasm entry found"; else pass "outer tar lists no graphlaw.wasm (contents.tar.gz not unpacked)"; fi
+  tar_listing="$(tar -tf "$T" 2>/dev/null || true)"
+  if rg -q 'graphlaw\.wasm$' <<< "$tar_listing"; then fail "tarball excludes wasm" "wasm entry found"; else pass "outer tar lists no graphlaw.wasm (contents.tar.gz not unpacked)"; fi
 else skip "hex tarball size" "$T absent (mix hex.build not run)"; fi
 if [ -f "$HOME/ash_r2rml/mix.exs" ]; then pass "ash_r2rml present"; else skip "ash_r2rml present" "~/ash_r2rml/mix.exs absent"; fi
 skip "mix compile/format/test/dialyzer/verify/doctor/zero-egress/ash_r2rml suite" "mix not run here"
@@ -75,4 +87,8 @@ echo "== Stage 3: handoff =="
 skip "explicit-path staging, ls-remote x3, Release, hex.publish" "operator-gated; HOLD for operator go"
 
 echo "== summary: PASS=$passes FAIL=$fails SKIP=$skips =="
+if [ "$loud_skips" -ne 0 ]; then
+  echo "== LOUD-SKIPS=$loud_skips: required probe(s) not run =="  >&2
+fi
 [ "$fails" -eq 0 ] || exit 1
+[ "$loud_skips" -eq 0 ] || { echo "== exit 3: loud-skips=$loud_skips =="  >&2; exit 3; }

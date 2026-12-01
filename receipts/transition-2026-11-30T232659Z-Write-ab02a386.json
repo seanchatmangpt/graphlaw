@@ -1,0 +1,16 @@
+{
+  "artifact_blake3": "ab02a3860355cfd543b2c2814d48a7f378ca90a69ce7f7d17b148596632bfbc5",
+  "chain": {
+    "mode": "append-only-fold",
+    "script": "scripts/receipt_chain_sync.sh"
+  },
+  "schema": "v2030-step3",
+  "signature": {
+    "attestation": "/Users/sac/graphlaw/receipts/transition-2026-11-30T232659Z-Write-ab02a386.json.attest.json",
+    "status": "UNSIGNED-NO-KEY"
+  },
+  "target": "/Users/sac/graphlaw/ANTI-GOODHART-DIRECTIVE.md",
+  "timestamp_utc": "2026-11-30T232659Z",
+  "tool": "Write",
+  "type": "transition-receipt"
+}

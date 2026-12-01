@@ -4,7 +4,7 @@ Run several admitted SQL statements in one wire call against a real
 frozen-duckdb connection, with a typed receipt per member.
 
 Design record:
-`docs/jira/v26.10.22/designs/statement-sequence-design.md` (SQLRDF-23,
+`docs/archive/jira/v26.10.22/designs/statement-sequence-design.md` (SQLRDF-23,
 sections 2, 4, 5, 6). Op half: the `"document": true` branch and
 `exec_document_on` (`src/duckdb_op.rs#exec_document_on`). Eval half:
 `BatchReceipt` (`src/duckdb_eval.rs#BatchReceipt`) and
@@ -237,7 +237,7 @@ document are deterministic on a fresh per-call connection.
 
 ## See Also
 
-- `docs/jira/v26.10.22/designs/statement-sequence-design.md`
+- `docs/archive/jira/v26.10.22/designs/statement-sequence-design.md`
 - `docs/how-to/run-the-wasm-module.md`
 - `docs/how-to/authorize-with-signed-leases.md` (lease policy applies to `law` requests)
 - `docs/refusals.md`

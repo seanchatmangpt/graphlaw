@@ -11,7 +11,7 @@ refusals.
 ## Supervision tree
 
 Auto-start is opt-in (`auto_start: true`). Otherwise the application starts an empty
-`:rest_for_one` supervisor, `GraphlawEx.Supervisor`, plus the kill-switch server when
+`:one_for_one` supervisor, `GraphlawEx.Supervisor`, plus the kill-switch server when
 `:kill_switch_path` is set (`lib/graphlaw_ex/application.ex:61-70`).
 
 With auto-start the children are, in order:

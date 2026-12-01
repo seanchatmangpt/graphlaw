@@ -1839,7 +1839,7 @@ pub fn validate_ast_shacl(turtle_dataset: &str, shapes_ttl: &str) -> Result<(), 
     let ds = purrdf::parse_dataset(turtle_dataset.as_bytes(), "text/turtle", None)
         .map_err(|_| AstError::new(RefusalCode::MalformedAst, refusal_arm::PARSE_DATASET))?;
 
-    let shapes = crate::shacl::engine::parse_shapes(shapes_ttl, None)
+    let shapes = crate::law::parse_shapes_selecting_recursion(shapes_ttl, None)
         .map_err(|_| AstError::new(RefusalCode::MalformedAst, refusal_arm::PARSE_SHAPES))?;
 
     let report = crate::shacl::engine::validate_dataset(&ds, &shapes)
@@ -2741,7 +2741,7 @@ impl DatasetReader {
             let c = b[i];
             if in_string {
                 if c == b'\\' {
-                    i += 2;
+                    i = (i + 2).min(n);
                     continue;
                 }
                 if c == b'"' {
@@ -2905,7 +2905,7 @@ impl DatasetReader {
                 }
             }
         }
-        let tail = &tok[j + 1..];
+        let tail = tok.get(j + 1..).unwrap_or("");
         let dtype = tail.strip_prefix("^^").map(|dt| {
             let dt = dt.trim();
             if let Some(inner) = dt.strip_prefix('<') {

@@ -17,8 +17,18 @@ set -u
 SELF="$(cd "$(dirname "$0")" && pwd)/$(basename "$0")"
 
 scan() {
-    local root="$1" bad=0
-    [ -d "$root" ] || return 0
+    local root="$1" bad=0 files=() f
+    if [ ! -d "$root" ]; then
+        echo "MACHINE-SHAPED GATE: scan root '$root' is not a directory" >&2
+        return 1
+    fi
+    while IFS= read -r f; do files+=("$f"); done < <(find "$root" -type f \
+        \( -name '*.rs' -o -name '*.sh' -o -name '*.py' -o -name '*.ttl' \) \
+        ! -path '*/target*' ! -path '*/target-lane*' ! -path '*/.git/*')
+    if [ ${#files[@]} -eq 0 ]; then
+        echo "MACHINE-SHAPED GATE: scanned 0 files under '$root' (vacuous)" >&2
+        return 1
+    fi
     # One awk pass per root: comment lines are exempt; all other /Users/
     # literals require a MACHINE-PINNED annotation (same or previous line).
     awk '
@@ -35,9 +45,7 @@ scan() {
         }
         { prevpinned = pinned($0) }
         END { exit bad ? 1 : 0 }
-    ' $(find "$root" -type f \
-        \( -name '*.rs' -o -name '*.sh' -o -name '*.py' -o -name '*.ttl' \) \
-        ! -path '*/target*' ! -path '*/target-lane*' ! -path '*/.git/*')
+    ' "${files[@]}"
 }
 
 self_test() {
@@ -84,6 +92,12 @@ self_test() {
     printf '// MACHINE-PINNED: r1\nconst A: &str = "/Users/x/y";\n// MACHINE-PINNED: r2\nconst B: &str = "/Users/x/y";\n' > "$tmp/twopins/twopins.rs"
     if ! bash "$SELF" "$tmp/twopins" >/dev/null 2>&1; then
         echo "SELF-TEST FAIL: paired prev-line annotations should both exempt" >&2
+        rm -rf "$tmp"; return 1
+    fi
+    # (g) zero scanned files / missing root must fail, never pass vacuously
+    mkdir -p "$tmp/empty"
+    if bash "$SELF" "$tmp/empty" >/dev/null 2>&1 || bash "$SELF" "$tmp/does-not-exist" >/dev/null 2>&1; then
+        echo "SELF-TEST FAIL: gate passed with zero scanned files or a missing root" >&2
         rm -rf "$tmp"; return 1
     fi
 

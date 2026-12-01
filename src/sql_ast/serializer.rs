@@ -2,7 +2,7 @@
 
 use super::ast::{
     AggregateFunction, CompiledQuery, Cte, FrameSpec, JoinClause, OrderTerm, QualifiedIdent,
-    ScopePos, SqlExpr, SqlIdent, SqlLiteral, TableRef,
+    ScopePos, SQL_AST_MAX_DEPTH, SqlExpr, SqlIdent, SqlLiteral, TableRef,
 };
 use super::refusals::{AstError, RefusalCode, refusal_arm};
 
@@ -68,7 +68,7 @@ impl From<SqlExpr> for SelectItem {
 }
 
 impl SelectStatement {
-    const MAX_DEPTH: usize = 64;
+    const MAX_DEPTH: usize = SQL_AST_MAX_DEPTH;
 
     /// Serializes one projection item (SQLRDF-25 Rows 1+2). Star modifiers
     /// render DuckDB-exact: `* EXCLUDE (a, b) REPLACE (expr AS name)`; the

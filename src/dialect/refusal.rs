@@ -55,6 +55,12 @@ pub enum RefusalKind {
     /// "the rules forbid this". Append-only (`docs/refusals.md`, `Fuse` row);
     /// never renumbered.
     Fuse,
+    /// SHACL-JS (`sh:js` / `sh:JSConstraint`) in a shapes graph: the engine
+    /// refuses it typed at `parse_shapes` (`ShapesError::ShaclJs`) and the
+    /// constraint is never evaluated nor treated as absent. Distinct from
+    /// [`RefusalKind::EngineRejected`] so callers can match it. Append-only
+    /// (`docs/refusals.md`, `SHACL-JS-REFUSED` row); never renumbered.
+    ShaclJs,
 }
 
 /// Diagnostic text on a [`Refusal`]. Literals stay a `'static` borrow so the
@@ -310,10 +316,21 @@ pub(super) fn jsonld_remote_context(bytes: &[u8]) -> bool {
         match ctx {
             serde_json::Value::String(s) => s.contains("://"),
             serde_json::Value::Array(items) => items.iter().any(is_remote),
-            // Inline mapping objects are local; do not recurse into their values
-            // (a term may legitimately map to an absolute IRI in-document).
+            // Object contexts: only `@import` and nested scoped `@context`
+            // positions are references; other values are term-definition IRIs
+            // (legal vocabulary) and are not inspected.
+            serde_json::Value::Object(m) => m.iter().any(|(k, val)| match k.as_str() {
+                "@import" => val.as_str().is_some_and(|s| s.contains("://")),
+                "@context" => is_remote(val),
+                _ => val.as_object().is_some_and(|d| d.get("@context").is_some_and(is_remote)),
+            }),
             _ => false,
         }
     }
-    v.get("@context").is_some_and(is_remote)
+    match &v {
+        serde_json::Value::Array(nodes) => nodes
+            .iter()
+            .any(|n| n.get("@context").is_some_and(is_remote)),
+        _ => v.get("@context").is_some_and(is_remote),
+    }
 }

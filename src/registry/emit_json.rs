@@ -11,6 +11,13 @@ use crate::abi::{
 
 use super::definitions::*;
 
+/// Target-uniform `duckdb_max_sessions` registry value: the native envelope.
+///
+/// `crate::duckdb_op::MAX_SESSIONS` is cfg-dual (16 native / 2 wasm32); emitting
+/// it directly would make the hashed registry document (`registry_blake3`) differ
+/// by target, violating the target-uniform law in `src/abi.rs`.
+pub const REGISTRY_DUCKDB_MAX_SESSIONS: u64 = 16;
+
 fn json_string_array(items: &[&str]) -> Value {
     Value::Array(items.iter().map(|s| json!(s)).collect())
 }
@@ -184,6 +191,12 @@ fn base_document() -> Value {
             "duckdb_memory_limit_bytes": 32usize * 1024 * 1024,
             "duckdb_max_chunk_rows": crate::duckdb_op::MAX_CHUNK_ROWS,
             "duckdb_max_chunk_bytes": crate::duckdb_op::MAX_CHUNK_BYTES,
+            "duckdb_max_cursors": crate::duckdb_op::MAX_CURSORS,
+            "duckdb_max_retained_rows": crate::duckdb_op::MAX_RETAINED_ROWS,
+            "duckdb_max_exec_rows": crate::duckdb_op::MAX_EXEC_ROWS,
+            "duckdb_max_sessions": REGISTRY_DUCKDB_MAX_SESSIONS,
+            "duckdb_max_views": crate::duckdb_op::MAX_VIEWS,
+            "sql_ast_max_depth": crate::sql_ast::SQL_AST_MAX_DEPTH,
             "max_law_steps": crate::abi::MAX_LAW_STEPS,
             "max_datalog_rules": crate::abi::MAX_DATALOG_RULES,
             "max_datalog_facts": crate::abi::MAX_DATALOG_FACTS,
@@ -391,6 +404,48 @@ const LIMIT_META: &[(&str, &str, &str, &str, Option<&str>)] = &[
         None,
     ),
     (
+        "duckdb_max_cursors",
+        "duckdb",
+        "count",
+        "src/duckdb_op.rs",
+        Some("duckdb_cursors"),
+    ),
+    (
+        "duckdb_max_retained_rows",
+        "duckdb",
+        "count",
+        "src/duckdb_op.rs",
+        Some("duckdb_retained_rows"),
+    ),
+    (
+        "duckdb_max_exec_rows",
+        "duckdb",
+        "count",
+        "src/duckdb_op.rs",
+        Some("duckdb_exec_max_rows"),
+    ),
+    (
+        "duckdb_max_sessions",
+        "duckdb",
+        "count",
+        "src/duckdb_op.rs",
+        Some("duckdb_sessions"),
+    ),
+    (
+        "duckdb_max_views",
+        "duckdb",
+        "count",
+        "src/duckdb_op.rs",
+        Some("duckdb_views"),
+    ),
+    (
+        "sql_ast_max_depth",
+        "duckdb",
+        "count",
+        "src/sql_ast/ast.rs",
+        None,
+    ),
+    (
         "max_law_steps",
         "law",
         "count",
@@ -453,6 +508,7 @@ const REFUSAL_KIND_CLASSES: &[(&str, &str)] = &[
     ("DuckDb", "invalid"),
     ("BareSql", "invalid"),
     ("Fuse", "forbidden"),
+    ("ShaclJs", "invalid"),
 ];
 
 fn refusal_kind_classes_json() -> Value {
@@ -824,6 +880,36 @@ pub fn registry_blake3() -> String {
 /// The complete registry document, including `registry_blake3`.
 pub fn registry_value() -> Value {
     document().clone()
+}
+
+#[cfg(test)]
+mod v2611_3755_limit_tests {
+    use super::registry_value;
+
+    #[test]
+    fn duckdb_and_sql_ast_limits_are_emitted_at_const_values() {
+        let doc = registry_value();
+        let expected: [(&str, usize); 6] = [
+            ("duckdb_max_cursors", crate::duckdb_op::MAX_CURSORS),
+            ("duckdb_max_retained_rows", crate::duckdb_op::MAX_RETAINED_ROWS),
+            ("duckdb_max_exec_rows", crate::duckdb_op::MAX_EXEC_ROWS),
+            ("duckdb_max_sessions", super::REGISTRY_DUCKDB_MAX_SESSIONS as usize),
+            ("duckdb_max_views", crate::duckdb_op::MAX_VIEWS),
+            ("sql_ast_max_depth", crate::sql_ast::SQL_AST_MAX_DEPTH),
+        ];
+        for (key, value) in expected {
+            let emitted = doc["limits"][key]
+                .as_u64()
+                .unwrap_or_else(|| panic!("limits missing `{key}`"));
+            assert_eq!(emitted, value as u64, "`{key}` drifted from its const");
+            assert!(
+                doc["limit_meta"][key]["source"].is_string(),
+                "limit_meta missing `{key}`"
+            );
+        }
+        assert_eq!(crate::duckdb_op::MAX_VIEWS, 64);
+        assert_eq!(crate::sql_ast::SQL_AST_MAX_DEPTH, 64);
+    }
 }
 
 fn escape_json(s: &str, out: &mut String) {

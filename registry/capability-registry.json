@@ -228,6 +228,36 @@
       "source": "src/duckdb_op.rs",
       "unit": "count"
     },
+    "duckdb_max_cursors": {
+      "refusal_name": "duckdb_cursors",
+      "scope": "duckdb",
+      "source": "src/duckdb_op.rs",
+      "unit": "count"
+    },
+    "duckdb_max_exec_rows": {
+      "refusal_name": "duckdb_exec_max_rows",
+      "scope": "duckdb",
+      "source": "src/duckdb_op.rs",
+      "unit": "count"
+    },
+    "duckdb_max_retained_rows": {
+      "refusal_name": "duckdb_retained_rows",
+      "scope": "duckdb",
+      "source": "src/duckdb_op.rs",
+      "unit": "count"
+    },
+    "duckdb_max_sessions": {
+      "refusal_name": "duckdb_sessions",
+      "scope": "duckdb",
+      "source": "src/duckdb_op.rs",
+      "unit": "count"
+    },
+    "duckdb_max_views": {
+      "refusal_name": "duckdb_views",
+      "scope": "duckdb",
+      "source": "src/duckdb_op.rs",
+      "unit": "count"
+    },
     "duckdb_memory_limit_bytes": {
       "scope": "duckdb",
       "source": "src/duckdb_op.rs",
@@ -378,6 +408,11 @@
       "scope": "shacl",
       "source": "src/shacl_guard.rs",
       "unit": "count"
+    },
+    "sql_ast_max_depth": {
+      "scope": "duckdb",
+      "source": "src/sql_ast/ast.rs",
+      "unit": "count"
     }
   },
   "limits": {
@@ -387,6 +422,11 @@
     "default_max_skew_secs": 60,
     "duckdb_max_chunk_bytes": 16777216,
     "duckdb_max_chunk_rows": 10000,
+    "duckdb_max_cursors": 64,
+    "duckdb_max_exec_rows": 100000,
+    "duckdb_max_retained_rows": 1000000,
+    "duckdb_max_sessions": 16,
+    "duckdb_max_views": 64,
     "duckdb_memory_limit_bytes": 33554432,
     "hooks_max_firings": 10000,
     "hooks_max_rounds": 64,
@@ -404,7 +444,7 @@
     "n3_max_backward_depth": 32,
     "n3_max_backward_solutions_per_goal": 1024,
     "n3_max_derived_facts": 500000,
-    "n3_max_iterations": 4000000,
+    "n3_max_iterations": 4000,
     "n3_max_match_steps": 200000,
     "n3_max_term_bytes": 65536,
     "n3_max_term_depth": 64,
@@ -413,7 +453,8 @@
     "shacl_degree": 128,
     "shacl_quads": 16384,
     "shacl_shapes_bytes": 131072,
-    "shacl_validation_depth": 16
+    "shacl_validation_depth": 16,
+    "sql_ast_max_depth": 64
   },
   "model_enums": [
     {
@@ -2233,13 +2274,13 @@
         "path": "src/duckdb_eval.rs"
       },
       {
-        "blake3": "blake3:3fb52d7d6a42184b8fbc0227fca316112cc9ab6d6097523beae62f474dfa9274",
-        "bytes": 238922,
+        "blake3": "blake3:ccad86db2428cf4d34ac6c4cc53c5ef7c68c793f243b72b4b134c2a9d3686605",
+        "bytes": 238961,
         "path": "src/sql_ast.rs"
       },
       {
-        "blake3": "blake3:9fe1670b62e0d134e812390ceeecb080cf1923fb7b06a2a93da5e94cfc791da1",
-        "bytes": 32363,
+        "blake3": "blake3:415926f621fbafd100b5e77b60b079a2ee2679896f7b352384aefd35f6a47f59",
+        "bytes": 32559,
         "path": "src/sql_ast/ast.rs"
       },
       {
@@ -2248,8 +2289,8 @@
         "path": "src/sql_ast/refusals.rs"
       },
       {
-        "blake3": "blake3:e4ad7c868afe24b5403ce87c3c05bb202637118aa26d33240618a31e7e4d046d",
-        "bytes": 23338,
+        "blake3": "blake3:219bdc421f9d5afa25ae599ee1b00888c50f47c410bc347581e542e93504be7e",
+        "bytes": 23372,
         "path": "src/sql_ast/serializer.rs"
       },
       {
@@ -2260,7 +2301,7 @@
     ],
     "schema": "graphlaw.receipt-surface/1"
   },
-  "receipt_surface_blake3": "blake3:8901820e9097d8fb17afde182dc30a5ac4b597662c9853e88c4e234747d365d9",
+  "receipt_surface_blake3": "blake3:59d44534ab9b9f9560e95c0bc4879d7e4b9432f957a83fcda76a9f70c10d5fa8",
   "refusal_codes": [
     {
       "code": "Refused",
@@ -2561,6 +2602,9 @@
     "ResourceLimit": {
       "error_class": "forbidden"
     },
+    "ShaclJs": {
+      "error_class": "invalid"
+    },
     "TierMismatch": {
       "error_class": "forbidden"
     },
@@ -2577,7 +2621,8 @@
     "TierMismatch",
     "DuckDb",
     "BareSql",
-    "Fuse"
+    "Fuse",
+    "ShaclJs"
   ],
   "regimes": [
     "simple",
@@ -2586,7 +2631,7 @@
     "owl-rl",
     "d"
   ],
-  "registry_blake3": "blake3:5a0ca3cd5f8dba59392eac9f2feed93622e99bd74bc7f97216fcfdc22fda5acc",
+  "registry_blake3": "blake3:15e8aacb2ad07185ed5d1808a06dee1a6ab729eedab2ada65c7f91337cf54827",
   "schema": "graphlaw.capability-registry/1",
   "surface_blake3": "blake3:da96e1375a76610b5d91aedb9b01d5ac0807b0f850ce4440628c37a3b96b9ee9"
 }

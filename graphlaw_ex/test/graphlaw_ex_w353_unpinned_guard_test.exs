@@ -1,0 +1,54 @@
+# SPDX-License-Identifier: MIT
+defmodule GraphlawExW353UnpinnedGuardTest do
+  # async: false — flips an application-env flag.
+  use ExUnit.Case, async: false
+
+  setup do
+    prior = Application.get_env(:graphlaw_ex, :allow_unpinned)
+
+    on_exit(fn ->
+      if is_nil(prior),
+        do: Application.delete_env(:graphlaw_ex, :allow_unpinned),
+        else: Application.put_env(:graphlaw_ex, :allow_unpinned, prior)
+    end)
+
+    :ok
+  end
+
+  test "unpinned start is refused when allow_unpinned is not true" do
+    for flag <- [false, nil, :yes] do
+      Application.put_env(:graphlaw_ex, :allow_unpinned, flag)
+
+      assert {:error, {:wasm_digest_mismatch, %{reason: :unpinned_refused, path: path}}} =
+               GraphlawEx.start_link(
+                 name: :w353_unpinned,
+                 wasm_path: __ENV__.file,
+                 expected_sha256: :unpinned
+               )
+
+      assert path == __ENV__.file
+    end
+  end
+
+  test "a foreign wasm_path (implicitly unpinned) is refused without the flag" do
+    Application.put_env(:graphlaw_ex, :allow_unpinned, false)
+
+    assert {:error, {:wasm_digest_mismatch, %{reason: :unpinned_refused}}} =
+             GraphlawEx.start_link(name: :w353_foreign, wasm_path: __ENV__.file)
+  end
+
+  test "a wrong hex pin is still a digest mismatch with actual bytes digest" do
+    Application.put_env(:graphlaw_ex, :allow_unpinned, true)
+
+    true_sha = :crypto.hash(:sha256, File.read!(__ENV__.file)) |> Base.encode16(case: :lower)
+
+    assert {:error, {:wasm_digest_mismatch, %{expected: "00", actual: actual}}} =
+             GraphlawEx.start_link(
+               name: :w353_wrong,
+               wasm_path: __ENV__.file,
+               expected_sha256: "00"
+             )
+
+    assert actual == true_sha
+  end
+end

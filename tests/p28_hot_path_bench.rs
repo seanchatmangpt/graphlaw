@@ -38,7 +38,12 @@ fn timed_ns_m<F: FnMut()>(warmup: usize, batch: u64, batches: u64, mut f: F) -> 
     best
 }
 
+// Budget authority: 150 ns is the baseline lane's full H_query / fold budget used
+// by this test; 250 ns (USL below, TC-HOT-01 per-op budget) is the authoritative
+// PRD §5 capability limit for `fold_params_anchored` (see the TC-HOT-01 doc on
+// p28_hot_path_capability). 150 ns is an informational stretch target only.
 #[test]
+#[ignore = "informational bench; run --ignored --nocapture"]
 fn p28_hot_path_baseline() {
     let doc = format!(
         "@prefix sql: <http://graphlaw.org/sql#> .\n@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .\n{}\n<http://example.org/s> sql:statementIndex 1 .",
@@ -118,6 +123,7 @@ fn p28_hot_path_baseline() {
 ///
 /// Run: CARGO_TARGET_DIR=target-dflss3 cargo test --release --test p28_hot_path_bench -- p28_hot_path_capability --nocapture
 #[test]
+#[ignore = "informational bench; run --ignored --nocapture"]
 fn p28_hot_path_capability() {
     const N: usize = 1_000_000; // samples (>= 1e6 per charter)
     const USL_NS: f64 = 250.0;

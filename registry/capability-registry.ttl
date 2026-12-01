@@ -320,6 +320,51 @@
     gac:limitUnit "count" ;
     gac:limitValue 10000 .
 
+<https://graphlaw.dev/registry#limit/duckdb_max_cursors>
+    a gac:Limit ;
+    gac:limitName "duckdb_max_cursors" ;
+    gac:limitRefusalName "duckdb_cursors" ;
+    gac:limitScope "duckdb" ;
+    gac:limitSource "src/duckdb_op.rs" ;
+    gac:limitUnit "count" ;
+    gac:limitValue 64 .
+
+<https://graphlaw.dev/registry#limit/duckdb_max_exec_rows>
+    a gac:Limit ;
+    gac:limitName "duckdb_max_exec_rows" ;
+    gac:limitRefusalName "duckdb_exec_max_rows" ;
+    gac:limitScope "duckdb" ;
+    gac:limitSource "src/duckdb_op.rs" ;
+    gac:limitUnit "count" ;
+    gac:limitValue 100000 .
+
+<https://graphlaw.dev/registry#limit/duckdb_max_retained_rows>
+    a gac:Limit ;
+    gac:limitName "duckdb_max_retained_rows" ;
+    gac:limitRefusalName "duckdb_retained_rows" ;
+    gac:limitScope "duckdb" ;
+    gac:limitSource "src/duckdb_op.rs" ;
+    gac:limitUnit "count" ;
+    gac:limitValue 1000000 .
+
+<https://graphlaw.dev/registry#limit/duckdb_max_sessions>
+    a gac:Limit ;
+    gac:limitName "duckdb_max_sessions" ;
+    gac:limitRefusalName "duckdb_sessions" ;
+    gac:limitScope "duckdb" ;
+    gac:limitSource "src/duckdb_op.rs" ;
+    gac:limitUnit "count" ;
+    gac:limitValue 16 .
+
+<https://graphlaw.dev/registry#limit/duckdb_max_views>
+    a gac:Limit ;
+    gac:limitName "duckdb_max_views" ;
+    gac:limitRefusalName "duckdb_views" ;
+    gac:limitScope "duckdb" ;
+    gac:limitSource "src/duckdb_op.rs" ;
+    gac:limitUnit "count" ;
+    gac:limitValue 64 .
+
 <https://graphlaw.dev/registry#limit/duckdb_memory_limit_bytes>
     a gac:Limit ;
     gac:limitName "duckdb_memory_limit_bytes" ;
@@ -473,7 +518,7 @@
     gac:limitScope "n3" ;
     gac:limitSource "src/law.rs" ;
     gac:limitUnit "count" ;
-    gac:limitValue 4000000 .
+    gac:limitValue 4000 .
 
 <https://graphlaw.dev/registry#limit/n3_max_match_steps>
     a gac:Limit ;
@@ -551,6 +596,14 @@
     gac:limitSource "src/shacl_guard.rs" ;
     gac:limitUnit "count" ;
     gac:limitValue 16 .
+
+<https://graphlaw.dev/registry#limit/sql_ast_max_depth>
+    a gac:Limit ;
+    gac:limitName "sql_ast_max_depth" ;
+    gac:limitScope "duckdb" ;
+    gac:limitSource "src/sql_ast/ast.rs" ;
+    gac:limitUnit "count" ;
+    gac:limitValue 64 .
 
 <https://graphlaw.dev/registry#model-enum/Ceiling/1>
     a gac:ModelEnumValue ;
@@ -2766,6 +2819,11 @@
     gac:errorClass "forbidden" ;
     gac:refusalKindName "ResourceLimit" .
 
+<https://graphlaw.dev/registry#refusalKind/ShaclJs>
+    a gac:RefusalKindClass ;
+    gac:errorClass "invalid" ;
+    gac:refusalKindName "ShaclJs" .
+
 <https://graphlaw.dev/registry#refusalKind/TierMismatch>
     a gac:RefusalKindClass ;
     gac:errorClass "forbidden" ;
@@ -2782,8 +2840,8 @@
     gac:dialectCount 14 ;
     gac:graphlawVersion "26.11.25" ;
     gac:opCount 14 ;
-    gac:receiptSurfaceBlake3 "blake3:8901820e9097d8fb17afde182dc30a5ac4b597662c9853e88c4e234747d365d9" ;
-    gac:registryBlake3 "blake3:5a0ca3cd5f8dba59392eac9f2feed93622e99bd74bc7f97216fcfdc22fda5acc" ;
+    gac:receiptSurfaceBlake3 "blake3:59d44534ab9b9f9560e95c0bc4879d7e4b9432f957a83fcda76a9f70c10d5fa8" ;
+    gac:registryBlake3 "blake3:15e8aacb2ad07185ed5d1808a06dee1a6ab729eedab2ada65c7f91337cf54827" ;
     gac:schemaId "graphlaw.capability-registry/1" ;
     gac:surfaceBlake3 "blake3:da96e1375a76610b5d91aedb9b01d5ac0807b0f850ce4440628c37a3b96b9ee9" .
 
@@ -2900,6 +2958,12 @@
     gac:vocabOf "receipt_reasons" ;
     gac:vocabOrder 3 ;
     gac:vocabValue "untrusted_key" .
+
+<https://graphlaw.dev/registry#vocab/refusal_kinds/10>
+    a gac:VocabularyEntry ;
+    gac:vocabOf "refusal_kinds" ;
+    gac:vocabOrder 10 ;
+    gac:vocabValue "ShaclJs" .
 
 <https://graphlaw.dev/registry#vocab/refusal_kinds/1>
     a gac:VocabularyEntry ;

@@ -46,6 +46,7 @@ const REFUSAL_KINDS: &[&str] = &[
     "DuckDb",
     "BareSql",
     "Fuse",
+    "ShaclJs",
 ];
 
 /// The typed `details.code` vocabulary (`src/abi.rs`, `src/abi/ops/*`,
@@ -63,6 +64,8 @@ const REFUSAL_CODES: &[&str] = &[
     "Fuse",
     "DuckDb",
     "BatchMemberFailed",
+    "LeaseRequired",
+    "SHACL-JS-REFUSED",
 ];
 
 /// Capability → exercising ABI ops (from `src/abi.rs::dispatch` +
@@ -437,13 +440,16 @@ fn every_authority_row_is_exercised_on_the_wire() {
                     .split_whitespace()
                     .next()
                     .unwrap_or_else(|| panic!("empty audit-field entry in audit: {audit}"));
-                let key = key.trim_end_matches("[]");
+                // Head segment only: `receipts[].step/authority` -> `receipts`.
+                let head = key.split(['[', '.']).next().unwrap_or(key);
+                let is_array = key.contains("[]");
+                let key = head;
                 assert!(
                     r.get(key).is_some(),
                     "op `{op}` response lacks audit field `{key}` (audit: {audit}): {r}"
                 );
                 // Array-typed audit fields must actually be arrays.
-                if need.ends_with("[]") {
+                if is_array {
                     assert!(
                         r[key].is_array(),
                         "op `{op}` audit field `{key}` must be an array: {r}"
@@ -615,6 +621,11 @@ fn refusal_probes_speak_the_typed_vocabulary() {
         }), "EngineRejected", Some("PlanRefused")),
         ("policy bad mass", json!({"op": "policy", "problem": problem, "policy": skewed}), "EngineRejected", Some("PolicyRefused")),
         ("n3 fuse", json!({"op": "n3", "text": fused}), "Fuse", Some("Fuse")),
+        ("shacl sh:js", json!({
+            "op": "shacl",
+            "data": {"text": turtle(), "dialect": "turtle"},
+            "shapes": "@prefix sh: <http://www.w3.org/ns/shacl#> .\n@prefix ex: <https://graphlaw.dev/wire-court#> .\nex:S a sh:NodeShape ; sh:targetClass ex:T ;\n  sh:js [ a sh:JSConstraint ; sh:jsFunctionName \"f\" ] .\n",
+        }), "ShaclJs", Some("SHACL-JS-REFUSED")),
         ("duckdb raw sql refused", json!({
             "op": "duckdb", "mode": "exec", "query_ast": "urn:wire-court:evil",
             "ast": {"text": "SELECT 42; DROP TABLE wire_court_events"},
@@ -665,6 +676,7 @@ fn refusal_probes_speak_the_typed_vocabulary() {
         "DuckDb",
         "ResourceLimit",
         "Fuse",
+        "ShaclJs",
         "NotSemanticContent",
     ];
     for k in witnessed_kinds {

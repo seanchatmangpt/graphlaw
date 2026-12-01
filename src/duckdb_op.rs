@@ -17,7 +17,9 @@
 //!   Connect/Disconnect remain REFUSAL-02 at compile time. ATTACH
 //!   additionally passes the SQLRDF-22 G6 path allowlist: env
 //!   `GRAPHLAW_ATTACH_ROOTS` (colon-separated absolute roots); env
-//!   unset/empty refuses every ATTACH (fail-closed default).
+//!   unset/empty refuses every ATTACH, `views[].glob` mount and COPY
+//!   TO/FROM path (fail-closed default; globs containing `{` and paths
+//!   with a symlink below the root are refused).
 //!   → `{"ok":true,"receipt","query_hash","rows_emitted","cursor","more":bool}`.
 //!   WP P08 (the sieve becomes law): exec `max_rows` is the RESULT-ROW
 //!   ENVELOPE the eval runs under (absent → `DEFAULT_ROW_ENVELOPE` = 64; `0`
@@ -70,9 +72,7 @@ use serde_json::{Value, json};
 
 use crate::abi::{Fail, check_limit, fail_with_details, limit, str_field, term_json};
 use crate::dialect::{Refusal, RefusalKind};
-use crate::duckdb_eval::{
-    DEFAULT_ROW_ENVELOPE, GraphLawDuckDB, RdfTriple, ROW_ENVELOPE_LIMIT,
-};
+use crate::duckdb_eval::{DEFAULT_ROW_ENVELOPE, GraphLawDuckDB, ROW_ENVELOPE_LIMIT, RdfTriple};
 use crate::sql_ast::SqlLiteral;
 
 /// DuckDB memory limit enforced on every connection (GAP-2: half the 64 MiB
@@ -95,13 +95,11 @@ pub const MAX_RETAINED_ROWS: usize = 1_000_000;
 /// Upper cap on the exec-mode `max_rows` envelope (typed
 /// `duckdb_exec_max_rows` ResourceLimit above it).
 pub const MAX_EXEC_ROWS: usize = 100_000;
+/// Max views per request (typed `duckdb_views` ResourceLimit above it).
+pub const MAX_VIEWS: usize = 64;
 
 /// Admit one more cursor of `new_rows` rows against the registry caps.
-fn admit_cursor(
-    map: &HashMap<String, Cursor>,
-    id: &str,
-    new_rows: usize,
-) -> Result<(), Fail> {
+fn admit_cursor(map: &HashMap<String, Cursor>, id: &str, new_rows: usize) -> Result<(), Fail> {
     let replacing = map.get(id);
     let count = map.len() + usize::from(replacing.is_none());
     check_limit("duckdb_cursors", count, MAX_CURSORS)?;
@@ -246,11 +244,10 @@ fn open_connection() -> Result<GraphLawDuckDB, Fail> {
     // `views` (parquet/csv mounts) and `ATTACH` need it, and both are already
     // gated by path admission (`GRAPHLAW_ATTACH_ROOTS`, `enforce_attach_policy`).
     conn.execute_batch("SET lock_configuration=true;")
-    .map_err(duckdb_fail)?;
+        .map_err(duckdb_fail)?;
     Ok(GraphLawDuckDB::from_connection(conn))
 }
 
-/// Validate and bind wire params to `SqlLiteral`s.
 /// Whether a wire param equals an AST-carried literal (the SQLRDF-17
 /// one-for-one wire-vs-admission-record check in `exec`).
 fn sql_literal_matches(w: &SqlLiteral, a: &SqlLiteral) -> bool {
@@ -264,6 +261,7 @@ fn sql_literal_matches(w: &SqlLiteral, a: &SqlLiteral) -> bool {
     }
 }
 
+/// Validate and bind wire params to `SqlLiteral`s.
 fn params_of(v: &Value) -> Result<Vec<SqlLiteral>, Fail> {
     match v.get("params") {
         None | Some(Value::Null) => Ok(Vec::new()),
@@ -348,7 +346,7 @@ fn enforce_attach_policy(sql: &str) -> Result<(), Fail> {
     // path resolution: the module has no host filesystem authority to widen).
     #[cfg(target_arch = "wasm32")]
     {
-        attach_refused_on_wasm(sql)
+        enforce_policy_wasm_branch(sql)
     }
     #[cfg(not(target_arch = "wasm32"))]
     {
@@ -358,8 +356,16 @@ fn enforce_attach_policy(sql: &str) -> Result<(), Fail> {
     }
 }
 
+/// The complete wasm32 policy branch, cfg-independent so native courts can
+/// execute it: multi-statement / unterminated input is refused first (a
+/// benign leading statement must not smuggle a later `ATTACH`), then the
+/// unconditional ATTACH refusal. No env read, no filesystem access.
+pub fn enforce_policy_wasm_branch(sql: &str) -> Result<(), Fail> {
+    reject_multi_statement(sql)?;
+    attach_refused_on_wasm(sql)
+}
+
 /// Unconditional wasm ATTACH refusal (pure, native-testable).
-#[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
 fn attach_refused_on_wasm(sql: &str) -> Result<(), Fail> {
     if leading_sql_token(sql).as_deref() == Some("ATTACH") {
         return Err(duckdb_fail(
@@ -375,8 +381,24 @@ fn attach_refused_on_wasm(sql: &str) -> Result<(), Fail> {
 /// absolute `roots`. `..` components are refused outright.
 pub fn path_under_roots(path: &str, roots: &str, allow_missing_leaf: bool) -> bool {
     use std::path::{Component, Path};
+    // Local absolute paths only: remote URLs (`s3://`, `http://`, ...) and
+    // relative paths are refused deliberately, not by canonicalize failure.
+    if !path.starts_with('/') || path.contains("://") {
+        return false;
+    }
+    // Recursive glob: refused anywhere in the pattern (fail closed).
+    if path.contains("**") {
+        return false;
+    }
     let p = Path::new(path);
-    if p.components().any(|c| c == Component::ParentDir) {
+    if p.components().any(|c| c == Component::ParentDir) || path.contains('{') {
+        return false;
+    }
+    // Wildcards are admitted only in the final path segment: a wildcard in a
+    // directory segment could match a symlinked directory leaving the roots.
+    if let Some(w) = path.find(['*', '?', '['])
+        && path[w..].contains('/')
+    {
         return false;
     }
     let target = match path.find(['*', '?', '[', '{']) {
@@ -401,16 +423,200 @@ pub fn path_under_roots(path: &str, roots: &str, allow_missing_leaf: bool) -> bo
         }
         Err(_) => return false,
     };
-    roots.split(':').any(|root| {
+    let target_path = Path::new(&target);
+    let under = |c: &Path| {
+        roots.split(':').any(|root| {
+            root.starts_with('/')
+                && std::fs::canonicalize(root).is_ok_and(|croot| c.starts_with(&croot))
+        })
+    };
+    let admitted = roots.split(':').any(|root| {
         root.starts_with('/')
-            && std::fs::canonicalize(root).is_ok_and(|croot| canonical.starts_with(&croot))
-    })
+            && std::fs::canonicalize(root).is_ok_and(|croot| {
+                canonical.starts_with(&croot)
+                    && (no_symlink_below(target_path, Path::new(root))
+                        || no_symlink_below(target_path, &croot))
+            })
+    });
+    if !admitted {
+        return false;
+    }
+    // Glob: every entry of the directory matching the final-segment pattern
+    // must itself canonicalize under a root (a matched symlink to /etc fails).
+    if let Some(w) = path.find(['*', '?', '[']) {
+        let pattern = &path[path[..w].rfind('/').map_or(0, |j| j + 1)..];
+        let Ok(rd) = std::fs::read_dir(&canonical) else {
+            return false;
+        };
+        for entry in rd {
+            let Ok(entry) = entry else { return false };
+            let name = entry.file_name().to_string_lossy().into_owned();
+            if glob_segment_matches(pattern, &name) {
+                match std::fs::canonicalize(entry.path()) {
+                    Ok(c) if under(&c) => {}
+                    _ => return false,
+                }
+            }
+        }
+    }
+    true
 }
 
-/// View-mount / COPY path admission. Env `GRAPHLAW_ATTACH_ROOTS` set (even
-/// empty, which refuses everything) enforces the ATTACH allowlist; env unset
-/// keeps the pre-existing open mount behavior so file-view courts that never
-/// configure roots still run. On wasm32 the env is not read.
+/// Minimal `*`/`?` matcher for one path segment. A `[` class is treated as
+/// match-anything (conservative: more entries are validated, never fewer).
+fn glob_segment_matches(pattern: &str, name: &str) -> bool {
+    if pattern.contains('[') {
+        return true;
+    }
+    let p: Vec<char> = pattern.chars().collect();
+    let n: Vec<char> = name.chars().collect();
+    let (mut pi, mut ni) = (0usize, 0usize);
+    let mut star: Option<(usize, usize)> = None;
+    while ni < n.len() {
+        if pi < p.len() && (p[pi] == '?' || p[pi] == n[ni]) && p[pi] != '*' {
+            pi += 1;
+            ni += 1;
+        } else if pi < p.len() && p[pi] == '*' {
+            star = Some((pi, ni));
+            pi += 1;
+        } else if let Some((sp, sn)) = star {
+            pi = sp + 1;
+            ni = sn + 1;
+            star = Some((sp, sn + 1));
+        } else {
+            return false;
+        }
+    }
+    while pi < p.len() && p[pi] == '*' {
+        pi += 1;
+    }
+    pi == p.len()
+}
+
+/// Typed refusal for an unterminated quote / dollar-quote / block comment.
+fn unterminated_fail() -> Fail {
+    duckdb_fail(
+        "unterminated quote or comment in SQL is refused (fail-closed): policy cannot see where the statement ends",
+    )
+}
+
+/// Refuse any SQL text carrying a statement after the first top-level `;`
+/// (quote- and comment-aware). A single trailing `;` (followed only by
+/// whitespace or terminated comments) is admitted. The policy verbs read only
+/// the leading statement, so a second statement would escape. An unterminated
+/// quote, dollar-quote or block comment is refused fail-closed.
+pub fn reject_multi_statement(sql: &str) -> Result<(), Fail> {
+    let cs: Vec<char> = sql.chars().collect();
+    let mut i = 0;
+    while i < cs.len() {
+        let c = cs[i];
+        if string_start(&cs, i) {
+            let lit = consume_literal(&cs, i);
+            if !lit.terminated {
+                return Err(unterminated_fail());
+            }
+            i = lit.end;
+        } else if (c == '-' && cs.get(i + 1) == Some(&'-'))
+            || (c == '/' && cs.get(i + 1) == Some(&'*'))
+        {
+            i = skip_trivia_strict(&cs, i).ok_or_else(unterminated_fail)?;
+        } else if c == ';' {
+            let end = skip_trivia_strict(&cs, i + 1).ok_or_else(unterminated_fail)?;
+            if end < cs.len() {
+                return Err(duckdb_fail(
+                    "multi-statement SQL is not admitted through op-15; admit each statement separately",
+                ));
+            }
+            return Ok(());
+        } else {
+            i += 1;
+        }
+    }
+    Ok(())
+}
+
+/// Gate a purrdf parquet mount directory and each resolved parquet file
+/// through the path allowlist. `roots` `None`/empty fails closed.
+pub fn enforce_purrdf_dir_policy_with(
+    dir: &std::path::Path,
+    roots: Option<&str>,
+) -> Result<(), Fail> {
+    let d = dir
+        .to_str()
+        .ok_or_else(|| duckdb_fail("purrdf_parquet_dir: invalid unicode in path"))?;
+    enforce_path_policy_with(d, roots, false)?;
+    for table in purrdf_columnar::Table::ALL {
+        let f = dir.join(table.file_name());
+        let fs = f
+            .to_str()
+            .ok_or_else(|| duckdb_fail("purrdf_parquet_dir: invalid unicode in path"))?;
+        enforce_path_policy_with(fs, roots, false)?;
+    }
+    Ok(())
+}
+
+/// The request's `purrdf_parquet_dir`, admitted through `enforce`; `None`
+/// when absent. Shared seam: `exec_on` mounts only what this returns.
+fn gate_purrdf_dir<F>(v: &Value, enforce: F) -> Result<Option<std::path::PathBuf>, Fail>
+where
+    F: FnOnce(&std::path::Path) -> Result<(), Fail>,
+{
+    let Some(s) = v.get("purrdf_parquet_dir").and_then(Value::as_str) else {
+        return Ok(None);
+    };
+    let p = std::path::PathBuf::from(s);
+    enforce(&p)?;
+    Ok(Some(p))
+}
+
+/// Env-rooted gate used by `exec_on`.
+fn gate_purrdf_dir_request(v: &Value) -> Result<Option<std::path::PathBuf>, Fail> {
+    gate_purrdf_dir(v, enforce_purrdf_dir_policy)
+}
+
+/// Pure-roots variant of the `exec_on` gate (same seam, explicit roots).
+pub fn gate_purrdf_dir_request_with(
+    v: &Value,
+    roots: Option<&str>,
+) -> Result<Option<std::path::PathBuf>, Fail> {
+    gate_purrdf_dir(v, |d| enforce_purrdf_dir_policy_with(d, roots))
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn enforce_purrdf_dir_policy(dir: &std::path::Path) -> Result<(), Fail> {
+    let roots = std::env::var("GRAPHLAW_ATTACH_ROOTS").ok();
+    enforce_purrdf_dir_policy_with(dir, roots.as_deref())
+}
+
+#[cfg(target_arch = "wasm32")]
+fn enforce_purrdf_dir_policy(_dir: &std::path::Path) -> Result<(), Fail> {
+    Ok(())
+}
+
+/// True when `target` lies lexically under `base` and no component below
+/// `base` is a symlink (`symlink_metadata` walk). Missing components are
+/// allowed (COPY TO leaf); any other metadata error refuses.
+fn no_symlink_below(target: &std::path::Path, base: &std::path::Path) -> bool {
+    let Ok(rel) = target.strip_prefix(base) else {
+        return false;
+    };
+    let mut cur = base.to_path_buf();
+    for comp in rel.components() {
+        cur.push(comp);
+        match std::fs::symlink_metadata(&cur) {
+            Ok(m) if m.file_type().is_symlink() => return false,
+            Ok(_) => {}
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+            Err(_) => return false,
+        }
+    }
+    true
+}
+
+/// View-mount / COPY path admission. Fail-closed: env `GRAPHLAW_ATTACH_ROOTS`
+/// unset or empty is an empty allowlist and refuses every view glob and COPY
+/// path, exactly like ATTACH. Globs containing `{` and paths with a symlink
+/// below the matched root are refused. On wasm32 the env is not read.
 fn enforce_path_policy(path: &str, allow_missing_leaf: bool) -> Result<(), Fail> {
     #[cfg(target_arch = "wasm32")]
     {
@@ -430,7 +636,7 @@ pub fn enforce_path_policy_with(
     roots: Option<&str>,
     allow_missing_leaf: bool,
 ) -> Result<(), Fail> {
-    let Some(roots) = roots else { return Ok(()) };
+    let roots = roots.unwrap_or_default();
     if path_under_roots(path, roots, allow_missing_leaf) {
         Ok(())
     } else {
@@ -440,21 +646,226 @@ pub fn enforce_path_policy_with(
     }
 }
 
-/// Top-level `TO '…'` / `FROM '…'` literals of a COPY statement.
-fn copy_path_literals(sql: &str) -> Vec<(String, bool)> {
+/// Refusal for a path literal whose decoded text could differ from what the
+/// engine opens (E-string escapes other than `\\` / `\'`) or that never ends.
+fn check_path_literal(lit: &Lit) -> Result<(), Fail> {
+    if !lit.terminated {
+        return Err(unterminated_fail());
+    }
+    if lit.unicode_escape {
+        return Err(duckdb_fail(
+            "attach path outside GRAPHLAW_ATTACH_ROOTS allowlist: U& unicode-escape path literal is refused (policy-checked text would differ from the opened path)",
+        ));
+    }
+    if lit.bad_escape {
+        return Err(duckdb_fail(
+            "attach path outside GRAPHLAW_ATTACH_ROOTS allowlist: E-string path literal carries a backslash escape other than `\\\\` or `\\'` (policy-checked text would differ from the opened path)",
+        ));
+    }
+    Ok(())
+}
+
+/// File-reading table functions whose first argument is a path: inside a COPY
+/// the path literals of these calls are policy-checked like a COPY target.
+const FILE_READING_FUNCTIONS: &[&str] = &[
+    "READ_CSV",
+    "READ_CSV_AUTO",
+    "READ_PARQUET",
+    "READ_JSON",
+    "READ_JSON_AUTO",
+    "READ_JSON_OBJECTS",
+    "READ_NDJSON",
+    "READ_NDJSON_AUTO",
+    "READ_NDJSON_OBJECTS",
+    "READ_TEXT",
+    "READ_BLOB",
+    "GLOB",
+    "PARQUET_SCAN",
+    "PARQUET_METADATA",
+    "PARQUET_SCHEMA",
+    "SNIFF_CSV",
+    "PARQUET_FILE_METADATA",
+    "PARQUET_KV_METADATA",
+    "PARQUET_BLOOM_PROBE",
+    "READ_XLSX",
+    "ST_READ",
+    "DELTA_SCAN",
+    "ICEBERG_SCAN",
+    "SQLITE_SCAN",
+    "SQLITE_ATTACH",
+    "READ_JSON_OBJECTS_AUTO",
+    "READ_NDJSON_OBJECTS_AUTO",
+    "READ_PARQUET_AUTO",
+    "PARQUET_FULL_METADATA",
+    "IMPORT_DATABASE",
+];
+
+/// Clause keywords that end a `FROM` list at the same nesting depth.
+const FROM_LIST_END: &[&str] = &[
+    "WHERE",
+    "GROUP",
+    "ORDER",
+    "LIMIT",
+    "UNION",
+    "HAVING",
+    "EXCEPT",
+    "INTERSECT",
+    "WINDOW",
+    "QUALIFY",
+    "OFFSET",
+    "FETCH",
+    "RETURNING",
+    "SELECT",
+];
+
+/// Functions whose parentheses use `FROM` as an argument separator, not a table list.
+const FROM_EXEMPT_FUNCTIONS: &[&str] = &["EXTRACT", "SUBSTRING", "TRIM", "POSITION"];
+
+/// One open parenthesis level of the policy scan.
+struct Frame {
+    /// A `FROM`/`JOIN` list is open at this level.
+    in_from: bool,
+    /// Upper-cased word immediately before the opening `(`.
+    func: Option<String>,
+}
+
+/// The previous significant token of the policy scan.
+enum Tok {
+    Word(String),
+    Comma,
+    Other,
+}
+
+/// Whether a quoted identifier text could be a file path (replacement scan).
+fn path_like(s: &str) -> bool {
+    s.contains('/') || s.contains('\\') || s.contains('.')
+}
+
+fn non_literal_copy_target() -> Fail {
+    duckdb_fail(
+        "attach path outside GRAPHLAW_ATTACH_ROOTS allowlist: non-literal copy target (COPY TO/FROM and file-reading functions need a quoted path literal)",
+    )
+}
+
+/// Path literals of the FIRST argument of the call whose `(` is at `open`.
+/// The argument must be EXACTLY one literal token, or a `[ ]` list of
+/// literal tokens; anything else (concatenation, function calls, an
+/// identifier, an empty list) is a `non-literal copy target` refusal.
+fn first_argument_literals(cs: &[char], open: usize) -> Result<Vec<String>, Fail> {
+    let mut out = Vec::new();
+    let mut j = skip_trivia(cs, open + 1);
+    let listed = cs.get(j) == Some(&'[');
+    if listed {
+        j = skip_trivia(cs, j + 1);
+    }
+    loop {
+        if !string_start(cs, j) {
+            return Err(non_literal_copy_target());
+        }
+        let lit = consume_literal(cs, j);
+        check_path_literal(&lit)?;
+        out.push(lit.inner);
+        j = skip_trivia(cs, lit.end);
+        if !listed {
+            break;
+        }
+        match cs.get(j) {
+            Some(&',') => j = skip_trivia(cs, j + 1),
+            Some(&']') => {
+                j = skip_trivia(cs, j + 1);
+                break;
+            }
+            _ => return Err(non_literal_copy_target()),
+        }
+    }
+    match cs.get(j) {
+        Some(&',') | Some(&')') => Ok(out),
+        _ => Err(non_literal_copy_target()),
+    }
+}
+
+/// Path literals of a COPY statement, each tagged `true` when it may be a
+/// missing leaf (a `TO` target). Covers top-level `TO '…'` / `FROM '…'` (a
+/// double-quoted target is a path literal too; any other token after
+/// TO/FROM is refused as a non-literal target), plus, inside parenthesised
+/// subqueries, the path literals of file-reading table functions
+/// ([`FILE_READING_FUNCTIONS`]) and of `FROM '…'` / `JOIN '…'` replacement scans.
+///
+/// `copy == false` scans a non-COPY statement: no TO/FROM target, replacement
+/// scans at any depth, and a quoted identifier counts only when path-like.
+/// A replacement-scan candidate is any literal in table position of an open
+/// `FROM`/`JOIN` list (directly after FROM/JOIN or a same-level comma), so a
+/// comma join `FROM t, '/etc/x.csv'` is covered. `FROM` after `DISTINCT` or
+/// directly inside `extract(`/`substring(`/`trim(`/`position(` is not a list.
+fn copy_path_literals(sql: &str, copy: bool) -> Result<Vec<(String, bool)>, Fail> {
     let cs: Vec<char> = sql.chars().collect();
     let mut out = Vec::new();
     let mut i = skip_trivia(&cs, 0);
-    let mut depth = 0usize;
+    let mut frames = vec![Frame {
+        in_from: false,
+        func: None,
+    }];
+    let mut last = Tok::Other;
     while i < cs.len() {
         let c = cs[i];
-        if c == '\'' || c == '"' {
-            i = consume_quoted(&cs, i).1;
+        let depth = frames.len() - 1;
+        if string_start(&cs, i) {
+            let lit = consume_literal(&cs, i);
+            let after = skip_trivia(&cs, lit.end);
+            let quoted_ident = cs[i] == '"';
+            let list_pos = frames.last().is_some_and(|f| f.in_from)
+                && (!copy || depth >= 1)
+                && match &last {
+                    Tok::Comma => true,
+                    Tok::Word(w) => w == "FROM" || w == "JOIN",
+                    Tok::Other => false,
+                };
+            // `SUMMARIZE '/f.csv'` / `DESCRIBE` / `PIVOT` / `UNPIVOT` take a
+            // table reference directly, with no FROM list around it.
+            let direct_pos = matches!(
+                &last,
+                Tok::Word(w)
+                    if matches!(w.as_str(), "SUMMARIZE" | "DESCRIBE" | "PIVOT" | "UNPIVOT")
+            );
+            let table_pos = list_pos || direct_pos;
+            // A double-quoted function name: `"read_csv"('/etc/passwd')`.
+            if quoted_ident
+                && cs.get(after) == Some(&'(')
+                && FILE_READING_FUNCTIONS.contains(&lit.inner.to_ascii_uppercase().as_str())
+            {
+                for p in first_argument_literals(&cs, after)? {
+                    out.push((p, false));
+                }
+            } else if table_pos {
+                // Replacement scan: `FROM '/path/file.csv'` / `FROM "/path.csv"` reads the file.
+                let candidate = !quoted_ident
+                    || (cs.get(lit.end) != Some(&'.') && (copy || path_like(&lit.inner)));
+                if candidate {
+                    check_path_literal(&lit)?;
+                    out.push((lit.inner, false));
+                }
+            }
+            i = lit.end;
+            last = Tok::Other;
         } else if c == '(' {
-            depth += 1;
+            let func = match &last {
+                Tok::Word(w) => Some(w.clone()),
+                _ => None,
+            };
+            frames.push(Frame {
+                in_from: false,
+                func,
+            });
+            last = Tok::Other;
             i += 1;
         } else if c == ')' {
-            depth = depth.saturating_sub(1);
+            if frames.len() > 1 {
+                frames.pop();
+            }
+            last = Tok::Other;
+            i += 1;
+        } else if c == ',' {
+            last = Tok::Comma;
             i += 1;
         } else if c.is_ascii_alphabetic() || c == '_' {
             let st = i;
@@ -462,37 +873,162 @@ fn copy_path_literals(sql: &str) -> Vec<(String, bool)> {
                 i += 1;
             }
             let w: String = cs[st..i].iter().collect::<String>().to_ascii_uppercase();
-            if depth == 0 && (w == "TO" || w == "FROM") {
-                let j = skip_trivia(&cs, i);
-                if j < cs.len() && cs[j] == '\'' {
-                    let (lit, end) = consume_quoted(&cs, j);
-                    out.push((lit, w == "TO"));
-                    i = end;
+            let j = skip_trivia(&cs, i);
+            if copy && depth == 0 && (w == "TO" || w == "FROM") {
+                if j < cs.len() && string_start(&cs, j) {
+                    let lit = consume_literal(&cs, j);
+                    check_path_literal(&lit)?;
+                    out.push((lit.inner, w == "TO"));
+                    i = lit.end;
+                } else {
+                    return Err(non_literal_copy_target());
                 }
+                last = Tok::Other;
+            } else {
+                if w == "FROM" || w == "JOIN" {
+                    let exempt = w == "FROM"
+                        && (matches!(&last, Tok::Word(p) if p == "DISTINCT")
+                            || frames
+                                .last()
+                                .and_then(|f| f.func.as_deref())
+                                .is_some_and(|f| FROM_EXEMPT_FUNCTIONS.contains(&f)));
+                    if !exempt && let Some(f) = frames.last_mut() {
+                        f.in_from = true;
+                    }
+                } else if FROM_LIST_END.contains(&w.as_str())
+                    && let Some(f) = frames.last_mut()
+                {
+                    f.in_from = false;
+                }
+                if cs.get(j) == Some(&'(') && FILE_READING_FUNCTIONS.contains(&w.as_str()) {
+                    for p in first_argument_literals(&cs, j)? {
+                        out.push((p, false));
+                    }
+                }
+                last = Tok::Word(w);
             }
-        } else if (c == '-' && cs.get(i + 1) == Some(&'-')) || (c == '/' && cs.get(i + 1) == Some(&'*')) {
+        } else if (c == '-' && cs.get(i + 1) == Some(&'-'))
+            || (c == '/' && cs.get(i + 1) == Some(&'*'))
+        {
             i = skip_trivia(&cs, i);
         } else {
+            if !c.is_whitespace() {
+                last = Tok::Other;
+            }
             i += 1;
         }
     }
-    out
+    Ok(out)
 }
 
-/// COPY paths go through the same allowlist as ATTACH (when roots are
-/// configured; see [`enforce_path_policy`]).
-pub fn enforce_copy_policy_with(sql: &str, roots: Option<&str>) -> Result<(), Fail> {
-    if roots.is_none() || leading_sql_token(sql).as_deref() != Some("COPY") {
-        return Ok(());
+/// A `LOAD` / `INSTALL` literal that names an extension, not a path: non-empty,
+/// no `/`, `\`, `..` or `:`, and no leading `.`.
+fn is_bare_extension_name(s: &str) -> bool {
+    !s.is_empty()
+        && !s.starts_with('.')
+        && !s.contains(['/', '\\', ':'])
+        && !s.contains("..")
+}
+
+/// The repository names `INSTALL .. FROM '<repo>'` accepts without a path check.
+fn is_extension_repo(s: &str) -> bool {
+    matches!(s, "core" | "core_nightly" | "community")
+}
+
+/// Every path literal of an `EXPORT DATABASE` / `IMPORT DATABASE` statement
+/// (and of `LOAD` / `INSTALL` when `bare_ok`, where a bare extension name is
+/// no path): all quoted literals between the leading keyword and the option
+/// list `(` / end / `;`, so `EXPORT DATABASE 'a' TO 'b'` yields both. Words
+/// (`DATABASE`, a catalog name, `TO`, `FROM`) are skipped. No literal is a
+/// `non-literal copy target` refusal unless `bare_ok`.
+fn statement_path_literals(sql: &str, bare_ok: bool) -> Result<Vec<String>, Fail> {
+    let cs: Vec<char> = sql.chars().collect();
+    let mut i = skip_trivia(&cs, 0);
+    while i < cs.len() && cs[i].is_ascii_alphabetic() {
+        i += 1;
     }
-    for (path, is_to) in copy_path_literals(sql) {
+    let mut out = Vec::new();
+    let mut after_from = false;
+    loop {
+        i = skip_trivia(&cs, i);
+        match cs.get(i) {
+            None | Some(&'(') | Some(&';') => break,
+            Some(_) if string_start(&cs, i) => {
+                let lit = consume_literal(&cs, i);
+                check_path_literal(&lit)?;
+                // LOAD/INSTALL: a bare extension name, or the repository name
+                // after INSTALL .. FROM, is no path and is not allowlisted.
+                let is_name = bare_ok
+                    && if after_from {
+                        is_extension_repo(&lit.inner)
+                    } else {
+                        is_bare_extension_name(&lit.inner)
+                    };
+                if !is_name {
+                    out.push(lit.inner);
+                }
+                after_from = false;
+                i = lit.end;
+            }
+            Some(&c) if c.is_ascii_alphanumeric() || c == '_' => {
+                let start = i;
+                while i < cs.len() && (cs[i].is_ascii_alphanumeric() || cs[i] == '_') {
+                    i += 1;
+                }
+                after_from = cs[start..i]
+                    .iter()
+                    .collect::<String>()
+                    .eq_ignore_ascii_case("FROM");
+            }
+            Some(_) if bare_ok => i += 1,
+            _ => return Err(non_literal_copy_target()),
+        }
+    }
+    if out.is_empty() && !bare_ok {
+        return Err(non_literal_copy_target());
+    }
+    Ok(out)
+}
+
+/// COPY paths, file-reading function paths, replacement-scan literals and
+/// `EXPORT`/`IMPORT DATABASE` paths go through the same allowlist as ATTACH;
+/// `None` roots is an empty allowlist (refused), see [`enforce_path_policy`].
+pub fn enforce_copy_policy_with(sql: &str, roots: Option<&str>) -> Result<(), Fail> {
+    reject_multi_statement(sql)?;
+    let leading = leading_sql_token(sql);
+    let copy = leading.as_deref() == Some("COPY");
+    let mut paths = Vec::new();
+    match leading.as_deref() {
+        Some("EXPORT") => {
+            for p in statement_path_literals(sql, false)? {
+                paths.push((p, true));
+            }
+        }
+        Some("IMPORT") => {
+            for p in statement_path_literals(sql, false)? {
+                paths.push((p, false));
+            }
+        }
+        Some("LOAD") | Some("INSTALL") => {
+            for p in statement_path_literals(sql, true)? {
+                paths.push((p, false));
+            }
+        }
+        _ => {}
+    }
+    // Non-COPY statements are scanned too, but only file-reading functions
+    // and replacement-scan literals can refuse: a compiled SELECT / CREATE
+    // VIEW over plain tables carries neither.
+    paths.extend(copy_path_literals(sql, copy)?);
+    for (path, is_to) in paths {
         enforce_path_policy_with(&path, roots, is_to)?;
     }
     Ok(())
 }
 
-/// Pure core of the ATTACH allowlist: `roots` is `None` when the env is
-/// unset and `Some("")` when it is empty — both fail closed.
+/// The leading SQL keyword of `sql`, upper-cased, after whitespace and
+/// comment trivia. A leading quoted literal is returned as one opaque token
+/// (quotes included); `None` when no alphabetic keyword or literal leads.
 pub fn leading_sql_token(sql: &str) -> Option<String> {
     let b: Vec<char> = sql.chars().collect();
     let n = b.len();
@@ -505,7 +1041,7 @@ pub fn leading_sql_token(sql: &str) -> Option<String> {
             return None;
         }
         if b[i] == '-' && i + 1 < n && b[i + 1] == '-' {
-            while i < n && b[i] != '\n' {
+            while i < n && b[i] != '\n' && b[i] != '\r' {
                 i += 1;
             }
             continue;
@@ -554,82 +1090,184 @@ fn top_level_semicolon_count(sql: &str) -> usize {
     let b: Vec<char> = sql.chars().collect();
     let n = b.len();
     let mut i = 0;
-    let mut in_line_comment = false;
-    let mut block_depth = 0usize;
-    let mut in_single = false;
-    let mut in_double = false;
     let mut count = 0usize;
     while i < n {
         let c = b[i];
-        if in_line_comment {
-            if c == '\n' { in_line_comment = false; }
-            i += 1;
-            continue;
-        }
-        if block_depth > 0 {
-            if c == '/' && i + 1 < n && b[i + 1] == '*' { block_depth += 1; i += 2; continue; }
-            if c == '*' && i + 1 < n && b[i + 1] == '/' { block_depth -= 1; i += 2; continue; }
-            i += 1;
-            continue;
-        }
-        if in_single {
-            if c == '\'' {
-                if i + 1 < n && b[i + 1] == '\'' { i += 2; continue; }
-                in_single = false;
+        if string_start(&b, i) {
+            i = consume_quoted(&b, i).1;
+        } else if (c == '-' && b.get(i + 1) == Some(&'-'))
+            || (c == '/' && b.get(i + 1) == Some(&'*'))
+        {
+            i = skip_trivia(&b, i);
+        } else {
+            if c == ';' {
+                count += 1;
             }
             i += 1;
-            continue;
         }
-        if in_double {
-            if c == '"' { in_double = false; }
-            i += 1;
-            continue;
-        }
-        if c == '-' && i + 1 < n && b[i + 1] == '-' { in_line_comment = true; i += 2; continue; }
-        if c == '/' && i + 1 < n && b[i + 1] == '*' { block_depth += 1; i += 2; continue; }
-        if c == '\'' { in_single = true; i += 1; continue; }
-        if c == '"' { in_double = true; i += 1; continue; }
-        if c == ';' { count += 1; }
-        i += 1;
     }
     count
 }
 
-/// Consume the `'`/`"` quoted literal starting at `i`; returns the literal's
-/// inner text (doubled-quote escapes folded to one quote — the same
-/// single-quote rule as the COPY digest lane's `copy_to_path`) and the index
-/// just past the closing quote. Unterminated literal: the text so far and
-/// the end index (the engine syntax-errors; nothing admits on it).
-fn consume_quoted(cs: &[char], i: usize) -> (String, usize) {
-    let q = cs[i];
-    let n = cs.len();
+fn is_ident_char(c: char) -> bool {
+    c.is_alphanumeric() || c == '_' || c == '$'
+}
+
+/// Length of a dollar-quote opener `$tag$` (tag empty or an identifier not
+/// starting with a digit) at `i`, in chars including both `$`; `None` if
+/// `cs[i..]` does not open one.
+fn dollar_tag_len(cs: &[char], i: usize) -> Option<usize> {
+    if cs.get(i) != Some(&'$') {
+        return None;
+    }
     let mut j = i + 1;
+    if let Some(&c) = cs.get(j)
+        && (c.is_alphabetic() || c == '_')
+    {
+        while j < cs.len() && (cs[j].is_alphanumeric() || cs[j] == '_') {
+            j += 1;
+        }
+    }
+    (cs.get(j) == Some(&'$')).then(|| j + 1 - i)
+}
+
+/// True when a quoted construct opens at `i`: `'…'`, `"…"`, `E'…'`
+/// (backslash escapes) or `$tag$…$tag$`. `E`/`$` openers count only when not
+/// glued to a preceding identifier character.
+fn string_start(cs: &[char], i: usize) -> bool {
+    let Some(&c) = cs.get(i) else { return false };
+    let prev_ident = i > 0 && is_ident_char(cs[i - 1]);
+    match c {
+        '\'' | '"' => true,
+        'E' | 'e' => !prev_ident && cs.get(i + 1) == Some(&'\''),
+        'U' | 'u' => {
+            !prev_ident
+                && cs.get(i + 1) == Some(&'&')
+                && matches!(cs.get(i + 2), Some(&'\'') | Some(&'"'))
+        }
+        '$' => !prev_ident && dollar_tag_len(cs, i).is_some(),
+        _ => false,
+    }
+}
+
+/// One lexed quoted literal.
+struct Lit {
+    /// Decoded inner text (`''` folded to `'`; E-string `\\`/`\'` decoded).
+    inner: String,
+    /// Index just past the closing quote (or end of input if unterminated).
+    end: usize,
+    /// Whether the closing quote / `$tag$` was found.
+    terminated: bool,
+    /// E-string carrying a backslash escape other than `\\` or `\'`
+    /// (`\xHH`, octal, `\uXXXX`, `\n`, ...): the engine decodes these, this
+    /// lexer does not, so a path literal with one is refused.
+    bad_escape: bool,
+    /// `U&'…'` / `U&"…"` unicode-escape literal: the engine decodes `\XXXX`
+    /// escapes this lexer does not, so a path literal introduced by `U&` is
+    /// refused.
+    unicode_escape: bool,
+}
+
+/// Lex the quoted literal starting at `i` (caller checked [`string_start`]).
+fn consume_literal(cs: &[char], i: usize) -> Lit {
+    let n = cs.len();
     let mut inner = String::new();
+    // `U&'…'`: plain-quote lexing from the quote, flagged for refusal.
+    if matches!(cs[i], 'U' | 'u') && cs.get(i + 1) == Some(&'&') {
+        let mut l = consume_literal(cs, i + 2);
+        l.unicode_escape = true;
+        return l;
+    }
+    // Dollar-quoted: body runs to the next identical `$tag$` opener text.
+    if cs[i] == '$'
+        && let Some(tl) = dollar_tag_len(cs, i)
+    {
+        let tag = &cs[i..i + tl];
+        let mut j = i + tl;
+        while j < n {
+            if cs[j..].starts_with(tag) {
+                return Lit {
+                    inner,
+                    end: j + tl,
+                    terminated: true,
+                    bad_escape: false,
+                    unicode_escape: false,
+                };
+            }
+            inner.push(cs[j]);
+            j += 1;
+        }
+        return Lit {
+            inner,
+            end: j,
+            terminated: false,
+            bad_escape: false,
+            unicode_escape: false,
+        };
+    }
+    // E'…': backslash escapes the next char; `''` also folds.
+    let escaped = (cs[i] == 'E' || cs[i] == 'e') && cs.get(i + 1) == Some(&'\'');
+    let start = if escaped { i + 1 } else { i };
+    let q = cs[start];
+    let mut bad_escape = false;
+    let mut j = start + 1;
     while j < n {
+        if escaped && cs[j] == '\\' {
+            match cs.get(j + 1) {
+                Some(&nx) => {
+                    if nx != '\\' && nx != '\'' {
+                        bad_escape = true;
+                    }
+                    inner.push(nx);
+                }
+                None => bad_escape = true,
+            }
+            j += 2;
+            continue;
+        }
         if cs[j] == q {
             if j + 1 < n && cs[j + 1] == q {
                 inner.push(q); // `''` inside a literal renders one `'`
                 j += 2;
             } else {
-                j += 1;
-                return (inner, j);
+                return Lit {
+                    inner,
+                    end: j + 1,
+                    terminated: true,
+                    bad_escape,
+                    unicode_escape: false,
+                };
             }
         } else {
             inner.push(cs[j]);
             j += 1;
         }
     }
-    (inner, j)
+    Lit {
+        inner,
+        end: j.min(n),
+        terminated: false,
+        bad_escape,
+        unicode_escape: false,
+    }
 }
 
-/// The ATTACH path candidate: the `'…'` string literal that follows the
+/// Consume the quoted literal starting at `i`; returns the literal's inner
+/// text and the index just past it (see [`consume_literal`] for the flags).
+fn consume_quoted(cs: &[char], i: usize) -> (String, usize) {
+    let l = consume_literal(cs, i);
+    (l.inner, l.end)
+}
+
+/// The ATTACH path candidate: the `'…'` (or `"…"`) literal that follows the
 /// leading keyword (trivia skipped both before and after the keyword) —
 /// never the first quote character in raw text, which a decoy literal inside
 /// the leading comment (`/* '/in-root/x' */ ATTACH '/etc/evil'`) would
 /// otherwise smuggle past the allowlist while the engine attaches the real
 /// argument. `None` when no literal follows the leading keyword (nothing to
-/// validate: typed refusal, fail-closed).
-fn first_string_literal(sql: &str) -> Option<String> {
+/// validate: typed refusal, fail-closed). A literal that is unterminated or
+/// carries a disallowed E-string escape is an `Err`.
+fn first_string_literal(sql: &str) -> Result<Option<String>, Fail> {
     let cs: Vec<char> = sql.chars().collect();
     let mut i = skip_trivia(&cs, 0);
     // Skip the leading keyword token (this extractor only runs once the
@@ -638,31 +1276,39 @@ fn first_string_literal(sql: &str) -> Option<String> {
         i += 1;
     }
     i = skip_trivia(&cs, i);
-    if i < cs.len() && cs[i] == '\'' {
-        Some(consume_quoted(&cs, i).0)
+    if i < cs.len() && string_start(&cs, i) {
+        let lit = consume_literal(&cs, i);
+        check_path_literal(&lit)?;
+        Ok(Some(lit.inner))
     } else {
-        None
+        Ok(None)
     }
 }
 
 /// Index of the first non-trivia character at/after `i`. Whitespace, `--`
 /// line comments (consumed through the newline) and NESTING-AWARE `/* */`
 /// block comments are trivia. Returns `cs.len()` at end of input, including
-/// the unterminated-block-comment case (fail-closed: callers see no token
-/// and the engine syntax-errors).
-fn skip_trivia(cs: &[char], mut i: usize) -> usize {
+/// the unterminated-block-comment case (callers see no token; callers that
+/// must refuse unterminated comments use [`skip_trivia_strict`]).
+fn skip_trivia(cs: &[char], i: usize) -> usize {
+    skip_trivia_strict(cs, i).unwrap_or(cs.len())
+}
+
+/// [`skip_trivia`] that reports an unterminated block comment as `None`.
+fn skip_trivia_strict(cs: &[char], mut i: usize) -> Option<usize> {
     let n = cs.len();
     loop {
         if i >= n {
-            return i;
+            return Some(i);
         }
         let c = cs[i];
         if c.is_whitespace() {
             i += 1;
         } else if c == '-' && i + 1 < n && cs[i + 1] == '-' {
-            // `--` line comment: consumed through the newline.
+            // `--` line comment: consumed through the line terminator (`\n`
+            // or `\r`, conservatively: either ends the comment).
             i += 2;
-            while i < n && cs[i] != '\n' {
+            while i < n && cs[i] != '\n' && cs[i] != '\r' {
                 i += 1;
             }
             if i < n {
@@ -674,7 +1320,7 @@ fn skip_trivia(cs: &[char], mut i: usize) -> usize {
             let mut depth = 1usize;
             loop {
                 if i >= n {
-                    return i; // unterminated: EOF, fail-closed
+                    return None; // unterminated block comment
                 }
                 if cs[i] == '/' && i + 1 < n && cs[i + 1] == '*' {
                     depth += 1;
@@ -690,17 +1336,21 @@ fn skip_trivia(cs: &[char], mut i: usize) -> usize {
                 }
             }
         } else {
-            return i;
+            return Some(i);
         }
     }
 }
 
-fn enforce_attach_policy_with(sql: &str, roots: Option<&str>) -> Result<(), Fail> {
+/// Pure core of the ATTACH allowlist: `roots` is `None` when the env is
+/// unset and `Some("")` when it is empty — both fail closed. Also enforces
+/// the single-statement rule (see [`reject_multi_statement`]).
+pub fn enforce_attach_policy_with(sql: &str, roots: Option<&str>) -> Result<(), Fail> {
     fn outside(path: &str) -> Fail {
         duckdb_fail(format!(
             "attach path outside GRAPHLAW_ATTACH_ROOTS allowlist: {path}"
         ))
     }
+    reject_multi_statement(sql)?;
     if leading_sql_token(sql).as_deref() != Some("ATTACH") {
         return Ok(());
     }
@@ -718,7 +1368,7 @@ fn enforce_attach_policy_with(sql: &str, roots: Option<&str>) -> Result<(), Fail
     // trivia (see [`first_string_literal`]) — never a decoy quote buried in
     // a comment. No literal at all is the `<none>` refusal (fail-closed;
     // the engine would syntax-error on it anyway).
-    let raw = first_string_literal(sql).ok_or_else(|| outside("<none>"))?;
+    let raw = first_string_literal(sql)?.ok_or_else(|| outside("<none>"))?;
     let roots = roots.unwrap_or_default();
     if roots.is_empty() {
         return Err(outside(&raw));
@@ -791,17 +1441,16 @@ fn exec(v: &Value) -> Result<Value, Fail> {
 }
 
 fn exec_on(v: &Value, db: &GraphLawDuckDB) -> Result<Value, Fail> {
-    if let Some(purrdf_dir) = v.get("purrdf_parquet_dir").and_then(Value::as_str) {
-        let p = std::path::Path::new(purrdf_dir);
-        db.register_purrdf_parquet_views(p).map_err(duckdb_fail)?;
+    if let Some(p) = gate_purrdf_dir_request(v)? {
+        db.register_purrdf_parquet_views(&p).map_err(duckdb_fail)?;
     }
     if let Some(views) = v.get("views") {
         let arr = views
             .as_array()
             .ok_or_else(|| duckdb_fail("`views` must be an array"))?;
-        check_limit("duckdb_views", arr.len(), 64)?;
+        check_limit("duckdb_views", arr.len(), MAX_VIEWS)?;
         for view in arr {
-            mount_view(&db, view)?;
+            mount_view(db, view)?;
         }
     }
     let query_ast = duckdb_str_field(v, "query_ast")?;
@@ -840,7 +1489,7 @@ fn exec_on(v: &Value, db: &GraphLawDuckDB) -> Result<Value, Fail> {
     let mut compiled = crate::sql_ast::compile_turtle(turtle)
         .map_err(|e| duckdb_fail(format!("AST compile refusal: {e}")))?;
     // CTQ-2: no statement-class gate here beyond the SQLRDF-22 G6 ATTACH
-    // path allowlist (below): anything compile_turtle admitted Anything compile_turtle admitted
+    // path allowlist (below): anything compile_turtle admitted
     // (SELECT, INSERT, UPDATE, DELETE, CREATE, COPY, ATTACH, MERGE, ...)
     // executes; the cacheable bit only steers the C1 cache inside the
     // evaluator. Connect/Disconnect never reach this point (REFUSAL-02 at
@@ -905,9 +1554,7 @@ fn exec_on(v: &Value, db: &GraphLawDuckDB) -> Result<Value, Fail> {
         None
     } else {
         let id = cursor_id(&receipt.query_hash, rows.len());
-        let mut map = cursors()
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner);
+        let mut map = cursors().lock().unwrap_or_else(PoisonError::into_inner);
         admit_cursor(&map, &id, rows.len())?;
         map.insert(id.clone(), Cursor { rows, next: 0 });
         Some(id)
@@ -1227,12 +1874,18 @@ ex:C a sql:CreateStatement ;
         }));
         assert_eq!(out["ok"], serde_json::Value::Bool(true), "{out}");
         assert_eq!(out["rows_emitted"], 0, "{out}");
-        assert!(out["cursor"].is_null(), "0-row result mints no cursor: {out}");
+        assert!(
+            out["cursor"].is_null(),
+            "0-row result mints no cursor: {out}"
+        );
         assert_eq!(out["more"], serde_json::Value::Bool(false), "{out}");
         // Real readback: the CREATE actually ran on this connection — the
         // cursor's receipt SQL text is the CREATE statement.
         assert!(
-            out["sql"].as_str().unwrap_or("").starts_with("CREATE TABLE telemetry_events"),
+            out["sql"]
+                .as_str()
+                .unwrap_or("")
+                .starts_with("CREATE TABLE telemetry_events"),
             "{out}"
         );
     }
@@ -1439,7 +2092,11 @@ ex:S a sql:SelectStatement ;
             "ast": {"turtle": "@prefix sql: <http://graphlaw.org/sql#> . ex:q a sql:SelectStatement ."},
             "subject_prefix": "urn:row/", "vocab_prefix": "urn:p/",
         }));
-        assert_eq!(use_after["ok"], serde_json::Value::Bool(false), "{use_after}");
+        assert_eq!(
+            use_after["ok"],
+            serde_json::Value::Bool(false),
+            "{use_after}"
+        );
         assert!(
             use_after["error"]["message"]
                 .as_str()
@@ -1581,8 +2238,10 @@ ex:C a sql:CreateStatement ;
     /// env unset (test process default) the wire ATTACH refuses typed.
     #[test]
     fn attach_env_unset_refused() {
-        assert!(std::env::var("GRAPHLAW_ATTACH_ROOTS").is_err(),
-            "court assumes the env is unset in the test process");
+        assert!(
+            std::env::var("GRAPHLAW_ATTACH_ROOTS").is_err(),
+            "court assumes the env is unset in the test process"
+        );
         let open = crate::abi::call_json(&json!({
             "op": "duckdb", "mode": "open", "session": "g6-unset"
         }));
@@ -1615,8 +2274,9 @@ ex:C a sql:CreateStatement ;
     /// Shared envelope assert: the camouflaged ATTACH is the typed allowlist
     /// refusal carrying the raw path verbatim, never an engine error.
     fn assert_camo_refusal(sql: &str, ctx: &str) {
-        let err = enforce_attach_policy_with(sql, None)
-            .expect_err(&format!("{ctx}: camouflaged ATTACH must hit the allowlist policy"));
+        let err = enforce_attach_policy_with(sql, None).expect_err(&format!(
+            "{ctx}: camouflaged ATTACH must hit the allowlist policy"
+        ));
         let rendered = format!("{err:?}");
         assert!(
             rendered.contains("attach path outside GRAPHLAW_ATTACH_ROOTS allowlist"),
@@ -1823,10 +2483,7 @@ ex:s a sql:SelectStatement ;
     fn document_exec_three_member_sequence_with_readback() {
         let out = crate::abi::call_json(&doc_exec_request(&doc_events_turtle("doc_events")));
         assert_eq!(out["ok"], serde_json::Value::Bool(true), "{out}");
-        assert_eq!(
-            out["query_iri"], "urn:doc-court",
-            "{out}"
-        );
+        assert_eq!(out["query_iri"], "urn:doc-court", "{out}");
         assert_eq!(
             out["rows_emitted"],
             serde_json::json!([0, 1, 1]),
@@ -1852,9 +2509,7 @@ ex:s a sql:SelectStatement ;
             member["rows_emitted"], 1,
             "SELECT emitted the inserted row: {out}"
         );
-        let triples = member["result_triples"]
-            .as_array()
-            .expect("result triples");
+        let triples = member["result_triples"].as_array().expect("result triples");
         assert!(
             triples
                 .iter()
@@ -1921,8 +2576,11 @@ ex:s a sql:SelectStatement ;
         // mode -> partial_receipt marks aborted with state_delta 0. The
         // Turtle root also carries sql:atomic true — the OR of the wire and
         // compile flags is exercised on the same op surface.
-        let ttl = doc_events_turtle("no_such_table")
-            .replacen("sql:doc a sql:StatementSequence ;", "sql:doc a sql:StatementSequence ;\n    sql:atomic true ;", 1);
+        let ttl = doc_events_turtle("no_such_table").replacen(
+            "sql:doc a sql:StatementSequence ;",
+            "sql:doc a sql:StatementSequence ;\n    sql:atomic true ;",
+            1,
+        );
         let mut req2 = doc_exec_request(&ttl);
         req2["atomic"] = serde_json::Value::Bool(true);
         let out = crate::abi::call_json(&req2);
@@ -1969,7 +2627,16 @@ ex:C a sql:CreateStatement ;
         }));
         assert_eq!(out["ok"], serde_json::Value::Bool(true), "{out}");
         assert_eq!(out["rows_emitted"], 0, "{out}");
-        assert!(out["cursor"].is_null(), "0-row legacy exec mints no cursor: {out}");
-        assert!(out["receipt"].as_str().unwrap_or("").starts_with("urn:row//receipt_"), "{out}");
+        assert!(
+            out["cursor"].is_null(),
+            "0-row legacy exec mints no cursor: {out}"
+        );
+        assert!(
+            out["receipt"]
+                .as_str()
+                .unwrap_or("")
+                .starts_with("urn:row//receipt_"),
+            "{out}"
+        );
     }
 }

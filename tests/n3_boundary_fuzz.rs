@@ -67,6 +67,7 @@ const REFUSAL_KINDS: &[&str] = &[
     "DuckDb",
     "BareSql",
     "Fuse",
+    "ShaclJs",
 ];
 
 // ---------------------------------------------------------------- PRNG

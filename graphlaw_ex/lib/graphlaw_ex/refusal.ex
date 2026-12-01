@@ -95,6 +95,7 @@ defmodule GraphlawEx.Refusal do
           | :lease_refused
           | :unverified_lease_refused
           | :fuse
+          | :shacl_js_refused
           | :duckdb_failure
           | :batch_member_failed
 
@@ -142,6 +143,16 @@ defmodule GraphlawEx.Refusal do
     do: Map.fetch!(@engine_codes, code)
 
   def from_engine_code(_code), do: :engine_unclassified
+
+  @doc """
+  Maps a Rust `RefusalKind` wire name (`error.kind`) to an atom; `nil` when unknown.
+
+      iex> GraphlawEx.Refusal.kind_atom("ShaclJs")
+      :shacl_js
+  """
+  @spec kind_atom(term()) :: atom() | nil
+  def kind_atom(kind) when is_binary(kind), do: Map.get(Table.kinds(), kind)
+  def kind_atom(_kind), do: nil
 
   @doc "Every refusal class."
   @spec classes() :: [class()]

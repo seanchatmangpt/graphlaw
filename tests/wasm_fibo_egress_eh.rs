@@ -11,8 +11,8 @@
 //!
 //! Harness carried verbatim from `tests/wasm_fibo_fixtures_eh.rs` (same
 //! ENGINE_LOCK serialization, same typed loud-SKIP discipline) minus the
-//! TC-FIBO-01..03-only helpers (`select_doc`, `Host::stream_all`); the
-//! TC-FIBO-08 court body is unchanged.
+//! TC-FIBO-01..03-only helpers (`select_doc`) and the unused
+//! `Host::stream_all`; the TC-FIBO-08 court body is unchanged.
 //!
 //! Court:
 //! - TC-FIBO-08: tc08_copy compiles and executes against a session; the
@@ -100,8 +100,7 @@ impl Host {
             }
         };
         let mut cfg = Config::new();
-        // DIAG-NOTE(tc08): temporarily toggled to bisect the COPY egress EINVAL.
-        cfg.wasm_exceptions(std::env::var("GRAPHLAW_DIAG_NO_EH").is_err());
+        cfg.wasm_exceptions(true);
         let engine = Engine::new(&cfg).map_err(|e| HostError::Fatal(format!("engine: {e}")))?;
         let module = Module::new(&engine, bytes).map_err(|e| HostError::Fatal(format!("module: {e}")))?;
         for i in module.imports() {
@@ -136,7 +135,6 @@ impl Host {
         let missing = |name: &'static str, e: wasmtime::Error| {
             HostError::Fatal(format!("missing or mistyped export {name}: {e}"))
         };
-        dump_preopen_fdstat(&linker, &mut store, &instance, &memory);
         Ok(Host {
             alloc: instance
                 .get_typed_func::<u32, u32>(&mut store, "gl_alloc")
@@ -190,117 +188,6 @@ impl Host {
         r
     }
 
-    fn stream_all(&mut self, session: &str, cursor: &str) -> String {
-        let mut body = String::new();
-        loop {
-            let page = self.exec(&json!({
-                "op": "duckdb", "mode": "stream", "session": session,
-                "cursor": cursor, "max_rows": 100
-            }));
-            if let Some(b) = page["nquads"].as_str() {
-                body.push_str(b);
-            }
-            if page["more"].as_bool() != Some(true) {
-                return body;
-            }
-        }
-    }
-}
-
-/// Diagnostic: call the linked preview1 `fd_fdstat_get` on the preopen fd
-/// (fd 3, the first preopen) and dump the rights masks. TC-FIBO-08 egress
-/// needs FD_ALLOCATE + FD_FILESTAT_SET_SIZE present in fs_rights_inheriting.
-fn dump_preopen_fdstat(
-    linker: &Linker<WasiP1Ctx>,
-    store: &mut Store<WasiP1Ctx>,
-    instance: &Instance,
-    memory: &Memory,
-) {
-    const RIGHTS: [(&str, u64); 9] = [
-        ("FD_ALLOCATE", 1 << 8),
-        ("FD_FILESTAT_SET_SIZE", 1 << 22),
-        ("PATH_OPEN", 1 << 13),
-        ("FD_WRITE", 1 << 6),
-        ("FD_READ", 1 << 1),
-        ("PATH_CREATE_FILE", 1 << 10),
-        ("PATH_FILESTAT_SET_SIZE", 1 << 19),
-        ("POLL_FD_READWRITE", 1 << 27),
-        ("SOCK_SHUTDOWN", 1 << 28),
-    ];
-    let alloc = match instance.get_typed_func::<u32, u32>(&mut *store, "gl_alloc") {
-        Ok(f) => f,
-        Err(_) => {
-            eprintln!("// fdstat: no gl_alloc export; skipping dump");
-            return;
-        }
-    };
-    let free = instance.get_typed_func::<(u32, u32), ()>(&mut *store, "gl_free");
-    let fdstat_get = match linker
-        .get(&mut *store, "wasi_snapshot_preview1", "fd_fdstat_get")
-    {
-        Ok(f) => f.into_func(),
-        Err(_) => {
-            eprintln!("// fdstat: fd_fdstat_get not linked");
-            return;
-        }
-        Err(e) => {
-            eprintln!("// fdstat: linker get failed: {e}");
-            return;
-        }
-    };
-    let Some(fdstat_get) = fdstat_get else {
-        eprintln!("// fdstat: fd_fdstat_get not linked as a func");
-        return;
-    };
-    let typed = match fdstat_get.typed::<(i32, i32), i32>(&*store) {
-        Ok(t) => t,
-        Err(e) => {
-            eprintln!("// fdstat: signature mismatch: {e}");
-            return;
-        }
-    };
-    let ptr = match alloc.call(&mut *store, 64) {
-        Ok(p) if p != 0 => p,
-        _ => {
-            eprintln!("// fdstat: scratch alloc failed");
-            return;
-        }
-    };
-    for fd in [3u32, 4, 5] {
-        match typed.call(&mut *store, (fd as i32, ptr as i32)) {
-            Ok(errno) if errno == 0 => {
-                let mut buf = [0u8; 24];
-                memory.read(&*store, ptr as usize, &mut buf).expect("read fdstat");
-                let rights_base = u64::from_le_bytes(buf[8..16].try_into().unwrap());
-                let rights_inh = u64::from_le_bytes(buf[16..24].try_into().unwrap());
-                let filetype = buf[0];
-                let flags = u16::from_le_bytes([buf[4], buf[5]]);
-                let named = |v: u64| {
-                    RIGHTS
-                        .iter()
-                        .filter(|(_, b)| v & b != 0)
-                        .map(|(n, _)| *n)
-                        .collect::<Vec<_>>()
-                        .join("|")
-                };
-                eprintln!(
-                    "// fdstat fd={fd} filetype={filetype} flags={flags:#06x} \
-                     rights_base={rights_base:#018x} rights_inheriting={rights_inh:#018x}\n\
-                     //   base bits: {}  |  missing-from-base: {}\n\
-                     //   inheriting bits: {}  |  missing-from-inheriting: {}",
-                    named(rights_base),
-                    RIGHTS.iter().filter(|(_, b)| rights_base & b == 0).map(|(n, _)| *n).collect::<Vec<_>>().join("|"),
-                    named(rights_inh),
-                    RIGHTS.iter().filter(|(_, b)| rights_inh & b == 0).map(|(n, _)| *n).collect::<Vec<_>>().join("|"),
-                );
-            }
-            Ok(errno) => eprintln!("// fdstat fd={fd}: errno={errno} (no such preopen)"),
-            Err(e) => eprintln!("// fdstat fd={fd}: trap: {e}"),
-        }
-    }
-    if let Ok(free) = free {
-        let _ = free.call(&mut *store, (ptr, 64));
-    }
 }
 
 fn fail_classify(stage: &str, e: wasmtime::Error) -> HostError {
@@ -329,6 +216,9 @@ fn host_or_skip(test_name: &str) -> Option<Host> {
     match try_host() {
         Ok(h) => Some(h),
         Err(reason) => {
+            if std::env::var("GRAPHLAW_REQUIRE_WASM").as_deref() == Ok("1") {
+                panic!("GRAPHLAW_REQUIRE_WASM=1 but [{test_name}] cannot run: {reason} (V2611-091)");
+            }
             let kind = if reason == "artifact-missing" {
                 "artifact not built"
             } else if reason.starts_with("trap:") {

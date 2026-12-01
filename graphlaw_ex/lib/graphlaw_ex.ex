@@ -341,13 +341,23 @@ defmodule GraphlawEx do
   end
 
   # The pin is judged before spawn: hashing is cheap and a mismatched artifact
-  # must never instantiate. `:unpinned` opts out; a `nil` pin (manifest
-  # unusable) is fail-closed when the path is the vendored one, and skipped for
-  # an explicit opt-in path.
+  # must never instantiate. `:unpinned` is refused (`:wasm_digest_mismatch`,
+  # `reason: :unpinned_refused`) unless `config :graphlaw_ex, allow_unpinned: true`
+  # is set (app flag only, never read from Mix.env at runtime); a `nil` pin
+  # (manifest unusable) is fail-closed.
+  # NOTE: the file is re-read by Host after this check (TOCTOU window); not
+  # collapsed into a `:bytes` hand-off here because Host's `:bytes` path semantics
+  # were not re-verified in this lane.
   defp require_digest(path, opts) do
     case WasmConfig.expected_sha256(opts) do
       :unpinned ->
-        :ok
+        if Application.get_env(:graphlaw_ex, :allow_unpinned, false) == true do
+          :ok
+        else
+          {:error,
+           {:wasm_digest_mismatch,
+            %{expected: nil, actual: nil, path: path, reason: :unpinned_refused}}}
+        end
 
       expected when is_binary(expected) ->
         case File.read(path) do

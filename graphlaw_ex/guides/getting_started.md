@@ -9,8 +9,7 @@ node. This guide takes you from an empty dependency list to one verified SPARQL 
 # mix.exs
 defp deps do
   [
-    # use the current release from Hex
-    {:graphlaw_ex, "~> <current release>"}
+    {:graphlaw_ex, "~> 26.11"}
   ]
 end
 ```
@@ -93,14 +92,14 @@ signature, signer and expiry are verified by the engine. The step ceiling still 
 
 ## One query
 
-`GraphlawEx.Capability.Sparql.query/3` takes raw RDF text and a SPARQL string. The dialect is
+`GraphlawEx.Capability.SparqlQuery.query/3` takes raw RDF text and a SPARQL string. The dialect is
 sniffed from the text.
 
 ```elixir
 nquads = ~s(<urn:s> <urn:p> "ok" .\n)
 
 {:ok, result} =
-  GraphlawEx.Capability.Sparql.query(nquads, "SELECT ?o WHERE { <urn:s> <urn:p> ?o }")
+  GraphlawEx.Capability.SparqlQuery.query(nquads, "SELECT ?o WHERE { <urn:s> <urn:p> ?o }")
 
 result
 ```

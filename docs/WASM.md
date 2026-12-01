@@ -37,6 +37,21 @@ WASI_SDK_PATH="$HOME/.frozen-duckdb/cache/v2.0.0-dev-wasm32-wasip1" \
   cargo build --locked -p graphlaw-wasm --target wasm32-wasip1 --profile wasm
 ```
 
+Local workstation recipe (UNVERIFIED until run; Cargo.lock 2.0.2 needs the shim):
+
+```sh
+CACHE="$HOME/.frozen-duckdb/cache/v2.0.0-dev-wasm32-wasip1"
+"$CACHE/bin/clang" --target=wasm32-wasip1 --sysroot="$CACHE" \
+  -c tests/fixtures/wasm-shim/glaw_wrap_shim.c \
+  -o tests/fixtures/wasm-shim/glaw_wrap_shim.o
+WASI_SDK_PATH="$CACHE" \
+CARGO_TARGET_WASM32_WASIP1_RUSTFLAGS='-C target-feature=+exception-handling -C link-arg=tests/fixtures/wasm-shim/glaw_wrap_shim.o -C link-arg=--wrap=open -C link-arg=--wrap=openat -C link-arg=--wrap=fcntl' \
+  cargo build --locked -p graphlaw-wasm --target wasm32-wasip1 --profile wasm
+```
+
+CLAUDE.md's `/Users/sac/wasi-sdks/wasi-sdk-34` + EH-flag-only recipe is the CI-shaped
+variant and differs from this one; neither is receipted here.
+
 Alternative (not canonical): a plain-open variant of the shim needs
 `-C link-arg=--allow-multiple-definition`; the canonical shim + `--wrap` is
 preferred. The stub `wasi_posix.c` in the frozen-duckdb checkout is stripped

@@ -66,3 +66,6 @@ graphlaw_ex/.ggen-v2/
 graphlaw_ex/ontology/.staged/
 *.md-e
 *.ttl-e
+
+# tc-mega-fibo-01 full corpus: regenerable by generators/gen_corpus.py (V2611-1026)
+/docs/archive/jira/v26.10.22/mega/tc-mega-fibo-01/corpus/tc-mega-fibo-01-full.*

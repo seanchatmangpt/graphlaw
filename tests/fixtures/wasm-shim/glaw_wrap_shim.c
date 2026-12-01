@@ -60,10 +60,13 @@ int __wrap_fcntl(int fd, int cmd, ...) {
         if (l) l->l_type = F_UNLCK;
         return 0;
     }
+    /* R1-01: a va_list must never be passed as a variadic argument (UB); fcntl has no
+       v-variant, so extract the single optional third argument and forward by value.
+       On wasm32 int and pointer variadic slots are both 4 bytes. */
     va_list ap; va_start(ap, cmd);
-    int r = __real_fcntl(fd, cmd, ap);
+    void *arg = va_arg(ap, void *);
     va_end(ap);
-    return r;
+    return __real_fcntl(fd, cmd, arg);
 }
 
 int flock(int fd, int operation) { (void)fd; (void)operation; return 0; }

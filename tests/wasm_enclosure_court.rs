@@ -222,7 +222,7 @@ fn run_eh(args: &[&str], frames: &[u8], deadline: Duration) -> Outcome {
                     "EH-COURT TIMEOUT: graphlaw-run-eh {args:?} did not exit within \
                      {deadline:?} — hang is a failure, not a pass"
                 );
-                std::thread::sleep(Duration::from_millis(50));
+                std::thread::sleep(Duration::from_millis(50)); // SLEEP-CLASS: POLL-STEP
             }
         }
     }

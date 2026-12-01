@@ -152,7 +152,7 @@ data = %{"text" => "@prefix : <https://ex.test/> .\n:a :p :b .\n", "dialect" => 
 
 # Bulk form over raw N-Quads text (opts: :max_rows, :timeout_ms, :dialect, :base):
 {:ok, %GraphlawEx.Result.Sparql{rows: _}} =
-  GraphlawEx.Capability.Sparql.query(data["text"], "SELECT ?s WHERE { ?s ?p ?o }",
+  GraphlawEx.Capability.SparqlQuery.query(data["text"], "SELECT ?s WHERE { ?s ?p ?o }",
     max_rows: 1_000)
 
 # Raising twin: GraphlawEx.sparql!/2 raises GraphlawEx.Error on refusal.

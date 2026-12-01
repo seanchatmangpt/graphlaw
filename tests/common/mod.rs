@@ -20,8 +20,18 @@ use std::sync::{Mutex, OnceLock};
 
 use serde_json::Value;
 use wasmtime::{Config, Engine, Instance, Linker, Memory, Module, Store, TypedFunc};
-use wasmtime_wasi::p1::{WasiP1Ctx, add_to_linker_sync};
 use wasmtime_wasi::WasiCtxBuilder;
+use wasmtime_wasi::p1::{WasiP1Ctx, add_to_linker_sync};
+
+/// Shared SKIP gate (V2611-3635): panics with `reason` when
+/// `GRAPHLAW_REQUIRE_WASM=1` (same env the fibo courts honour), else prints a
+/// loud `[SKIP] reason` line and returns so the caller can early-return.
+pub fn require_or_skip(reason: &str) {
+    if std::env::var("GRAPHLAW_REQUIRE_WASM").as_deref() == Ok("1") {
+        panic!("GRAPHLAW_REQUIRE_WASM=1 but test cannot run: {reason} (V2611-3635)");
+    }
+    eprintln!("[SKIP] {reason}");
+}
 
 /// Path of the wasm artifact: `GRAPHLAW_WASM`, else a one-time build.
 ///
@@ -131,7 +141,11 @@ impl Host {
         // The only imports allowed are WASI's (clock, random, stdio): no JavaScript glue.
         for i in module.imports() {
             if i.module() != "wasi_snapshot_preview1" {
-                return Err(format!("unexpected host import {}::{}", i.module(), i.name()));
+                return Err(format!(
+                    "unexpected host import {}::{}",
+                    i.module(),
+                    i.name()
+                ));
             }
         }
         let mut store = Store::new(
@@ -155,8 +169,9 @@ impl Host {
         let memory = instance
             .get_memory(&mut store, "memory")
             .ok_or("module does not export memory")?;
-        let missing =
-            |name: &'static str, e: wasmtime::Error| format!("missing or mistyped export {name}: {e}");
+        let missing = |name: &'static str, e: wasmtime::Error| {
+            format!("missing or mistyped export {name}: {e}")
+        };
         Ok(Host {
             alloc: instance
                 .get_typed_func::<u32, u32>(&mut store, "gl_alloc")
@@ -346,8 +361,8 @@ pub mod engine_court {
             let mut cfg = Config::new();
             cfg.wasm_exceptions(true);
             let engine = Engine::new(&cfg).map_err(|e| HostError::Fatal(format!("engine: {e}")))?;
-            let module =
-                Module::new(&engine, bytes).map_err(|e| HostError::Fatal(format!("module: {e}")))?;
+            let module = Module::new(&engine, bytes)
+                .map_err(|e| HostError::Fatal(format!("module: {e}")))?;
             for i in module.imports() {
                 if i.module() != "wasi_snapshot_preview1" {
                     return Err(HostError::Fatal(format!(
@@ -365,7 +380,10 @@ pub mod engine_court {
                     .map_err(|e| HostError::Fatal(format!("preopen /tmp: {e}")))?
                     .build_p1()
             } else {
-                WasiCtxBuilder::new().inherit_stdio().inherit_env().build_p1()
+                WasiCtxBuilder::new()
+                    .inherit_stdio()
+                    .inherit_env()
+                    .build_p1()
             };
             let mut store = Store::new(&engine, wasi);
             let mut linker = <Linker<WasiP1Ctx>>::new(&engine);
@@ -375,7 +393,8 @@ pub mod engine_court {
                 .instantiate(&mut store, &module)
                 .map_err(|e| fail(e, "instantiate"))?;
             if let Ok(init) = instance.get_typed_func::<(), ()>(&mut store, "_initialize") {
-                init.call(&mut store, ()).map_err(|e| fail(e, "_initialize"))?;
+                init.call(&mut store, ())
+                    .map_err(|e| fail(e, "_initialize"))?;
             }
             let memory = instance
                 .get_memory(&mut store, "memory")
@@ -404,7 +423,9 @@ pub mod engine_court {
                 .call(&mut self.store, body.len() as u32)
                 .map_err(|e| fail_classify("gl_alloc", e))?;
             if ptr == 0 {
-                return Err(HostError::Fatal("gl_alloc refused a pre-checked request".into()));
+                return Err(HostError::Fatal(
+                    "gl_alloc refused a pre-checked request".into(),
+                ));
             }
             self.memory
                 .write(&mut self.store, ptr as usize, body)
@@ -488,11 +509,11 @@ pub mod engine_court {
                 } else {
                     "host construction failed"
                 };
-                eprintln!(
-                    "// SKIP(typed) [{test_name}]: {kind} — reason: {reason} — \
+                super::require_or_skip(&format!(
+                    "SKIP(typed) [{test_name}]: {kind} — reason: {reason} — \
                      suite pending-artifact; build with `WASI_SDK_PATH=<wasi-sdk> \
                      cargo build -p graphlaw-wasm --target wasm32-wasip1 --profile wasm`"
-                );
+                ));
                 None
             }
         }

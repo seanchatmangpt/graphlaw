@@ -745,7 +745,7 @@ fn drain_loop(
         let stopping = shutdown.load(Ordering::Relaxed);
         if paused.load(Ordering::Relaxed) && !stopping {
             let _ = out.flush();
-            std::thread::sleep(Duration::from_millis(EMPTY_PARK_MS));
+            std::thread::sleep(Duration::from_millis(EMPTY_PARK_MS)); // SLEEP-CLASS: SCHEDULING
             continue;
         }
         let mut drained = 0usize;
@@ -843,7 +843,7 @@ fn drain_loop(
         } else if stopping {
             break;
         } else {
-            std::thread::sleep(Duration::from_millis(EMPTY_PARK_MS));
+            std::thread::sleep(Duration::from_millis(EMPTY_PARK_MS)); // SLEEP-CLASS: SCHEDULING
         }
     }
 

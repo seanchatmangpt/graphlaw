@@ -15,6 +15,7 @@ import argparse
 import json
 import os
 import subprocess
+import tempfile
 from pathlib import Path
 
 GRAPHLAW = Path("/Users/sac/graphlaw")
@@ -66,9 +67,10 @@ PREFIX = "@prefix : <http://example.org/sc#> ."
 
 def run_n3_oracle(n3, tag):
     """Run the n3_derive oracle bin; return set of (subject, situation) from derived ':holds' lines."""
-    n3_path = Path(f"/tmp/glvec_{tag}.n3")
-    n3_path.write_text(n3)
-    proc = subprocess.run([str(N3_BIN), str(n3_path)], capture_output=True, text=True)
+    with tempfile.TemporaryDirectory(prefix="glvec_") as td:
+        n3_path = Path(td) / "glvec.n3"
+        n3_path.write_text(n3)
+        proc = subprocess.run([str(N3_BIN), str(n3_path)], capture_output=True, text=True)
     if proc.returncode != 0:
         raise RuntimeError(f"n3_derive failed on {tag}:\n{proc.stderr}")
     holds = set()

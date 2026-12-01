@@ -68,8 +68,11 @@ scalar template renders the destination itself — the path is hardcoded to
 lawful but unaddressed egress target. Prefer the expression form so the
 path, format, and digest are all under your control and on the receipt.
 The same asymmetry exists for ATTACH: the scalar `AttachStatement` arm
-hardcodes `ATTACH ':memory:' AS <alias>` (the scalar `"AttachStatement"` render arm in `src/sql_ast.rs`) — it
-cannot reach a file-backed database at all.
+hardcodes `ATTACH ':memory:' AS <alias>` (the scalar `"AttachStatement"` render arm in
+`src/sql_ast.rs`). Source shows that `':memory:'` is refused as an ATTACH target by
+`enforce_attach_policy_with` (CHANGELOG.md says the same). Whether the scalar form can ever
+execute end to end, and whether it can reach a file-backed database, is UNVERIFIED: no court
+was run for this doc.
 
 ## ATTACH: allowlist policy
 
@@ -100,27 +103,65 @@ document member in `exec_document_on`):
   (`attach path outside GRAPHLAW_ATTACH_ROOTS allowlist: <path>`), never
   engine errors. Symlink escape is closed by the canonicalize step.
 
+## Path policy
+
+Native builds (`#[cfg(not(target_arch = "wasm32"))]`) read `GRAPHLAW_ATTACH_ROOTS` and
+run these checks before the engine sees a statement (`enforce_attach_policy`, which calls
+`enforce_attach_policy_with` then `enforce_copy_policy_with`; shared allowlist
+`path_under_roots` / `enforce_path_policy_with`). Unset or empty roots refuse everything.
+
+- ATTACH database path: must canonicalize under a root (above).
+- `views[].glob` mounts: `enforce_path_policy`, same allowlist.
+- COPY targets (`TO`, `allow_missing_leaf`: the parent directory must canonicalize under a
+  root) and COPY sources.
+- File-reading functions, by name (`FILE_READING_FUNCTIONS`, a denylist-by-name; a reader
+  not in the list is not path-checked): `READ_CSV`, `READ_CSV_AUTO`, `READ_PARQUET`,
+  `READ_JSON`, `READ_JSON_AUTO`, `READ_JSON_OBJECTS`, `READ_NDJSON`, `READ_NDJSON_AUTO`,
+  `READ_NDJSON_OBJECTS`, `READ_TEXT`, `READ_BLOB`, `GLOB`, `PARQUET_SCAN`,
+  `PARQUET_METADATA`, `PARQUET_SCHEMA`, `SNIFF_CSV`, `PARQUET_FILE_METADATA`,
+  `PARQUET_KV_METADATA`, `PARQUET_BLOOM_PROBE`, `READ_XLSX`, `ST_READ`, `DELTA_SCAN`,
+  `ICEBERG_SCAN`, `SQLITE_SCAN`, `SQLITE_ATTACH`, `READ_JSON_OBJECTS_AUTO`,
+  `READ_NDJSON_OBJECTS_AUTO`, `READ_PARQUET_AUTO`, `PARQUET_FULL_METADATA`,
+  `IMPORT_DATABASE`. Path literals of these calls are checked like a COPY target.
+- `EXPORT DATABASE` (missing leaf allowed) and `IMPORT DATABASE` paths.
+- `LOAD` / `INSTALL` literals (`enforce_copy_policy_with`, `statement_path_literals`): a
+  quoted literal is checked as a path like a COPY source, except a bare extension name
+  (`LOAD 'httpfs'`, `LOAD "httpfs"`, `INSTALL 'httpfs'`): non-empty, no `/`, `\`, `..` or `:`,
+  no leading `.`. After `INSTALL .. FROM`, the repository names `'core'`, `'core_nightly'`
+  and `'community'` are likewise admitted. Anything else (`'http://x'`,
+  `'../x.duckdb_extension'`, `'/tmp/x'`, any other repo literal) is refused unless it is an
+  absolute path under a root. An unquoted `LOAD httpfs` carries no literal and is admitted.
+- Replacement-scan literals: a quoted path literal in table position (`FROM '...'`,
+  `JOIN '...'`), on COPY and non-COPY statements alike.
+- A COPY whose target is not a string literal is refused (`non_literal_copy_target`).
+- Literal hygiene (`check_path_literal`): unterminated literals, `U&` unicode-escape
+  literals and E-strings with a backslash escape other than `\\` / `\'` are refused.
+- Glob and path shape (`path_under_roots`): only absolute local paths (no `://`, no
+  relative); any `..` component; `{` anywhere; `**` (recursive) anywhere; a wildcard
+  (`*`, `?`, `[`) outside the final path segment; a symlink below the matched root.
+- Multi-statement or unterminated input is refused first (`reject_multi_statement`).
+
 ## ATTACH policy vs the wasm sandbox: read this before preopening
 
 `enforce_attach_policy` lives in `src/duckdb_op.rs`, which is part of the
 `graphlaw` crate that the single `graphlaw-wasm` module links (the module
-dispatches `duckdb` itself, `docs/WASM.md`). So the policy runs inside the
-guest too, with these consequences (as of 2026-11-09):
+dispatches `duckdb` itself, `docs/WASM.md`). On wasm32 the policy is a different branch
+(as of 2026-11-26):
 
-1. **The sandbox environment is empty.** `graphlaw-run-eh` builds a sterile WASI
-   context with no `inherit_env` / `env` call, so `GRAPHLAW_ATTACH_ROOTS` is unset
-   in the guest and every in-guest ATTACH is refused fail-closed
-   (`tests/wasm_env_isolation_court.rs`; SECURITY.md "EH host sandbox").
-2. **The allowlist is not a WASI filesystem right.** The runner preopens no
-   directory, so a guest cannot reach host files at all. If YOUR host embedding
-   preopens a directory (`preopen_dir`), the guest can open files under it
-   directly — including a DuckDB database file — and the allowlist constrains only
-   the ATTACH statement path, not WASI rights. Setting the env in your own
-   embedding is how you would admit roots in-guest; that is an embedder decision
-   the shipped runner does not make.
+1. **ATTACH is always refused; the env is irrelevant.** On wasm32 `enforce_attach_policy`
+   calls `enforce_policy_wasm_branch`: multi-statement input is refused, then any
+   statement leading with `ATTACH` is refused unconditionally. `GRAPHLAW_ATTACH_ROOTS` is
+   never read, so setting it in an embedding does not admit anything in-guest.
+   (`graphlaw-run-eh` also builds a sterile WASI env, `tests/wasm_env_isolation_court.rs`.)
+2. **Path admission is a no-op on wasm32.** `enforce_path_policy` returns `Ok(())`, so
+   view-glob and COPY path checks do not run in the guest. Containment of those relies on
+   the empty WASI preopen: the shipped runner preopens no directory, so the guest cannot
+   reach host files. If YOUR embedding preopens a directory (`preopen_dir`), the guest
+   can read and write under it with no policy check, including DuckDB database files.
 3. **Resource containment is real but narrow.** `graphlaw-run-eh` runs each
    request under a fuel budget (`FUEL_PER_REQUEST`, exhaustion exits 98) and an
-   epoch watchdog (exit 99 on a stalled guest, `--epoch-ticks` re-arms), bounds
+   opt-in epoch watchdog (exit 99 on a stalled guest; armed only by `--epoch-ticks N`,
+   default about 1.6 years), bounds
    frame prefixes by `MAX_REQUEST_BYTES` (exit 92), and caps the request frame at
    `WALL_BYTES` (64 MiB). It sets **no linear-memory ceiling**. See SECURITY.md
    "EH host sandbox" for the full provided / not-provided list; do not treat the
@@ -175,7 +216,7 @@ loud-skip without `GRAPHLAW_WASM`; a loud SKIP is not a pass).
 - SQLRDF-22 (COPY egress policy, ATTACH validation, egress digests): G1/G3/G4/G6
   landed with courts (above), G5 filed forward as SQLRDF-23 (document
   sequences, `document-sequences.md`). Standing is not stored here — re-read it
-  from the register (`docs/jira/v26.10.22/INDEX.md`) at use time.
+  from the register (`docs/archive/jira/v26.10.22/INDEX.md`) at use time.
 - Verify with: `cargo test --lib g3_copy` and `cargo test --lib attach`.
 
 ## See Also

@@ -32,5 +32,5 @@ fn materialize_calls_the_single_helper_only() {
     let src = std::fs::read_to_string(format!("{}/src/hooks.rs", env!("CARGO_MANIFEST_DIR")))
         .expect("read hooks.rs");
     assert!(!src.contains("trigger_vars("), "double-select helper must be gone");
-    assert_eq!(src.matches("trigger_solutions(&current").count(), 1);
+    assert_eq!(src.matches("trigger_solutions_ds(&current").count(), 1);
 }

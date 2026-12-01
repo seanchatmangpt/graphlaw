@@ -85,7 +85,7 @@ live in `GraphlawEx.Capability.Graph`.
 Evaluates a query over a dataset. Responses are tagged `solutions`, `graph` or `boolean`.
 
 ```elixir
-{:ok, r} = GraphlawEx.Capability.Sparql.query("<urn:s> <urn:p> <urn:o> .", "ASK { ?s ?p ?o }")
+{:ok, r} = GraphlawEx.Capability.SparqlQuery.query("<urn:s> <urn:p> <urn:o> .", "ASK { ?s ?p ?o }")
 ```
 
 ### shacl

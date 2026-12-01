@@ -6,12 +6,11 @@ defmodule GraphlawEx.IntegrityTest do
 
   # Gate 1: artifact integrity against EngineLoad.verify_artifact/2. The real
   # wasm is only ever READ; the mutation court flips a byte of an in-memory
-  # copy that is also written to a TEMP file. A missing artifact or sidecar is
-  # a LOUD skip (flunk under GRAPHLAW_REQUIRE_ENGINE=1), never a pass.
+  # copy that is also written to a TEMP file. A missing artifact or sidecar is a
+  # loud [SKIP] unless GRAPHLAW_REQUIRE_ENGINE=1, where it flunks [MISSING-ARTIFACT].
 
   alias GraphlawEx.EngineLoad
 
-  @wasm_path System.get_env("PRIV_WASM") || GraphlawEx.TestEngine.wasm_path()
   @moduletag timeout: 300_000
 
   setup do
@@ -36,6 +35,15 @@ defmodule GraphlawEx.IntegrityTest do
              EngineLoad.verify_artifact(bytes, expected_blake3: nil)
   end
 
+  # Absent artifact + GRAPHLAW_REQUIRE_ENGINE unset -> ExUnit skip (reported
+  # skipped, via ExampleCase.skip_reason/0); env=1 -> skip_reason is false, the
+  # test runs and with_artifact/1 flunks [MISSING-ARTIFACT].
+  @real_artifact_skip (case GraphlawEx.ExampleCase.skip_reason() do
+                         false -> false
+                         reason -> "[SKIP] integrity court: " <> reason
+                       end)
+
+  @tag skip: @real_artifact_skip
   test "real artifact: valid bytes ok; 1-byte mutation of a temp copy refused", %{dir: dir} do
     with_artifact(fn bytes, pin ->
       assert :ok = EngineLoad.verify_artifact(bytes, expected_blake3: pin)
@@ -53,7 +61,7 @@ defmodule GraphlawEx.IntegrityTest do
       assert actual != pin
 
       # The real artifact is unchanged by the court.
-      assert File.read!(@wasm_path) == bytes
+      assert File.read!(wasm_path()) == bytes
     end)
   end
 
@@ -68,8 +76,16 @@ defmodule GraphlawEx.IntegrityTest do
     assert is_binary(m_blake3) and byte_size(m_blake3) == 64
     assert is_binary(m_sha256) and byte_size(m_sha256) == 64
 
-    assert sidecar_pin(Path.join(priv, "graphlaw.wasm.blake3")) == m_blake3
-    assert sidecar_pin(Path.join(priv, "graphlaw.wasm.sha256")) == m_sha256
+    b3_sidecar = Path.join(priv, "graphlaw.wasm.blake3")
+    sha_sidecar = Path.join(priv, "graphlaw.wasm.sha256")
+
+    for {path, expected} <- [{b3_sidecar, m_blake3}, {sha_sidecar, m_sha256}] do
+      if File.regular?(path) do
+        assert sidecar_pin(path) == expected
+      else
+        missing("no integrity sidecar at #{path}")
+      end
+    end
 
     rows =
       artifacts
@@ -86,6 +102,8 @@ defmodule GraphlawEx.IntegrityTest do
 
     if File.regular?(staged) do
       assert File.stat!(staged).size == String.to_integer(row_size)
+    else
+      missing("no staged wasm at #{staged}")
     end
   end
 
@@ -100,24 +118,39 @@ defmodule GraphlawEx.IntegrityTest do
   end
 
   defp with_artifact(fun) do
-    sidecar = @wasm_path <> ".blake3"
+    path = wasm_path()
+    sidecar = path <> ".blake3"
 
     cond do
-      not File.regular?(@wasm_path) ->
-        skip("no wasm artifact at #{@wasm_path} (set PRIV_WASM)")
+      not File.regular?(path) ->
+        missing("no wasm artifact at #{path} (set GRAPHLAW_WASM_PATH or PRIV_WASM)")
 
       not File.regular?(sidecar) ->
-        skip("no integrity sidecar at #{sidecar}")
+        missing("no integrity sidecar at #{sidecar}")
 
       true ->
         [pin | _] = sidecar |> File.read!() |> String.split()
-        fun.(File.read!(@wasm_path), String.downcase(pin))
+        fun.(File.read!(path), String.downcase(pin))
     end
   end
 
-  defp skip(reason) do
-    message = "[SKIP] integrity court: #{reason}. A loud skip is not a pass."
-    if System.get_env("GRAPHLAW_REQUIRE_ENGINE") == "1", do: flunk(message)
-    IO.puts(message)
+  # ExUnit has no runtime skip. Whole-test skips for an absent wasm ride the
+  # compile-time `@tag skip:` above. For a sidecar absent mid-test: with
+  # GRAPHLAW_REQUIRE_ENGINE=1 it flunks [MISSING-ARTIFACT]; otherwise it prints a
+  # loud [SKIP] line and returns :skipped (never a silent pass).
+  defp missing(reason) do
+    if System.get_env("GRAPHLAW_REQUIRE_ENGINE") == "1" do
+      flunk("[MISSING-ARTIFACT] integrity court: #{reason}. A missing artifact is not a pass.")
+    else
+      IO.puts("[SKIP] integrity court: #{reason} (GRAPHLAW_REQUIRE_ENGINE=1 makes this a failure)")
+      :skipped
+    end
+  end
+
+  # Same env order as GraphlawEx.WasmConfig: GRAPHLAW_WASM_PATH first, then the
+  # PRIV_WASM lane override, then the app chain.
+  defp wasm_path do
+    System.get_env("GRAPHLAW_WASM_PATH") || System.get_env("PRIV_WASM") ||
+      GraphlawEx.TestEngine.wasm_path()
   end
 end

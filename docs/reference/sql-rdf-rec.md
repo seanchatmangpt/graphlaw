@@ -128,45 +128,45 @@ sql:ExtensionStatement a rdfs:Class ; rdfs:subClassOf sql:Statement .
 
 ### 3.2 Normative Statement Inventory & Engine Execution Status
 
-Conforming implementations **MUST** recognize all 35 statement classes. The embedded `frozen-duckdb` runtime executes 33 of these classes to completion, while enforcing formal typed refusals for unsupported operations (`ConnectStatement` and `DisconnectStatement`).
+Conforming implementations **MUST** recognize all 35 statement classes (the 35 `SQL_STATEMENTS` entries of `ggen/sql-dialect/sql_statement_kinds.rs`, re-derived with `grep -c '^    ("[A-Za-z]*Statement",' ggen/sql-dialect/sql_statement_kinds.rs` = 35). The compiler (`src/sql_ast.rs`) does not reproduce full SQL semantics for most of them. Per-class behavior is one of: compiles-with-semantics, expression form (rendered from nested `sql:*` nodes, tried first at `compile_command` :3511) falling back to a **fixed template** with placeholder-only substitution, or refused. Two classes (`ConnectStatement`, `DisconnectStatement`) are refused with REFUSAL-02 at `compile_statement_arm` (:2075); the other 33 compile and are sent to `frozen-duckdb`. A compiled template is not evidence that the engine performs the class's full semantics. `PivotStatement`, `UnpivotStatement` and `SetOperationStatement` have compile arms (:2090-2096) but are not among the 35 inventory classes. Line numbers are `src/sql_ast.rs` as of this edit.
 
 | Statement Class IRI | Classification | DuckDB 2.0.0-dev PEG Rule | Execution Status & Behavior |
 | --- | --- | --- | --- |
-| `sql:SelectStatement` | `sql:DataQueryStatement` | `SelectStatement` | Compiles to parameterized DQL; executes to completion. |
-| `sql:InsertStatement` | `sql:DataManipulationStatement` | `InsertStatement` | State mutation; inserts rows into target catalog table. |
-| `sql:UpdateStatement` | `sql:DataManipulationStatement` | `UpdateStatement` | State mutation; updates records matching predicate. |
-| `sql:DeleteStatement` | `sql:DataManipulationStatement` | `DeleteStatement` | State mutation; removes records matching predicate. |
-| `sql:MergeIntoStatement` | `sql:DataManipulationStatement` | `MergeIntoStatement` | Complex analytical upsert combining match criteria. |
-| `sql:CreateStatement` | `sql:DataDefinitionStatement` | `CreateStatement` | Schema mutation; creates tables, views, schemas, types. |
-| `sql:AlterStatement` | `sql:DataDefinitionStatement` | `AlterStatement` | Schema mutation; alters columns, names, or constraints. |
-| `sql:DropStatement` | `sql:DataDefinitionStatement` | `DropStatement` | Schema mutation; drops catalog entities. |
-| `sql:TruncateStatement` | `sql:DataDefinitionStatement` | `TruncateStatement` | Storage mutation; empties table contents immediately. |
-| `sql:CommentStatement` | `sql:DataDefinitionStatement` | `CommentStatement` | Metadata mutation; sets catalog comments on objects. |
-| `sql:CopyStatement` | `sql:DataManipulationStatement` | `CopyStatement` | IO stream; transfers data to/from external formats. |
-| `sql:ExportStatement` | `sql:SessionStatement` | `ExportStatement` | Serializes complete database state to external path. |
-| `sql:ImportStatement` | `sql:SessionStatement` | `ImportStatement` | Ingests structural schema and contents from export. |
-| `sql:PrepareStatement` | `sql:SessionStatement` | `PrepareStatement` | Parameterized plan compilation and registration. |
-| `sql:ExecuteStatement` | `sql:SessionStatement` | `ExecuteStatement` | Executes a previously prepared statement by handle. |
-| `sql:DeallocateStatement` | `sql:SessionStatement` | `DeallocateStatement` | Removes a prepared execution plan from engine cache. |
-| `sql:ExplainStatement` | `sql:SessionStatement` | `ExplainStatement` | Returns physical and logical query execution plans. |
-| `sql:VacuumStatement` | `sql:SessionStatement` | `VacuumStatement` | Reclaims storage pages and rebuilds statistics. |
-| `sql:AnalyzeStatement` | `sql:SessionStatement` | `AnalyzeStatement` | Computes optimizer distributions across columns. |
-| `sql:CheckpointStatement` | `sql:SessionStatement` | `CheckpointStatement` | Flushes write-ahead log (WAL) pages to storage. |
-| `sql:CallStatement` | `sql:SessionStatement` | `CallStatement` | Invokes stored procedures or table-valued macros. |
-| `sql:PragmaStatement` | `sql:SessionStatement` | `PragmaStatement` | Reads or writes database operational parameters. |
-| `sql:SetStatement` | `sql:SessionStatement` | `SetStatement` | Modifies configuration variables for active session. |
-| `sql:ResetStatement` | `sql:SessionStatement` | `ResetStatement` | Resets configuration variables to engine defaults. |
-| `sql:TransactionStatement` | `sql:TransactionStatement` | `TransactionStatement` | Manages atomicity boundaries (`BEGIN`, `COMMIT`, `ROLLBACK`). |
-| `sql:LoadStatement` | `sql:ExtensionStatement` | `LoadStatement` | Loads dynamic shared library extensions into engine. |
-| `sql:InstallStatement` | `sql:ExtensionStatement` | `InstallStatement` | Installs extension packages from local or remote repositories. |
-| `sql:UpdateExtensionsStatement` | `sql:ExtensionStatement` | `UpdateExtensionsStatement` | Checks and updates installed engine extensions. |
-| `sql:ExtensionRepositoryStatement` | `sql:ExtensionStatement` | `ExtensionRepositoryStatement` | Registers secure repository endpoints for extensions. |
-| `sql:ExternalResourceStatement` | `sql:SessionStatement` | `ExternalResourceStatement` | Manages credentials and endpoints for external object stores. |
-| `sql:AttachStatement` | `sql:SessionStatement` | `AttachStatement` | Mounts external database files into namespace catalog. |
-| `sql:DetachStatement` | `sql:SessionStatement` | `DetachStatement` | Unmounts database files from active engine catalog. |
-| `sql:UseStatement` | `sql:SessionStatement` | `UseStatement` | Sets default schema and database resolution path. |
-| `sql:ConnectStatement` | `sql:SessionStatement` | `ConnectStatement` | **Engine Refusal:** `CONNECT LOCAL is not yet implemented` (illustrative; courts pin loose substrings `not yet implemented` / `no active CONNECT` at `tests/duckdb_statement_kinds.rs:123-124`). |
-| `sql:DisconnectStatement` | `sql:SessionStatement` | `DisconnectStatement` | **Engine Refusal:** `no active CONNECT` (illustrative; same substring pin at `tests/duckdb_statement_kinds.rs:123-124`). |
+| `sql:SelectStatement` | `sql:DataQueryStatement` | `SelectStatement` | Compiles with semantics (`extract_select_statement`, :2071) to parameterized DQL. |
+| `sql:InsertStatement` | `sql:DataManipulationStatement` | `InsertStatement` | Compiles with semantics (:3547): `INSERT INTO t (cols) VALUES (vals)` from paired `assignColumn`/`assignValue`; zero or mismatched pairs refuse REFUSAL-01. No expression form. |
+| `sql:UpdateStatement` | `sql:DataManipulationStatement` | `UpdateStatement` | Compiles with semantics (:3567): `UPDATE t SET c = v[, ...] WHERE wc = wv`; missing `whereColumn` or `whereValue` refuses REFUSAL-05 (:3527). No expression form. |
+| `sql:DeleteStatement` | `sql:DataManipulationStatement` | `DeleteStatement` | Compiles with semantics (:3597): `DELETE FROM t WHERE wc = wv`; missing where refuses REFUSAL-05 (:3527), so the bare `DELETE FROM t` branch (:3606) is unreachable. |
+| `sql:MergeIntoStatement` | `sql:DataManipulationStatement` | `MergeIntoStatement` | Compiles with semantics only when `sql:usingSource` is present (`compile_merge`, :2080-2086). Otherwise fixed template (:3641): `MERGE INTO t USING (SELECT v AS c) s ON t.c = s.c WHEN MATCHED THEN UPDATE SET c = s.c`. |
+| `sql:CreateStatement` | `sql:DataDefinitionStatement` | `CreateStatement` | Expression form with `sql:tableDefinition` (:2968, column list and types); otherwise fixed template `CREATE TABLE t (c INTEGER)` (:3609). |
+| `sql:AlterStatement` | `sql:DataDefinitionStatement` | `AlterStatement` | Expression form with `sql:alterAction` (:2999); otherwise fixed template `ALTER TABLE t ADD COLUMN c INTEGER` (:3615). |
+| `sql:DropStatement` | `sql:DataDefinitionStatement` | `DropStatement` | Expression form with `sql:dropTarget` (:2984, `IF EXISTS` optional); otherwise fixed template `DROP TABLE IF EXISTS t` (:3614). |
+| `sql:TruncateStatement` | `sql:DataDefinitionStatement` | `TruncateStatement` | Expression form with `sql:truncateTarget` (:3008); otherwise fixed template `TRUNCATE t` (:3620). |
+| `sql:CommentStatement` | `sql:DataDefinitionStatement` | `CommentStatement` | Expression form with `sql:comment` (:3022); otherwise fixed template `COMMENT ON TABLE t IS v` (:3678). |
+| `sql:CopyStatement` | `sql:DataManipulationStatement` | `CopyStatement` | Expression form with `sql:copyOperation` (:3046, CSV/PARQUET/JSON, caller path); otherwise fixed template `COPY t TO '/tmp/graphlaw-rdf-t.csv' (FORMAT CSV)` (:3627). |
+| `sql:ExportStatement` | `sql:SessionStatement` | `ExportStatement` | Expression form with an export target (:3066); otherwise fixed template `EXPORT DATABASE '/tmp/graphlaw-rdf-export-n'` (:3631). |
+| `sql:ImportStatement` | `sql:SessionStatement` | `ImportStatement` | Expression form (:3075); otherwise fixed multi-statement template that ATTACHes a scratch DB, exports, and re-imports (:3635-3640), not an import of caller data. |
+| `sql:PrepareStatement` | `sql:SessionStatement` | `PrepareStatement` | Expression form (:3084); otherwise fixed template `PREPARE n AS SELECT v` (:3662). |
+| `sql:ExecuteStatement` | `sql:SessionStatement` | `ExecuteStatement` | Expression form (:3095); otherwise fixed template `PREPARE n AS SELECT v; EXECUTE n` (:3667). The prepare is part of the same compiled text. |
+| `sql:DeallocateStatement` | `sql:SessionStatement` | `DeallocateStatement` | Expression form (:3102); otherwise fixed template `PREPARE n AS SELECT 1; DEALLOCATE n` (:3673). |
+| `sql:ExplainStatement` | `sql:SessionStatement` | `ExplainStatement` | Expression form (:3109); otherwise fixed template `EXPLAIN SELECT c FROM t` (:3622). |
+| `sql:VacuumStatement` | `sql:SessionStatement` | `VacuumStatement` | Fixed template `VACUUM`, no inputs (:3649). |
+| `sql:AnalyzeStatement` | `sql:SessionStatement` | `AnalyzeStatement` | Expression form with `sql:analyzeTarget` (:3015); otherwise fixed template `ANALYZE t` (:3621). |
+| `sql:CheckpointStatement` | `sql:SessionStatement` | `CheckpointStatement` | Fixed template `CHECKPOINT`, no inputs (:3650). |
+| `sql:CallStatement` | `sql:SessionStatement` | `CallStatement` | Expression form (:3116); otherwise fixed template `CALL t()` with no arguments (:3661). |
+| `sql:PragmaStatement` | `sql:SessionStatement` | `PragmaStatement` | Expression form (:3134); otherwise fixed template `PRAGMA t` (:3660). |
+| `sql:SetStatement` | `sql:SessionStatement` | `SetStatement` | Expression form (:3141); otherwise fixed template `SET t = v` (:3654). |
+| `sql:ResetStatement` | `sql:SessionStatement` | `ResetStatement` | Expression form with `sql:resetTarget` (:3152); otherwise fixed template `RESET t` (:3659). |
+| `sql:TransactionStatement` | `sql:TransactionStatement` | `TransactionStatement` | Expression form (:3159) maps `sql:transactionAction` to `BEGIN`, `COMMIT`, or `ROLLBACK` (absent action defaults to `BEGIN`). The fixed-template fallback (:3651) emits only `BEGIN`, so COMMIT/ROLLBACK are unreachable there. COMMIT/ROLLBACK without an active BEGIN surface the engine error at execution. |
+| `sql:LoadStatement` | `sql:ExtensionStatement` | `LoadStatement` | Expression form (:3177); otherwise fixed template `LOAD n` (:3683). |
+| `sql:InstallStatement` | `sql:ExtensionStatement` | `InstallStatement` | Expression form (:3184, optional `FROM path`); otherwise fixed template `INSTALL n FROM v` (:3684). |
+| `sql:UpdateExtensionsStatement` | `sql:ExtensionStatement` | `UpdateExtensionsStatement` | Fixed template `UPDATE EXTENSIONS`, no inputs (:3653). |
+| `sql:ExtensionRepositoryStatement` | `sql:ExtensionStatement` | `ExtensionRepositoryStatement` | Expression form (:3222); otherwise fixed template `SET allow_extension_repositories='allowed'; CREATE OR REPLACE EXTENSION REPOSITORY ...` (:3698). |
+| `sql:ExternalResourceStatement` | `sql:SessionStatement` | `ExternalResourceStatement` | Fixed template `SHOW EXTERNAL RESOURCES`, no inputs (:3652); it lists resources and does not manage credentials or endpoints. |
+| `sql:AttachStatement` | `sql:SessionStatement` | `AttachStatement` | Expression form with `sql:attachTarget` (:3195, caller path and alias); otherwise fixed template `ATTACH ':memory:' AS n` (:3689). |
+| `sql:DetachStatement` | `sql:SessionStatement` | `DetachStatement` | Expression form (:3208); otherwise fixed template `ATTACH ':memory:' AS n; DETACH n` (:3694-3696). |
+| `sql:UseStatement` | `sql:SessionStatement` | `UseStatement` | Expression form (:3215); otherwise fixed template `ATTACH ':memory:' AS n; USE n` (:3690-3692). |
+| `sql:ConnectStatement` | `sql:SessionStatement` | `ConnectStatement` | **Refused, REFUSAL-02** at compile (:2075-2079, `UnimplementedStatement`); never reaches the engine. Illustrative text `CONNECT LOCAL is not yet implemented`; courts pin loose substrings `not yet implemented` / `no active CONNECT` at `tests/duckdb_statement_kinds.rs:123-124`. |
+| `sql:DisconnectStatement` | `sql:SessionStatement` | `DisconnectStatement` | **Refused, REFUSAL-02** at compile (:2075-2079); same arm and same substring pin (`tests/duckdb_statement_kinds.rs:123-124`). |
 
 ### 3.3 Syntactic Clauses and Scoped Expressions
 

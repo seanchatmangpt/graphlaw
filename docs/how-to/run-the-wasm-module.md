@@ -34,6 +34,19 @@ target-feature is required at link time (without it:
 `undefined _Unwind_GetWasmLPadContext`). Full recipe and pin flow: `docs/WASM.md`.
 Crate version is `26.11.25` (`Cargo.toml:3`) on Rust 1.98.
 
+The `~/.frozen-duckdb/cache/v2.0.0-dev-wasm32-wasip1` directory is a staged
+SDK-shaped engine cache; `docs/WASM.md` documents the shim + `--wrap` local recipe that
+points `WASI_SDK_PATH` at it (UNVERIFIED until run).
+
+Env gates for the courts that consume the built artifact (a loud SKIP with a typed
+reason is not a pass):
+
+| variable | effect |
+|---|---|
+| `GRAPHLAW_WASM=<abs path to graphlaw_wasm.wasm>` | wasm artifact courts execute instead of loud-skip |
+| `GRAPHLAW_REQUIRE_WASM_PIN=1` (with `GRAPHLAW_WASM`) | enforces the ARTIFACTS wasm pin against the actual bytes |
+| `GRAPHLAW_RUN_EH=<abs graphlaw-run-eh binary>` | packet-4 stdio runner courts (build with `--features runner-eh`) |
+
 `wasm32-unknown-unknown` is not a supported module target (it requires a JavaScript
 host); the WASI clock gate lives in the rev-pinned purrdf fork (branch
 `graphlaw-carried`, `Cargo.toml` `purrdf` dependency), so building for a
@@ -138,7 +151,7 @@ error, never a trap.
 | plan_actions | `MAX_PLAN_ACTIONS` | 1,000 | each action replayed + re-canonicalized |
 | atoms_per_field | `MAX_ATOMS_PER_FIELD` | 10,000 | N-Triples lines per pre/add/del/goal field |
 | policy_entries | `MAX_POLICY_ENTRIES` | 100,000 | FOND policy entries |
-| n3_iterations | `law::N3_MAX_ITERATIONS` | 4,000,000 | purrdf-n3 max_iterations cap (`src/law.rs`; its own default is 1,000,000) |
+| n3_iterations | `law::N3_MAX_ITERATIONS` | 4,000 | purrdf-n3 max_iterations cap (`src/law.rs`; its own default is 1,000,000) |
 
 Datalog is bounded per call (`src/abi.rs:67-75`; enforced at
 `src/abi/ops/query_engines.rs:232-250`):

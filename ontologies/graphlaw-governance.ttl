@@ -368,7 +368,7 @@ gl:limit-max_json_depth a gl:Limit ; gl:limitName "max_json_depth" ; gl:limitVal
 gl:limit-max_plan_actions a gl:Limit ; gl:limitName "max_plan_actions" ; gl:limitValue 1000 .
 gl:limit-max_atoms_per_field a gl:Limit ; gl:limitName "max_atoms_per_field" ; gl:limitValue 10000 .
 gl:limit-max_policy_entries a gl:Limit ; gl:limitName "max_policy_entries" ; gl:limitValue 100000 .
-gl:limit-n3_max_iterations a gl:Limit ; gl:limitName "n3_max_iterations" ; gl:limitValue 4000000 .
+gl:limit-n3_max_iterations a gl:Limit ; gl:limitName "n3_max_iterations" ; gl:limitValue 4000 .
 gl:limit-n3_max_derived_facts a gl:Limit ; gl:limitName "n3_max_derived_facts" ; gl:limitValue 500000 .
 gl:limit-n3_max_total_bytes a gl:Limit ; gl:limitName "n3_max_total_bytes" ; gl:limitValue 268435456 .
 gl:limit-n3_max_term_bytes a gl:Limit ; gl:limitName "n3_max_term_bytes" ; gl:limitValue 65536 .

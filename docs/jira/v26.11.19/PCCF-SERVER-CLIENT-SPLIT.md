@@ -3,14 +3,14 @@
 Standing: UNVERIFIED
 
 Plan + scaffold receipt for the server/client PCCf split (cindy wave
-v26.11.19 arch lock #6). No `admit_pccf` court has been run. Stub surfaces
-exist; full SRL admission is not ALIVE.
+v26.11.19 arch lock #6). Admission is not implemented in graphlaw; only the
+736-byte layout/length check exists (`admit_pccf` was removed).
 
 ## Decision
 
 | Plane | Path | Constraint |
 |---|---|---|
-| Server | `src/pccf.rs` leaf (`pub mod pccf` in `lib.rs`) | `admit_pccf` uses stratified **SRL `NOT { }`** via `purrdf_datalog::schedule::stratify_rules`. **Never** extend `law::Step`. **Never** add a `duckdb` cargo feature — `frozen-duckdb` is already unconditional (repo law; reason `priv/graphlaw.wasm` ≈ 62 909 537 B / ~63 MB). |
+| Server | `src/pccf.rs` leaf (`pub mod pccf` in `lib.rs`) | Admission is not implemented (planned design: stratified **SRL `NOT { }`** via `purrdf_datalog::schedule::stratify_rules`); only the layout/length check exists. **Never** extend `law::Step`. **Never** add a `duckdb` cargo feature — `frozen-duckdb` is already unconditional (repo law; reason `priv/graphlaw.wasm` ≈ 62 909 537 B / ~63 MB). |
 | Client | `/Users/sac/cgap/crates/pccf-verifier-wasm` | Zero logic-deps + `wasm-bindgen` boundary; 736 B structural verify; target `<250 KB`. **Not** nested in `cgap-ocel2` (ffi/arrow/parquet defeat the size fence). |
 
 Wire SoT: `/Users/sac/cindy/docs/sjira/v26.11.19/receipts/L-pccf-736-envelope.md`
@@ -33,8 +33,9 @@ by a **separate crate**, not by feature-gating DuckDB out of graphlaw.
 
 ## Scaffold landed this session
 
-- `src/pccf.rs` — constants + `parse_pccf` length fence + `admit_pccf` stub that
-  refuses until SRL rules are wired (`PccfRefusal::NotImplemented`).
+- `src/pccf.rs` — constants + `parse_pccf` length fence only; the `admit_pccf`
+  stub and `PccfRefusal::NotImplemented` were removed (no admit entry point until SRL
+  rules are wired).
 - Client stub crate under cgap (see above).
 
 ## Next (not this lane)

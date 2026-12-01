@@ -594,6 +594,24 @@
         "duckdb_max_chunk_bytes": {
           "type": "integer"
         },
+        "duckdb_max_cursors": {
+          "type": "integer"
+        },
+        "duckdb_max_exec_rows": {
+          "type": "integer"
+        },
+        "duckdb_max_retained_rows": {
+          "type": "integer"
+        },
+        "duckdb_max_sessions": {
+          "type": "integer"
+        },
+        "duckdb_max_views": {
+          "type": "integer"
+        },
+        "sql_ast_max_depth": {
+          "type": "integer"
+        },
         "max_law_steps": {
           "type": "integer"
         },
@@ -623,6 +641,11 @@
         "default_max_skew_secs",
         "duckdb_max_chunk_bytes",
         "duckdb_max_chunk_rows",
+        "duckdb_max_cursors",
+        "duckdb_max_exec_rows",
+        "duckdb_max_retained_rows",
+        "duckdb_max_sessions",
+        "duckdb_max_views",
         "duckdb_memory_limit_bytes",
         "hooks_max_firings",
         "hooks_max_rounds",
@@ -649,7 +672,8 @@
         "shacl_degree",
         "shacl_quads",
         "shacl_shapes_bytes",
-        "shacl_validation_depth"
+        "shacl_validation_depth",
+        "sql_ast_max_depth"
       ],
       "type": "object"
     },

@@ -46,7 +46,7 @@ Checked before or during the call; exceeding one is a `ResourceLimit` refusal wi
 | `datalog_derived_facts` | `MAX_DATALOG_DERIVED_FACTS` | 200,000 |
 | `datalog_join_steps` | `MAX_DATALOG_JOIN_STEPS` | 50,000,000 |
 | `datalog_output_bytes` | `MAX_DATALOG_OUTPUT_BYTES` | 8,388,608 (8 MiB) |
-| `n3_iterations` | `law::N3_MAX_ITERATIONS` | 4,000,000 |
+| `n3_iterations` | `law::N3_MAX_ITERATIONS` | 4,000 |
 
 Constants: `src/abi.rs:55-89`, `src/law.rs:458-486`. The authoritative full set (also
 `n3_max_*`, `hooks_max_*`, `shacl_*`, `duckdb_*`, `max_outstanding_alloc_bytes` = 16,777,216)
@@ -68,7 +68,7 @@ The ABI is deliberately not uniform, and hosts must follow it per op.
 
 Dialect names accepted on the wire, case-insensitive: `turtle`/`ttl`, `trig`, `ntriples`/`nt`,
 `nquads`/`nq`, `rdfxml`/`rdf`/`owl`, `jsonld`, `yamlld`, `trix`, `hextuples`/`hext`, `n3`,
-`shexc`/`shex`, `shexj`, `sparql`/`rq`. Unknown names are refused (`Unsupported`).
+`shexc`/`shex`, `shexj`, `sparql`/`rq`, `sql`. Unknown names are refused (`Unsupported`).
 
 ## Terms
 
@@ -224,7 +224,8 @@ mode takes `views`, `query_ast` and an `ast.turtle` Turtle AST document
 and returns `{"ok":true,"receipt","query_hash","rows_emitted","cursor","more"}`.
 `max_rows` is the result-row envelope (absent: 64; `0` refused); an overrun is
 a typed `ResourceLimit` refusal (`limit: "duckdb_result_rows"`). ATTACH is
-fail-closed unless `GRAPHLAW_ATTACH_ROOTS` allows the path. Full wire
+fail-closed unless `GRAPHLAW_ATTACH_ROOTS` allows the path; on wasm32 ATTACH is refused outright
+(`src/duckdb_op.rs:372`). Full wire
 contract: the module doc of `src/duckdb_op.rs`.
 
 ## Lease policy

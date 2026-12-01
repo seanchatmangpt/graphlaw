@@ -32,6 +32,26 @@ defmodule GraphlawEx.RefusalTest do
     end
   end
 
+  describe "Rust RefusalKind coverage" do
+    @rust_kinds ~w(NotSemanticContent Ambiguous EngineRejected Unsupported ResourceLimit
+                   TierMismatch DuckDb BareSql Fuse ShaclJs)
+
+    test "every one of the 10 kind names maps to a distinct atom" do
+      assert length(@rust_kinds) == 10
+      atoms = for k <- @rust_kinds, do: Refusal.kind_atom(k)
+      assert Enum.all?(atoms, &is_atom/1) and nil not in atoms
+      assert length(Enum.uniq(atoms)) == 10
+      assert Enum.sort(Map.keys(GraphlawEx.Refusal.Table.kinds())) == Enum.sort(@rust_kinds)
+      assert Refusal.kind_atom("ShaclJs") == :shacl_js
+      assert Refusal.kind_atom("Fuse") == :fuse
+    end
+
+    test "unknown kinds map to nil" do
+      assert Refusal.kind_atom("Nope") == nil
+      assert Refusal.kind_atom(:ShaclJs) == nil
+    end
+  end
+
   describe "from_engine/2 forward compatibility" do
     test "maps a known engine code onto the table" do
       refusal = Refusal.from_engine(%{"code" => "ResourceLimit", "message" => "too big"})
@@ -134,6 +154,11 @@ defmodule GraphlawEx.RefusalTest do
       refusal = Refusal.from_engine(%{"code" => "Fuse", "message" => "bad structure"})
       assert %{code: :fuse, class: :refused_structure, broken_term: :mu_on_O} = refusal
       assert refusal.message == "bad structure"
+    end
+
+    test "SHACL-JS-REFUSED classifies mu_on_O" do
+      refusal = Refusal.from_engine(%{"code" => "SHACL-JS-REFUSED", "message" => "sh:js"})
+      assert %{code: :shacl_js_refused, class: :refused_structure, broken_term: :mu_on_O} = refusal
     end
 
     test "DuckDb lifts message and classifies blocked_resource" do
