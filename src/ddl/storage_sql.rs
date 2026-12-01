@@ -155,6 +155,7 @@ fn ordered(model: &Model) -> Result<Vec<&Table>, DdlRefusal> {
 
 /// Emit PostgreSQL DDL for every table in `model`.
 pub fn emit(model: &Model) -> Result<String, DdlRefusal> {
+    crate::ddl::budget::charge(model)?;
     validate(model)?;
     let mut out = String::new();
     for t in ordered(model)? {

@@ -153,6 +153,7 @@ fn emit_action(m: &Model, a: &Action, out: &mut String) -> Result<(), DdlRefusal
 
 /// Emit a PDDL 2.1 domain file.
 pub fn emit_domain(m: &Model) -> Result<String, DdlRefusal> {
+    crate::ddl::budget::charge(m)?;
     ident("domain", &m.name)?;
     for t in &m.types {
         ident("type", &t.name)?;
@@ -206,6 +207,7 @@ pub fn emit_domain(m: &Model) -> Result<String, DdlRefusal> {
 
 /// Emit a PDDL 2.1 problem file.
 pub fn emit_problem(m: &Model) -> Result<String, DdlRefusal> {
+    crate::ddl::budget::charge(m)?;
     ident("problem", &m.name)?;
     let mut out = String::new();
     let _ = writeln!(out, "(define (problem {}-problem)", m.name);

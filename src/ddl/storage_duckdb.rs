@@ -171,6 +171,7 @@ fn emit_table(t: &Table) -> Result<String, DdlRefusal> {
 
 /// Emit frozen-duckdb DDL for every table in the model.
 pub fn emit(model: &Model) -> Result<String, DdlRefusal> {
+    crate::ddl::budget::charge(model)?;
     validate(model)?;
     let mut out = format!("-- graphlaw ddl: duckdb storage for {}\n", model.name);
     for t in ordered(model)? {

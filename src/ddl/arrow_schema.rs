@@ -66,6 +66,7 @@ fn field(table: &Table, col: &Column) -> Result<String, DdlRefusal> {
 }
 
 pub fn emit(m: &Model) -> Result<String, DdlRefusal> {
+    crate::ddl::budget::charge(m)?;
     let mut tables = Vec::with_capacity(m.tables.len());
     for t in &m.tables {
         let mut fields = Vec::with_capacity(t.columns.len());

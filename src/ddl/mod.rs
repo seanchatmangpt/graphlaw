@@ -14,6 +14,7 @@ pub mod storage_duckdb;
 pub mod arrow_schema;
 pub mod cross_identity;
 pub mod direct_mapping;
+pub mod budget;
 pub mod closure;
 pub mod receipt;
 pub mod refusal;

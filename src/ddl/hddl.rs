@@ -181,6 +181,7 @@ fn emit_method(m: &Method, out: &mut String) -> Result<(), HddlError> {
 
 /// Emit the HDDL domain text for `model`.
 pub fn emit_domain(model: &Model) -> Result<String, DdlRefusal> {
+    crate::ddl::budget::charge(model)?;
     domain_inner(model).map_err(DdlRefusal::from)
 }
 
@@ -251,6 +252,7 @@ fn is_subtype(model: &Model, ty: &str, ancestor: &str) -> bool {
 /// Emit the HDDL problem text. The `:htn` root network is the declared tasks, in model
 /// order, each grounded with the first model object whose type fits each parameter.
 pub fn emit_problem(model: &Model) -> Result<String, DdlRefusal> {
+    crate::ddl::budget::charge(model)?;
     problem_inner(model).map_err(DdlRefusal::from)
 }
 

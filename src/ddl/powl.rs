@@ -131,6 +131,7 @@ fn emit_task(m: &Model, task: &str) -> Result<String, DdlRefusal> {
 
 /// Emit the POWL model string for `m`.
 pub fn emit(m: &Model) -> Result<String, DdlRefusal> {
+    crate::ddl::budget::charge(m)?;
     for me in &m.methods {
         if !m.tasks.iter().any(|t| t.name == me.task) {
             return Err(malformed(format!("method `{}` refines undeclared task `{}`", me.name, me.task),

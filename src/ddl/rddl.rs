@@ -95,6 +95,7 @@ fn goal_term(m: &Model, l: &Lit) -> Result<String, DdlRefusal> {
 }
 
 pub fn emit(m: &Model) -> Result<String, DdlRefusal> {
+    crate::ddl::budget::charge(m)?;
     if m.name.is_empty() {
         return Err(malformed("model has empty name".to_string()));
     }
