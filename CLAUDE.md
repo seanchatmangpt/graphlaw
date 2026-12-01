@@ -29,10 +29,13 @@ bash scripts/spc_court.sh                       # SPC gate: Cpk ≥ 1.33 on the 
 # CI installs wasi-sdk 34 there.
 # ~/.frozen-duckdb/cache/v2.0.0-dev-wasm32-wasip1 is the engine archive, not a wasi-sdk.
 # Local workstation: the SDK lives at /Users/sac/wasi-sdks/wasi-sdk-34 (CI installs /opt/wasi-sdk).
-# The link also requires the EH target-feature (CI exports it; without it: undefined _Unwind_GetWasmLPadContext):
+# The link also requires the EH target-feature (CI exports it; without it: undefined _Unwind_GetWasmLPadContext).
+# This bare recipe still fails to link locally (UNVERIFIED fix: scripts/wasm_local_build.sh, which mirrors CI's
+# shim + --wrap flags and the engine-cache SDK; see docs/WASM.md "Local workstation recipe"):
 WASI_SDK_PATH=/Users/sac/wasi-sdks/wasi-sdk-34 \
 CARGO_TARGET_WASM32_WASIP1_RUSTFLAGS="-C target-feature=+exception-handling" \
   cargo build -p graphlaw-wasm --target wasm32-wasip1 --profile wasm
+bash scripts/host_dialect_gate.sh               # host-dialect court ladder; per-step rc + receipt, exit 1 on any failure
 WASI_SDK_PATH="/opt/wasi-sdk" \
 cargo test -p graphlaw-wasm                     # host contract around wasm/src/lib.rs
 ./target/debug/graphlaw-verify                  # receipt verify CLI
@@ -109,6 +112,18 @@ cannot exit 1 is the failure.
 - **Mutation court runs solo**: `scripts/mutation_court.sh` mutates the tree in
   place; serialize it against all lanes or its inversions false-red concurrent
   lanes' compiles.
+- **Mutation court cost**: ~13 min/mutant (a full run exceeds the 2 h background cap); baseline must be green
+  first; the killing suite is `.cargo/mutants.toml` `additional_cargo_test_args` — a court not listed there
+  kills nothing.
+- **Hand-kept mirrors (no generator)**: `ontologies/graphlaw-elixir.ttl` `gle:ecm-*` rows (gated by
+  `cargo test --lib registry::emit_ttl`) and `registry/capability-registry.schema.json` (ungated).
+- **Subagent builds**: hook `nocompile_guard.py` refuses subagent `cargo`; lanes write code, the coordinator runs
+  every build and test.
+- **Limits**: `N3_MAX_ITERATIONS` 4_000 (iteration cap trips before the 50M step cap); `SHACL_GFP_MAX_PAIRS`
+  100_000 / `SHACL_GFP_MAX_ITERATIONS` 1_000 (not in registry/manifest); hooks charge ~3x state quads per firing
+  against `MAX_WORK_QUADS`.
+- **graphlaw_ex regeneration**: `graphlaw_ex/scripts/ggen_sync.sh` refuses with FM-PACK-008 until the
+  `graphlaw-ash-capability-pack` hash is restored or `ggen.lock` is deleted and re-locked (operator call).
 - **Parallel cargo**: concurrent lanes/courts MUST use their own `CARGO_TARGET_DIR` (e.g. `target-<lane>`) — shared `target/` deadlocks on cargo's package cache; the mutation court serializes against everything.
 - **Chicago (classicist) testing**: real frozen-duckdb connections
   (`GraphLawDuckDB::open_in_memory[_allowing_unsigned_extensions]`), assert on
