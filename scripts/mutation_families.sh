@@ -21,7 +21,9 @@
 # Exit codes: 0 pass | 2 usage/missing-config | 3 FLEET-GATE-FAIL (court GATED
 # predicate nonempty on merged missed) | 4 family-run infrastructure failure |
 # 5 KILL-SET-INEQUALITY | 8 preflight refusal (concurrent court, disjointness
-# violation, inventory skew, gate-predicate drift).
+# violation, inventory skew, gate-predicate drift) | 9 REFUSED_ENV (bash < 4;
+# remedy: /opt/homebrew/bin/bash scripts/mutation_families.sh; -h/--help runs
+# before this guard).
 #
 # Families and --case regexes (P12 B1):
 #   builders   limit_response|missing_buffer_response|unknown_buffer_response
@@ -34,6 +36,8 @@
 # while another court process is live (typed refusal, exit 8) and runs its
 # families strictly serially.
 set -euo pipefail
+case "${1:-}" in -h|--help) awk 'NR>1 && /^#/ {print; next} NR>1 {exit}' "$0"; exit 0 ;; esac
+[ "${BASH_VERSINFO[0]}" -ge 4 ] || { echo 'REFUSED_ENV: requires bash >= 4 (macOS /bin/bash is 3.2); remedy: /opt/homebrew/bin/bash scripts/mutation_families.sh' >&2; exit 9; }
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
@@ -50,7 +54,7 @@ while [ $# -gt 0 ]; do
     --family)
       [ $# -ge 2 ] || { echo "mutation_families: --family requires a name" >&2; exit 2; }
       FAMILIES_SEL+=("$2"); shift 2 ;;
-    -h|--help) sed -n '2,33p' "$0"; exit 0 ;;
+    -h|--help) awk 'NR>1 && /^#/ {print; next} NR>1 {exit}' "$0"; exit 0 ;;
     *) echo "mutation_families: unknown argument: $1 (use --preflight | --family NAME)" >&2; exit 2 ;;
   esac
 done
@@ -65,7 +69,7 @@ declare -A REGEX=(
 )
 
 # Fleet gate predicate: a byte copy of the committed mutation_court.sh GATED
-# regex (a00770b, line 329) so the fleet verdict IS the court verdict applied
+# regex (the GATED= assignment) so the fleet verdict IS the court verdict applied
 # to the merged misses. The preflight asserts this copy still matches the
 # court's live predicate; drift is a typed refusal, not a silent divergence.
 GATE_RE='(^|/)src/registry\.rs:|(^|/)src/registry/[^:]*\.rs:|^src/abi\.rs:.*(\bcapabilities\b|\bdispatch\b)'
@@ -77,10 +81,73 @@ for f in "${FAMILIES_SEL[@]+"${FAMILIES_SEL[@]}"}"; do
 done
 
 # ---- concurrent-court guard (typed refusal, exit 8) ---------------------------
+ppid_of() { # $1 = pid; prints ppid, or nothing when the pid is gone (pipefail-safe)
+  { ps -o ppid= -p "$1" 2>/dev/null || true; } | tr -d ' ' || true
+}
+
+# True when pid $1 is a mutation court proper: argv[0] (interpreter) + first
+# non-option argument (script path) name a court, or argv[0] is cargo-mutants /
+# `cargo mutants`. A process that merely mentions a court name elsewhere in its
+# cmdline (editor, grep, tail -f court.log) does not count.
+is_court_proc() {
+  local cmd a0 a1 tok rest skip
+  cmd="$({ ps -o command= -p "$1" 2>/dev/null || true; } | head -1 || true)"
+  [ -n "$cmd" ] || return 1
+  # Word-split without glob expansion (set -f), restoring globbing after.
+  set -f
+  # shellcheck disable=SC2086
+  set -- $cmd
+  set +f
+  a0="${1:-}"; shift || true
+  a1=""
+  skip=0
+  for tok in "$@"; do
+    if [ "$skip" -eq 1 ]; then skip=0; continue; fi
+    case "$tok" in
+      -o|-O) skip=1 ;;   # option taking a separate argument: skip both tokens
+      -*) ;;
+      *) a1="$tok"; break ;;
+    esac
+  done
+  a0="${a0##*/}"; a1="${a1##*/}"
+  case "$a0" in
+    cargo-mutants|mutation_court.sh|mutation_families.sh) return 0 ;;
+    cargo) [ "$a1" = mutants ] ;;
+    bash|sh|zsh|dash) case "$a1" in mutation_court.sh|mutation_families.sh) return 0 ;; *) return 1 ;; esac ;;
+    *) return 1 ;;
+  esac
+}
+
 guard_courts() {
-  local hits
-  hits="$(pgrep -f 'cargo-mutants|mutation_court\.sh|mutation_families\.sh' 2>/dev/null \
-            | grep -v -e "^$$\$" -e "^$PPID\$" || true)"
+  local hits="" p cur depth desc pids
+  # Exclude self, the whole ancestor chain (wrapper shells, just, make), and every
+  # descendant of this script. The pgrep $(...) subshell is a forked copy of this
+  # script, so it is a descendant; pgrep runs into a variable first so no
+  # subshell of ours is mid-flight when candidates are classified. A candidate
+  # whose ppid cannot be read has exited: it is skipped, never counted.
+  local ancestors=" $$ $BASHPID "
+  cur="$$"; depth=0
+  while [ "$depth" -lt 32 ]; do
+    cur="$(ppid_of "$cur")"
+    [ -n "$cur" ] && [ "$cur" -gt 1 ] 2>/dev/null || break
+    ancestors+="$cur "; depth=$((depth + 1))
+  done
+  pids="$(pgrep -f 'cargo-mutants|mutation_court\.sh|mutation_families\.sh' 2>/dev/null || true)"
+  for p in $pids; do
+    case "$ancestors" in *" $p "*) continue ;; esac
+    [ -n "$(ppid_of "$p")" ] || continue
+    is_court_proc "$p" || continue
+    cur="$p"; depth=0; desc=0
+    while [ "$depth" -lt 32 ]; do
+      cur="$(ppid_of "$cur")"
+      [ -n "$cur" ] && [ "$cur" -gt 1 ] 2>/dev/null || break
+      if [ "$cur" = "$$" ]; then desc=1; break; fi
+      depth=$((depth + 1))
+    done
+    [ "$desc" -eq 1 ] && continue
+    hits+="$p"$'\n'
+  done
+  hits="${hits%$'\n'}"
   if [ -n "$hits" ]; then
     echo "mutation_families: REFUSED [MUTATION-COURT-CONCURRENT]: another court process is live (pid(s): $(echo "$hits" | tr '\n' ' '))." >&2
     echo "  The court mutates src/ in place; concurrent courts parse each other's mutants" >&2
@@ -132,7 +199,7 @@ for f in builders specstate dispatch; do
   if ! cmp -s <(LC_ALL=C sort -u catchall.universe.txt) <(LC_ALL=C sort -u "$f.universe.txt"); then
     echo "mutation_families: REFUSED [MUTATION-FLEET-UNIVERSE-MISMATCH]: .cargo/mutants-court-$f.toml" >&2
     echo "  enumerates a different inventory than the catchall config (examine_globs/exclude_re skew)." >&2
-    diff <(LC_ALL=C sort -u catchall.universe.txt) <(LC_ALL=C sort -u "$f.universe.txt") | head -20 >&2
+    diff <(LC_ALL=C sort -u catchall.universe.txt) <(LC_ALL=C sort -u "$f.universe.txt") | head -20 >&2 || true
     exit 8
   fi
 done
@@ -148,7 +215,7 @@ if [ -z "$court_ere" ]; then
   echo "  [SKIP] gate-predicate drift check: could not parse GATED= from scripts/mutation_court.sh (format changed; re-pin the check)" >&2
 elif [ "$court_ere" != "$GATE_RE" ]; then
   echo "mutation_families: REFUSED [MUTATION-FLEET-GATE-PREDICATE-DRIFT]: fleet GATE_RE != mutation_court.sh GATED predicate." >&2
-  diff <(printf '%s\n' "$GATE_RE") <(printf '%s\n' "$court_ere") >&2
+  diff <(printf '%s\n' "$GATE_RE") <(printf '%s\n' "$court_ere") >&2 || true
   echo "  Re-pin GATE_RE in scripts/mutation_families.sh to the committed court predicate." >&2
   exit 8
 else
@@ -223,7 +290,21 @@ if [ "$SKEW" -ne 0 ]; then
 fi
 
 echo "  fleet universe == default .cargo/mutants.toml inventory: MATCH ($UNIVERSE_N)"
-echo "  DISJOINT-COVER: OK (union == inventory, no overlap)"
+# Real check: union3 ∪ residual must equal the inventory, residual must be
+# disjoint from union3 and a subset of the inventory (carried by catchall).
+LC_ALL=C sort -u union3.sorted residual.sorted > cover.sorted
+if ! cmp -s cover.sorted "$UNIVERSE" \
+   || [ "$(comm -12 union3.sorted residual.sorted | wc -l | tr -d ' ')" -ne 0 ] \
+   || [ "$(comm -13 "$UNIVERSE" union3.sorted | wc -l | tr -d ' ')" -ne 0 ]; then
+  echo "mutation_families: REFUSED [MUTATION-FLEET-DISJOINT-COVER]: union3 + residual != inventory" >&2
+  echo "  union3: $(wc -l < union3.sorted | tr -d ' ') residual: $RESIDUAL_N inventory: $UNIVERSE_N" >&2
+  exit 8
+fi
+if [ "$RESIDUAL_N" -eq 0 ]; then
+  echo "  DISJOINT-COVER: OK (union == inventory, no overlap)"
+else
+  echo "  DISJOINT-COVER: OK (no overlap; union3 $(wc -l < union3.sorted | tr -d ' ') + residual $RESIDUAL_N == inventory $UNIVERSE_N; residual must be accounted by the catchall run at verdict time)"
+fi
 
 if [ "$PREFLIGHT_ONLY" -eq 1 ]; then
   echo "mutation_families: preflight OK"
@@ -275,7 +356,7 @@ for f in "${RUN_FAMILIES[@]}"; do
     esc_re="$(sed -e 's/[][^$*+.?{}()|\]/\\&/g' "$m" | paste -sd '|' -)"
     echo "== mutation_families: escalation ($f): $missed_n survivor(s) under default config =="
     rc=0
-    MUTANTS_OUTPUT="$esc_dir" "$COURT" --case "$esc_re" || rc=$?
+    MUTANTS_OUTPUT="$esc_dir" "$COURT" --log "$esc_dir/court.log" --case "$esc_re" || rc=$?
     case "$rc" in 0|2|3) ;; *)
       echo "mutation_families: ESCALATION-RUN-FAILED: $f exited $rc (court log: $esc_dir/court.log)" >&2
       exit 4 ;;
@@ -310,7 +391,7 @@ echo "merged missed.txt: $MERGED ($(wc -l < "$MERGED" | tr -d ' ') mutant(s))"
 # The committed court gate predicate, applied to the merged misses.
 GATED="$(grep -E "$GATE_RE" "$MERGED" || true)"
 if [ -n "$GATED" ]; then
-  echo "mutation_families: FLEET-GATE-FAIL: MISSED gated mutants (mutation_court.sh GATED predicate, a00770b :329):" >&2
+  echo "mutation_families: FLEET-GATE-FAIL: MISSED gated mutants (mutation_court.sh GATED predicate):" >&2
   printf '%s\n' "$GATED" >&2
   exit 3
 fi
@@ -318,7 +399,52 @@ echo "gate (court GATED predicate on merged missed): PASS"
 
 # Kill-set equality: the three explicit families' final misses must equal the
 # catchall reference run's misses, mutant for mutant (full fleet runs only).
-if printf '%s\n' "${RUN_FAMILIES[@]}" | grep -qx catchall; then
+CATCHALL_RAN=0
+ran_family() { # $1 = family; exact membership in RUN_FAMILIES, no pipe
+  local x
+  for x in "${RUN_FAMILIES[@]}"; do
+    case "$x" in "$1") return 0 ;; esac
+  done
+  return 1
+}
+if ran_family catchall; then CATCHALL_RAN=1; fi
+
+# Residual accounting (real check): the residual (inventory minus the three
+# explicit selections) is carried only by the catchall run. Non-empty residual
+# requires catchall to have run, and every residual mutant must appear in the
+# catchall outcome files (missed/caught/unviable/timeout); otherwise typed refusal.
+if [ "$RESIDUAL_N" -gt 0 ]; then
+  if [ "$CATCHALL_RAN" -ne 1 ]; then
+    if [ "${#FAMILIES_SEL[@]}" -eq 0 ]; then
+      echo "mutation_families: REFUSED [MUTATION-FLEET-DISJOINT-COVER]: $RESIDUAL_N residual mutant(s) but catchall did not run" >&2
+      exit 8
+    fi
+    echo "mutation_families: [UNCOVERED-RESIDUAL] --family subset without catchall: $RESIDUAL_N residual mutant(s) not exercised by this run" >&2
+  else
+    cat_out="$ROOT/$OUTROOT/catchall/mutants.out"
+    : > "$WORK/catchall.accounted.raw"
+    for part in missed.txt caught.txt unviable.txt timeout.txt; do
+      [ -f "$cat_out/$part" ] && cat "$cat_out/$part" >> "$WORK/catchall.accounted.raw"
+    done
+    LC_ALL=C sort -u "$WORK/catchall.accounted.raw" > "$WORK/catchall.accounted"
+    UNACCOUNTED_N="$(comm -23 "$WORK/residual.sorted" "$WORK/catchall.accounted" | wc -l | tr -d ' ')"
+    if [ "$UNACCOUNTED_N" -ne 0 ]; then
+      echo "mutation_families: REFUSED [MUTATION-FLEET-DISJOINT-COVER]: $UNACCOUNTED_N residual mutant(s) absent from the catchall outcome files:" >&2
+      comm -23 "$WORK/residual.sorted" "$WORK/catchall.accounted" | head -10 | sed 's/^/    /' >&2
+      exit 8
+    fi
+    echo "residual accounting: $RESIDUAL_N residual mutant(s) all present in catchall outcomes: OK"
+  fi
+fi
+
+if [ "$CATCHALL_RAN" -eq 1 ]; then
+  for fam in builders specstate dispatch; do
+    if ! ran_family "$fam" \
+       || [ ! -f "$ROOT/$OUTROOT/$fam/missed.final.txt" ]; then
+      echo "mutation_families: kill-set equality needs all three explicit families run in this invocation; $fam did not run (run the full fleet)" >&2
+      exit 2
+    fi
+  done
   ref="$ROOT/$OUTROOT/catchall/mutants.out/missed.txt"
   fam_union="$WORK/fam.union.missed"
   cat "$ROOT/$OUTROOT/builders/missed.final.txt" \

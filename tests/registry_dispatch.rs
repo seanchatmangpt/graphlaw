@@ -112,6 +112,8 @@ fn op_absent_from_registry_is_unsupported_unknown_op() {
     assert!(is_unknown_op(&resp));
 }
 
+// Registry lists 14 ops; `dispatch` in src/abi.rs has 15 arms (the extra `duckdb` arm is
+// routed to crate::duckdb_op and is not a registry op).
 #[test]
 fn capabilities_ops_equal_registry_names_in_order_with_fourteen_entries() {
     let resp = call_json(&json!({"op": "capabilities"}));
@@ -143,7 +145,7 @@ fn every_registry_op_declares_request_and_responses() {
     assert_eq!(
         listed,
         names(),
-        "emitted registry op order differs from src/registry.rs"
+        "emitted registry op order differs from src/registry/definitions.rs"
     );
     for op in ops {
         let name = op["name"].as_str().unwrap();
@@ -181,7 +183,7 @@ fn every_registry_op_declares_request_and_responses() {
 // ---------------------------------------------------------------- closed vocabularies
 //
 // The registry closed vocabularies (regimes, law steps, dialect names and aliases, ShEx schema
-// dialects) are literals in `src/registry.rs`; the executable matches on separate literals in
+// dialects) are literals in `src/registry/definitions.rs`; the executable matches on separate literals in
 // `src/abi.rs`. These courts tie the two: every registry value is accepted by dispatch, and a
 // value outside the vocabulary is refused with a typed message.
 

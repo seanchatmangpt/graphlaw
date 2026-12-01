@@ -261,7 +261,8 @@ impl Host {
     fn new() -> Result<Self, String> {
         // Single shared build path (tests/common/mod.rs): honors CARGO_TARGET_DIR,
         // cargo-flock serialized, typed BLOCKED-LINK panic on link failure.
-        let bytes = std::fs::read(common::wasm_path()).map_err(|e| format!("artifact read: {e}"))?;
+        let bytes =
+            std::fs::read(common::wasm_path()).map_err(|e| format!("artifact read: {e}"))?;
         // wasmi 2.0.0 rejects the DuckDB-linked artifact's W3C exception tag
         // section; wasmtime 48 with `wasm_exceptions(true)` hosts it.
         let mut cfg = Config::new();
@@ -270,12 +271,19 @@ impl Host {
         let module = Module::new(&engine, &bytes[..]).map_err(|e| format!("module: {e}"))?;
         for i in module.imports() {
             if i.module() != "wasi_snapshot_preview1" {
-                return Err(format!("unexpected host import {}::{}", i.module(), i.name()));
+                return Err(format!(
+                    "unexpected host import {}::{}",
+                    i.module(),
+                    i.name()
+                ));
             }
         }
         let mut store = Store::new(
             &engine,
-            P1WasiCtxBuilder::new().inherit_stdio().inherit_env().build_p1(),
+            P1WasiCtxBuilder::new()
+                .inherit_stdio()
+                .inherit_env()
+                .build_p1(),
         );
         let mut linker = <Linker<WasiP1Ctx>>::new(&engine);
         add_to_linker_sync(&mut linker, |ctx| ctx).map_err(|e| format!("wasi: {e}"))?;
@@ -283,10 +291,12 @@ impl Host {
             .instantiate(&mut store, &module)
             .map_err(|e| format!("instantiate: {e}"))?;
         if let Ok(init) = instance.get_typed_func::<(), ()>(&mut store, "_initialize") {
-            init.call(&mut store, ()).map_err(|e| format!("_initialize: {e}"))?;
+            init.call(&mut store, ())
+                .map_err(|e| format!("_initialize: {e}"))?;
         }
-        let missing =
-            |name: &'static str, e: wasmtime::Error| format!("missing or mistyped export {name}: {e}");
+        let missing = |name: &'static str, e: wasmtime::Error| {
+            format!("missing or mistyped export {name}: {e}")
+        };
         Ok(Host {
             memory: instance
                 .get_memory(&mut store, "memory")
@@ -354,10 +364,10 @@ fn host() -> &'static Mutex<Option<Host>> {
                 if std::env::var_os("GRAPHLAW_WASM").is_some() {
                     panic!("GRAPHLAW_WASM is pinned; the artifact must host: {e}");
                 }
-                eprintln!(
-                    "[SKIP] gws4 wasm IPC legs: typed-loud SKIP — artifact cannot be hosted \
+                common::require_or_skip(&format!(
+                    "gws4 wasm IPC legs: typed-loud SKIP — artifact cannot be hosted \
                      under available runtimes: {e}"
-                );
+                ));
                 None
             }
         })
@@ -374,10 +384,20 @@ macro_rules! skip_if_no_host {
     };
 }
 
+/// Serializes every test that drives the host `call_json` dispatch against the
+/// process-global `GRAPHLAW_ATTACH_ROOTS` env window opened by gws4_a. Tests run
+/// in parallel threads; without this a concurrent `call_json` could observe the
+/// window. A poisoned lock (a failed sibling assert) is still a valid guard.
+fn env_guard() -> std::sync::MutexGuard<'static, ()> {
+    static ENV_LOCK: Mutex<()> = Mutex::new(());
+    ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner())
+}
+
 // ------------------------------------------------------------------ court ---
 
 #[test]
 fn gws4_a_corpus_injected_as_linear_memory_buffer_loads_into_duckdb_eval() {
+    let _env = env_guard();
     let rows = corpus();
     let csv = csv_bytes(&rows);
 
@@ -420,7 +440,10 @@ fn gws4_a_corpus_injected_as_linear_memory_buffer_loads_into_duckdb_eval() {
     let r = {
         let mut guard = host().lock().unwrap_or_else(|e| e.into_inner());
         skip_if_no_host!(guard);
-        guard.as_mut().unwrap().inject(benign.to_string().as_bytes())
+        guard
+            .as_mut()
+            .unwrap()
+            .inject(benign.to_string().as_bytes())
     };
     assert_eq!(r["ok"], true, "{r}");
 
@@ -432,6 +455,12 @@ fn gws4_a_corpus_injected_as_linear_memory_buffer_loads_into_duckdb_eval() {
     std::fs::create_dir_all(&dir).expect("temp dir");
     let csv_path = dir.join("cold_chain.csv");
     std::fs::write(&csv_path, &csv).expect("write corpus csv");
+    // View mounts are fail-closed without GRAPHLAW_ATTACH_ROOTS: open an env
+    // window whose allowlist is exactly this court's temp dir, closed again
+    // before the unset-env assertions below.
+    // SAFETY: no other test in this file reads or mutates this env var, and
+    // the window is closed in this same test before any assumption of unset.
+    unsafe { std::env::set_var("GRAPHLAW_ATTACH_ROOTS", &dir) };
     let exec_req = json!({
         "op": "duckdb",
         "mode": "exec",
@@ -444,9 +473,9 @@ fn gws4_a_corpus_injected_as_linear_memory_buffer_loads_into_duckdb_eval() {
     let r = call_json(&exec_req);
     assert_eq!(r["ok"], true, "{r}");
     assert_eq!(r["rows_emitted"], 4, "one group row per facility: {r}");
-    let cursor = r["cursor"].as_str().unwrap_or_else(|| {
-        panic!("ok envelope missing cursor field: {r}")
-    });
+    let cursor = r["cursor"]
+        .as_str()
+        .unwrap_or_else(|| panic!("ok envelope missing cursor field: {r}"));
     assert!(!cursor.is_empty(), "cursor empty: {r}");
     assert!(
         r["receipt"]
@@ -464,6 +493,8 @@ fn gws4_a_corpus_injected_as_linear_memory_buffer_loads_into_duckdb_eval() {
     let nt = r["nquads"].as_str().unwrap();
     assert_eq!(nt.matches("<urn:gws4:v/n>").count(), 4, "{nt}");
     assert!(nt.contains("\"25\""), "{nt}");
+    // SAFETY: closes the window opened above.
+    unsafe { std::env::remove_var("GRAPHLAW_ATTACH_ROOTS") };
     let _ = std::fs::remove_dir_all(&dir);
 
     // (a''') typed refusals on the duckdb exec path (GWS-4 flip follow-through):
@@ -531,7 +562,7 @@ ex:A a sql:AttachStatement ;
     std::fs::create_dir_all(&dir2).expect("temp dir");
     let csv_path2 = dir2.join("cold_chain.csv");
     std::fs::write(&csv_path2, &csv).expect("write corpus csv");
-    let r = call_json(&json!({
+    let unpoison_req = json!({
         "op": "duckdb",
         "mode": "exec",
         "views": [{"name": "cold_chain", "glob": csv_path2.to_str().unwrap()}],
@@ -539,7 +570,28 @@ ex:A a sql:AttachStatement ;
         "ast": {"turtle": AGG_TURTLE},
         "subject_prefix": "urn:gws4:r",
         "vocab_prefix": "urn:gws4:v",
-    }));
+    });
+    // Negative: env still unset (asserted above) = empty allowlist, so the
+    // same view glob is a typed refusal, not an open default.
+    assert!(
+        std::env::var("GRAPHLAW_ATTACH_ROOTS").is_err(),
+        "env unset for negative leg"
+    );
+    let r = call_json(&unpoison_req);
+    assert_eq!(r["ok"], false, "unset roots must refuse a view glob: {r}");
+    assert_eq!(r["error"]["kind"], "DuckDb", "{r}");
+    assert!(
+        r["error"]["message"]
+            .as_str()
+            .is_some_and(|m| m.contains("attach path outside GRAPHLAW_ATTACH_ROOTS allowlist")),
+        "typed policy refusal: {r}"
+    );
+    // Positive: with the roots set to the file's dir the same request executes.
+    // SAFETY: same single-test env discipline as the first window.
+    unsafe { std::env::set_var("GRAPHLAW_ATTACH_ROOTS", &dir2) };
+    let r = call_json(&unpoison_req);
+    // SAFETY: closes the window.
+    unsafe { std::env::remove_var("GRAPHLAW_ATTACH_ROOTS") };
     assert_eq!(r["ok"], true, "surface unpoisoned after refusals: {r}");
     let _ = std::fs::remove_dir_all(&dir2);
 
@@ -666,6 +718,7 @@ fn chunks_with_header(header: &str, chunks: &[Vec<u8>]) -> Vec<Vec<u8>> {
 
 #[test]
 fn gws4_c_fail_closed_when_corpus_exceeds_bounds() {
+    let _env = env_guard();
     // Native: a single request over MAX_REQUEST_BYTES is refused typed.
     let over = vec![b'x'; MAX_REQUEST_BYTES + 1];
     let r = call_json(&json!({"op": "capabilities", "pad": String::from_utf8(over).unwrap()}));

@@ -168,7 +168,7 @@ read through `read_operator` in `src/sql_ast.rs`).
 Other malformed-composite and malformed-star refusals are the REFUSAL-01
 family (see docs/refusals.md); arms 48-52 are settled codes (48
 COMPOSITE_DEPTH, 49 COMPOSITE_MEMBER, 50 STAR_MODIFIER_POSITION,
-51 COLUMNS_LAMBDA, 52 COLUMNS_PATTERN — `src/sql_ast/refusals.rs:119-144`).
+51 COLUMNS_LAMBDA, 52 COLUMNS_PATTERN — `src/sql_ast/refusals.rs:138-143`).
 
 Courts: `tests/composite_literal_court.rs` (Row 4: real frozen-duckdb
 readbacks, depth-overflow and malformed-key refusals),
@@ -204,7 +204,7 @@ Typed refusals (never a trap):
 - Duplicate open: "session `<name>` already exists (close it before
   reopening)" (`src/duckdb_op.rs#open_session`).
 - Over-cap open: 16 live sessions max (`MAX_SESSIONS`,
-  `src/duckdb_op.rs:79`); the 17th open is a `duckdb_sessions`
+  `src/duckdb_op.rs#MAX_SESSIONS`); the 17th open is a `duckdb_sessions`
   ResourceLimit refusal (`src/duckdb_op.rs#open_session`).
 
 Registry semantics: the session registry is process-local and crash-only
@@ -306,7 +306,7 @@ Notes, grounded in the code:
 
 ## Refusal kinds
 
-Seven `RefusalKind` variants (`src/dialect.rs`, `#[non_exhaustive]` — always
+Ten `RefusalKind` variants (`src/dialect/refusal.rs`, `#[non_exhaustive]` — always
 match with a wildcard):
 
 | Kind | Meaning |
@@ -317,6 +317,9 @@ match with a wildcard):
 | `Unsupported` | Valid, but not usable in this operation. |
 | `ResourceLimit` | A documented `abi::MAX_*` cap was exceeded. |
 | `TierMismatch` | The document belongs to the other semantic tier (R04): N3 logic to an RDF parser, or N3 sniffed undeclared. See `src/tier.rs`. |
+| `BareSql` | The document is bare SQL (leading SQL keyword); see `docs/refusals.md` (SNIFF-01). |
+| `Fuse` | An N3 `{ premise } => false .` inference fuse became provable during derivation. |
+| `ShaclJs` | A shapes graph carries `sh:js` / `sh:JSConstraint`; refused typed (`SHACL-JS-REFUSED`). |
 | `DuckDb` | The frozen-duckdb execution substrate (ABI op `duckdb`) failed or the request misused it. Never traps. The op dispatches inside the wasm unit too (frozen-duckdb links on every target; AST-compiled statements only, raw SQL text still refused — SQLRDF-17). The op staying off the hashed 14-op registry table is a digest-stability choice (`registry_blake3` moves only on an explicit digest bump; `NATIVE_ONLY_OPS`, `src/registry/definitions.rs`), not a host-only statement — absence from `capabilities.ops` is not this refusal and is not REFUSAL-04. |
 
 ## Typed parse refusals

@@ -108,6 +108,82 @@ pub enum Step<'a> {
     TestCapabilityProbe(&'static str),
 }
 
+/// The ONE parse-shapes entry for every parse-then-validate site.
+/// The engine has no default recursive law: parse-time admission refuses a
+/// cyclic shapes graph with `MissingSelection`, while selecting a recursion
+/// semantics switches on closed-model admission that refuses sh:sparql/sh:rule
+/// (`UnqualifiedRecursion`). So parse with no selection first; only on
+/// `MissingSelection` re-parse selecting the greatest fixed point with finite
+/// work limits. Non-stratified negative cycles still refuse as typed engine
+/// errors.
+pub(crate) fn parse_shapes_selecting_recursion(
+    shapes_ttl: &str,
+    base: Option<&str>,
+) -> Result<purrdf::shapes::shapes::Shapes, purrdf::shapes::ShapesError> {
+    parse_shapes_selecting_recursion_with_limits(
+        shapes_ttl,
+        base,
+        SHACL_GFP_MAX_PAIRS,
+        SHACL_GFP_MAX_ITERATIONS,
+    )
+}
+
+/// [`parse_shapes_selecting_recursion`] with explicit Gfp work limits (courts
+/// construct past the cap by lowering it; production uses the pub consts).
+#[doc(hidden)]
+pub fn parse_shapes_selecting_recursion_with_limits(
+    shapes_ttl: &str,
+    base: Option<&str>,
+    max_pairs: u64,
+    max_iterations: u64,
+) -> Result<purrdf::shapes::shapes::Shapes, purrdf::shapes::ShapesError> {
+    use purrdf::shapes::engine::ValidationOptions;
+    use purrdf::shapes::{RecursionRefusalReason, ShapesError};
+    match purrdf::shapes::engine::parse_shapes(shapes_ttl, base) {
+        Err(ShapesError::Recursion(r))
+            if matches!(r.reason, RecursionRefusalReason::MissingSelection) =>
+        {
+            let options = ValidationOptions::default().with_recursion(
+                purrdf::shapes::recursion::RecursionOptions {
+                    semantics: purrdf::shapes::recursion::RecursionSemantics::Gfp,
+                    max_pairs,
+                    max_iterations,
+                },
+            );
+            let mut shapes = purrdf::shapes::engine::parse_shapes_with_options(
+                shapes_ttl,
+                base,
+                None,
+                None,
+                &purrdf::shapes::imports::ShapesImports::new(),
+                &options,
+            )
+            .map_err(|e| {
+                use purrdf::shapes::report::CompleteValidationError as E;
+                use purrdf::shapes::ProcessorFailure as P;
+                match e {
+                    E::Shapes(s) => s,
+                    E::Admission(a) => ShapesError::Processor(P::Admission {
+                        message: a.to_string(),
+                    }),
+                    E::Execution(message) => ShapesError::Processor(P::Query {
+                        code: "execution".to_string(),
+                        message,
+                    }),
+                    E::Resource(r) => ShapesError::Processor(P::Query {
+                        code: "resource".to_string(),
+                        message: r.to_string(),
+                    }),
+                    other => ShapesError::Invalid(other.to_string()),
+                }
+            })?;
+            shapes.set_validation_options(options);
+            Ok(shapes)
+        }
+        other => other,
+    }
+}
+
 impl Step<'_> {
     /// Stable step name recorded in receipts and matched by [`Lease::scope`].
     pub fn name(&self) -> &'static str {
@@ -455,7 +531,11 @@ impl Lease {
 
 /// Fixpoint-step cap for N3 derivation (purrdf-n3 `ReasonerOptions::max_iterations`;
 /// its own default is 1,000,000). Exceeding it is a `ResourceLimit` refusal.
-pub const N3_MAX_ITERATIONS: usize = 4_000_000; // SKV-REVERT-TEST-B: budget disabled
+pub const N3_MAX_ITERATIONS: usize = 4_000;
+/// Max (focus, shape) pairs admitted by the SHACL greatest-fixed-point retry.
+pub const SHACL_GFP_MAX_PAIRS: u64 = 100_000;
+/// Max evaluation rounds admitted by the SHACL greatest-fixed-point retry.
+pub const SHACL_GFP_MAX_ITERATIONS: u64 = 1_000;
 /// Largest single derived term, in bytes.
 pub const N3_MAX_TERM_BYTES: usize = 64 * 1024;
 /// Cumulative bytes of derived facts in one N3 run.
@@ -540,10 +620,9 @@ impl ReasonerLimitCensus for n3::ReasonerLimit {
             n3::ReasonerLimit::ClosureSize => "n3_total_bytes",
             n3::ReasonerLimit::ClosureFacts => "n3_derived_facts",
             // The fork marks the enum non_exhaustive: a future limit variant
-            // must join this census — fail loud, never silently unnamed.
-            other => unreachable!(
-                "new purrdf ReasonerLimit variant {other:?} must join the GraphLaw census"
-            ),
+            // must join this census; until it does the row is named as
+            // unknown rather than panicking in a library path.
+            _ => "n3_unknown_limit",
         }
     }
 
@@ -601,9 +680,7 @@ impl ReasonerLimitCensus for n3::ReasonerLimit {
                 result.derived.len(),
                 options.max_closure_facts,
             ),
-            other => unreachable!(
-                "new purrdf ReasonerLimit variant {other:?} must join the GraphLaw census"
-            ),
+            _ => ("n3_unknown_limit", result.derived.len().max(1), 0),
         }
     }
 }
@@ -976,17 +1053,10 @@ impl LawState {
             kind: RefusalKind::EngineRejected,
             dialect: None,
             engine: Some(crate::dialect::Engine::PurRdf),
-            message: format!("canonicalization refused: {e:?}").into(),
+            message: format!("canonicalization refused: {e}").into(),
         })?;
         let digest = blake3::hash(canon.nquads.as_bytes());
-        let id = format!(
-            "blake3:{}",
-            digest
-                .as_bytes()
-                .iter()
-                .map(|b| format!("{b:02x}"))
-                .collect::<String>()
-        );
+        let id = format!("blake3:{}", digest.to_hex());
         Ok(LawState { dataset, id })
     }
 
@@ -1071,15 +1141,18 @@ impl LawState {
                 // Bound shape-nesting depth BEFORE the purrdf evaluator
                 // recurses: crossing the cap is a typed SHACL violation, not
                 // a stack overflow (see shacl_guard module doc). Rendered as
-                // a non-conforms result with an empty message so downstream
-                // reporters keep the "constraint violated" fallback shape.
-                if let Err(over) = crate::shacl_guard::check_shape_limits(shapes_ttl) {
+                // a non-conforms result: `component` is the typed limit name,
+                // `message` carries the prose.
+                if let Err(over) = crate::shacl_guard::check_shape_limits(shapes_ttl)
+                    .or_else(|e| if e.is_parse_failure() { Ok(()) } else { Err(e) })
+                {
                     return Err(LawError::NotAdmitted {
                         violations: 1,
                         results: vec![Violation {
                             focus: "<shapes-graph>".to_string(),
                             path: None,
-                            component: match &over {
+                            component: over.limit_name().to_string(),
+                            message: match &over {
                                 crate::shacl_guard::ShaclLimitExceeded::Depth { .. } =>
                                     format!(
                                         "shacl_validation_depth: maximum safe validation depth \
@@ -1106,6 +1179,16 @@ impl LawState {
                                         over.observed(),
                                         crate::shacl_guard::MAX_SHACL_QUADS
                                     ),
+                                crate::shacl_guard::ShaclLimitExceeded::ExpansionBudget { .. } =>
+                                    format!(
+                                        "shacl_validation_expansion_budget: shape-link expansion \
+                                         budget exhausted after {} expansions (max {}); cannot \
+                                         prove the shapes graph bounded (failing closed)",
+                                        over.observed(),
+                                        crate::shacl_guard::EXPANSION_BUDGET
+                                    ),
+                                crate::shacl_guard::ShaclLimitExceeded::Unparseable { .. } =>
+                                    "shacl_validation_unparseable: shapes graph does not parse".to_string(),
                                 crate::shacl_guard::ShaclLimitExceeded::Bytes { .. } =>
                                     format!(
                                         "shacl_validation_bytes: maximum safe shapes-graph \
@@ -1115,12 +1198,11 @@ impl LawState {
                                         crate::shacl_guard::MAX_SHACL_SHAPES_BYTES
                                     ),
                             },
-                            message: String::new(),
                             severity: "Violation".to_string(),
                         }],
                     });
                 }
-                let shapes = purrdf::shapes::engine::parse_shapes(shapes_ttl, None)
+                let shapes = parse_shapes_selecting_recursion(shapes_ttl, None)
                     .map_err(|e| Refusal::engine(Dialect::Turtle, e))?;
                 let report = purrdf::shapes::engine::validate_dataset(&self.dataset, &shapes)
                     .map_err(|e| Refusal::engine(Dialect::Turtle, e))?;
@@ -1189,7 +1271,7 @@ impl LawState {
                                 .into(),
                         })
                     })?;
-                if false && validated.rule_count() != ruleset.rule_count() {
+                if validated.rule_count() != ruleset.rule_count() {
                     return Err(LawError::Refused(Refusal {
                         kind: RefusalKind::TierMismatch,
                         dialect: Some(Dialect::N3),

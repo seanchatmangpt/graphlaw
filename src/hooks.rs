@@ -55,6 +55,14 @@ pub const MAX_FIRINGS: usize = 10_000;
 /// Largest dataset, in quads, a pack may grow the state to. `MAX_FIRINGS` bounds
 /// how often hooks fire, not how much each CONSTRUCT adds.
 pub const MAX_STATE_QUADS: usize = 1_000_000;
+/// Cumulative quads visited by firings: each firing rebuilds and re-queries the
+/// whole state, so cost is quadratic in firings while `MAX_FIRINGS` and
+/// `MAX_STATE_QUADS` stay far from firing. Deterministic step budget (no clock).
+pub const MAX_WORK_QUADS: usize = 200_000;
+/// Quads a pack may add over the input state (bounds blank nodes minted: a
+/// CONSTRUCT whose WHERE matches all existing rows can double the state per
+/// firing, and the final RDFC-1.0 pass is super-linear on symmetric blank nodes).
+pub const MAX_ADDED_QUADS: usize = 2_048;
 
 /// What a hook firing does, from `kh:effect`.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -293,7 +301,10 @@ impl HookPack {
 
     /// Run the pack to a fixpoint over `state`.
     pub fn materialize(&self, state: &LawState) -> Result<Materialized, Refusal> {
-        let mut current = state.clone();
+        // Intermediate states stay raw datasets: `LawState::from_dataset` runs RDFC-1.0
+        // canonicalization, which is super-linear on many symmetric blank nodes and
+        // was being paid once per firing. Canonicalize once, at the end.
+        let mut current = state.dataset().clone();
         let mut fired: BTreeSet<String> = select(
             state,
             &format!("SELECT ?f WHERE {{ ?f a <{KH}Firing> }}"),
@@ -304,27 +315,52 @@ impl HookPack {
         .collect();
         let mut firings = Vec::new();
         let mut verdicts: Vec<HookVerdict> = Vec::new();
+        let mut work: usize = 0;
         for round in 1..=MAX_ROUNDS {
             let mut progressed = false;
             for hook in &self.hooks {
-                let vars = trigger_vars(&current, hook)?;
-                let rows = select(&current, &hook.trigger, &[])?;
+                // Charge the trigger SELECT scan to the work budget (conservative:
+                // one full pass over the current state per evaluation).
+                work = work.saturating_add(current.quad_count());
+                if work > MAX_WORK_QUADS {
+                    return Err(refuse(
+                        RefusalKind::ResourceLimit,
+                        format!(
+                            "resource limit `hook_work_quads` exceeded: {work} > {MAX_WORK_QUADS}"
+                        ),
+                    ));
+                }
+                let (vars, rows) = trigger_solutions_ds(&current, &hook.trigger)?;
                 for row in rows {
                     let bound: Vec<(String, TermValue)> = vars
                         .iter()
                         .zip(row)
                         .filter_map(|(v, t)| t.map(|t| (v.clone(), t)))
                         .collect();
-                    let digest = blake3::hash(format!("{}\0{bound:?}", hook.iri).as_bytes());
-                    let marker = format!(
-                        "urn:graphlaw:hook-firing:{}",
-                        digest
-                            .as_bytes()
-                            .iter()
-                            .map(|b| format!("{b:02x}"))
-                            .collect::<String>()
-                    );
-                    if !fired.insert(marker.clone()) {
+                    // A blank node cannot be substituted into the action query:
+                    // the engine's blank-node matching is exponential on symmetric
+                    // blank nodes (measured: a self-feeding `[] a A` pack stalls past
+                    // 60s at ~60 nodes). Refuse typed instead of hanging. Runs before
+                    // any firing/work accounting. Refuse hooks substitute nothing, so
+                    // they skip the guard and surface their hook-refused reason.
+                    if hook.effect != Effect::Refuse
+                        && bound.iter().any(|(_, t)| matches!(t, TermValue::Blank { .. }))
+                    {
+                        return Err(refuse(
+                            RefusalKind::Unsupported,
+                            format!(
+                                "{}: trigger bound a blank node; blank-node substitution into a hook action is unsupported",
+                                hook.iri
+                            ),
+                        ));
+                    }
+                    let marker = firing_marker(&hook.iri, &bound);
+                    // Refuse hooks are fuses and always evaluate: a caller-supplied
+                    // `kh:Firing` marker can never pre-suppress them. For other
+                    // effects the seeded markers are ADVISORY idempotency only
+                    // (no receipt-attested prior-state notion exists here).
+                    let seen = !fired.insert(marker.clone());
+                    if seen && hook.effect != Effect::Refuse {
                         continue;
                     }
                     if firings.len() >= MAX_FIRINGS {
@@ -333,46 +369,49 @@ impl HookPack {
                             format!("hook pack exceeded {MAX_FIRINGS} firings"),
                         ));
                     }
+                    work = work.saturating_add(current.quad_count());
+                    if work > MAX_WORK_QUADS {
+                        return Err(refuse(
+                            RefusalKind::ResourceLimit,
+                            format!(
+                                "resource limit `hook_work_quads` exceeded: {work} > {MAX_WORK_QUADS}"
+                            ),
+                        ));
+                    }
                     progressed = true;
-                    // A refuse firing merges no delta — it is a named,
-                    // pack-declared fuse: the marker alone advances the state
-                    // so the row fires once per lineage, and the verdict is
-                    // surfaced, never turned into an error here.
-                    let refuse_reason = if hook.effect == Effect::Refuse {
-                        Some(hook.reason.clone().unwrap_or_else(|| hook.name.clone()))
-                    } else {
-                        None
-                    };
+                    // A refuse firing is a fuse: it halts the transaction. The
+                    // typed refusal is returned and no state is committed —
+                    // `state` is borrowed and `current` is dropped, so the
+                    // caller's prior state is unchanged.
+                    if hook.effect == Effect::Refuse {
+                        let reason = hook.reason.clone().unwrap_or_else(|| hook.name.clone());
+                        return Err(refuse(
+                            RefusalKind::Unsupported,
+                            format!("hook-refused: {}: {reason}", hook.iri),
+                        ));
+                    }
                     let mut b = RdfDatasetBuilder::new();
-                    b.push_dataset(current.dataset())
+                    b.push_dataset(&current)
                         .map_err(|e| Refusal::engine(Dialect::NQuads, e))?;
-                    if refuse_reason.is_some() {
-                        // Refusal hook: the firing is recorded over the current
-                        // state alone — no delta is merged.
-                    } else {
-                        match NativeSparqlEngine::new()
-                            .query(
-                                current.dataset(),
-                                SparqlRequest {
-                                    query: &hook.construct,
-                                    base_iri: None,
-                                    substitutions: &bound,
-                                },
-                            )
-                            .map_err(|e| Refusal::engine(Dialect::Sparql, e))?
-                        {
-                            SparqlResult::Graph(g) => b
-                                .push_dataset(&g)
-                                .map_err(|e| Refusal::engine(Dialect::NQuads, e))?,
-                            other => {
-                                return Err(refuse(
-                                    RefusalKind::Unsupported,
-                                    format!(
-                                        "{}: action must be CONSTRUCT, got {other:?}",
-                                        hook.iri
-                                    ),
-                                ));
-                            }
+                    match NativeSparqlEngine::new()
+                        .query(
+                            &current,
+                            SparqlRequest {
+                                query: &hook.construct,
+                                base_iri: None,
+                                substitutions: &bound,
+                            },
+                        )
+                        .map_err(|e| Refusal::engine(Dialect::Sparql, e))?
+                    {
+                        SparqlResult::Graph(g) => b
+                            .push_dataset(&g)
+                            .map_err(|e| Refusal::engine(Dialect::NQuads, e))?,
+                        other => {
+                            return Err(refuse(
+                                RefusalKind::Unsupported,
+                                format!("{}: action must be CONSTRUCT, got {other:?}", hook.iri),
+                            ));
                         }
                     }
                     let (f, ty, class, hook_p, hook_o) = (
@@ -396,7 +435,16 @@ impl HookPack {
                     let merged = b
                         .freeze()
                         .map_err(|e| Refusal::engine(Dialect::NQuads, e))?;
-                    let next = LawState::from_dataset(merged)?;
+                    let next = merged;
+                    if next.quad_count().saturating_sub(state.quad_count()) > MAX_ADDED_QUADS {
+                        return Err(refuse(
+                            RefusalKind::ResourceLimit,
+                            format!(
+                                "resource limit `hook_added_quads` exceeded: {} > {MAX_ADDED_QUADS}",
+                                next.quad_count().saturating_sub(state.quad_count())
+                            ),
+                        ));
+                    }
                     if next.quad_count() > MAX_STATE_QUADS {
                         return Err(refuse(
                             RefusalKind::ResourceLimit,
@@ -408,7 +456,7 @@ impl HookPack {
                     }
                     let row: Vec<(String, String)> = bound
                         .iter()
-                        .map(|(v, t)| (v.clone(), format!("{t:?}")))
+                        .map(|(v, t)| (v.clone(), canonical_term(t)))
                         .collect();
                     firings.push(Firing {
                         hook: hook.iri.clone(),
@@ -420,17 +468,18 @@ impl HookPack {
                         hook: hook.iri.clone(),
                         round,
                         row,
-                        verdict: match refuse_reason {
-                            Some(reason) => Verdict::Refuse(reason),
-                            None => Verdict::Fired,
-                        },
+                        verdict: Verdict::Fired,
                     });
                     current = next;
                 }
             }
             if !progressed {
                 return Ok(Materialized {
-                    state: current,
+                    state: if firings.is_empty() {
+                        state.clone()
+                    } else {
+                        LawState::from_dataset(current)?
+                    },
                     firings,
                     verdicts,
                     rounds: round,
@@ -444,23 +493,165 @@ impl HookPack {
     }
 }
 
-/// The trigger's projected variable names, in projection order.
-fn trigger_vars(state: &LawState, hook: &Hook) -> Result<Vec<String>, Refusal> {
+fn put(out: &mut String, tag: char, text: &str) {
+    // length-prefixed: no separator collision is possible
+    out.push(tag);
+    out.push_str(&text.len().to_string());
+    out.push(':');
+    out.push_str(text);
+}
+
+/// Maximum RDF-star nesting depth accepted by [`try_canonical_term`].
+const MAX_TERM_DEPTH: usize = 128;
+
+fn encode_term(out: &mut String, t: &TermValue) {
+    // Over-deep terms drop the partial encoding and degrade to a marker that
+    // folds in the exact length + BLAKE3 of the WHOLE term (iterative walk),
+    // so two distinct over-deep terms never collide. `try_canonical_term` is
+    // the typed path.
+    let start = out.len();
+    if encode_term_depth(out, t, 0).is_err() {
+        out.truncate(start);
+        let (len, digest) = whole_term_digest(t);
+        out.push_str(&format!("!DEPTH{len}:{digest}"));
+    }
+}
+
+/// Exact byte length and BLAKE3 (hex) of the unbounded canonical encoding of
+/// `t`, computed with an explicit stack so depth cannot overflow the call stack.
+fn whole_term_digest(t: &TermValue) -> (usize, String) {
+    enum Item<'a> {
+        Term(&'a TermValue),
+        Close,
+    }
+    let mut hasher = blake3::Hasher::new_derive_key("graphlaw hooks over-depth term v1");
+    let mut len = 0usize;
+    let mut stack = vec![Item::Term(t)];
+    while let Some(item) = stack.pop() {
+        let mut piece = String::new();
+        match item {
+            Item::Close => piece.push('.'),
+            Item::Term(TermValue::Triple { s, p, o }) => {
+                piece.push('T');
+                stack.push(Item::Close);
+                stack.push(Item::Term(&**o));
+                stack.push(Item::Term(&**p));
+                stack.push(Item::Term(&**s));
+            }
+            Item::Term(leaf) => {
+                // Leaves are never over-deep on their own: depth 0 cannot fail.
+                let _ = encode_term_depth(&mut piece, leaf, 0);
+            }
+        }
+        len += piece.len();
+        hasher.update(piece.as_bytes());
+    }
+    (len, hasher.finalize().to_hex().to_string())
+}
+
+fn encode_term_depth(out: &mut String, t: &TermValue, depth: usize) -> Result<(), ()> {
+    if depth > MAX_TERM_DEPTH {
+        return Err(());
+    }
+    match t {
+        TermValue::Iri(i) => put(out, 'I', i),
+        TermValue::Blank { label, scope } => {
+            put(out, 'B', label);
+            put(out, 'S', &scope.ordinal().to_string());
+        }
+        // (arms below return through the trailing Ok(()))
+        TermValue::Literal {
+            lexical_form,
+            datatype,
+            language,
+            direction,
+        } => {
+            put(out, 'L', lexical_form);
+            put(out, 'D', datatype);
+            put(out, 'G', language.as_deref().unwrap_or(""));
+            put(out, 'R', direction.map_or("", |d| d.as_str()));
+        }
+        TermValue::Triple { s, p, o } => {
+            out.push('T');
+            encode_term_depth(out, &**s, depth + 1)?;
+            encode_term_depth(out, &**p, depth + 1)?;
+            encode_term_depth(out, &**o, depth + 1)?;
+            out.push('.');
+        }
+    }
+    Ok(())
+}
+
+/// Typed-failure canonical encoding: `Err` when RDF-star nesting exceeds 128.
+pub fn try_canonical_term(t: &TermValue) -> Result<String, String> {
+    let mut out = String::new();
+    encode_term_depth(&mut out, t, 0)
+        .map_err(|()| format!("RDF-star term nesting exceeds {MAX_TERM_DEPTH}"))?;
+    Ok(out)
+}
+
+/// Canonical, explicit encoding of one term (no `Debug`). Terms nested deeper
+/// than 128 RDF-star levels encode a `!DEPTH<len>:<blake3>` marker over the
+/// whole term (distinct over-deep terms get distinct markers); use
+/// [`try_canonical_term`] for a typed error.
+pub fn canonical_term(t: &TermValue) -> String {
+    let mut out = String::new();
+    encode_term(&mut out, t);
+    out
+}
+
+/// The idempotency marker IRI of one hook firing: BLAKE3 over the hook IRI and
+/// the bound variables sorted by name, each explicitly length-prefix encoded.
+/// Independent of projection/row order and of Rust `Debug` formatting.
+pub fn firing_marker(hook_iri: &str, bound: &[(String, TermValue)]) -> String {
+    let mut vars: Vec<(&String, String)> =
+        bound.iter().map(|(v, t)| (v, canonical_term(t))).collect();
+    vars.sort();
+    let mut buf = String::new();
+    put(&mut buf, 'H', hook_iri);
+    for (v, t) in vars {
+        put(&mut buf, 'V', v);
+        buf.push_str(&t);
+    }
+    format!(
+        "urn:graphlaw:hook-firing:{}",
+        blake3::Hash::from_bytes(blake3::derive_key(
+            "graphlaw hooks firing v1",
+            buf.as_bytes()
+        ))
+        .to_hex()
+    )
+}
+
+/// Run a trigger SELECT exactly once, returning its variables and rows together.
+pub fn trigger_solutions(
+    state: &LawState,
+    trigger: &str,
+) -> Result<(Vec<String>, Vec<Vec<Option<TermValue>>>), Refusal> {
+    trigger_solutions_ds(state.dataset(), trigger)
+}
+
+fn trigger_solutions_ds(
+    dataset: &std::sync::Arc<purrdf::RdfDataset>,
+    trigger: &str,
+) -> Result<(Vec<String>, Vec<Vec<Option<TermValue>>>), Refusal> {
     match NativeSparqlEngine::new()
         .query(
-            state.dataset(),
+            dataset,
             SparqlRequest {
-                query: &hook.trigger,
+                query: trigger,
                 base_iri: None,
                 substitutions: &[],
             },
         )
         .map_err(|e| Refusal::engine(Dialect::Sparql, e))?
     {
-        SparqlResult::Solutions { variables, .. } => Ok(variables),
+        SparqlResult::Solutions {
+            variables, rows, ..
+        } => Ok((variables, rows)),
         other => Err(refuse(
             RefusalKind::Unsupported,
-            format!("{}: trigger must be SELECT, got {other:?}", hook.iri),
+            format!("trigger must be SELECT, got {other:?}"),
         )),
     }
 }

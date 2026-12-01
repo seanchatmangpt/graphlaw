@@ -40,10 +40,13 @@ restore() {
       RESTORED_OK=0
     fi
   else
-    echo "SHAPE-COURT: RESTORE FAILED (copy) — snapshot kept at $BACKUP" #: $BACKUP" >&2
+    echo "SHAPE-COURT: RESTORE FAILED (copy) — snapshot kept at $BACKUP" >&2
     RESTORED_OK=0
   fi
-  rm -f "$BACKUP"
+  # Keep the snapshot whenever restore did not verify.
+  if [ "$RESTORED_OK" -eq 1 ]; then
+    rm -f "$BACKUP"
+  fi
   if [ "$RESTORED_OK" -ne 1 ]; then
     echo "SHAPE-COURT: fail-closed exit 4" >&2
     exit 4
@@ -73,9 +76,24 @@ assert_mutation_applied() {
 
 run_courts() {
   # Prints the names of courts that FLIPPED (failed) under the mutation.
-  (cd "$ROOT" && env CARGO_TARGET_DIR="$TARGET_DIR" \
-    cargo test "${COURTS[@]}" 2>&1 || true) \
-    | awk '/^test .* \.\.\. FAILED$/ { print $2 }' | sort -u
+  # A failing test run (rc 101) is the expected flip signal; a run that never
+  # reached the test harness (no "test result:" line: build break, missing
+  # target, cargo error) is a gate failure, never a silent "no flips".
+  local out rc=0
+  out="$(cd "$ROOT" && env CARGO_TARGET_DIR="$TARGET_DIR" \
+    cargo test "${COURTS[@]}" 2>&1)" || rc=$?
+  # Here-string/case match (no pipe): `printf | grep -q` under pipefail can
+  # false-negative via SIGPIPE on large output.
+  local has_result=0
+  case "$out" in
+    'test result:'*|*$'\n''test result:'*) has_result=1 ;;
+  esac
+  if [ "$rc" -ne 0 ] && [ "$has_result" -eq 0 ]; then
+    echo "SHAPE-COURT: cargo test exited $rc without running the courts (build/cargo failure):" >&2
+    printf '%s\n' "$out" | tail -20 >&2
+    return 1
+  fi
+  printf '%s\n' "$out" | awk '/^test .* \.\.\. FAILED$/ { print $2 }' | sort -u
 }
 
 which="${1:-all}"
@@ -95,7 +113,7 @@ for m in "${run_mutations[@]}"; do
     exit 5
   fi
   echo "SHAPE-COURT: mutation $m applied, running courts..."
-  flips="$(run_courts)"
+  flips="$(run_courts)" || { echo "SHAPE-COURT: courts did not run under $m — exit 1" >&2; exit 1; }
   if [ -z "$flips" ]; then
     echo "SHAPE-COURT: $m — NO named court flipped" >&2
   else

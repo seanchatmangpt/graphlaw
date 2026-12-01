@@ -9,7 +9,7 @@
  * not mirrored here fails the test, and vice versa.
  *
  * Mirrored from registry document with:
- *   registry_blake3: blake3:e227367e13ce8110d97fe29f252bdb69e22e872a5be4117ccbce4bbc9c6477d7
+ *   registry_blake3: blake3:15e8aacb2ad07185ed5d1808a06dee1a6ab729eedab2ada65c7f91337cf54827
  *
  * Registry `limits` (key -> value):
  *
@@ -27,9 +27,33 @@
  * | max_request_bytes            | 16777216  |
  * | n3_max_derived_facts         | 500000    |
  * | n3_max_iterations            | 4000      |
- * | n3_max_match_steps           | 50000000  |
+ * | n3_max_match_steps           | 200000    |
  * | n3_max_term_bytes            | 65536     |
  * | n3_max_total_bytes           | 268435456 |
+ * | n3_max_backward_depth        | 32        |
+ * | n3_max_backward_solutions_per_goal | 1024 |
+ * | n3_max_term_depth            | 64        |
+ * | n3_max_total_steps           | 50000000  |
+ * | datalog_derived_facts        | 200000    |
+ * | datalog_join_steps           | 50000000  |
+ * | datalog_output_bytes         | 8388608   |
+ * | default_max_skew_secs        | 60        |
+ * | max_datalog_facts            | 100000    |
+ * | max_datalog_rules            | 10000     |
+ * | max_law_steps                | 1000      |
+ * | duckdb_max_chunk_bytes       | 16777216  |
+ * | duckdb_max_chunk_rows        | 10000     |
+ * | duckdb_max_cursors           | 64        |
+ * | duckdb_max_exec_rows         | 100000    |
+ * | duckdb_max_retained_rows     | 1000000   |
+ * | duckdb_max_sessions          | 16        |
+ * | duckdb_max_views             | 64        |
+ * | duckdb_memory_limit_bytes    | 33554432  |
+ * | shacl_degree                 | 128       |
+ * | shacl_quads                  | 16384     |
+ * | shacl_shapes_bytes           | 131072    |
+ * | shacl_validation_depth       | 16        |
+ * | sql_ast_max_depth            | 64        |
  *
  * To refresh: update LIMITS below to match the registry, update the table above,
  * and run the drift-guard test.
@@ -46,7 +70,7 @@ export const LIMITS = {
   max_policy_entries: 100000,
   max_request_bytes: 16777216,
   n3_max_derived_facts: 500000,
-  n3_max_iterations: 4000000,
+  n3_max_iterations: 4000,
   n3_max_match_steps: 200000,
   n3_max_term_bytes: 65536,
   n3_max_total_bytes: 268435456,
@@ -54,6 +78,26 @@ export const LIMITS = {
   n3_max_backward_solutions_per_goal: 1024,
   n3_max_term_depth: 64,
   n3_max_total_steps: 50000000,
+  datalog_derived_facts: 200000,
+  datalog_join_steps: 50000000,
+  datalog_output_bytes: 8388608,
+  default_max_skew_secs: 60,
+  max_datalog_facts: 100000,
+  max_datalog_rules: 10000,
+  max_law_steps: 1000,
+  duckdb_max_chunk_bytes: 16777216,
+  duckdb_max_chunk_rows: 10000,
+  duckdb_max_cursors: 64,
+  duckdb_max_exec_rows: 100000,
+  duckdb_max_retained_rows: 1000000,
+  duckdb_max_sessions: 16,
+  duckdb_max_views: 64,
+  duckdb_memory_limit_bytes: 33554432,
+  shacl_degree: 128,
+  shacl_quads: 16384,
+  shacl_shapes_bytes: 131072,
+  shacl_validation_depth: 16,
+  sql_ast_max_depth: 64,
 } as const;
 
 /** Union of the limit names (registry `limits` keys) mirrored in {@link LIMITS}. */

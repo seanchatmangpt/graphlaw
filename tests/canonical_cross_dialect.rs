@@ -6,8 +6,8 @@
 //! not move identity, N3 must be refused as `Unsupported`, and the whole
 //! court must be non-vacuous (a one-quad perturbation moves the id).
 //!
-//! Dialects that PurRDF refuses for a given fixture are skipped with a typed
-//! marker and counted in the run receipt — never silently ignored.
+//! Every `admit_or_skip` site is asserted to admit (empty skip ledger); a
+//! refusal there fails the court rather than being skipped.
 use std::collections::BTreeMap;
 
 use graphlaw::dialect::{Dialect, RefusalKind};
@@ -26,9 +26,6 @@ impl Ledger {
     }
     fn note_skip(&mut self, dialect: &'static str, why: String) {
         self.skip.insert(dialect, why);
-    }
-    fn passes(&self) -> usize {
-        self.pass.values().sum()
     }
 }
 
@@ -139,36 +136,67 @@ const N3_DOC: &str = r#"@prefix ex: <http://example.org/> .
 
 #[test]
 fn graph_court_pure_graph_id_identical_across_dialects() {
-    let mut ledger = Ledger::default();
+    // REQUIRED set: every dialect must parse; a refusal fails with its text.
     let sources: Vec<(&'static str, &str, Dialect)> = vec![
         ("turtle", PURE_TTL, Dialect::Turtle),
         ("ntriples", PURE_NT, Dialect::NTriples),
         ("nquads", DEFAULT_GRAPH_NQ, Dialect::NQuads),
         ("trig", PURE_TRIG, Dialect::TriG),
-        ("rdf-xml", PURE_RDFXML, Dialect::RdfXml),
-        ("json-ld", PURE_JSONLD, Dialect::JsonLd),
+        ("rdfxml", PURE_RDFXML, Dialect::RdfXml),
+        ("jsonld", PURE_JSONLD, Dialect::JsonLd),
     ];
-    let mut ids: Vec<String> = Vec::new();
+    let mut ids: Vec<(&'static str, String)> = Vec::new();
     for (name, text, dialect) in sources {
-        if let Some(state) = admit_or_skip(&mut ledger, name, text, dialect, "pure graph court") {
-            assert_eq!(state.quad_count(), 3, "{name}: expected 3 quads");
-            ids.push(state.id().to_string());
-        }
+        let state = LawState::parse(text.as_bytes(), dialect, None).unwrap_or_else(|r| {
+            panic!("{name}: required dialect refused ({:?}): {}", r.kind, r.message)
+        });
+        assert_eq!(state.quad_count(), 3, "{name}: expected 3 quads");
+        ids.push((name, state.id().to_string()));
     }
-    eprintln!(
-        "graph-court receipt: passes={:?} skips={:?}",
-        ledger.pass, ledger.skip
-    );
-    assert!(
-        ledger.passes() >= 2,
-        "court is vacuous: fewer than 2 dialects parsed the pure graph"
-    );
-    let first = &ids[0];
-    for (i, id) in ids.iter().enumerate() {
+    let (first_name, first) = &ids[0];
+    for (name, id) in &ids {
         assert_eq!(
             id, first,
-            "dialect {i} drifted from dialect 0 on identical content"
+            "{name} drifted from {first_name} on identical content"
         );
+    }
+}
+
+const PURE_YAMLLD: &str = "\"@context\":\n  ex: http://example.org/\n\"@graph\":\n  - \"@id\": ex:alice\n    ex:knows: {\"@id\": ex:bob}\n  - \"@id\": ex:bob\n    ex:knows: {\"@id\": ex:carol}\n  - \"@id\": ex:carol\n    ex:knows: {\"@id\": ex:alice}\n";
+
+const PURE_TRIX: &str = r#"<?xml version="1.0"?>
+<TriX xmlns="http://www.w3.org/2004/03/trix/trix-1/">
+  <graph>
+    <triple><uri>http://example.org/alice</uri><uri>http://example.org/knows</uri><uri>http://example.org/bob</uri></triple>
+    <triple><uri>http://example.org/bob</uri><uri>http://example.org/knows</uri><uri>http://example.org/carol</uri></triple>
+    <triple><uri>http://example.org/carol</uri><uri>http://example.org/knows</uri><uri>http://example.org/alice</uri></triple>
+  </graph>
+</TriX>
+"#;
+
+const PURE_HEXT: &str = "[\"http://example.org/alice\", \"http://example.org/knows\", \"http://example.org/bob\", \"globalId\", \"\", \"\"]\n\
+[\"http://example.org/bob\", \"http://example.org/knows\", \"http://example.org/carol\", \"globalId\", \"\", \"\"]\n\
+[\"http://example.org/carol\", \"http://example.org/knows\", \"http://example.org/alice\", \"globalId\", \"\", \"\"]\n";
+
+/// Additional required members. UNVERIFIED at authoring time (not run): if a
+/// dialect genuinely refuses, this fails with the refusal text; re-pin that
+/// dialect to its exact typed refusal rather than loosening to a skip.
+#[test]
+fn graph_court_extended_dialects_match_turtle_id() {
+    let want = LawState::parse(PURE_TTL.as_bytes(), Dialect::Turtle, None)
+        .expect("turtle baseline must parse")
+        .id()
+        .to_string();
+    for (name, text, dialect) in [
+        ("yamlld", PURE_YAMLLD, Dialect::YamlLd),
+        ("trix", PURE_TRIX, Dialect::TriX),
+        ("hextuples", PURE_HEXT, Dialect::HexTuples),
+    ] {
+        let state = LawState::parse(text.as_bytes(), dialect, None).unwrap_or_else(|r| {
+            panic!("{name}: refused ({:?}): {}", r.kind, r.message)
+        });
+        assert_eq!(state.quad_count(), 3, "{name}: expected 3 quads");
+        assert_eq!(state.id().to_string(), want, "{name} id drifted from turtle");
     }
 }
 
@@ -193,6 +221,7 @@ fn dataset_court_named_graph_id_matches_across_trig_and_nquads() {
         "dataset-court receipt: passes={:?} skips={:?}",
         ledger.pass, ledger.skip
     );
+    assert!(ledger.skip.is_empty(), "unexpected skips: {:?}", ledger.skip);
     match (trig, nq) {
         (Some(a), Some(b)) => {
             assert_eq!(a.quad_count(), 3, "trig named-graph quad count");
@@ -252,12 +281,104 @@ fn blank_node_court_relabeling_and_cross_dialect_id() {
         "bnode-court receipt: passes={:?} skips={:?}",
         ledger.pass, ledger.skip
     );
-    if let Some(nt) = nt {
-        assert_eq!(
-            a.id(),
-            nt.id(),
-            "bnode graph identity must not depend on triples-vs-quads surface dialect"
-        );
+    let nt = nt.expect("ntriples bnode fixture must admit (probe: quads=3)");
+    assert_eq!(
+        a.id(),
+        nt.id(),
+        "bnode graph identity must not depend on triples-vs-quads surface dialect"
+    );
+    assert!(ledger.skip.is_empty(), "unexpected skips: {:?}", ledger.skip);
+}
+
+const BNODE_TTL: &str = "@prefix ex: <http://example.org/> .\n\
+_:x ex:knows _:y .\n_:y ex:knows _:z .\n_:z ex:knows _:x .\n";
+
+const BNODE_RDFXML: &str = r#"<?xml version="1.0"?>
+<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+         xmlns:ex="http://example.org/">
+  <rdf:Description rdf:nodeID="x"><ex:knows rdf:nodeID="y"/></rdf:Description>
+  <rdf:Description rdf:nodeID="y"><ex:knows rdf:nodeID="z"/></rdf:Description>
+  <rdf:Description rdf:nodeID="z"><ex:knows rdf:nodeID="x"/></rdf:Description>
+</rdf:RDF>
+"#;
+
+/// Blank-node cycle plus a named graph holding a bnode-subject triple.
+const BNODE_DATASET_NQ: &str = "_:x <http://example.org/knows> _:y .\n\
+_:y <http://example.org/knows> _:z .\n\
+_:z <http://example.org/knows> _:x .\n\
+_:m <http://example.org/knows> <http://example.org/alice> <http://example.org/g> .\n";
+
+/// Real `abi` convert (no mocks): NQuads text -> `to` dialect text.
+fn abi_convert(text: &str, from: &str, to: &str) -> String {
+    let resp = graphlaw::abi::call_json(&serde_json::json!({
+        "op": "convert", "text": text, "dialect": from, "to": to
+    }));
+    assert_eq!(resp["ok"], true, "convert {from}->{to} refused: {resp}");
+    resp["text"]
+        .as_str()
+        .unwrap_or_else(|| panic!("convert {from}->{to}: no text in {resp}"))
+        .to_string()
+}
+
+#[test]
+fn blank_node_court_handwritten_turtle_and_rdfxml_match_nquads() {
+    let want = LawState::parse(BNODE_NT.as_bytes(), Dialect::NQuads, None)
+        .expect("bnode nquads must parse")
+        .id()
+        .to_string();
+    for (name, text, dialect) in [
+        ("turtle", BNODE_TTL, Dialect::Turtle),
+        ("rdfxml", BNODE_RDFXML, Dialect::RdfXml),
+    ] {
+        let s = LawState::parse(text.as_bytes(), dialect, None)
+            .unwrap_or_else(|r| panic!("{name}: refused ({:?}): {}", r.kind, r.message));
+        assert_eq!(s.quad_count(), 3, "{name}: expected 3 quads");
+        assert_eq!(s.id().to_string(), want, "{name} bnode id drifted from nquads");
+    }
+}
+
+#[test]
+fn blank_node_court_converted_dialects_share_canonical_id() {
+    // Triples-only dialects get the bnode cycle; every dialect is produced by
+    // real abi convert from the NQuads form, re-parsed, and compared.
+    let want = LawState::parse(BNODE_NT.as_bytes(), Dialect::NQuads, None)
+        .expect("bnode nquads must parse")
+        .id()
+        .to_string();
+    for (name, dialect) in [
+        ("turtle", Dialect::Turtle),
+        ("rdfxml", Dialect::RdfXml),
+        ("jsonld", Dialect::JsonLd),
+        ("yamlld", Dialect::YamlLd),
+        ("trix", Dialect::TriX),
+        ("hextuples", Dialect::HexTuples),
+    ] {
+        let text = abi_convert(BNODE_NT, "nquads", name);
+        let s = LawState::parse(text.as_bytes(), dialect, None)
+            .unwrap_or_else(|r| panic!("{name}: reparse refused ({:?}): {}", r.kind, r.message));
+        assert_eq!(s.quad_count(), 3, "{name}: expected 3 quads");
+        assert_eq!(s.id().to_string(), want, "{name} bnode id drifted");
+    }
+}
+
+#[test]
+fn dataset_court_named_graph_and_bnode_across_all_dataset_dialects() {
+    let base = LawState::parse(BNODE_DATASET_NQ.as_bytes(), Dialect::NQuads, None)
+        .expect("bnode dataset nquads must parse");
+    assert_eq!(base.quad_count(), 4, "dataset fixture quad count");
+    let want = base.id().to_string();
+    for (name, dialect) in [
+        ("trig", Dialect::TriG),
+        ("jsonld", Dialect::JsonLd),
+        ("yamlld", Dialect::YamlLd),
+        ("trix", Dialect::TriX),
+        ("hextuples", Dialect::HexTuples),
+    ] {
+        let text = abi_convert(BNODE_DATASET_NQ, "nquads", name);
+        let s = LawState::parse(text.as_bytes(), dialect, None)
+            .unwrap_or_else(|r| panic!("{name}: reparse refused ({:?}): {}", r.kind, r.message));
+        assert_eq!(s.quad_count(), 4, "{name}: named graph must survive");
+        assert_eq!(s.id().to_string(), want, "{name} dataset id drifted");
     }
 }
 

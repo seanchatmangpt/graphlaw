@@ -17,8 +17,23 @@
 
 use serde_json::{Value, json};
 
+/// View mounts are fail-closed without `GRAPHLAW_ATTACH_ROOTS`; this court's
+/// CSV fixtures live in `temp_dir()`, so the allowlist is that directory. Set
+/// once, before any request in this process reads the env (every `call`
+/// passes through the `Once`), never mutated again.
+fn allow_temp_dir_roots() {
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    ONCE.call_once(|| {
+        let root = std::env::temp_dir();
+        // SAFETY: runs once under `Once` before any ABI call in this process
+        // reads the env; no other code in this file mutates it.
+        unsafe { std::env::set_var("GRAPHLAW_ATTACH_ROOTS", root) };
+    });
+}
+
 /// Run one request through the ABI and return the parsed response.
 fn call(req: &Value) -> Value {
+    allow_temp_dir_roots();
     serde_json::from_slice(&graphlaw::abi::call(req.to_string().as_bytes()))
         .expect("response is JSON")
 }
@@ -162,13 +177,16 @@ fn exec_stream_close_happy_path_over_injected_csv() {
     let nt2 = drained["nquads"].as_str().expect("nquads");
     assert!(nt2.contains("<https://example.org/data/row_2>"), "{nt2}");
 
-    // Draining an exhausted cursor yields an empty page (not an error).
+    // A drained cursor is evicted (null-cursor protocol): streaming it again is a typed
+    // refusal naming the unknown/expired cursor, not a silent empty page.
     let s3 = call(&json!({
         "op": "duckdb", "mode": "stream", "cursor": cursor, "max_rows": 10
     }));
-    assert_eq!(s3["ok"], Value::Bool(true));
-    assert_eq!(s3["rows"], 0);
-    assert!(s3["cursor"].is_null());
+    assert_eq!(s3["ok"], Value::Bool(false), "{s3}");
+    assert!(
+        s3.to_string().contains("unknown or expired cursor"),
+        "evicted cursor must refuse as unknown/expired: {s3}"
+    );
 
     // Close is idempotent-ok.
     let c = call(&json!({"op": "duckdb", "mode": "close", "cursor": cursor}));

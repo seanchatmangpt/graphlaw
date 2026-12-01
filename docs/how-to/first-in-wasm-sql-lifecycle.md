@@ -113,7 +113,7 @@ tutorial author on the first run.)
 The SQL fixtures are Turtle documents from the FIBO court-matrix set
 (`tests/fixtures/fibo/`, described in
 `tests/fixtures/fibo/README.md` and
-`docs/jira/v26.10.22/designs/fibo-pm4py-court-matrix.md`). SQL-in-RDF means
+`docs/archive/jira/v26.10.22/designs/fibo-pm4py-court-matrix.md`). SQL-in-RDF means
 the *admission record is a graph*: each fixture is a `sql:Statement` node the
 module SHACL-validates, compiles to SQL, and executes.
 
@@ -294,5 +294,5 @@ and are not in the tree; the transcripts embedded above are the receipt):
 - Session timings ([+330s] etc.) are real elapsed times on the debug runner.
 
 See Also: `docs/DIALECTS.md` · `docs/WASM.md` · `docs/refusals.md` ·
-`docs/jira/v26.10.22/designs/fibo-pm4py-court-matrix.md` ·
+`docs/archive/jira/v26.10.22/designs/fibo-pm4py-court-matrix.md` ·
 `docs/how-to/run-the-wasm-module.md`

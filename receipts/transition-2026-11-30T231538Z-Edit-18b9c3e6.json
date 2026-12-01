@@ -1,0 +1,16 @@
+{
+  "artifact_blake3": "18b9c3e601b08c27302159cb1e9d369270a5ac6a44bc115aa88dae0448022449",
+  "chain": {
+    "mode": "append-only-fold",
+    "script": "scripts/receipt_chain_sync.sh"
+  },
+  "schema": "v2030-step3",
+  "signature": {
+    "attestation": "/Users/sac/graphlaw/receipts/transition-2026-11-30T231538Z-Edit-18b9c3e6.json.attest.json",
+    "status": "UNSIGNED-NO-KEY"
+  },
+  "target": "/Users/sac/graphlaw/docs/jira/v26.11.26/HOST-DIALECTS-WAVE.md",
+  "timestamp_utc": "2026-11-30T231538Z",
+  "tool": "Edit",
+  "type": "transition-receipt"
+}

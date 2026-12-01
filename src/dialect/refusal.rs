@@ -55,6 +55,12 @@ pub enum RefusalKind {
     /// "the rules forbid this". Append-only (`docs/refusals.md`, `Fuse` row);
     /// never renumbered.
     Fuse,
+    /// SHACL-JS (`sh:js` / `sh:JSConstraint`) in a shapes graph: the engine
+    /// refuses it typed at `parse_shapes` (`ShapesError::ShaclJs`) and the
+    /// constraint is never evaluated nor treated as absent. Distinct from
+    /// [`RefusalKind::EngineRejected`] so callers can match it. Append-only
+    /// (`docs/refusals.md`, `SHACL-JS-REFUSED` row); never renumbered.
+    ShaclJs,
 }
 
 /// Diagnostic text on a [`Refusal`]. Literals stay a `'static` borrow so the
@@ -131,7 +137,18 @@ impl Refusal {
             kind: RefusalKind::EngineRejected,
             dialect: Some(dialect),
             engine: Some(dialect.engine()),
-            message: RefusalMessage::Dynamic(format!("{message:?}")),
+            message: RefusalMessage::Dynamic(engine_summary(&format!("{message:?}"))),
+        }
+    }
+
+    /// Engine refusal from a `Display` error: the human-readable text, bounded.
+    #[allow(dead_code)]
+    pub(crate) fn engine_display(dialect: Dialect, message: impl std::fmt::Display) -> Self {
+        Refusal {
+            kind: RefusalKind::EngineRejected,
+            dialect: Some(dialect),
+            engine: Some(dialect.engine()),
+            message: RefusalMessage::Dynamic(bound_text(&message.to_string())),
         }
     }
 
@@ -143,6 +160,32 @@ impl Refusal {
             message: RefusalMessage::Static(message),
         }
     }
+}
+
+const ENGINE_MESSAGE_MAX_BYTES: usize = 512;
+
+/// Bound a diagnostic to `ENGINE_MESSAGE_MAX_BYTES`, marking truncation.
+fn bound_text(s: &str) -> String {
+    if s.len() <= ENGINE_MESSAGE_MAX_BYTES {
+        return s.to_owned();
+    }
+    let mut n = ENGINE_MESSAGE_MAX_BYTES;
+    while n > 0 && !s.is_char_boundary(n) {
+        n -= 1;
+    }
+    format!("{}…[truncated {} bytes]", &s[..n], s.len() - n)
+}
+
+/// Bounded rendering of a `Debug`-formatted engine error. A Debug-quoted string
+/// (callers that pass pre-rendered text) is unquoted; any other Debug text is kept
+/// verbatim, because engine diagnostics (e.g. N3's `quantifiers must precede ...`)
+/// are the typed phrases callers and courts match on. The length bound is the
+/// guard, not a collapse to the type name.
+fn engine_summary(dbg: &str) -> String {
+    if let Some(inner) = dbg.strip_prefix('"').and_then(|r| r.strip_suffix('"')) {
+        return bound_text(&inner.replace("\\\"", "\"").replace("\\n", " "));
+    }
+    bound_text(dbg)
 }
 
 impl std::fmt::Display for Refusal {
@@ -273,10 +316,21 @@ pub(super) fn jsonld_remote_context(bytes: &[u8]) -> bool {
         match ctx {
             serde_json::Value::String(s) => s.contains("://"),
             serde_json::Value::Array(items) => items.iter().any(is_remote),
-            // Inline mapping objects are local; do not recurse into their values
-            // (a term may legitimately map to an absolute IRI in-document).
+            // Object contexts: only `@import` and nested scoped `@context`
+            // positions are references; other values are term-definition IRIs
+            // (legal vocabulary) and are not inspected.
+            serde_json::Value::Object(m) => m.iter().any(|(k, val)| match k.as_str() {
+                "@import" => val.as_str().is_some_and(|s| s.contains("://")),
+                "@context" => is_remote(val),
+                _ => val.as_object().is_some_and(|d| d.get("@context").is_some_and(is_remote)),
+            }),
             _ => false,
         }
     }
-    v.get("@context").is_some_and(is_remote)
+    match &v {
+        serde_json::Value::Array(nodes) => nodes
+            .iter()
+            .any(|n| n.get("@context").is_some_and(is_remote)),
+        _ => v.get("@context").is_some_and(is_remote),
+    }
 }

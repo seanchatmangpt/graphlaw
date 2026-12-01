@@ -203,7 +203,12 @@ impl ParseRefusal {
 
     /// Excerpt around a byte offset, bounded to [`SNIPPET_MAX`] bytes.
     fn snippet_at(source: &str, offset: usize) -> Option<String> {
-        let start = source[..offset.min(source.len())]
+        let mut cut = offset.min(source.len());
+        while cut > 0 && !source.is_char_boundary(cut) {
+            cut -= 1;
+        }
+        let offset = cut;
+        let start = source[..cut]
             .char_indices()
             .rev()
             .find(|(i, _)| offset - *i >= SNIPPET_MAX / 2 || *i == 0)
@@ -560,8 +565,45 @@ pub fn parse_rdf_typed(
         return Err(Box::new(r));
     }
     let text = std::str::from_utf8(bytes).unwrap_or("");
-    purrdf::parse_dataset(bytes, media, base)
-        .map_err(|e| Box::new(ParseRefusal::from_purrdf(dialect, text, &e)))
+    let ds = purrdf::parse_dataset(bytes, media, base)
+        .map_err(|e| Box::new(ParseRefusal::from_purrdf(dialect, text, &e)))?;
+    // RDF-star / RDF 1.2 quoted triples live as reifier bindings and
+    // annotations, not quads. Rule: when such rows exist, the N-Quads
+    // serialization (the canonical()/convert path) must carry at least
+    // quad_count + reifier rows + annotation rows lines; fewer means the
+    // quoted triples would be silently dropped, so refuse typed. Documents
+    // purrdf round-trips (rdf:reifies forms) keep every row and pass.
+    let rows = ds.reifiers().count() + ds.annotations().count();
+    if rows > 0 {
+        let lines = purrdf::serialize_dataset(&ds, "application/n-quads", purrdf::SerializeGraph::Dataset)
+            .ok()
+            .map(|b| b.split(|c| *c == b'\n').filter(|l| !l.iter().all(u8::is_ascii_whitespace)).count());
+        // purrdf keeps `<< s p o >>` shorthand in reifier/annotation side
+        // tables outside `quads` (ir/dataset.rs reifier_quads/annotation_quads),
+        // and the serialized line count can match even when the shorthand
+        // statement is not a quad. Rule: refuse when side-table rows exist AND
+        // (shorthand `<<` appears lexically outside literals/comments/IRIs, OR the
+        // N-Quads line count < quads + rows). Explicit `rdf:reifies` / `<<( )>>`
+        // forms are lossless in N-Quads, so a 0-quad explicit-form document is
+        // admitted; the 0-quad case alone no longer refuses.
+        let shorthand = shorthand_quoted_triples(text, dialect) > 0;
+        let lost = shorthand || lines.is_some_and(|n| n < ds.quad_count() + rows);
+        if lost {
+            return Err(Box::new(ParseRefusal {
+                dialect,
+                engine: dialect.engine(),
+                reason: ReasonClass::NotSemanticContent,
+                line: None,
+                col: None,
+                byte_offset: None,
+                snippet: None,
+                message: "quoted-triple (RDF-star) statements are not representable as quads; \
+                          refusing instead of dropping them"
+                    .into(),
+            }));
+        }
+    }
+    Ok(ds)
 }
 
 /// Route by content, then parse into a [`LawState`].
@@ -587,4 +629,79 @@ pub fn admit_bytes(
             "SQL-in-RDF cannot become a LawState; use tier::admit_bytes_tiered",
         )),
     }
+}
+
+/// Count RDF-star shorthand tokens outside lexical regions, per dialect family.
+///
+/// Turtle-like (Turtle/TriG/N3/SPARQL/ShExC/SQL-in-RDF): `<<` not followed by
+/// `(`, annotation `{|`, and reifier `~`, outside `"`/`'` (and triple-quoted)
+/// strings, `#` comments and `<...>` IRIrefs. N-Triples/N-Quads: `<<` only,
+/// `"` strings only. XML (RDF/XML, TriX), JSON-LD, YAML-LD, HexTuples and
+/// ShExJ have no `<<` shorthand lexeme (`<` is markup / escaped / data), so
+/// they count 0; the N-Quads line-count check still guards their rows.
+fn shorthand_quoted_triples(text: &str, dialect: Dialect) -> usize {
+    let turtle_like = match dialect {
+        Dialect::Turtle
+        | Dialect::TriG
+        | Dialect::N3
+        | Dialect::Sparql
+        | Dialect::ShExC
+        | Dialect::SqlRdf => true,
+        Dialect::NTriples | Dialect::NQuads => false,
+        _ => return 0,
+    };
+    let b = text.as_bytes();
+    let (mut i, mut n) = (0, 0);
+    while i < b.len() {
+        match b[i] {
+            b'#' => {
+                while i < b.len() && b[i] != b'\n' {
+                    i += 1;
+                }
+            }
+            b'\\' => i += 2,
+            q @ (b'"' | b'\'') if q == b'"' || turtle_like => {
+                let triple = turtle_like && b.get(i + 1) == Some(&q) && b.get(i + 2) == Some(&q);
+                i += if triple { 3 } else { 1 };
+                while i < b.len() {
+                    if b[i] == b'\\' {
+                        i += 2;
+                    } else if triple && b[i] == q && b.get(i + 1) == Some(&q) && b.get(i + 2) == Some(&q) {
+                        i += 3;
+                        break;
+                    } else if !triple && (b[i] == q || b[i] == b'\n') {
+                        i += 1;
+                        break;
+                    } else {
+                        i += 1;
+                    }
+                }
+            }
+            b'<' if b.get(i + 1) == Some(&b'<') => {
+                if b.get(i + 2) != Some(&b'(') {
+                    n += 1;
+                }
+                i += 2;
+            }
+            b'<' => {
+                i += 1;
+                while i < b.len() && b[i] != b'>' && !b[i].is_ascii_whitespace() {
+                    i += 1;
+                }
+                if b.get(i) == Some(&b'>') {
+                    i += 1;
+                }
+            }
+            b'{' if turtle_like && b.get(i + 1) == Some(&b'|') => {
+                n += 1;
+                i += 2;
+            }
+            b'~' if turtle_like => {
+                n += 1;
+                i += 1;
+            }
+            _ => i += 1,
+        }
+    }
+    n
 }

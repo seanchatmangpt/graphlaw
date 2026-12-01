@@ -1,12 +1,17 @@
 #!/usr/bin/env bash
 # W04 — WASM artifact size ceiling + header court.
 # Subject: the wasm32-wasip1 artifact for the CURRENT wasm/Cargo.toml VERSION.
-# Exit codes: 0 pass / 1 breach / 3 missing-subject.
+# Exit codes: 0 pass / 1 breach (header, size, tag-walk error, or
+# [FAIL-ENGINE] zero Tag sections = DuckDB engine not linked) / 3 missing-subject
+# or bad WASM_AUDIT_SELFTEST value.
 # Mirrors frozen-duckdb scripts/doctor/checks/bin_audit.sh discipline:
 # measure a /tmp copy, every absence is loud, never substitute another artifact.
 #
 # Non-vacuity: WASM_AUDIT_FATFIXTURE=<path> points the court at a padded file
 # instead of the real subject; a file over the ceiling MUST exit 1.
+# WASM_AUDIT_SELFTEST=notags|tags builds a tiny temp module: notags (header
+# only) MUST exit 1 [FAIL-ENGINE]; tags (one Tag(13) section) MUST exit 0.
+# SELFTEST is refused (exit 3) unless the harness also sets WASM_AUDIT_HARNESS=1.
 set -u
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -19,7 +24,30 @@ if [[ -z "$VERSION" ]]; then
     exit 3
 fi
 
-if [[ -n "${WASM_AUDIT_FATFIXTURE:-}" ]]; then
+TMP_COPY=""
+SELFTEST_FILE=""
+cleanup() { rm -f "${TMP_COPY:-}" "${SELFTEST_FILE:-}"; }
+trap cleanup EXIT
+
+if [[ -n "${WASM_AUDIT_SELFTEST:-}" ]]; then
+    # An ambient WASM_AUDIT_SELFTEST would swap the real subject for a fixture
+    # and could exit 0 on it; only the harness (WASM_AUDIT_HARNESS=1) may select it.
+    if [[ "${WASM_AUDIT_HARNESS:-}" != "1" ]]; then
+        echo "[FAIL] WASM_AUDIT_SELFTEST set without WASM_AUDIT_HARNESS=1 — refusing to substitute the real subject" >&2
+        exit 3
+    fi
+    SELFTEST_FILE="$(mktemp -t wasm_audit_selftest.XXXXXX)"
+    case "$WASM_AUDIT_SELFTEST" in
+        notags) printf '\x00asm\x01\x00\x00\x00' > "$SELFTEST_FILE" ;;
+        tags)   printf '\x00asm\x01\x00\x00\x00\x0d\x01\x00' > "$SELFTEST_FILE" ;;
+        *)
+            echo "[FAIL] WASM_AUDIT_SELFTEST must be notags|tags (got '${WASM_AUDIT_SELFTEST}')" >&2
+            exit 3
+            ;;
+    esac
+    SUBJECT="$SELFTEST_FILE"
+    echo "== wasm_audit: SELFTEST mode (${WASM_AUDIT_SELFTEST}; expect exit $([[ "$WASM_AUDIT_SELFTEST" == notags ]] && echo 1 || echo 0)) =="
+elif [[ -n "${WASM_AUDIT_FATFIXTURE:-}" ]]; then
     SUBJECT="$WASM_AUDIT_FATFIXTURE"
     echo "== wasm_audit: FATFIXTURE mode (non-vacuity probe) =="
 else
@@ -76,7 +104,6 @@ echo "[PASS] wasm header magic \\0asm present"
 
 # --- (2) size ceiling on a stripped /tmp copy ---
 TMP_COPY="$(mktemp -t wasm_audit.XXXXXX)"
-trap 'rm -f "$TMP_COPY"' EXIT
 cp "$SUBJECT" "$TMP_COPY"
 if ! strip "$TMP_COPY" 2>/dev/null; then
     echo "[WARN] strip failed on tmp copy (wasm objects often unstrippable); measuring unstripped" >&2
@@ -93,8 +120,9 @@ echo "[PASS] wasm size within ceiling"
 
 # --- (3) Tag-section count (section id 13). The DuckDB-linked artifact MUST
 # carry Tag sections (wasm exception handling emitted by the linked engine);
-# count 0 means the engine did not link. Loud warning; the ceiling gate stays
-# exit 0 on this check alone.
+# count 0 means the engine did not link. Fail-closed: a zero count prints
+# [FAIL-ENGINE] and exits 1 (as does a malformed section walk, ERR); the
+# ceiling gate (2) also exits 1 on breach — no gate in this script stays exit 0.
 tag_count="$(python3 - "$SUBJECT" <<'PYEOF'
 import sys
 b = open(sys.argv[1], 'rb').read()
@@ -123,10 +151,12 @@ except IndexError:
 PYEOF
 )"
 if [[ "$tag_count" == "ERR" ]]; then
-    echo "[INFO] tag sections: section walk failed (malformed section framing)"
+    echo "[FAIL] tag sections: section walk failed (malformed section framing)" >&2
+    exit 1
 elif (( tag_count == 0 )); then
-    echo "[WARN] tag sections: 0 Tag(13) sections — the DuckDB engine did NOT link \
+    echo "[FAIL-ENGINE] 0 Tag(13) sections — the DuckDB engine did NOT link \
 into this artifact (engine-linked modules emit exception tag sections)" >&2
+    exit 1
 else
     echo "[INFO] tag sections: ${tag_count} Tag(13) section(s) — engine link present"
 fi

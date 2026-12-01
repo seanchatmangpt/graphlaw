@@ -360,6 +360,9 @@ fn close_session(h: &mut Host, name: &str) {
 fn court_c_module_instantiates_under_wasmtime_with_exceptions() {
     let _guard = engine_lock();
     let Some(path) = wasm_path() else {
+        if std::env::var("GRAPHLAW_REQUIRE_WASM").as_deref() == Ok("1") {
+            panic!("GRAPHLAW_REQUIRE_WASM=1 but wasm artifact is missing (V2611-091)");
+        }
         eprintln!(
             "// SKIP(typed): artifact not built — build with `WASI_SDK_PATH=<wasi-sdk> \
              cargo build -p graphlaw-wasm --target wasm32-wasip1 --profile wasm`"
@@ -522,6 +525,9 @@ fn court_d_legacy_pin_shipped_artifact_refuses_duckdb_op() {
     let bytes = match std::fs::read(&shipped) {
         Ok(b) => b,
         Err(_) => {
+            if std::env::var("GRAPHLAW_REQUIRE_WASM").as_deref() == Ok("1") {
+                panic!("GRAPHLAW_REQUIRE_WASM=1 but {} is missing (V2611-091)", shipped.display());
+            }
             eprintln!(
                 "// SKIP(typed): legacy witness artifact {} missing — before-state \
                  refusal lives in the receipt now",
@@ -532,6 +538,13 @@ fn court_d_legacy_pin_shipped_artifact_refuses_duckdb_op() {
     };
     let digest = blake3::Hasher::new().update(&bytes).finalize().to_string();
     if digest != LEGACY_DIGEST {
+        if std::env::var("GRAPHLAW_REQUIRE_WASM").as_deref() == Ok("1") {
+            panic!(
+                "GRAPHLAW_REQUIRE_WASM=1 but {} digest {digest} no longer matches the legacy \
+                 pin ({LEGACY_DIGEST}) (V2611-3635)",
+                shipped.display()
+            );
+        }
         eprintln!(
             "// SKIP(typed): {} digest {digest} no longer matches the legacy \
              pre-duckdb pin ({LEGACY_DIGEST}); artifact re-pinned past the before-state",
@@ -542,6 +555,9 @@ fn court_d_legacy_pin_shipped_artifact_refuses_duckdb_op() {
     let mut h = match Host::new(&bytes) {
         Ok(h) => h,
         Err(e) => {
+            if std::env::var("GRAPHLAW_REQUIRE_WASM").as_deref() == Ok("1") {
+                panic!("GRAPHLAW_REQUIRE_WASM=1 but legacy artifact cannot be driven: {e} (V2611-091)");
+            }
             eprintln!(
                 "// SKIP(typed): cannot drive the legacy artifact under the \
                  wasmtime EH host: {e}"

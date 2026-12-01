@@ -35,6 +35,7 @@ if [ ! -f "$ART" ]; then
   exit 3
 fi
 
+command -v xxd >/dev/null 2>&1 || { echo "[REFUSED-typed: TOOL_MISSING] xxd not found on PATH; cannot read wasm magic header (refusing to fake-pass)" >&2; exit 2; }
 MAGIC="$(xxd -p -l4 "$ART")"
 if [ "$MAGIC" != "0061736d" ]; then
   echo "FAIL: bad wasm magic header: got 0x$MAGIC, expected 0x0061736d" >&2
@@ -59,13 +60,31 @@ if [ -z "$TOOL" ]; then
 fi
 
 # --- 3. W03 falsifier: zero wasi_snapshot_preview1 imports ----------------
-IMPORTS="$(wasm-tools print "$ART" 2>/dev/null | grep '(import ' || true)"
+if [ "$TOOL" != wasm-tools ]; then
+  echo "[SKIP-loud] import-count falsifier needs wasm-tools; found only $TOOL" >&2
+  exit 3
+fi
+PRINT_RC=0
+PRINTED="$(wasm-tools print "$ART" 2>"${TMPDIR:-/tmp}/wasm-tools-print.$$.err")" || PRINT_RC=$?
+if [ "$PRINT_RC" -ne 0 ]; then
+  echo "FAIL: wasm-tools print exited $PRINT_RC on $ART:" >&2
+  cat "${TMPDIR:-/tmp}/wasm-tools-print.$$.err" >&2 || true
+  rm -f "${TMPDIR:-/tmp}/wasm-tools-print.$$.err"
+  exit 1
+fi
+rm -f "${TMPDIR:-/tmp}/wasm-tools-print.$$.err"
+IMPORTS="$(printf '%s\n' "$PRINTED" | grep '(import ' || true)"
 WASI_COUNT="$(printf '%s\n' "$IMPORTS" | grep -c 'wasi_snapshot_preview1' || true)"
 TOTAL_COUNT="$(printf '%s\n' "$IMPORTS" | grep -c '(import ' || true)"
 
 if [ "$WASI_COUNT" -ne 0 ]; then
   echo "FAIL: $WASI_COUNT wasi_snapshot_preview1 imports present (W03 falsifier tripped):" >&2
   printf '%s\n' "$IMPORTS" | grep 'wasi_snapshot_preview1' >&2
+  exit 1
+fi
+
+if [ "${TOTAL_COUNT:-0}" -le 0 ]; then
+  echo "FAIL: zero imports parsed from wasm-tools print output; falsifier would be vacuous" >&2
   exit 1
 fi
 

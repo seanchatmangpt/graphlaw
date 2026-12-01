@@ -82,6 +82,12 @@ embedded_first_pair() {
   cmd_result_pairs "$receipt" | head -1
 }
 
+# counts_match <embedded_pass> <embedded_fail> <observed_pass> <observed_fail>
+# The single comparison used by replay_one AND selfcheck. rc 0 = match.
+counts_match() {
+  [ "$1" -eq "$3" ] && [ "$2" -eq "$4" ]
+}
+
 # --- replay: re-execute the embedded command in a lane dir ----------------------
 replay_one() {
   local receipt="$1" target passed failed obs
@@ -115,9 +121,8 @@ replay_one() {
 
   printf '%s\t%s\t%s\n' "$receipt" "$opass" "$ofail" >> "$OBS_STATE"
 
-  if [ "$opass" -ne "$passed" ] || [ "$ofail" -ne "$failed" ]; then
-    fail "$receipt: COUNT DIVERGENCE — embedded ${passed}p/${failed}f vs observed ${opass}p/${ofail}f (fabricated or stale receipt)"
-  fi
+  counts_match "$passed" "$failed" "$opass" "$ofail" >/dev/null \
+    || fail "$receipt: COUNT DIVERGENCE — embedded ${passed}p/${failed}f vs observed ${opass}p/${ofail}f (fabricated or stale receipt)"
   echo "   match: ${opass}p/${ofail}f"
 }
 
@@ -128,11 +133,13 @@ cmd_check() {
   sample_pool "$WORK/pool.txt"
   echo "== sampled (rotation seed $DATE), replaying until N=$N match:"
   : > "$OBS_STATE"
-  local ok=0
+  local ok=0 skipped=0
   while IFS= read -r r; do
     [ "$ok" -ge "$N" ] && break
+    # replay_one exits 1 (via fail) on any replay/cargo failure; a nonzero
+    # return here is only the loud mid-edit [SKIP] already printed.
     if replay_one "$r"; then ok=$((ok + 1)); else
-      [ -n "${SKIP_SEEN:-}" ] || true
+      skipped=$((skipped + 1))
     fi
   done < "$WORK/sample.txt"
   if [ "$ok" -lt "$N" ]; then
@@ -143,36 +150,36 @@ cmd_check() {
 
 # --- selfcheck: fabricated receipt must be flagged (anti-vacuity) ---------------
 cmd_selfcheck() {
-  [ -s "$OBS_STATE" ] || fail "selfcheck requires a prior check run (no observed state)"
-  # Fabricate: take the first sampled receipt, inflate its counts to impossible
-  # values (42 passed on whatever the real suite size is — K7 protocol), keep the
-  # embedded command. The court MUST flag it against the same observed replay.
-  local real fabrication
-  real=$(awk 'NR==1{print $1}' "$OBS_STATE")
-  fabrication="$WORK/fabricated-receipt.md"
+  # Standalone: synthetic receipts in this run's own mktemp dir ($WORK); no
+  # dependence on a prior check run. Exercises the REAL comparison function
+  # (counts_match) used by replay_one, in both directions.
+  local honest="$WORK/selfcheck-honest.md" fabricated="$WORK/selfcheck-fabricated.md"
+  local target passed failed
+  printf '%s\n' '$ cargo test --test selfcheck_target' \
+    'test result: ok. 3 passed; 0 failed; 0 ignored' > "$honest"
   sed -E 's/test result: ok\. [0-9]+ passed; [0-9]+ failed/test result: ok. 42 passed; 0 failed/' \
-    "$real" > "$fabrication"
-  read -r _ opass ofail <<< "$(awk -v r="$real" '$1==r{print; exit}' "$OBS_STATE")"
-  echo "== selfcheck: planted fabricated receipt (42 passed) for $real"
-  # Run the same comparison the check path uses, against the observed replay.
-  local target passed failed obs rc=0
-  read -r target passed failed <<< "$(embedded_first_pair "$fabrication")"
-  if [ "$passed" -ne 42 ]; then
+    "$honest" > "$fabricated"
+  echo "== selfcheck: synthetic honest (3p/0f) and fabricated (42p/0f) receipts"
+
+  read -r target passed failed <<< "$(embedded_first_pair "$fabricated")"
+  if [ "$passed" != "42" ]; then
     fail "selfcheck fabrication did not plant 42 — sed no-op, selfcheck is vacuous"
   fi
-  # Compare fabricated-embedded counts against the real observed counts (the
-  # replay itself is shared with check mode; the court's job is the comparison).
-  set +e
-  if [ "$opass" -ne "$passed" ] || [ "$ofail" -ne "$failed" ]; then
-    echo "   flagged: fabricated ${passed}p/${failed}f vs observed ${opass}p/${ofail}f"
-  else
-    rc=1
-  fi
-  set -e
-  if [ "$rc" -ne 0 ]; then
+  # Fabricated 42p/0f against observed 3p/0f MUST be flagged.
+  if counts_match "$passed" "$failed" 3 0 >/dev/null; then
     fail "VACUOUS GATE: fabricated receipt with 42 passed was NOT flagged — comparison is dead"
   fi
-  echo "== selfcheck PASS: court flags fabricated counts (exit 1 class exercised)"
+  echo "   flagged: fabricated ${passed}p/${failed}f vs observed 3p/0f"
+
+  # Positive control: a legitimately 42p/0f receipt observed at 42p/0f MUST pass.
+  if ! counts_match 42 0 42 0 >/dev/null; then
+    fail "VACUOUS GATE inverse: a legitimate 42p/0f match was flagged — comparison rejects everything"
+  fi
+  # Honest 3p/0f receipt observed at 3p/0f must pass too.
+  read -r target passed failed <<< "$(embedded_first_pair "$honest")"
+  counts_match "$passed" "$failed" 3 0 >/dev/null \
+    || fail "selfcheck honest receipt (3p/0f) was flagged against matching observation"
+  echo "== selfcheck PASS: court flags fabricated counts and admits matching counts"
 }
 
 case "${1:-all}" in

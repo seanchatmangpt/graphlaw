@@ -6,9 +6,15 @@ over three pinned upstream engines, without reimplementing any standards algorit
 
 ## Install
 
-```sh
-cargo add graphlaw
+`graphlaw` is not published on crates.io; depend on it from git:
+
+```toml
+[dependencies]
+graphlaw = { git = "https://github.com/seanchatmangpt/graphlaw" }
 ```
+
+Elixir consumers: the `graphlaw_ex/` wrapper runs the same wasm artifact under wasmtime;
+see [graphlaw_ex/README.md](graphlaw_ex/README.md).
 
 MSRV 1.98 (pinned by `rust-toolchain.toml` at 1.98.0; the purrdf fork declares MSRV 1.98). Feature flags: `abi` (JSON ABI, registry, verification binaries),
 `pack-tools` (self-monitoring pack tooling).
@@ -32,8 +38,8 @@ cargo run --example receipt_feedback
 cargo test --test differential
 # N3 (purrdf::n3), Datalog and OWL-RL (PurRDF) must agree on a transitive closure
 
-cargo test --test wasm_abi          # builds the WASI module and drives the hashed 14-op table (the module dispatches 15 ops, `src/abi.rs:319-333`; `duckdb` is dispatched but omitted from the hashed table until a digest bump)
-                                    #   prerequisite: the canonical relink recipe — WASI_SDK_PATH at the unpacked frozen-duckdb cache SDK (~/.frozen-duckdb/cache/v2.0.0-dev-wasm32-wasip1; its legacy-EH sysroot matches libduckdb.a; the published wasi-sdk-34 sysroot fails the link) plus the in-tree wrap shim compiled from tests/fixtures/wasm-shim/. Alternatively point GRAPHLAW_WASM at a prebuilt module. Recipe: docs/WASM.md.
+cargo test --test wasm_abi          # builds the WASI module and drives the hashed 14-op table (the module dispatches 15 ops, `src/abi.rs:367`; `duckdb` is dispatched but omitted from the hashed table until a digest bump)
+                                    #   prerequisite: WASI_SDK_PATH at a wasi-sdk root (bin/clang + share/cmake/wasi-sdk-p1.cmake; CI installs wasi-sdk 34 at /opt/wasi-sdk, local /Users/sac/wasi-sdks/wasi-sdk-34) and CARGO_TARGET_WASM32_WASIP1_RUSTFLAGS="-C target-feature=+exception-handling"; the frozen-duckdb cache dir ~/.frozen-duckdb/cache/v2.0.0-dev-wasm32-wasip1 is the engine archive, not a wasi-sdk. Alternatively point GRAPHLAW_WASM at a prebuilt module. Recipe: docs/WASM.md.
 
 cargo test --test sql_rdf_dialect   # SQL-in-RDF compile + admission courts
 cargo test --test chicago_validation  # Chicago receipt/execution courts
@@ -42,7 +48,8 @@ cargo test --test duckdb_statement_kinds  # 35 PEG statement kinds on real froze
 
 ## Documentation
 
-Organized Diataxis-style; the hub is [docs/index.md](docs/index.md).
+Organized Diataxis-style; the hub is [docs/index.md](docs/index.md). Start with the
+[Quickstart](docs/quickstart.md), then pick a how-to from the index.
 
 | | |
 |---|---|
@@ -95,11 +102,11 @@ The WASM module is also wrapped as the npm package
 Node or the browser without touching Rust. See
 [docs/how-to/use-from-javascript.md](docs/how-to/use-from-javascript.md).
 
-> **Publish state** (verified 2026-11-09 against `docs/jira/v26.10.28/INDEX.md` and
-> `docs/jira/v26.10.28/RECEIPTS.md`): the package exists on npm at `26.10.14`
+> **Publish state** (verified 2026-11-09 against `docs/archive/jira/v26.10.28/INDEX.md` and
+> `docs/archive/jira/v26.10.28/RECEIPTS.md`): the package exists on npm at `26.10.14`
 > (published pre-OIDC). Publishing `26.10.28` has NOT been executed — no publish receipt
 > exists; it is typed-blocked on the one-time npm Trusted Publisher configuration
-> (tracked as GL28-12 in `docs/jira/v26.10.28/GL28-BACKLOG.md`). Until that lands,
+> (tracked as GL28-12 in `docs/archive/jira/v26.10.28/GL28-BACKLOG.md`). Until that lands,
 > `npm i @seanchatmangpt/graphlaw` installs `26.10.14`; `js/npm/package.json` is at
 > `26.10.28`.
 
@@ -128,7 +135,8 @@ chain of content-addressed states; the first violated precondition refuses with
 `dialect::sniff` recognizes 14 dialects under a two-tier model: dataset
 syntaxes (Turtle, TriG, N-Triples, N-Quads, RDF/XML, JSON-LD, YAML-LD, TriX,
 HexTuples) route to PurRDF; Notation3 routes to purrdf::n3 as a separate logic
-tier (`n3` op, never silently down-converted to a dataset). Ambiguous content
+tier (`n3` op, never silently down-converted to a dataset); ShExC, ShExJ, SPARQL,
+and SQL-in-RDF complete the 14. Ambiguous content
 (TriG vs ShExC) is refused with `Ambiguous` demanding a hint rather than
 guessed. The parse surface is pinned by the vendored W3C RDF 1.1 syntax
 conformance court (`cargo test --test w3c_conformance`). The N3 logic tier's
@@ -146,7 +154,7 @@ The artifact is pinned by BLAKE3 digest and byte size
 sidecar; checked by `tests/registry_artifacts.rs` and
 `scripts/wasm_audit.sh`). The wire surface is pinned by
 `contracts/abi-manifest.json`, byte-compared against live constants by
-`tests/abi_manifest_court`. A differential court
+`tests/abi_manifest_court.rs`. A differential court
 (`tests/wasm_native_differential.rs`) replays canonical inputs natively
 and through the module in a real wasm runtime, asserting byte-identical
 results. Host runner: `graphlaw-run-eh` (wasmtime 48, `wasm_exceptions`
@@ -201,7 +209,7 @@ Execution/use of the kernel is governed by the P28 Sovereign Invariant License v
 
 ## Releasing
 
-CI (`.github/workflows/release.yml`) builds and tests, tags `vX.Y.Z`, and creates the GitHub release with `graphlaw.wasm` (plus checksum) whenever a change that bumps the version in `Cargo.toml` reaches `main`. graphlaw does not publish to crates.io: its purrdf dependency is the rev-pinned [`seanchatmangpt/purrdf`](https://github.com/seanchatmangpt/purrdf) fork, so the crate cannot publish; distribution is this repository and the GitHub release assets. Building `graphlaw` for WASI works directly from the pinned sources: `cargo build -p graphlaw-wasm --target wasm32-wasip1 --profile wasm`.
+CI (`.github/workflows/release.yml`) builds and tests, tags `vX.Y.Z`, and creates the GitHub release with `graphlaw.wasm` (plus checksum) whenever a change that bumps the version in `Cargo.toml` reaches `main`. The current version (`Cargo.toml` 26.11.25) is not published to crates.io: its purrdf dependency is the rev-pinned [`seanchatmangpt/purrdf`](https://github.com/seanchatmangpt/purrdf) git fork, so the crate cannot publish; distribution is this repository and the GitHub release assets. Earlier versions were published to crates.io (the local registry index lists 26.9.28 through 26.10.21, and the 26.10.13 `.crate` is cached; ggen consumes registry 26.10.13); those pre-date the git-sourced purrdf pin and are not updated. Building `graphlaw` for WASI works directly from the pinned sources: `cargo build -p graphlaw-wasm --target wasm32-wasip1 --profile wasm`.
 
 ## Production rule
 

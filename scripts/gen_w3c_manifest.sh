@@ -45,10 +45,50 @@ emit_dialect() {
     }' "$manifest"
 }
 
+# Positive Eval entries: (dialect, action path, expected-result path).
+emit_eval() {
+    local dir="$1" dialect="$2" cls="$3"
+    local manifest="$FIXTURES/$dir/manifest.ttl"
+    awk -v dialect="$dialect" -v cls="rdft:$cls" -v DIR="$(basename "$dir")" '
+    BEGIN { RS = "" }
+    {
+        rec = $0
+        if (index(rec, cls) == 0) next
+        if (!match(rec, /mf:action[[:space:]]+<[^>]+>/)) next
+        a = substr(rec, RSTART, RLENGTH)
+        sub(/.*mf:action[[:space:]]+/, "", a); gsub(/[<>]/, "", a)
+        if (!match(rec, /mf:result[[:space:]]+<[^>]+>/)) next
+        r = substr(rec, RSTART, RLENGTH)
+        sub(/.*mf:result[[:space:]]+/, "", r); gsub(/[<>]/, "", r)
+        printf "    (Dialect::%s, \"%s/%s\", \"%s/%s\"),\n", dialect, DIR, a, DIR, r
+    }' "$manifest"
+}
+
 # also count skipped eval tests for the header
 eval_count() {
-    grep -cE 'rdft:Test[A-Za-z]+Eval\b' "$FIXTURES/$1/manifest.ttl" || true
+    local m="$FIXTURES/$1/manifest.ttl" n rc=0
+    if [ ! -s "$m" ]; then
+        echo "gen_w3c_manifest: manifest missing or empty: $m" >&2
+        exit 3
+    fi
+    # grep -c exits 1 on a legitimate zero count; >=2 is a real error.
+    n="$(grep -cE 'rdft:Test[A-Za-z]+Eval\b' "$m")" || rc=$?
+    if [ "$rc" -gt 1 ]; then
+        echo "gen_w3c_manifest: grep failed (rc=$rc) on $m" >&2
+        exit 3
+    fi
+    echo "$n"
 }
+
+for d in rdf-turtle rdf-n-triples rdf-n-quads rdf-trig rdf-xml; do
+    if [ ! -s "$FIXTURES/$d/manifest.ttl" ]; then
+        echo "gen_w3c_manifest: manifest missing or empty: $FIXTURES/$d/manifest.ttl" >&2
+        exit 3
+    fi
+done
+
+TMP_OUT="$(mktemp "${OUT}.XXXXXX")"
+trap 'rm -f "$TMP_OUT"' EXIT
 
 TURTLE_EVAL=$(eval_count rdf-turtle)
 NT_EVAL=$(eval_count rdf-n-triples)
@@ -82,6 +122,19 @@ for spec in "rdf-turtle Turtle TestTurtlePositiveSyntax TestTurtleNegativeSyntax
     emit_dialect "$1" "$2" "$3" "$4"
 done
 echo "];"
+echo ""
+echo "/// Positive Eval tests: (dialect, action path, expected-result path). The court"
+echo "/// asserts canonical-graph equality (isomorphism) of action vs result."
+echo "#[allow(dead_code)]"
+echo "pub const EVAL_ENTRIES: &[(Dialect, &str, &str)] = &["
+for spec in "rdf-turtle Turtle TestTurtleEval" \
+            "rdf-n-triples NTriples TestNTriplesEval" \
+            "rdf-n-quads NQuads TestNQuadsEval" \
+            "rdf-trig Trig TestTrigEval"; do
+    set -- $spec
+    emit_eval "$1" "$2" "$3"
+done
+echo "];"
 cat <<'RUST'
 #[test]
 fn w3c_manifest_census_notice() {
@@ -97,6 +150,9 @@ fn w3c_manifest_census_notice() {
     assert!(!ENTRIES.is_empty(), "generated manifest must be non-empty");
 }
 RUST
-} > "$OUT"
+} > "$TMP_OUT"
+
+chmod 644 "$TMP_OUT"
+mv "$TMP_OUT" "$OUT"
 
 echo "wrote $OUT ($(grep -c 'Dialect::' "$OUT") entries)"

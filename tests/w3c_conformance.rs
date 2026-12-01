@@ -21,7 +21,131 @@
 #[path = "w3c_manifest.rs"]
 mod manifest;
 
-use manifest::{Dialect, ENTRIES, Kind};
+use manifest::{Dialect, ENTRIES, EVAL_ENTRIES, Kind};
+
+/// Eval (positive evaluation) divergences: action parses but its canonical
+/// graph differs from the expected result, or either side is refused.
+/// `(dialect, action path, reason)`. Populate from `W3C_EVAL_PRINT=1` output.
+const KNOWN_EVAL_DIVERGENCES: &[(Dialect, &str, &str)] = &[];
+
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+struct EvalReceipt {
+    eval_passed: usize,
+    eval_refused: usize,
+    eval_known_diverged: usize,
+    total: usize,
+}
+
+/// Canonical RDFC-1.0 N-Quads of a parsed file; Err describes the refusal.
+///
+/// The base IRI is the action file's own URL (W3C Eval convention: expected
+/// results such as `<...turtle-subm-01.ttl#x>` come from `@prefix : <#>`
+/// resolved against the test file, not the manifest directory).
+fn canon_of(rel: &str, d: Dialect) -> Result<String, String> {
+    let full = format!("{}/tests/fixtures/w3c/{}", env!("CARGO_MANIFEST_DIR"), rel);
+    let bytes = std::fs::read(&full).map_err(|e| format!("read {rel}: {e}"))?;
+    let file_name = rel.rsplit('/').next().unwrap_or(rel);
+    let base = base_of(d).map(|b| format!("{b}{file_name}"));
+    let ds = graphlaw::dialect::parse_rdf(&bytes, dialect_of(d), base.as_deref())
+        .map_err(|r| format!("parse refused {rel}: {} ({:?})", r.message, r.kind))?;
+    let canon = graphlaw::rdf::try_canonicalize(&ds)
+        .map_err(|e| format!("canonicalize refused {rel}: {e:?}"))?;
+    Ok(canon.nquads)
+}
+
+/// Result files are N-Triples (.nt) or N-Quads (.nq).
+fn result_dialect(rel: &str) -> Dialect {
+    if rel.ends_with(".nq") {
+        Dialect::NQuads
+    } else {
+        Dialect::NTriples
+    }
+}
+
+fn run_eval(dialect: Dialect) -> EvalReceipt {
+    let print = std::env::var("W3C_EVAL_PRINT").is_ok_and(|v| v == "1");
+    let mut r = EvalReceipt::default();
+    let mut failures: Vec<String> = Vec::new();
+    for (_, action, result) in EVAL_ENTRIES.iter().filter(|(d, _, _)| *d == dialect) {
+        r.total += 1;
+        let registered = KNOWN_EVAL_DIVERGENCES
+            .iter()
+            .any(|(d, p, _)| *d == dialect && p == action);
+        let outcome = match (canon_of(action, dialect), canon_of(result, result_dialect(result))) {
+            (Ok(a), Ok(b)) if a == b => Ok(()),
+            (Ok(_), Ok(_)) => Err("canonical graph NOT isomorphic to expected result".to_string()),
+            (Err(e), _) | (_, Err(e)) => Err(e),
+        };
+        match outcome {
+            Ok(()) if registered => failures.push(format!(
+                "STALE eval divergence (now passes): {action} — remove from KNOWN_EVAL_DIVERGENCES"
+            )),
+            Ok(()) => r.eval_passed += 1,
+            Err(why) => {
+                if print {
+                    println!("DIVERGENCE-CANDIDATE {dialect:?} {action} :: {why}");
+                }
+                if registered {
+                    r.eval_known_diverged += 1;
+                } else if why.starts_with("canonical graph") {
+                    failures.push(format!("UNREGISTERED eval divergence: {action}: {why}"));
+                } else {
+                    // refusal: loud, typed, counted in its own bucket, still unregistered = failure
+                    r.eval_refused += 1;
+                    failures.push(format!("UNREGISTERED eval refusal: {action}: {why}"));
+                }
+            }
+        }
+    }
+    assert!(r.total > 0, "eval court for {dialect:?} enumerated zero entries (vacuous)");
+    assert!(r.eval_passed > 0, "eval court for {dialect:?} passed zero entries (vacuous)");
+    assert!(
+        failures.is_empty(),
+        "eval failures for {dialect:?} (rerun with W3C_EVAL_PRINT=1 for candidates):\n{}",
+        failures.join("\n")
+    );
+    assert_eq!(
+        r.total,
+        r.eval_passed + r.eval_refused + r.eval_known_diverged,
+        "eval bucket accounting for {dialect:?}"
+    );
+    println!("EVAL {dialect:?}: {r:?}");
+    r
+}
+
+#[test]
+fn w3c_eval_turtle() {
+    run_eval(Dialect::Turtle);
+}
+
+// N-Triples / N-Quads: the vendored W3C manifests contain zero `*Eval`
+// entries (syntax tests only), so no eval courts exist for them — an eval
+// court there would be vacuous.
+
+#[test]
+fn w3c_eval_trig() {
+    run_eval(Dialect::Trig);
+}
+
+#[test]
+fn w3c_eval_nt_nq_have_no_eval_entries() {
+    assert!(
+        EVAL_ENTRIES
+            .iter()
+            .all(|(d, _, _)| matches!(d, Dialect::Turtle | Dialect::Trig)),
+        "NT/NQ eval entries appeared in the manifest — add eval courts for them"
+    );
+}
+
+#[test]
+fn w3c_eval_known_divergences_are_exhaustive() {
+    for (d, p, _) in KNOWN_EVAL_DIVERGENCES {
+        assert!(
+            EVAL_ENTRIES.iter().any(|(ed, ea, _)| ed == d && ea == p),
+            "stale KNOWN_EVAL_DIVERGENCES row: {p}"
+        );
+    }
+}
 
 /// The W3C manifest's `mf:assumedTestBase` per dialect.
 fn base_of(d: Dialect) -> Option<&'static str> {

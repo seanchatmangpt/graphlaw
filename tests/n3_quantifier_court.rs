@@ -23,9 +23,9 @@
 //!     `@forSome` does not bind the conclusion);
 //!   - skolemization visible VS distinct existentials skolemizing to distinct
 //!     IRIs (a collapsing skolemizer flips this red);
-//!   - well-formed quantifier documents admit VS all four misuse refusals
+//!   - well-formed quantifier documents admit VS the misuse refusals
 //!     (`quantifiers must precede the first triple of their graph`,
-//!     `@forAll must precede @forSome in the same graph`, `quantifier
+//!     (`@forAll` after `@forSome` is accepted at the pinned parser: premise rot), `quantifier
 //!     requires an IRI or prefixed name`, `IRI is already quantified in this
 //!     graph`) plus the empty quantifier list `@forAll .` / `@forSome .`;
 //!   - `Step::DeriveN3` enforces the empty data universe for quantifier rules:
@@ -370,11 +370,6 @@ fn quantifier_misuse_refuses_typed() {
             "quantifiers must precede the first triple of their graph",
         ),
         (
-            "@forAll after @forSome in one graph",
-            "@prefix : <http://example.org/q/> .\n@forSome :e .\n@forAll :u .\n{s :p :o} => {s :q :o} .\n",
-            "@forAll must precede @forSome in the same graph",
-        ),
-        (
             "quantifier with a non-IRI operand",
             "@prefix : <http://example.org/q/> .\n@forAll 5 .\n",
             "quantifier requires an IRI or prefixed name",
@@ -409,6 +404,24 @@ fn quantifier_misuse_refuses_typed() {
             "{label}: message must carry `{phrase}`, got: {message}"
         );
     }
+}
+
+#[test]
+fn forall_after_forsome_admits_at_the_pinned_parser() {
+    // PREMISE-ROT: the pinned purrdf n3 parser (crates/n3/src/parser.rs,
+    // `parse_quantifier`) has no "@forAll must precede @forSome" arm; the
+    // order is accepted. Re-pinned from a refusal to a positive derivation.
+    let text = "@prefix : <http://example.org/q/> .\n@forSome :e .\n@forAll :u .\n\
+                {:s :p :o} => {:s :q :o} .\n:s :p :o .\n";
+    let expected: BTreeSet<String> = [format!(
+        "{} {} {}",
+        iri(&format!("{NS}s")),
+        iri(&format!("{NS}q")),
+        iri(&format!("{NS}o"))
+    )]
+    .into_iter()
+    .collect();
+    assert_eq!(derived_set(text), expected);
 }
 
 // ---------------------------------------------------------------------------

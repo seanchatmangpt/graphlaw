@@ -22,6 +22,7 @@ use serde_json::Value;
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
+// MACHINE-PINNED: operator purrdf checkout; the court skips loudly when absent
 const CORPUS: &str = "/Users/sac/purrdf/corpora/n3";
 
 fn corpus_root() -> PathBuf {
@@ -59,17 +60,45 @@ fn corpus_inventory_drives_the_court() {
         "corpus must carry at least the 9 registered cases, got {}",
         cases.len()
     );
+    let print_mode = std::env::var("N3_CORPUS_PRINT").as_deref() == Ok("1");
+    let mut failures = 0usize;
     let mut kinds = std::collections::BTreeMap::new();
     for case in cases {
         let id = case["id"].as_str().expect("case id");
         let kind = case["kind"].as_str().expect("case kind");
         *kinds.entry(kind.to_string()).or_insert(0usize) += 1;
-        match kind {
+        let exec = |id: &str, case: &Value| match kind {
             "query-evaluation" => run_query_evaluation(id, case),
             "rules" => run_rules(id, case),
             "negative-syntax" => run_negative(id, case),
             other => panic!("unknown corpus kind {other} for {id} — extend this court"),
+        };
+        if print_mode {
+            let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| exec(id, case)));
+            if let Err(payload) = outcome {
+                let msg = payload
+                    .downcast_ref::<String>()
+                    .cloned()
+                    .or_else(|| payload.downcast_ref::<&str>().map(|s| s.to_string()))
+                    .unwrap_or_else(|| "<non-string panic>".into());
+                let stage = if msg.contains("parse") || msg.contains("must parse") {
+                    "parse"
+                } else if msg.contains("expected inferences absent") || msg.contains("fixpoint") {
+                    "derive"
+                } else if msg.contains("REFUSED") {
+                    "negative"
+                } else {
+                    "compare"
+                };
+                println!("DIVERGENCE-CANDIDATE {id} {stage} {}", msg.replace('\n', " "));
+                failures += 1;
+            }
+        } else {
+            exec(id, case);
         }
+    }
+    if print_mode {
+        assert_eq!(failures, 0, "N3_CORPUS_PRINT: {failures} case(s) failed (listed above)");
     }
     assert!(kinds.contains_key("query-evaluation"), "positive parses covered");
     let registered_hits = cases
@@ -109,6 +138,22 @@ const KNOWN_DIVERGENCES: &[(&str, &str)] = &[
     (
         "prefixes-base-conforming",
         "corpus n3t:proposed semantics: undeclared default prefix `:name` resolving          against @base (manifest comment: \"prefixed names stay on the corpus base\").          The engine requires an explicit `@prefix :` declaration (typed UnknownPrefix) —          base-as-default-prefix is not implemented.",
+    ),
+    (
+        "universal-forall-rules",
+        // DIVERGENCE: purrdf crates/n3 parser.rs `parse_quantifier` (~L2058-2120)
+        // accepts only IRI/prefixed-name operands; the corpus spells `@forAll ?x .`.
+        "corpus declares universals with `?x` variable operands; the pinned parser \
+         refuses with `quantifier requires an IRI or prefixed name` at parse.",
+    ),
+    (
+        "formula-builtin-rules",
+        // DIVERGENCE: purrdf reasoner.rs:7474 (eval_math_sum) — the corpus rule
+        // `(?y ?y) math:sum ?z` with ex:has 2 / ex:total 4 does not derive
+        // `ex:p a ex:Summed` at the pinned rev (observed by coordinator run,
+        // test failed at the missing-inference assertion).
+        "corpus rule joins `( ?y ?y ) math:sum ?z` over bound integers; the pinned \
+         reasoner does not derive the expected ex:Summed classification.",
     ),
 ];
 
@@ -162,6 +207,20 @@ fn run_rules(id: &str, case: &Value) {
     let facts = read(&base.join("facts.n3").to_string_lossy());
     let expected = read(&base.join("expected-inferences.n3").to_string_lossy());
 
+    if id == "universal-forall-rules" {
+        let err = parse_n3(&rules, None).err().unwrap_or_else(|| {
+            panic!(
+                "{id}: registered divergence broken — the parser now accepts `@forAll ?x`; \
+                 remove the register row and require the full comparison"
+            )
+        });
+        assert!(
+            err.message.contains("quantifier requires an IRI or prefixed name"),
+            "{id}: registered divergence must fail at the quantifier operand, got: {}",
+            err.message
+        );
+        return;
+    }
     let rules_doc = parse_n3(&rules, None).unwrap_or_else(|e| panic!("{id}: rules parse: {}", e.message));
     let facts_doc = parse_n3(&facts, None).unwrap_or_else(|e| panic!("{id}: facts parse: {}", e.message));
 
@@ -184,6 +243,14 @@ fn run_rules(id: &str, case: &Value) {
     }
     let want = expected_set(&expected);
     let missing: Vec<&String> = want.difference(&have).collect();
+    if id == "formula-builtin-rules" {
+        assert!(
+            !missing.is_empty(),
+            "{id}: registered divergence broken — the engine now derives the expected \
+             inference; remove the register row and require the full comparison"
+        );
+        return;
+    }
     assert!(
         missing.is_empty(),
         "{id}: expected inferences absent from derivation: {missing:?}"

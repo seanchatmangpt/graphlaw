@@ -32,6 +32,8 @@
 
 #![cfg(all(feature = "abi", not(target_arch = "wasm32")))]
 
+mod common;
+
 use std::path::PathBuf;
 use std::sync::Mutex;
 
@@ -242,11 +244,11 @@ fn host_or_skip(test_name: &str) -> Option<Host> {
             } else {
                 "host construction failed"
             };
-            eprintln!(
-                "// SKIP(typed) [{test_name}]: {kind} — reason: {reason} — \
+            common::require_or_skip(&format!(
+                "SKIP(typed) [{test_name}]: {kind} — reason: {reason} — \
                  suite pending-artifact; build with `WASI_SDK_PATH=<wasi-sdk> \
                  cargo build -p graphlaw-wasm --target wasm32-wasip1 --profile wasm`"
-            );
+            ));
             None
         }
     }

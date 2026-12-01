@@ -1,0 +1,30 @@
+@prefix rdf:     <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix xsd:     <http://www.w3.org/2001/XMLSchema#> .
+@prefix dcterms: <http://purl.org/dc/terms/> .
+@prefix prov:    <http://www.w3.org/ns/prov#> .
+@prefix p-plan:  <http://purl.org/net/p-plan#> .
+@prefix cmns-id:    <https://www.omg.org/spec/Commons/Identifiers/> .
+@prefix cmns-ra:    <https://www.omg.org/spec/Commons/RegistrationAuthorities/> .
+@prefix cmns-dsg:   <https://www.omg.org/spec/Commons/Designations/> .
+@prefix cmns-col:   <https://www.omg.org/spec/Commons/Collections/> .
+@prefix cmns-dt:    <https://www.omg.org/spec/Commons/DatesAndTimes/> .
+@prefix fibo-be-le-lp:      <https://spec.edmcouncil.org/fibo/ontology/BE/LegalEntities/LegalPersons/> .
+@prefix fibo-be-oac-cpty:   <https://spec.edmcouncil.org/fibo/ontology/BE/OwnershipAndControl/ControlParties/> .
+@prefix fibo-fbc-fct-usjrga:<https://spec.edmcouncil.org/fibo/ontology/FBC/FunctionalEntities/NorthAmericanEntities/USRegulatoryAgencies/> .
+@prefix fibo-sec-sec-iss:   <https://spec.edmcouncil.org/fibo/ontology/SEC/Securities/SecuritiesIssuance/> .
+@prefix fibo-fnd-acc-cur:   <https://spec.edmcouncil.org/fibo/ontology/FND/Accounting/CurrencyAmount/> .
+@prefix aleph-plan: <urn:aleph:foundry:origination:2027:> .
+@prefix ex: <urn:aleph:test:step0:fixture:> .
+
+
+# FAILING MUTANT: Rung 1 unregistered finder claiming a third-party SecuritiesOffering
+ex:Act_Step0_Run02 a p-plan:Activity ;
+    p-plan:correspondsToStep aleph-plan:Step0_CounterpartyGate ;
+    dcterms:identifier "blake3:8f4e2c1a9b0d7e6f5a4c3b2d1e0f9a8b7c6d5e4f3a2b1c0d9e8f7a6b5c4d3e2f" ;
+    prov:wasAssociatedWith ex:Unregistered_Finder_Mutant .
+
+ex:Unregistered_Finder_Mutant a prov:Agent ;
+    p-plan:correspondsToVariable aleph-plan:Var_CounterpartyProfile .
+
+ex:Mandate_800M_Pitch a fibo-sec-sec-iss:SecuritiesOffering ;
+    prov:wasAssociatedWith ex:Unregistered_Finder_Mutant .

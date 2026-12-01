@@ -106,8 +106,9 @@ impl ArrowEgressHeader {
         }
         let payload_byte_len = u64::from_le_bytes(bytes[20..28].try_into().unwrap());
         let total_byte_len = u64::from_le_bytes(bytes[28..36].try_into().unwrap());
-        if total_byte_len
-            != payload_byte_len as u64 + Self::SIZE as u64 + 64
+        if payload_byte_len
+            .checked_add(Self::SIZE as u64 + 64)
+            != Some(total_byte_len)
         {
             return Err(ArrowEgressHeaderError::BadTotalLen {
                 payload_byte_len,
