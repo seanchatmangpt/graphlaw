@@ -45,7 +45,7 @@ Validators:
 | ARD-3 Single source | `cargo test --test ddl_cross_identity_court` | L13 ontology | PARTIAL (`ddl_cross_identity_court rc=0`, `ddl_ggen_pack_court rc=0`; emitters remain Rust) |
 | ARD-4 Typed refusal | `cargo test --lib` (refusal module) plus `docs/refusals.md` diff | L16 refusals | PARTIAL (`step ddl_refusal_court rc=0`; `cargo test --lib` not in receipt) |
 | ARD-5 No target gating | `cargo check` (no `cfg(target_arch)` / `duckdb` feature in `src/ddl/`) | L18 skeptic | PARTIAL (`step check_tests rc=0`; `wasm_typecheck rc=SKIP`) |
-| ARD-6 Budgets | `cargo test --test ddl_budget_court` (target; supersedes closure-pruning ResourceLimit case) | L11 closure | OPEN-IN-FLIGHT (`tests/ddl_budget_court.rs` not landed; receipt: emitter budgets not implemented) |
+| ARD-6 Budgets | `cargo test --test ddl_budget_court` (target; supersedes closure-pruning ResourceLimit case) | L11 closure | PASS (`step ddl_budget_court rc=0` at fb32e8e2b72fa30437631fc1a5f1bb1d433fb090; receipts/omnibus-gates.md) |
 | ARD-7 Prior art first | per-court named parser/solver (see PRD-1..4 courts) | L2-L5 | PARTIAL (pddl/hddl/rddl/powl courts rc=0; validators ferroplan, pyRDDLGym, pm4py) |
 | ARD-8 Chicago testing | `bash scripts/mutation_court.sh` (each emitter mutation flips its court) | L19 mutation script | UNVERIFIED (not run in receipt) |
 
@@ -56,7 +56,7 @@ Validators:
 - ARD-3: none named (ggen pack court rc=0).
 - ARD-4: none named.
 - ARD-5: none (compile gate only).
-- ARD-6: none (court not landed).
+- ARD-6: none (in-court Model over `MAX_EMIT_WORK_ITEMS`; no external validator needed).
 - ARD-7: ferroplan, pyRDDLGym, pm4py.
 - ARD-8: none (mutation court not run); frozen-duckdb is the Chicago collaborator in storage/postgres courts.
 
