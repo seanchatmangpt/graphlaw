@@ -41,7 +41,8 @@ fn guard_and_engine_agree_on_parse_verdict() {
         let guard_ok = shacl_guard::parse_shapes_for_guard(c, None).is_ok();
         let engine_parse_ok = !matches!(
             purrdf::shapes::engine::parse_shapes(c, None),
-            Err(purrdf::shapes::ShapesError::Invalid(_))
+            Err(purrdf::shapes::ShapesError::Text(_))
+                | Err(purrdf::shapes::ShapesError::Invalid(_))
         );
         assert_eq!(guard_ok, engine_parse_ok, "parse differential on {c:?}");
     }

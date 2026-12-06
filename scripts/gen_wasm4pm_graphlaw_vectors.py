@@ -26,8 +26,8 @@ DEFAULT_OUT = Path(
     "/Users/sac/wasm4pm/crates/wasm4pm-cognition/tests/fixtures/graphlaw"
 )
 
-PURRDF = "3.0.1"
-N3_ENGINE_VERSION = "3.0.1"
+PURRDF = "5.1.0"
+N3_ENGINE_VERSION = "vendored@2223f89"
 
 
 def graphlaw_rev():

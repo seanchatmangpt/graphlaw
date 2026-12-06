@@ -1,8 +1,11 @@
 //! Concurrent `put_signed` of one digest: no `.json` without its `.sig`,
 //! no temp-name collisions. Real filesystem directory.
 
-use std::sync::{Arc, Barrier, atomic::{AtomicBool, Ordering}};
 use std::path::PathBuf;
+use std::sync::{
+    Arc, Barrier,
+    atomic::{AtomicBool, Ordering},
+};
 
 use graphlaw::attest::{SigningKey, sign_receipt};
 use graphlaw::dialect::Dialect;
@@ -87,6 +90,9 @@ fn concurrent_put_signed_never_exposes_json_without_sig() {
         .filter_map(|e| e.ok())
         .filter(|e| e.file_name().to_string_lossy().starts_with(".tmp-"))
         .collect();
-    assert!(leftovers.is_empty(), "temp files left behind: {leftovers:?}");
+    assert!(
+        leftovers.is_empty(),
+        "temp files left behind: {leftovers:?}"
+    );
     let _ = std::fs::remove_dir_all(&dir);
 }

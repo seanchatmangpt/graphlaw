@@ -65,7 +65,9 @@ fn differing_sig_for_same_digest_is_a_typed_conflict() {
     assert_ne!(a.to_json(), b.to_json());
     let d = store.put_signed(&r, "s", &a).unwrap();
     let err = store.put_signed(&r, "s", &b).unwrap_err();
-    assert!(matches!(err, StoreError::SignatureConflict { ref file } if *file == format!("{d}.sig")));
+    assert!(
+        matches!(err, StoreError::SignatureConflict { ref file } if *file == format!("{d}.sig"))
+    );
     // The original attestation is untouched.
     let kept = std::fs::read_to_string(dir.join("s").join(format!("{d}.sig"))).unwrap();
     assert_eq!(kept, a.to_json());

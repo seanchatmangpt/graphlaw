@@ -89,10 +89,9 @@ fn governance_preflight_refuses_whereless_scan_naming_select_statement_shape() {
     // anti-scan law from the shapes file flips this test (conforms becomes
     // true), so the court is non-vacuous.
     assert!(
-        vs.iter().any(
-            |(shape, component)| shape == "<http://graphlaw.org/sql#SelectStatementShape>"
-                && component == "<http://www.w3.org/ns/shacl#NodeConstraintComponent>"
-        ),
+        vs.iter().any(|(shape, component)| shape
+            == "<http://graphlaw.org/sql#SelectStatementShape>"
+            && component == "<http://www.w3.org/ns/shacl#NodeConstraintComponent>"),
         "expected folded anti-scan violation on sql:SelectStatementShape / NodeConstraintComponent, got {vs:?}"
     );
 }
@@ -122,6 +121,9 @@ fn tmp_probe_native_whereless_report() {
         .replace("sql:whereClause", "sql:comment");
     let n = native(&shacl_req(&ast, &shapes));
     eprintln!("NATIVE WHERE-LESS REPORT: {n:#}");
-    let i = native(&shacl_req(&ast.replace("ocel_events", "ColdChain; DROP"), &shapes));
+    let i = native(&shacl_req(
+        &ast.replace("ocel_events", "ColdChain; DROP"),
+        &shapes,
+    ));
     eprintln!("NATIVE INJECTION REPORT: {i:#}");
 }

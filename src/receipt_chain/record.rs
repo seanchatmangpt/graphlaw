@@ -386,7 +386,7 @@ pub fn build_admission_frame(
     let mixed_hash = *blake3::hash(&combined).as_bytes();
 
     let mut obj_refs = [PackedObjRef::default(); 8];
-    for (i, word) in mixed_hash.chunks_exact(4).enumerate() {
+    for (i, word) in mixed_hash.as_chunks::<4>().0.iter().enumerate() {
         let w = u32::from_le_bytes([word[0], word[1], word[2], word[3]]);
         obj_refs[i] = PackedObjRef(w);
     }

@@ -157,10 +157,15 @@ fn raw_pull_all(db: &GraphLawDuckDB, view: &str) -> usize {
         .raw_connection()
         .prepare(&format!("SELECT g FROM {view}"))
         .expect("raw prepare");
-    stmt.query_map([], |r| r.get::<_, i64>(0))
+    let mut n = 0usize;
+    for row in stmt
+        .query_map([], |r| r.get::<_, i64>(0))
         .expect("raw query")
-        .map(|r| r.expect("raw row"))
-        .count()
+    {
+        row.expect("raw row");
+        n += 1;
+    }
+    n
 }
 
 /// One full five-leg cell at source size `n`.

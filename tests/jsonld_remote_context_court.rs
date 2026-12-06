@@ -18,11 +18,21 @@ fn remote_context_is_refused_on_parse_and_convert() {
     let text = r#"{"@context":"https://example.org/ctx.jsonld","@id":"http://example.org/a","http://example.org/p":"v"}"#;
     for op in ["parse", "convert"] {
         let r = call_json(&json!({"op": op, "dialect": "jsonld", "to": "nquads", "text": text}));
-        assert_eq!(r["ok"], Value::Bool(false), "{op}: remote context accepted: {r}");
+        assert_eq!(
+            r["ok"],
+            Value::Bool(false),
+            "{op}: remote context accepted: {r}"
+        );
         assert_eq!(r["error"]["kind"], "Unsupported", "{op}: {r}");
         assert_eq!(r["error"]["dialect"], "JsonLd", "{op}: {r}");
-        let m = r["error"]["message"].as_str().unwrap_or("").to_ascii_lowercase();
-        assert!(m.contains("remote"), "{op}: message does not name remote context: {r}");
+        let m = r["error"]["message"]
+            .as_str()
+            .unwrap_or("")
+            .to_ascii_lowercase();
+        assert!(
+            m.contains("remote"),
+            "{op}: message does not name remote context: {r}"
+        );
     }
 }
 
@@ -46,7 +56,13 @@ fn remote_iri_inside_context_array_is_refused() {
         let r = call_json(&json!({"op": op, "dialect": "jsonld", "to": "nquads", "text": text}));
         assert_eq!(r["ok"], Value::Bool(false), "{op}: {r}");
         assert_eq!(r["error"]["kind"], "Unsupported", "{op}: {r}");
-        assert!(r["error"]["message"].as_str().unwrap_or("").contains(GUARD_MSG), "{op}: {r}");
+        assert!(
+            r["error"]["message"]
+                .as_str()
+                .unwrap_or("")
+                .contains(GUARD_MSG),
+            "{op}: {r}"
+        );
     }
 }
 
@@ -54,10 +70,14 @@ fn remote_iri_inside_context_array_is_refused() {
 /// fire. Whatever the backend does, it is never the RemoteContext refusal.
 #[test]
 fn relative_iri_context_is_not_a_remote_refusal() {
-    let text = r#"{"@context":"ctx.jsonld","@id":"http://example.org/a","http://example.org/p":"v"}"#;
+    let text =
+        r#"{"@context":"ctx.jsonld","@id":"http://example.org/a","http://example.org/p":"v"}"#;
     let r = call_json(&json!({"op": "parse", "dialect": "jsonld", "text": text}));
     let msg = r["error"]["message"].as_str().unwrap_or("");
-    assert!(!msg.contains(GUARD_MSG), "relative context hit the remote guard: {r}");
+    assert!(
+        !msg.contains(GUARD_MSG),
+        "relative context hit the remote guard: {r}"
+    );
 }
 
 /// `@import` inside an object context is a remote reference and is refused.
@@ -67,7 +87,13 @@ fn import_inside_inline_context_is_refused() {
     for op in ["parse", "convert"] {
         let r = call_json(&json!({"op": op, "dialect": "jsonld", "to": "nquads", "text": text}));
         assert_eq!(r["error"]["kind"], "Unsupported", "{op}: {r}");
-        assert!(r["error"]["message"].as_str().unwrap_or("").contains(GUARD_MSG), "{op}: {r}");
+        assert!(
+            r["error"]["message"]
+                .as_str()
+                .unwrap_or("")
+                .contains(GUARD_MSG),
+            "{op}: {r}"
+        );
     }
 }
 
@@ -79,7 +105,13 @@ fn array_of_nodes_with_remote_context_is_refused() {
         let r = call_json(&json!({"op": op, "dialect": "jsonld", "to": "nquads", "text": text}));
         assert_eq!(r["ok"], Value::Bool(false), "{op}: {r}");
         assert_eq!(r["error"]["kind"], "Unsupported", "{op}: {r}");
-        assert!(r["error"]["message"].as_str().unwrap_or("").contains(GUARD_MSG), "{op}: {r}");
+        assert!(
+            r["error"]["message"]
+                .as_str()
+                .unwrap_or("")
+                .contains(GUARD_MSG),
+            "{op}: {r}"
+        );
     }
 }
 
@@ -107,25 +139,43 @@ fn roundtrip(dialect: &str, text: &str, expect: u64, tolerate_refusal: bool) {
     if r["ok"] != Value::Bool(true) {
         assert!(tolerate_refusal, "{dialect}: refused: {r}");
         let kind = r["error"]["kind"].as_str().unwrap_or("<missing>");
-        assert!(TYPED.contains(&kind), "{dialect}: untyped kind `{kind}`: {r}");
         assert!(
-            r["error"]["message"].as_str().is_some_and(|m| !m.is_empty()),
+            TYPED.contains(&kind),
+            "{dialect}: untyped kind `{kind}`: {r}"
+        );
+        assert!(
+            r["error"]["message"]
+                .as_str()
+                .is_some_and(|m| !m.is_empty()),
             "{dialect}: refusal without message: {r}"
         );
         return;
     }
-    assert_eq!(r["quads"].as_u64(), Some(expect), "{dialect}: parse count: {r}");
+    assert_eq!(
+        r["quads"].as_u64(),
+        Some(expect),
+        "{dialect}: parse count: {r}"
+    );
     let c = call_json(&json!({"op": "convert", "dialect": dialect, "to": "nquads", "text": text}));
     assert_eq!(c["ok"], Value::Bool(true), "{dialect}: convert failed: {c}");
     let nq = c["text"].as_str().expect("convert text");
     let again = call_json(&json!({"op": "parse", "dialect": "nquads", "text": nq}));
-    assert_eq!(again["ok"], Value::Bool(true), "{dialect}: re-parse refused: {again}\n{nq}");
-    assert_eq!(again["quads"].as_u64(), Some(expect), "{dialect}: round-trip drift\n{nq}");
+    assert_eq!(
+        again["ok"],
+        Value::Bool(true),
+        "{dialect}: re-parse refused: {again}\n{nq}"
+    );
+    assert_eq!(
+        again["quads"].as_u64(),
+        Some(expect),
+        "{dialect}: round-trip drift\n{nq}"
+    );
 }
 
 #[test]
 fn yamlld_sample() {
-    let text = "\"@context\":\n  ex: http://example.org/\n\"@id\": ex:a\nex:knows:\n  \"@id\": ex:b\n";
+    let text =
+        "\"@context\":\n  ex: http://example.org/\n\"@id\": ex:a\nex:knows:\n  \"@id\": ex:b\n";
     roundtrip("yamlld", text, 1, true);
 }
 

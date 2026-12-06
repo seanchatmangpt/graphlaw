@@ -7,7 +7,7 @@
 //! `docs/refusals.md` (REFUSAL-01 arms 53-56), never a generic DB error.
 
 use graphlaw::duckdb_eval::{ExecutionReceipt, GraphLawDuckDB};
-use graphlaw::sql_ast::{compile_turtle, SqlLiteral};
+use graphlaw::sql_ast::{SqlLiteral, compile_turtle};
 
 // -----------------------------------------------------------------------------
 // Fixtures
@@ -138,7 +138,11 @@ fn intersect_all_readback_all_is_engine_legal_for_every_kind() {
     let db = db();
     let doc = directional_doc("INTERSECT", " ;\n    sql:setAll true");
     let compiled = compile_turtle(&doc).unwrap();
-    assert!(compiled.sql.contains(" INTERSECT ALL ("), "{}", compiled.sql);
+    assert!(
+        compiled.sql.contains(" INTERSECT ALL ("),
+        "{}",
+        compiled.sql
+    );
     let r = db
         .eval_ast_query("urn:ex:iall", &compiled, "urn:s:", "urn:p:")
         .unwrap();
@@ -179,13 +183,21 @@ ex:U a sql:SetOperationStatement ;
         sql:selectList ( [ sql:columnName "b" ] [ sql:columnName "a" ] ) ] .
 "#;
     let compiled = compile_turtle(doc).unwrap();
-    assert!(compiled.sql.contains(" UNION BY NAME ("), "{}", compiled.sql);
+    assert!(
+        compiled.sql.contains(" UNION BY NAME ("),
+        "{}",
+        compiled.sql
+    );
 
     let r = db
         .eval_ast_query("urn:ex:byname", &compiled, "urn:s:", "urn:p:")
         .unwrap();
     // Name-paired rows: (1,10),(2,20),(3,30) — the (10,1) duplicate dedups.
-    assert_eq!(r.rows_emitted, 3, "BY NAME pairs by column name: {}", compiled.sql);
+    assert_eq!(
+        r.rows_emitted, 3,
+        "BY NAME pairs by column name: {}",
+        compiled.sql
+    );
     assert_eq!(column_values(&r, "a"), vec!["1", "2", "3"]);
     assert_eq!(column_values(&r, "b"), vec!["10", "20", "30"]);
 
@@ -256,10 +268,7 @@ fn refusal_is(doc: &str, markers: &[&str]) {
         .expect_err("the document must refuse")
         .to_string();
     for m in markers {
-        assert!(
-            err.contains(m),
-            "refusal text must contain '{m}': {err}"
-        );
+        assert!(err.contains(m), "refusal text must contain '{m}': {err}");
     }
 }
 
@@ -282,7 +291,10 @@ ex:U a sql:SetOperationStatement ;
 "#;
     refusal_is(
         no_right,
-        &["[REFUSAL-01] MalformedAstRefusal:", "carries no sql:setRight"],
+        &[
+            "[REFUSAL-01] MalformedAstRefusal:",
+            "carries no sql:setRight",
+        ],
     );
 
     let no_left = r#"
@@ -356,8 +368,7 @@ fn malformed_flag_lexical_refuses() {
 /// (DUP_CLAUSE_PREDICATE), document order never wins.
 #[test]
 fn duplicate_set_operator_refuses_on_cardinality() {
-    let doc = format!(
-        r#"
+    let doc = r#"
 @prefix sql: <http://graphlaw.org/sql#> .
 @prefix ex: <http://example.org/queries#> .
 ex:U a sql:SetOperationStatement ;
@@ -372,7 +383,7 @@ ex:U a sql:SetOperationStatement ;
         sql:fromTable [ sql:tableName "setop_b" ] ;
         sql:selectList ( [ sql:columnName "v" ] ) ] .
 "#
-    );
+    .to_string();
     refusal_is(&doc, &["appears more than once"]);
 }
 
@@ -464,11 +475,7 @@ fn hand_built_set_op_compiles_and_executes() {
         right: operand("setop_b"),
     };
     let compiled = setop.compile_set_operation().unwrap();
-    assert!(
-        compiled.sql.contains(") EXCEPT ("),
-        "{}",
-        compiled.sql
-    );
+    assert!(compiled.sql.contains(") EXCEPT ("), "{}", compiled.sql);
     // Hand-built compile is raw (no graph anchor) but still sealed.
     assert!(compiled.verify_seal());
     assert!(compiled.receipt_state.is_none());

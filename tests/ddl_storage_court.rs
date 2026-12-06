@@ -58,34 +58,49 @@ fn setup(m: &Model) -> GraphLawDuckDB {
     db
 }
 
-fn exec(db: &GraphLawDuckDB, sql: &str) -> bool {
-    db.raw_connection().execute_batch(sql).is_ok()
-}
-
 #[test]
 fn emitted_ddl_executes_and_valid_rows_persist() {
     let _g = ENGINE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let db = setup(&model());
-    assert!(exec(&db, "INSERT INTO parent VALUES (1, 'p')"));
-    assert!(exec(&db, "INSERT INTO child VALUES (10, 1, 'c')"));
-    assert_eq!(count(&db, "parent"), 1);
-    assert_eq!(count(&db, "child"), 1);
+    let c = db.raw_connection();
+    c.execute_batch("INSERT INTO parent VALUES (1, 'p')")
+        .unwrap();
+    c.execute_batch("INSERT INTO child VALUES (10, 1, 'c')")
+        .unwrap();
+    let parents = count(&db, "parent");
+    let children = count(&db, "child");
+    assert_eq!(parents, 1);
+    assert_eq!(children, 1);
 }
 
 #[test]
 fn violating_rows_are_rejected_and_state_is_unchanged() {
     let _g = ENGINE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let db = setup(&model());
-    assert!(exec(&db, "INSERT INTO parent VALUES (1, 'p')"));
-    assert!(exec(&db, "INSERT INTO child VALUES (10, 1, 'c')"));
+    let c = db.raw_connection();
+    c.execute_batch("INSERT INTO parent VALUES (1, 'p')")
+        .unwrap();
+    c.execute_batch("INSERT INTO child VALUES (10, 1, 'c')")
+        .unwrap();
     // NOT NULL
-    assert!(!exec(&db, "INSERT INTO parent VALUES (2, NULL)"));
+    assert!(
+        c.execute_batch("INSERT INTO parent VALUES (2, NULL)")
+            .is_err()
+    );
     // PK duplicate
-    assert!(!exec(&db, "INSERT INTO parent VALUES (1, 'dup')"));
+    assert!(
+        c.execute_batch("INSERT INTO parent VALUES (1, 'dup')")
+            .is_err()
+    );
     // FK to missing parent
-    assert!(!exec(&db, "INSERT INTO child VALUES (11, 99, 'orphan')"));
-    assert_eq!(count(&db, "parent"), 1);
-    assert_eq!(count(&db, "child"), 1);
+    assert!(
+        c.execute_batch("INSERT INTO child VALUES (11, 99, 'orphan')")
+            .is_err()
+    );
+    let parents = count(&db, "parent");
+    let children = count(&db, "child");
+    assert_eq!(parents, 1);
+    assert_eq!(children, 1);
 }
 
 #[test]
@@ -99,11 +114,11 @@ fn mutation_dropping_not_null_flips_the_court() {
     }
     assert_ne!(emit(&m).unwrap(), emit(&model()).unwrap());
     let db = setup(&m);
-    assert!(
-        exec(&db, "INSERT INTO parent VALUES (2, NULL)"),
-        "mutated model must now accept the NULL row"
-    );
-    assert_eq!(count(&db, "parent"), 1);
+    db.raw_connection()
+        .execute_batch("INSERT INTO parent VALUES (2, NULL)")
+        .expect("mutated model must now accept the NULL row");
+    let parents = count(&db, "parent");
+    assert_eq!(parents, 1);
 }
 
 #[test]
@@ -116,17 +131,35 @@ fn emit_is_deterministic_and_orders_fk_targets_first() {
 }
 
 const MAPPED: &[(&str, &str)] = &[
-    ("string", "VARCHAR"), ("anyURI", "VARCHAR"), ("normalizedString", "VARCHAR"),
-    ("token", "VARCHAR"), ("language", "VARCHAR"),
-    ("integer", "BIGINT"), ("long", "BIGINT"), ("nonNegativeInteger", "BIGINT"),
-    ("positiveInteger", "BIGINT"), ("negativeInteger", "BIGINT"), ("nonPositiveInteger", "BIGINT"),
-    ("int", "INTEGER"), ("short", "SMALLINT"), ("byte", "TINYINT"),
-    ("unsignedLong", "UBIGINT"), ("unsignedInt", "UINTEGER"),
-    ("unsignedShort", "USMALLINT"), ("unsignedByte", "UTINYINT"),
-    ("decimal", "DECIMAL(38,9)"), ("double", "DOUBLE"), ("float", "FLOAT"),
-    ("boolean", "BOOLEAN"), ("date", "DATE"), ("dateTime", "TIMESTAMP"),
-    ("dateTimeStamp", "TIMESTAMP"), ("time", "TIME"), ("duration", "INTERVAL"),
-    ("hexBinary", "BLOB"), ("base64Binary", "BLOB"),
+    ("string", "VARCHAR"),
+    ("anyURI", "VARCHAR"),
+    ("normalizedString", "VARCHAR"),
+    ("token", "VARCHAR"),
+    ("language", "VARCHAR"),
+    ("integer", "BIGINT"),
+    ("long", "BIGINT"),
+    ("nonNegativeInteger", "BIGINT"),
+    ("positiveInteger", "BIGINT"),
+    ("negativeInteger", "BIGINT"),
+    ("nonPositiveInteger", "BIGINT"),
+    ("int", "INTEGER"),
+    ("short", "SMALLINT"),
+    ("byte", "TINYINT"),
+    ("unsignedLong", "UBIGINT"),
+    ("unsignedInt", "UINTEGER"),
+    ("unsignedShort", "USMALLINT"),
+    ("unsignedByte", "UTINYINT"),
+    ("decimal", "DECIMAL(38,9)"),
+    ("double", "DOUBLE"),
+    ("float", "FLOAT"),
+    ("boolean", "BOOLEAN"),
+    ("date", "DATE"),
+    ("dateTime", "TIMESTAMP"),
+    ("dateTimeStamp", "TIMESTAMP"),
+    ("time", "TIME"),
+    ("duration", "INTERVAL"),
+    ("hexBinary", "BLOB"),
+    ("base64Binary", "BLOB"),
 ];
 
 #[test]

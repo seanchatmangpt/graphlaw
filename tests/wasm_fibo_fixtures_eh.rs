@@ -34,6 +34,8 @@
 
 #![cfg(all(feature = "abi", not(target_arch = "wasm32")))]
 
+mod common;
+
 use std::path::PathBuf;
 use std::sync::Mutex;
 
@@ -48,31 +50,14 @@ use wasmtime_wasi::p1::{WasiP1Ctx, add_to_linker_sync};
 static ENGINE_LOCK: Mutex<()> = Mutex::new(());
 
 fn engine_lock() -> std::sync::MutexGuard<'static, ()> {
-    ENGINE_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+    ENGINE_LOCK
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
 // --------------------------------------------------------------- harness
 
-/// The wasm artifact under test: `GRAPHLAW_WASM` overrides, else the default
-/// target-dir build output. None = the typed-SKIP path.
-fn wasm_path() -> Option<PathBuf> {
-    if let Some(p) = std::env::var_os("GRAPHLAW_WASM") {
-        let path = PathBuf::from(p);
-        if !path.is_file() {
-            panic!(
-                "GRAPHLAW_WASM is set but the artifact is missing: {}",
-                path.display()
-            );
-        }
-        return Some(path);
-    }
-    let artifact = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("target/wasm32-wasip1/wasm/graphlaw_wasm.wasm");
-    if artifact.is_file() {
-        return Some(artifact);
-    }
-    None
-}
+use common::engine_court::wasm_path;
 
 struct Host {
     store: Store<WasiP1Ctx>,
@@ -106,7 +91,8 @@ impl Host {
         let mut cfg = Config::new();
         cfg.wasm_exceptions(true);
         let engine = Engine::new(&cfg).map_err(|e| HostError::Fatal(format!("engine: {e}")))?;
-        let module = Module::new(&engine, bytes).map_err(|e| HostError::Fatal(format!("module: {e}")))?;
+        let module =
+            Module::new(&engine, bytes).map_err(|e| HostError::Fatal(format!("module: {e}")))?;
         for i in module.imports() {
             if i.module() != "wasi_snapshot_preview1" {
                 return Err(HostError::Fatal(format!(
@@ -124,12 +110,14 @@ impl Host {
                 .build_p1(),
         );
         let mut linker = <Linker<WasiP1Ctx>>::new(&engine);
-        add_to_linker_sync(&mut linker, |ctx| ctx).map_err(|e| HostError::Fatal(format!("wasi linker: {e}")))?;
+        add_to_linker_sync(&mut linker, |ctx| ctx)
+            .map_err(|e| HostError::Fatal(format!("wasi linker: {e}")))?;
         let instance: Instance = linker
             .instantiate(&mut store, &module)
             .map_err(|e| fail(e, "instantiate"))?;
         if let Ok(init) = instance.get_typed_func::<(), ()>(&mut store, "_initialize") {
-            init.call(&mut store, ()).map_err(|e| fail(e, "_initialize"))?;
+            init.call(&mut store, ())
+                .map_err(|e| fail(e, "_initialize"))?;
         }
         let memory = instance
             .get_memory(&mut store, "memory")
@@ -158,7 +146,9 @@ impl Host {
             .call(&mut self.store, body.len() as u32)
             .map_err(|e| fail_classify("gl_alloc", e))?;
         if ptr == 0 {
-            return Err(HostError::Fatal("gl_alloc refused a pre-checked request".into()));
+            return Err(HostError::Fatal(
+                "gl_alloc refused a pre-checked request".into(),
+            ));
         }
         self.memory
             .write(&mut self.store, ptr as usize, body)
@@ -234,7 +224,9 @@ fn host_or_skip(test_name: &str) -> Option<Host> {
         Ok(h) => Some(h),
         Err(reason) => {
             if std::env::var("GRAPHLAW_REQUIRE_WASM").as_deref() == Ok("1") {
-                panic!("GRAPHLAW_REQUIRE_WASM=1 but [{test_name}] cannot run: {reason} (V2611-091)");
+                panic!(
+                    "GRAPHLAW_REQUIRE_WASM=1 but [{test_name}] cannot run: {reason} (V2611-091)"
+                );
             }
             let kind = if reason == "artifact-missing" {
                 "artifact not built"
@@ -256,7 +248,9 @@ fn host_or_skip(test_name: &str) -> Option<Host> {
 // --------------------------------------------------------------- fixtures
 
 fn fixture(name: &str) -> String {
-    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/fibo").join(name);
+    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/fixtures/fibo")
+        .join(name);
     std::fs::read_to_string(&path)
         .unwrap_or_else(|e| panic!("read fixture {}: {e}", path.display()))
 }
@@ -306,7 +300,9 @@ fn close_session(h: &mut Host, name: &str) {
 #[test]
 fn tc_fibo_01_create_insert_readback() {
     let _guard = engine_lock();
-    let Some(mut h) = host_or_skip("TC-FIBO-01") else { return };
+    let Some(mut h) = host_or_skip("TC-FIBO-01") else {
+        return;
+    };
     const SESSION: &str = "fibo-01";
     open_session(&mut h, SESSION);
 
@@ -334,7 +330,9 @@ fn tc_fibo_01_create_insert_readback() {
 #[test]
 fn tc_fibo_02_bounded_update_executes_and_readback() {
     let _guard = engine_lock();
-    let Some(mut h) = host_or_skip("TC-FIBO-02") else { return };
+    let Some(mut h) = host_or_skip("TC-FIBO-02") else {
+        return;
+    };
     const SESSION: &str = "fibo-02";
     open_session(&mut h, SESSION);
 
@@ -367,7 +365,9 @@ fn tc_fibo_02_bounded_update_executes_and_readback() {
 #[test]
 fn tc_fibo_03_unbounded_delete_refused_and_table_unchanged() {
     let _guard = engine_lock();
-    let Some(mut h) = host_or_skip("TC-FIBO-03") else { return };
+    let Some(mut h) = host_or_skip("TC-FIBO-03") else {
+        return;
+    };
     const SESSION: &str = "fibo-03";
     open_session(&mut h, SESSION);
 
@@ -391,7 +391,11 @@ fn tc_fibo_03_unbounded_delete_refused_and_table_unchanged() {
 
     // Anti-vacuity twin: the row survives untouched.
     let sel = h.exec(&exec_req(SESSION, &select_doc(&["id", "balance"])));
-    assert_eq!(sel["rows_emitted"], json!(1), "row survives the refused DELETE");
+    assert_eq!(
+        sel["rows_emitted"],
+        json!(1),
+        "row survives the refused DELETE"
+    );
     let body = h.stream_all(SESSION, sel["cursor"].as_str().expect("cursor id"));
     assert!(
         body.contains("1250.5"),

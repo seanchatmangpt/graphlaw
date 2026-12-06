@@ -30,8 +30,8 @@
 //! so no cut is recorded) — never a fabricated max.
 #![cfg(feature = "abi")]
 
-use graphlaw::law::{N3_MAX_BACKWARD_DEPTH, N3_MAX_BACKWARD_SOLUTIONS_PER_GOAL, N3_MAX_TERM_DEPTH};
 use graphlaw::law::ReasonerLimitCensus;
+use graphlaw::law::{N3_MAX_BACKWARD_DEPTH, N3_MAX_BACKWARD_SOLUTIONS_PER_GOAL, N3_MAX_TERM_DEPTH};
 use graphlaw::n3::{ReasonerLimit, ReasonerOptions, ReasonerResult};
 
 /// Generous ceilings everywhere except what the caller overrides, so the
@@ -67,7 +67,10 @@ type Probe<'p> = dyn Fn(usize) -> bool + 'p;
 /// clear), `lo` firing and `hi` clearing; the court then pins the pair
 /// `(hi - 1, hi)` — `max` fires, `max + 1` clears.
 fn cliff(lo_fires: usize, hi_clears: usize, probe: &Probe) -> usize {
-    assert!(lo_fires < hi_clears, "bounds crossed: {lo_fires} >= {hi_clears}");
+    assert!(
+        lo_fires < hi_clears,
+        "bounds crossed: {lo_fires} >= {hi_clears}"
+    );
     assert!(
         probe(lo_fires),
         "lower bound {lo_fires} must fire (fixture drifted)"
@@ -135,10 +138,7 @@ fn assert_row(
     );
     let (name, got_observed, got_max) = target.graphlaw_row(result, options);
     assert_eq!(name, target.graphlaw_name());
-    assert_eq!(
-        got_max, max,
-        "{name}: row ceiling drifted from the cliff"
-    );
+    assert_eq!(got_max, max, "{name}: row ceiling drifted from the cliff");
     // The fork enforces every ceiling but records counters only for
     // iterations/match_steps/derived-facts; unrecorded rows carry the
     // documented at-cap sentinel (max + 1).
@@ -215,9 +215,7 @@ fn cycle_pin_text(depth: usize) -> String {
     for k in 1..=depth {
         rules.push_str(&format!("{{ ?x :p{k} ?y }} <= {{ ?x :p{} ?y }} .\n", k - 1));
     }
-    rules.push_str(&format!(
-        "{{ ?x :p1 ?y }} <= {{ ?x :p{depth} ?y }} .\n"
-    ));
+    rules.push_str(&format!("{{ ?x :p1 ?y }} <= {{ ?x :p{depth} ?y }} .\n"));
     format!(
         "@prefix : <urn:y:> .\n:a :p0 :b .\n{rules}\
          {{ :a :p{depth} :b }} => {{ :a :done :b }} .\n"
@@ -230,9 +228,7 @@ fn solutions_text(leaves: usize) -> String {
     for i in 0..leaves {
         text.push_str(&format!(":a :p :leaf{i} .\n"));
     }
-    text.push_str(
-        "{ ?x :sol ?y } <= { ?x :p ?y } .\n{ ?x :sol ?y } => { ?x :got ?y } .\n",
-    );
+    text.push_str("{ ?x :sol ?y } <= { ?x :p ?y } .\n{ ?x :sol ?y } => { ?x :got ?y } .\n");
     text
 }
 
@@ -329,7 +325,13 @@ fn gen_chain_iterations_cliff() {
     // max: fires, counter == ceiling exactly (gate before increment).
     let options = tuned(|o| o.max_iterations = pair.max);
     let fired = run(&text, &options);
-    assert_row(ReasonerLimit::Iterations, &fired, &options, pair.max, pair.max);
+    assert_row(
+        ReasonerLimit::Iterations,
+        &fired,
+        &options,
+        pair.max,
+        pair.max,
+    );
 
     // max + 1: completes, limit gone.
     let cleared = run(&text, &tuned(|o| o.max_iterations = pair.max_plus_one));
@@ -353,7 +355,13 @@ fn gen_rematch_iterations_cliff() {
 
     let options = tuned(|o| o.max_iterations = pair.max);
     let fired = run(&text, &options);
-    assert_row(ReasonerLimit::Iterations, &fired, &options, pair.max, pair.max);
+    assert_row(
+        ReasonerLimit::Iterations,
+        &fired,
+        &options,
+        pair.max,
+        pair.max,
+    );
 
     let cleared = run(&text, &tuned(|o| o.max_iterations = pair.max_plus_one));
     assert!(cleared.is_complete());
@@ -377,15 +385,17 @@ fn gen_fanout_derived_facts_cliff() {
     // max: the fact gate fires with `derived.len()` exactly at the ceiling.
     let options = tuned(|o| o.max_closure_facts = pair.max);
     let fired = run(&text, &options);
-    assert_row(ReasonerLimit::ClosureFacts, &fired, &options, pair.max, pair.max);
+    assert_row(
+        ReasonerLimit::ClosureFacts,
+        &fired,
+        &options,
+        pair.max,
+        pair.max,
+    );
 
     let cleared = run(&text, &tuned(|o| o.max_closure_facts = pair.max_plus_one));
     assert!(cleared.is_complete());
-    assert_eq!(
-        cleared.derived.len(),
-        t,
-        "max + 1 admits the whole fanout"
-    );
+    assert_eq!(cleared.derived.len(), t, "max + 1 admits the whole fanout");
 }
 
 #[test]
@@ -406,13 +416,23 @@ fn gen_backward_chain_depth_cliff() {
     // max: cut at exactly the ceiling.
     let options = tuned(|o| o.max_backward_depth = pair.max);
     let fired = run(&text, &options);
-    assert_row(ReasonerLimit::BackwardDepth, &fired, &options, pair.max, pair.max);
+    assert_row(
+        ReasonerLimit::BackwardDepth,
+        &fired,
+        &options,
+        pair.max,
+        pair.max,
+    );
 
     // max + 1 == depth: the ceiling-equal chain PROVES, no cut recorded,
     // and the honest counter stays zero (no cut happened).
     let cleared = run(&text, &tuned(|o| o.max_backward_depth = pair.max_plus_one));
     assert!(cleared.is_complete());
-    assert!(!cleared.limits_reached.contains(&ReasonerLimit::BackwardDepth));
+    assert!(
+        !cleared
+            .limits_reached
+            .contains(&ReasonerLimit::BackwardDepth)
+    );
     // The fork's statistics record no depth counter; the cut (and its
     // absence on an uncut run) is witnessed solely by limits_reached.
 }
@@ -430,12 +450,22 @@ fn gen_cycle_silent_pin_depth_cliff() {
             .contains(&ReasonerLimit::BackwardDepth)
     };
     let pair = search_pair(1, depth + 1, &probe);
-    assert_eq!(pair.max_plus_one, depth + 1, "cliff == depth + 1 (re-entry)");
+    assert_eq!(
+        pair.max_plus_one,
+        depth + 1,
+        "cliff == depth + 1 (re-entry)"
+    );
 
     // max: the re-entry is cut at exactly the ceiling.
     let options = tuned(|o| o.max_backward_depth = pair.max);
     let fired = run(&text, &options);
-    assert_row(ReasonerLimit::BackwardDepth, &fired, &options, pair.max, pair.max);
+    assert_row(
+        ReasonerLimit::BackwardDepth,
+        &fired,
+        &options,
+        pair.max,
+        pair.max,
+    );
 
     // max + 1: silent pin. The run completes, the proof goes through, and
     // no limit fires — the goal stack ended the recursion, so the honest
@@ -481,9 +511,11 @@ fn gen_solutions_cliff() {
         &text,
         &tuned(|o| o.max_backward_solutions_per_goal = pair.max_plus_one),
     );
-    assert!(!cleared
-        .limits_reached
-        .contains(&ReasonerLimit::BackwardSolutionsPerGoal));
+    assert!(
+        !cleared
+            .limits_reached
+            .contains(&ReasonerLimit::BackwardSolutionsPerGoal)
+    );
 }
 
 #[test]
@@ -539,11 +571,13 @@ fn gen_wrapper_term_depth_cliff() {
     // (ceiling, ceiling + 1) on the nesting axis, reached by binary-searching
     // the link count that first breaches it.
     let probe_links = |links: usize| {
-        run(&wrapper_text(links), &law_opts()).limits_reached.contains(&ReasonerLimit::TermDepth)
+        run(&wrapper_text(links), &law_opts())
+            .limits_reached
+            .contains(&ReasonerLimit::TermDepth)
     };
     let lo = N3_MAX_TERM_DEPTH / 2;
     let hi = N3_MAX_TERM_DEPTH + 4;
-    assert!(probe_links(lo) == false, "short wrapper must not breach");
+    assert!(!probe_links(lo), "short wrapper must not breach");
     assert!(probe_links(hi), "long wrapper must breach");
     let (mut lo, mut hi) = (lo, hi);
     while hi - lo > 1 {
@@ -608,7 +642,13 @@ fn gen_crossproduct_total_steps_cliff() {
     // recorded sum exactly equal to the cap.
     let options = tuned(|o| o.max_total_steps = pair.max);
     let fired = run(&text, &options);
-    assert_row(ReasonerLimit::MatchSteps, &fired, &options, pair.max, pair.max);
+    assert_row(
+        ReasonerLimit::MatchSteps,
+        &fired,
+        &options,
+        pair.max,
+        pair.max,
+    );
 
     let under = tuned(|o| o.max_total_steps = pair.max / 2);
     let halted = run(&text, &under);
@@ -656,7 +696,13 @@ fn gen_nested_conclusion_total_steps_cliff() {
     // ceiling and this assertion is the one that goes red.)
     let options = tuned(|o| o.max_total_steps = pair.max);
     let fired = run(&text, &options);
-    assert_row(ReasonerLimit::MatchSteps, &fired, &options, pair.max, pair.max);
+    assert_row(
+        ReasonerLimit::MatchSteps,
+        &fired,
+        &options,
+        pair.max,
+        pair.max,
+    );
     // Well below the cliff, the same law: the recorded sum is exactly the
     // cap while the run is still mid-search.
     let under = tuned(|o| o.max_total_steps = pair.max / 2);

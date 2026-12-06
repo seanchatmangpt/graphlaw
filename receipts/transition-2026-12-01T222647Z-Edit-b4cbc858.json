@@ -1,0 +1,16 @@
+{
+  "artifact_blake3": "b4cbc858eee896f24e9bf1c0775aace9462b9fb3285526f893ceaabe388a8da4",
+  "chain": {
+    "mode": "append-only-fold",
+    "script": "scripts/receipt_chain_sync.sh"
+  },
+  "schema": "v2030-step3",
+  "signature": {
+    "attestation": "/Users/sac/graphlaw/receipts/transition-2026-12-01T222647Z-Edit-b4cbc858.json.attest.json",
+    "status": "UNSIGNED-NO-KEY"
+  },
+  "target": "/Users/sac/graphlaw/docs/dfcm-surface-law.md",
+  "timestamp_utc": "2026-12-01T222647Z",
+  "tool": "Edit",
+  "type": "transition-receipt"
+}

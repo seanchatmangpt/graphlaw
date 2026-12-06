@@ -29,8 +29,8 @@ use std::path::PathBuf;
 use graphlaw::abi::call_json;
 use serde_json::{Value, json};
 
-const PURRDF: &str = "3.0.1";
-const N3_ENGINE: &str = "purrdf-n3/3.0.1";
+const PURRDF: &str = "5.1.0";
+const N3_ENGINE: &str = "purrdf-n3@2223f89";
 
 // ---------------------------------------------------------------- translation
 

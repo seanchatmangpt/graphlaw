@@ -1,0 +1,16 @@
+{
+  "artifact_blake3": "dac3955ed9bab139f1b8de5807dd2f6898e4e72e69e8e42a8136e807b0e957b5",
+  "chain": {
+    "mode": "append-only-fold",
+    "script": "scripts/receipt_chain_sync.sh"
+  },
+  "schema": "v2030-step3",
+  "signature": {
+    "attestation": "/Users/sac/graphlaw/receipts/transition-2026-12-01T222800Z-Edit-dac3955e.json.attest.json",
+    "status": "UNSIGNED-NO-KEY"
+  },
+  "target": "/Users/sac/graphlaw/docs/wasm-integration.md",
+  "timestamp_utc": "2026-12-01T222800Z",
+  "tool": "Edit",
+  "type": "transition-receipt"
+}

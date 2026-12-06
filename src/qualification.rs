@@ -306,7 +306,10 @@ mod tests {
     fn temporal_rule_is_enforced_per_after_event() {
         assert!(temporal_rule_holds(&["p", "a", "p", "a"], "p<a"));
         assert!(temporal_rule_holds(&["p", "p", "a"], "p<a"));
-        assert!(!temporal_rule_holds(&["p", "a", "a"], "p<a"), "second a has no p");
+        assert!(
+            !temporal_rule_holds(&["p", "a", "a"], "p<a"),
+            "second a has no p"
+        );
         assert!(!temporal_rule_holds(&["a", "p"], "p<a"));
         assert!(!temporal_rule_holds(&["p"], "p<a"), "rule never fires");
         assert!(!temporal_rule_holds(&["p", "a"], "p"));

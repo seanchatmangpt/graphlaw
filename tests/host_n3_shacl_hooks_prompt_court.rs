@@ -39,7 +39,11 @@ fn timed_with(req: Value, default_deadline: Duration) -> (Value, u128) {
     let v: Value = serde_json::from_slice(&out).expect("response is JSON");
     println!(
         "op {op}: {ms}ms outcome={} details={}",
-        if v["ok"] == json!(true) { "ok".to_string() } else { format!("refused {}", v["error"]["kind"]) },
+        if v["ok"] == json!(true) {
+            "ok".to_string()
+        } else {
+            format!("refused {}", v["error"]["kind"])
+        },
         v["error"]["details"]
     );
     (v, ms)
@@ -72,13 +76,16 @@ fn n3_valid_malformed_budget() {
         "n3/valid",
         json!({"op":"n3","text":"@prefix : <https://e/> .\n:a :p :b .\n{ ?x :p ?y } => { ?y :q ?x } .\n"}),
     );
-    expect_kind("n3/malformed", json!({"op":"n3","text":"{ ?x :p => ."}), "EngineRejected");
+    expect_kind(
+        "n3/malformed",
+        json!({"op":"n3","text":"{ ?x :p => ."}),
+        "EngineRejected",
+    );
     // Measured: `{?x a N} => {?x next _:n. _:n a N}` is stopped by the n3_iterations
     // cap (N3_MAX_ITERATIONS = 4_000) at ~1.1ms/iteration on a debug build (~4.5s total);
     // release is ~10x faster. Step cost is not metered on this path, so the lawful bound
     // is the typed ResourceLimit within a build-profile deadline (no sleeps).
-    let budget_deadline =
-        Duration::from_secs(if cfg!(debug_assertions) { 15 } else { 5 });
+    let budget_deadline = Duration::from_secs(if cfg!(debug_assertions) { 15 } else { 5 });
     let (v, _ms) = timed_with(
         json!({"op":"n3","text":"@prefix : <https://e/> .\n:a a :N .\n{ ?x a :N } => { ?x :next _:n . _:n a :N } .\n"}),
         budget_deadline,
@@ -116,7 +123,11 @@ fn shacl_valid_malformed_budget() {
         json!({"op":"shacl","data":ttl(&format!("{PFX}:a a :C .\n")),"shapes":big}),
         "ResourceLimit",
     );
-    assert_eq!(v["error"]["details"]["limit"], json!("shacl_validation_bytes"), "shacl/budget: {v}");
+    assert_eq!(
+        v["error"]["details"]["limit"],
+        json!("shacl_validation_bytes"),
+        "shacl/budget: {v}"
+    );
 }
 
 fn hook_pack(trigger: &str, construct: &str) -> String {
@@ -135,7 +146,10 @@ fn hooks_valid_malformed_budget() {
         "SELECT ?x WHERE { ?x a <https://e/A> }",
         "CONSTRUCT { ?x a <https://e/B> } WHERE { ?x a <https://e/A> }",
     );
-    expect_ok("hooks/valid", json!({"op":"hooks","data":data,"pack":ttl(&good)}));
+    expect_ok(
+        "hooks/valid",
+        json!({"op":"hooks","data":data,"pack":ttl(&good)}),
+    );
     let bad = hook_pack(
         "SELEKT nope",
         "CONSTRUCT { ?x a <https://e/B> } WHERE { ?x a <https://e/A> }",
@@ -156,7 +170,9 @@ fn hooks_valid_malformed_budget() {
         json!({"op":"hooks","data":data,"pack":ttl(&grow)}),
         "Unsupported",
     );
-    let msg = v["error"]["message"].as_str().expect("refusal carries a message");
+    let msg = v["error"]["message"]
+        .as_str()
+        .expect("refusal carries a message");
     assert!(msg.contains("blank node"), "hooks/budget: {v}");
 }
 
@@ -186,13 +202,18 @@ fn hooks_iri_only_self_feeding_hits_round_limit() {
 fn entail_valid_malformed_budget() {
     let pre = "@prefix : <https://e/> .\n@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\n";
     let data = ttl(&format!("{pre}:A rdfs:subClassOf :B .\n:x a :A .\n"));
-    expect_ok("entail/valid", json!({"op":"entail","regime":"rdfs","data":data}));
+    expect_ok(
+        "entail/valid",
+        json!({"op":"entail","regime":"rdfs","data":data}),
+    );
     let m = expect_kind(
         "entail/malformed",
         json!({"op":"entail","regime":"bogus","data":data}),
         "Unsupported",
     );
-    let msg = m["error"]["message"].as_str().expect("refusal carries a message");
+    let msg = m["error"]["message"]
+        .as_str()
+        .expect("refusal carries a message");
     assert!(msg.contains("unknown regime"), "entail/malformed: {m}");
     let mut big = String::from(pre);
     for i in 0..3000 {
@@ -204,7 +225,11 @@ fn entail_valid_malformed_budget() {
         "ResourceLimit",
     );
     let d = &v["error"]["details"];
-    assert_eq!(d["limit"], json!("entail_closure_estimate"), "entail/budget: {v}");
+    assert_eq!(
+        d["limit"],
+        json!("entail_closure_estimate"),
+        "entail/budget: {v}"
+    );
     assert_eq!(d["max"], json!(200000), "entail/budget: {v}");
     assert_eq!(d["observed"], json!(200001), "entail/budget: {v}");
 }
@@ -230,13 +255,26 @@ fn datalog_valid_malformed_budget() {
         "datalog/malformed: {v}"
     );
     let facts: Vec<Value> = (0..3000)
-        .map(|i| json!([format!("https://e/n{i}"), "https://e/e", format!("https://e/n{}", i + 1)]))
+        .map(|i| {
+            json!([
+                format!("https://e/n{i}"),
+                "https://e/e",
+                format!("https://e/n{}", i + 1)
+            ])
+        })
         .collect();
     // Debug builds are ~10x slower than release; same build-profile deadline rule as n3/budget.
     let budget_deadline = Duration::from_secs(if cfg!(debug_assertions) { 15 } else { 5 });
-    let (v, _ms) = timed_with(json!({"op":"datalog","rules":tc,"facts":facts}), budget_deadline);
+    let (v, _ms) = timed_with(
+        json!({"op":"datalog","rules":tc,"facts":facts}),
+        budget_deadline,
+    );
     assert_eq!(v["ok"], json!(false), "datalog/budget: {v}");
     let d = &v["error"]["details"];
-    assert_eq!(d["limit"], json!("datalog_derived_facts"), "datalog/budget: {v}");
+    assert_eq!(
+        d["limit"],
+        json!("datalog_derived_facts"),
+        "datalog/budget: {v}"
+    );
     assert_eq!(d["max"], json!(200000), "datalog/budget: {v}");
 }

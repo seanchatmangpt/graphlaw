@@ -1,0 +1,16 @@
+{
+  "artifact_blake3": "c83c1ad7e3f58d038ae3f121b209b212ac01cfacc24e9e3c960619235d552dbb",
+  "chain": {
+    "mode": "append-only-fold",
+    "script": "scripts/receipt_chain_sync.sh"
+  },
+  "schema": "v2030-step3",
+  "signature": {
+    "attestation": "/Users/sac/graphlaw/receipts/transition-2026-12-01T195642Z-Edit-c83c1ad7.json.attest.json",
+    "status": "UNSIGNED-NO-KEY"
+  },
+  "target": "/Users/sac/graphlaw/examples/asp_tableaux_vector_gen.rs",
+  "timestamp_utc": "2026-12-01T195642Z",
+  "tool": "Edit",
+  "type": "transition-receipt"
+}

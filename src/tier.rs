@@ -15,7 +15,7 @@
 use std::sync::Arc;
 
 use crate::dialect::{Dialect, Refusal, RefusalKind, parse_rdf, sniff};
-use purrdf::n3;
+use crate::n3_engine as n3;
 
 /// Stable conformance code (sql-rdf Recommendation §5, `docs/reference/sql-rdf-rec.md`):
 /// `CapabilityRefusal`. Stable wire discriminator; the register is `docs/refusals.md`.

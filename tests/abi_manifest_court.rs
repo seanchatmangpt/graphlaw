@@ -129,7 +129,7 @@ fn one_native_vector_per_op_reaches_its_declared_outcome() {
             .into_iter()
             .map(str::to_owned)
             .collect(),
-        "every one of the 14 ops contributed at least one native vector"
+        "every one of the 39 ops contributed at least one native vector"
     );
 }
 
@@ -296,15 +296,24 @@ fn doc_frame_spec() -> Value {
 /// Governance ontology limits and hidden-op naming must equal the Rust tables.
 #[test]
 fn governance_ttl_limits_and_hidden_op_equal_rust_tables() {
-    let ttl_path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("ontologies/graphlaw-governance.ttl");
+    let ttl_path =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("ontologies/graphlaw-governance.ttl");
     let ttl = std::fs::read_to_string(&ttl_path).expect("governance ttl readable");
     let mut ttl_limits = std::collections::BTreeMap::new();
     for line in ttl.lines().filter(|l| l.starts_with("gl:limit-")) {
-        let name = line.split("gl:limitName \"").nth(1).and_then(|r| r.split('"').next());
-        let val = line.split("gl:limitValue ").nth(1).and_then(|r| r.trim_end_matches(" .").trim().parse::<u64>().ok());
+        let name = line
+            .split("gl:limitName \"")
+            .nth(1)
+            .and_then(|r| r.split('"').next());
+        let val = line
+            .split("gl:limitValue ")
+            .nth(1)
+            .and_then(|r| r.trim_end_matches(" .").trim().parse::<u64>().ok());
         let (name, val) = (name.expect("limitName"), val.expect("limitValue"));
-        assert!(ttl_limits.insert(name.to_owned(), val).is_none(), "duplicate {name}");
+        assert!(
+            ttl_limits.insert(name.to_owned(), val).is_none(),
+            "duplicate {name}"
+        );
     }
     let manifest: Value =
         serde_json::from_str(&graphlaw::abi_manifest::manifest_json_pretty()).expect("json");
@@ -324,7 +333,10 @@ fn governance_ttl_limits_and_hidden_op_equal_rust_tables() {
         );
     }
 
-    assert!(ttl.contains("gl:opName \"duckdb\""), "op-15 named duckdb in ontology");
+    assert!(
+        ttl.contains("gl:opName \"duckdb\""),
+        "hidden op-15 named duckdb in ontology"
+    );
     assert!(ttl.contains("gl:abiOpNumber 15"));
     assert!(ttl.contains("gl:hidden true"));
     let h = graphlaw::registry::HIDDEN_OPS;

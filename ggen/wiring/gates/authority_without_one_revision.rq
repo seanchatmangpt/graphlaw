@@ -1,0 +1,6 @@
+PREFIX gw: <https://graphlaw.dev/wiring#>
+# Rows are violations: an Authority with zero or more than one pinned revision.
+SELECT ?a (COUNT(DISTINCT ?rev) AS ?n) WHERE {
+  ?a a gw:Authority .
+  OPTIONAL { ?a gw:revision ?rev }
+} GROUP BY ?a HAVING (COUNT(DISTINCT ?rev) != 1)

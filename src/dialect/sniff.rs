@@ -80,7 +80,10 @@ fn skeleton_bounded(text: &str, limit: Option<usize>) -> String {
     let mut nonws = 0usize;
     while i < c.len() {
         if let Some(l) = limit {
-            nonws += out[scanned..].chars().filter(|ch| !ch.is_whitespace()).count();
+            nonws += out[scanned..]
+                .chars()
+                .filter(|ch| !ch.is_whitespace())
+                .count();
             scanned = out.len();
             if nonws >= l {
                 break;

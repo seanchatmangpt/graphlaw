@@ -187,7 +187,8 @@ fn sparql_via_hint_routed_data_matches_explicit_dialect_rows() {
     let bare = call_json(&json!({"op":"sparql","query":query,"data":{"text":data}}));
     assert_eq!(kind(&bare, "unhinted trig data"), "Ambiguous", "{bare}");
 
-    let hinted = call_json(&json!({"op":"sparql","query":query,"data":{"text":data,"hint":"trig"}}));
+    let hinted =
+        call_json(&json!({"op":"sparql","query":query,"data":{"text":data,"hint":"trig"}}));
     let explicit =
         call_json(&json!({"op":"sparql","query":query,"data":{"text":data,"dialect":"trig"}}));
     ok(&hinted, "hinted");
@@ -195,7 +196,10 @@ fn sparql_via_hint_routed_data_matches_explicit_dialect_rows() {
     assert_eq!(hinted["kind"], json!("solutions"), "{hinted}");
     assert_eq!(hinted["rows"].as_array().map(Vec::len), Some(2), "{hinted}");
     assert_eq!(hinted["rows"], explicit["rows"], "rows differ");
-    assert_eq!(hinted["variables"], explicit["variables"], "variables differ");
+    assert_eq!(
+        hinted["variables"], explicit["variables"],
+        "variables differ"
+    );
 
     // The query text itself sniffs to Sparql and parses under that dialect.
     let s = call_json(&json!({"op":"sniff","text":query}));

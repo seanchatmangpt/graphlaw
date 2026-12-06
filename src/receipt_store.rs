@@ -99,7 +99,10 @@ impl fmt::Display for StoreError {
                 write!(f, "receipt `{file}` attestation refused: {error}")
             }
             StoreError::SignatureConflict { file } => {
-                write!(f, "receipt attestation `{file}` already exists with different bytes")
+                write!(
+                    f,
+                    "receipt attestation `{file}` already exists with different bytes"
+                )
             }
             StoreError::BrokenChain { detail } => write!(f, "receipt chain broken: {detail}"),
         }
@@ -409,12 +412,7 @@ fn read_existing(path: &Path) -> Result<Option<Vec<u8>>, StoreError> {
 
 /// [`publish`] unless `<digest>.<ext>` already holds exactly `bytes` (true no-op:
 /// no temp file, no rename, no fsync). A file with different bytes is replaced.
-fn publish_idempotent(
-    dir: &Path,
-    digest: &str,
-    ext: &str,
-    bytes: &[u8],
-) -> Result<(), StoreError> {
+fn publish_idempotent(dir: &Path, digest: &str, ext: &str, bytes: &[u8]) -> Result<(), StoreError> {
     if read_existing(&dir.join(format!("{digest}.{ext}")))?.as_deref() == Some(bytes) {
         return Ok(());
     }
@@ -641,7 +639,9 @@ impl ReceiptStore {
 fn chain_from(rs: Vec<Receipt>, head: &str) -> Result<Vec<Receipt>, StoreError> {
     let broken = |d: String| StoreError::BrokenChain { detail: d };
     if !rs.iter().any(|r| r.parent == head || r.child == head) {
-        return Err(broken(format!("head `{head}` not found in stored receipts")));
+        return Err(broken(format!(
+            "head `{head}` not found in stored receipts"
+        )));
     }
     let mut by_parent: BTreeMap<&str, Vec<usize>> = BTreeMap::new();
     for (i, r) in rs.iter().enumerate() {

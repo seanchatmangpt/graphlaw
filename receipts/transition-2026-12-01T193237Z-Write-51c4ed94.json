@@ -1,0 +1,16 @@
+{
+  "artifact_blake3": "51c4ed9440a2be367430031d6145e16afd12ce470e5e40de60df0d5c9b450ff6",
+  "chain": {
+    "mode": "append-only-fold",
+    "script": "scripts/receipt_chain_sync.sh"
+  },
+  "schema": "v2030-step3",
+  "signature": {
+    "attestation": "/Users/sac/graphlaw/receipts/transition-2026-12-01T193237Z-Write-51c4ed94.json.attest.json",
+    "status": "UNSIGNED-NO-KEY"
+  },
+  "target": "/Users/sac/graphlaw/docs/tai-lineage.md",
+  "timestamp_utc": "2026-12-01T193237Z",
+  "tool": "Write",
+  "type": "transition-receipt"
+}

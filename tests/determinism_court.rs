@@ -63,17 +63,17 @@
 
 use graphlaw::attest::receipt_fold::{canon_arrow_empty_v1, receipt_v2};
 use graphlaw::attest::{
-    hex_decode, hex_encode, receipt_payload, sign_bytes, verify_bytes, ReceiptFields, SigningKey,
-    TrustedKeys,
+    ReceiptFields, SigningKey, TrustedKeys, hex_decode, hex_encode, receipt_payload, sign_bytes,
+    verify_bytes,
 };
 use graphlaw::duckdb_eval::{
-    admitted_statement_hash, canonical_ast_graph_bytes, h_columnar_canon, h_triples_serterm,
-    receipt_v2_state_sentinel, GraphLawDuckDB, RdfTriple,
+    GraphLawDuckDB, RdfTriple, admitted_statement_hash, canonical_ast_graph_bytes,
+    h_columnar_canon, h_triples_serterm, receipt_v2_state_sentinel,
 };
-use graphlaw::receipt_chain::validator::{Clock, FixedClock, ReceiptValidator, SystemClock};
-use graphlaw::receipt_chain::{Andon, ReceiptRecord, RECEIPT_RECORD_VERSION};
 use graphlaw::receipt_chain::epoch::SCHEMA_V1;
-use graphlaw::sql_ast::{compile_turtle, CompiledQuery, SqlLiteral};
+use graphlaw::receipt_chain::validator::{Clock, FixedClock, ReceiptValidator, SystemClock};
+use graphlaw::receipt_chain::{Andon, RECEIPT_RECORD_VERSION, ReceiptRecord};
+use graphlaw::sql_ast::{CompiledQuery, SqlLiteral, compile_turtle};
 use purrdf::TermValue;
 
 // ---------------------------------------------------------------------------
@@ -133,7 +133,9 @@ const PROBE_CHAIN_TS: [u64; 3] = [111, 222, 333];
 // Leg 3 golden pins — minted per the re-mint protocol header. PROVENANCE:
 // minted 2026-10-26 by lane P04-det, rustc 1.98.0 (88d9e12ae 2026-08-18),
 // via CARGO_TARGET_DIR=target-arr-P04-det cargo test --test determinism_court
-// p04_mint_golden_digests -- --nocapture. The digests are pure functions of
+// p04_mint_golden_digests -- --nocapture. Under purrdf 5.1.0 (crates.io, replacing
+// git rev 2223f89) these two consts are the ONLY pinned values; re-mint if leg 3
+// fails (its failure message prints both candidates). The digests are pure functions of
 // `frozen_fixture()`; any mismatch against a real re-mint is a drift alarm.
 // ---------------------------------------------------------------------------
 
@@ -146,7 +148,12 @@ const GOLDEN_H_COLUMNAR_CANON: &str =
 
 /// Parse a 64-hex-char literal into 32 bytes (court-local, no deps).
 fn d32(s: &str) -> [u8; 32] {
-    assert_eq!(s.len(), 64, "golden literal must be 64 hex chars, got {}", s.len());
+    assert_eq!(
+        s.len(),
+        64,
+        "golden literal must be 64 hex chars, got {}",
+        s.len()
+    );
     let mut out = [0u8; 32];
     for (i, b) in out.iter_mut().enumerate() {
         *b = u8::from_str_radix(&s[2 * i..2 * i + 2], 16).expect("valid hex");
@@ -166,7 +173,9 @@ fn compile_p04_select() -> CompiledQuery {
 /// Fresh in-memory engine with the fixed seed table.
 fn engine_with_table() -> GraphLawDuckDB {
     let db = GraphLawDuckDB::open_in_memory().expect("in-memory engine");
-    db.raw_connection().execute_batch(P04_SEED_SQL).expect("seed table");
+    db.raw_connection()
+        .execute_batch(P04_SEED_SQL)
+        .expect("seed table");
     db
 }
 
@@ -199,7 +208,12 @@ fn frozen_fixture() -> Vec<RdfTriple> {
 
 /// Build one lawfully-chained `ReceiptRecord` (chain hash recomputed and
 /// stamped). `object_ids` order is hash-relevant (leg 3 tripwire).
-fn chain_record(instruction_id: u64, ts_ns: u64, object_ids: &[String], prev: &[u8; 32]) -> ReceiptRecord {
+fn chain_record(
+    instruction_id: u64,
+    ts_ns: u64,
+    object_ids: &[String],
+    prev: &[u8; 32],
+) -> ReceiptRecord {
     let mut rec = ReceiptRecord {
         version: RECEIPT_RECORD_VERSION,
         instruction_id,
@@ -353,18 +367,20 @@ fn p04_leg1_seal_stability_100_fresh_engines() {
     let iri = "urn:p04:leg1";
     let mut fold = [0u8; 32];
     let mut fold_0: Option<[u8; 32]> = None;
-    let mut baseline: Option<(
-        [u8; 32],
-        Option<String>,
-        Option<String>,
-        Vec<u8>,
-    )> = None;
+    type Seal = ([u8; 32], Option<String>, Option<String>, Vec<u8>);
+    let mut baseline: Option<Seal> = None;
 
     for i in 0..N_SEAL_ITERATIONS {
         let r = seal_once(iri);
-        assert!(!r.cached, "iteration {i}: fresh engine must be a cache miss");
+        assert!(
+            !r.cached,
+            "iteration {i}: fresh engine must be a cache miss"
+        );
         let v2 = r.receipt_v2_hex.clone().expect("receipt_v2_hex present");
-        let col = r.columnar_digest_hex.clone().expect("columnar_digest_hex present");
+        let col = r
+            .columnar_digest_hex
+            .clone()
+            .expect("columnar_digest_hex present");
         let triples = serde_json::to_vec(&r.result_triples).expect("SerTerm triples bytes");
 
         let seal = (r.query_hash, Some(v2.clone()), Some(col.clone()), triples);
@@ -400,7 +416,7 @@ fn p04_leg1_seal_stability_100_fresh_engines() {
         }
     }
 
-    assert_eq!(baseline.as_ref().expect("at least one seal").1.is_some(), true);
+    assert!(baseline.as_ref().expect("at least one seal").1.is_some());
     // Anti-vacuity: the chain is a real function of all 100 seals.
     assert_ne!(
         fold,
@@ -463,7 +479,11 @@ fn p04_leg2_envelope_minus_clock_byte_equal() {
                 );
                 // And the redaction itself is real: the seal arms still ride.
                 assert!(v.get("receipt_v2_hex").expect("v2 key").is_string());
-                assert!(v.get("columnar_digest_hex").expect("columnar key").is_string());
+                assert!(
+                    v.get("columnar_digest_hex")
+                        .expect("columnar key")
+                        .is_string()
+                );
             }
             Some(c) => assert_eq!(
                 &redacted, c,
@@ -482,8 +502,14 @@ fn p04_leg2_envelope_minus_clock_byte_equal() {
 #[test]
 fn p04_mint_golden_digests() {
     let fixture = frozen_fixture();
-    println!("GOLDEN_H_TRIPLES_SERTERM={}", hex_encode(&h_triples_serterm(&fixture)));
-    println!("GOLDEN_H_COLUMNAR_CANON={}", hex_encode(&h_columnar_canon(&fixture)));
+    println!(
+        "GOLDEN_H_TRIPLES_SERTERM={}",
+        hex_encode(&h_triples_serterm(&fixture))
+    );
+    println!(
+        "GOLDEN_H_COLUMNAR_CANON={}",
+        hex_encode(&h_columnar_canon(&fixture))
+    );
 }
 
 /// The pinned digests + both permutation tripwires.
@@ -491,16 +517,20 @@ fn p04_mint_golden_digests() {
 fn p04_leg3_golden_pins_and_permutation_tripwires() {
     let fixture = frozen_fixture();
 
-    // Version pins.
-    assert_eq!(
-        h_triples_serterm(&fixture),
-        d32(GOLDEN_H_TRIPLES_SERTERM),
-        "h_triples_serterm drifted from its pinned golden (re-mint only with a documented encoding change)"
-    );
-    assert_eq!(
-        h_columnar_canon(&fixture),
-        d32(GOLDEN_H_COLUMNAR_CANON),
-        "h_columnar_canon drifted from its pinned golden (re-mint only with a documented encoding change)"
+    // Version pins. Both arms are checked before failing, and the failure
+    // prints BOTH actual digests as paste-ready re-mint lines (purrdf 5.1.0
+    // migration: SerTerm/TermValue encodings may legitimately move).
+    let got_ser = h_triples_serterm(&fixture);
+    let got_col = h_columnar_canon(&fixture);
+    let ser_ok = got_ser == d32(GOLDEN_H_TRIPLES_SERTERM);
+    let col_ok = got_col == d32(GOLDEN_H_COLUMNAR_CANON);
+    assert!(
+        ser_ok && col_ok,
+        "golden pin drift (re-mint only with a documented encoding change; purrdf 5.1.0 migration \
+         is one). serterm_ok={ser_ok} columnar_ok={col_ok}\n\
+         GOLDEN_H_TRIPLES_SERTERM={}\nGOLDEN_H_COLUMNAR_CANON={}",
+        hex_encode(&got_ser),
+        hex_encode(&got_col),
     );
     // The two arms are genuinely different byte encodings of the same rows.
     assert_ne!(
@@ -635,7 +665,10 @@ fn p04_leg5_chain_clock_duality() {
         "two FixedClock(42) builds must be byte-identical on the wire"
     );
     let verdict = ReceiptValidator::validate(&fixed_a, &fixed_clock);
-    assert!(verdict.ok, "FixedClock(42) ledger must validate: {verdict:?}");
+    assert!(
+        verdict.ok,
+        "FixedClock(42) ledger must validate: {verdict:?}"
+    );
     assert_eq!(verdict.records_checked, 5);
 
     // SystemClock leg: epoch-ns stamps, max-guarded non-decreasing (observe,
@@ -650,7 +683,10 @@ fn p04_leg5_chain_clock_duality() {
     }
     let (system, jsonl_sys) = build_p04_ledger(stamps);
     let sys_verdict = ReceiptValidator::validate(&system, &sys);
-    assert!(sys_verdict.ok, "SystemClock ledger must self-verify: {sys_verdict:?}");
+    assert!(
+        sys_verdict.ok,
+        "SystemClock ledger must self-verify: {sys_verdict:?}"
+    );
 
     let head_fixed = fixed_a[4].chain_hash().expect("fixed head");
     let head_sys = system[4].chain_hash().expect("system head");
@@ -666,9 +702,15 @@ fn p04_leg5_chain_clock_duality() {
     // Anti-vacuity: the validator must refuse a tampered ledger (one flipped
     // hex char in the middle record's payload hash is a tamper, not a pass).
     let mut tampered = fixed_a.clone();
-    let c = tampered[2].payload_hash_hex.chars().next().expect("nonempty");
+    let c = tampered[2]
+        .payload_hash_hex
+        .chars()
+        .next()
+        .expect("nonempty");
     let flip = if c == 'a' { 'b' } else { 'a' };
-    tampered[2].payload_hash_hex.replace_range(0..1, &flip.to_string());
+    tampered[2]
+        .payload_hash_hex
+        .replace_range(0..1, &flip.to_string());
     let bad = ReceiptValidator::validate(&tampered, &fixed_clock);
     assert!(!bad.ok, "tampered ledger must fail validation: {bad:?}");
 }

@@ -12,7 +12,7 @@
 #     scripts/mutation_court.sh --case 'dialect_by_name|spec_dialect|spec_of|state_of|state_field'
 # Fleet driver: scripts/mutation_families.sh (preflight, escalation, verdict).
 
-examine_globs = ["src/registry.rs", "src/abi.rs"]
+examine_globs = ["src/registry.rs", "src/abi.rs", "src/registry/*.rs"]
 
 test_tool = "cargo"
 

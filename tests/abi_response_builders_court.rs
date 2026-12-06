@@ -84,8 +84,7 @@ fn limit_response_emits_typed_resource_limit_json() {
     assert_eq!(r["ok"], false, "{r}");
     assert_eq!(r["error"]["kind"], "ResourceLimit", "{r}");
     assert_eq!(
-        r["error"]["message"],
-        "resource limit `request_bytes` exceeded: 5 > 4",
+        r["error"]["message"], "resource limit `request_bytes` exceeded: 5 > 4",
         "{r}"
     );
     assert_details_exact(&r, "request_bytes", 5, 4);
@@ -99,8 +98,7 @@ fn missing_buffer_response_names_gl_alloc() {
     assert_eq!(r["ok"], false, "{r}");
     assert_eq!(r["error"]["kind"], "Unsupported", "{r}");
     assert_eq!(
-        r["error"]["message"],
-        "request buffer missing: gl_alloc refused or was never called",
+        r["error"]["message"], "request buffer missing: gl_alloc refused or was never called",
         "{r}"
     );
     assert!(
@@ -117,8 +115,7 @@ fn unknown_buffer_response_names_live_allocation() {
     assert_eq!(r["ok"], false, "{r}");
     assert_eq!(r["error"]["kind"], "Unsupported", "{r}");
     assert_eq!(
-        r["error"]["message"],
-        "request buffer is not a live allocation from gl_alloc",
+        r["error"]["message"], "request buffer is not a live allocation from gl_alloc",
         "{r}"
     );
     assert!(
@@ -150,8 +147,7 @@ fn call_json_refuses_string_data_spec() {
     }));
     assert_eq!(e["kind"], "Unsupported", "{e}");
     assert_eq!(
-        e["message"],
-        "`data` must be a data spec object {\"text\": ...}",
+        e["message"], "`data` must be a data spec object {\"text\": ...}",
         "{e}"
     );
 }
@@ -234,7 +230,10 @@ fn call_json_emits_term_json_shapes_via_sparql() {
     let cell = one_cell("SELECT ?s WHERE { ?s <urn:l> \"chat\"@en }");
     assert_eq!(cell["type"], "bnode", "{cell}");
     assert!(
-        cell["value"].as_str().expect("bnode label string").len() > 0,
+        !cell["value"]
+            .as_str()
+            .expect("bnode label string")
+            .is_empty(),
         "{cell}"
     );
 }
@@ -251,8 +250,7 @@ fn json_depth_over_cap_refused() {
     let e = err_of(&wrapped(over, json!({"op": "capabilities"})));
     assert_eq!(e["kind"], "ResourceLimit", "{e}");
     assert_eq!(
-        e["message"],
-        "resource limit `json_depth` exceeded: 65 > 64",
+        e["message"], "resource limit `json_depth` exceeded: 65 > 64",
         "{e}"
     );
     let d = &e["details"];

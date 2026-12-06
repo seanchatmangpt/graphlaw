@@ -1,7 +1,7 @@
 #![cfg(feature = "abi")]
 //! MCP manifest court (GL28-14): the committed `registry/mcp-manifest.json` is
 //! the byte identity of the emitter's `--print-mcp` output, obeys the registry
-//! file laws, projects the 14-op registry table onto MCP tools that are live
+//! file laws, projects the 39-op registry table onto MCP tools that are live
 //! dispatch arms, and its negative controls trip on mutated scratch copies —
 //! never on the tree. Real binary, real files, no mocks.
 
@@ -203,7 +203,7 @@ fn content_laws(manifest: &Value, registry: &Value) {
 
     let tools = manifest["tools"].as_array().expect("tools array");
     let ops = registry["ops"].as_array().expect("registry ops");
-    assert_eq!(tools.len(), 14, "exactly 14 tools");
+    assert_eq!(tools.len(), 39, "exactly 39 tools");
     assert_eq!(tools.len(), ops.len(), "one tool per registry op");
     let names: Vec<&str> = tools
         .iter()

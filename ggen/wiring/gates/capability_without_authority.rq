@@ -1,0 +1,6 @@
+PREFIX gw: <https://graphlaw.dev/wiring#>
+# Rows are violations: a Capability that no Authority provides.
+SELECT ?cap WHERE {
+  ?cap a gw:Capability .
+  FILTER NOT EXISTS { ?a gw:provides ?cap }
+}

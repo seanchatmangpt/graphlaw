@@ -73,7 +73,7 @@ fn a_control_every_example_reaches_its_declared_outcome_on_both_runtimes() {
             other => panic!("{id}: unknown outcome {other}"),
         }
     }
-    assert!(oks >= 14, "every op contributes an ok example, got {oks}");
+    assert!(oks >= 39, "every op contributes an ok example, got {oks}");
     assert!(
         refusals >= 13,
         "every op but capabilities refuses, got {refusals}"
@@ -162,6 +162,79 @@ fn unknown_keys_do_not_leak_into_any_response() {
     }
 }
 
+fn kind_of(v: &Value) -> String {
+    v["error"]["kind"]
+        .as_str()
+        .unwrap_or_else(|| panic!("refusal carries a typed error.kind: {v}"))
+        .to_string()
+}
+
+#[test]
+fn refusals_keep_the_exact_typed_error_under_unknown_keys() {
+    let inj = injections();
+    let mut checked = 0;
+    for ex in examples() {
+        if ex["outcome"] != "refused" {
+            continue;
+        }
+        let id = ex["id"].as_str().unwrap().to_string();
+        let base = common::native(&ex["request"]);
+        let base_kind = kind_of(&base);
+        assert!(!base_kind.is_empty(), "{id}: non-empty error kind");
+        let padded = common::native(&inject(&ex["request"], &inj));
+        assert_eq!(padded["ok"], false, "{id}: padding must not admit");
+        assert_eq!(kind_of(&padded), base_kind, "{id}: error.kind unchanged");
+        assert_eq!(
+            padded["error"], base["error"],
+            "{id}: whole typed error unchanged by padding"
+        );
+        checked += 1;
+    }
+    assert!(checked >= 13, "refusal examples exercised, got {checked}");
+}
+
+#[test]
+fn negative_control_unknown_op_and_malformed_requests_stay_refused_with_padding() {
+    let unknown = common::native(&json!({"op": "no_such_op", "pad": null, "x": 1}));
+    assert_eq!(unknown["ok"], false);
+    let unknown_kind = kind_of(&unknown);
+    // Padding cannot turn an unknown op into a known one.
+    assert_eq!(
+        kind_of(&common::native(&json!({"op": "no_such_op"}))),
+        unknown_kind
+    );
+
+    // Malformed bodies are refused with a typed error, never a panic or ok.
+    for body in [&b"{"[..], b"", b"[]", b"null", b"\"op\""] {
+        let v: Value = serde_json::from_slice(&graphlaw::abi::call(body))
+            .expect("malformed input still yields a JSON envelope");
+        assert_eq!(v["ok"], false, "body {:?} admitted: {v}", body);
+        assert!(
+            v["error"]["kind"].is_string(),
+            "typed kind for {body:?}: {v}"
+        );
+    }
+}
+
+#[test]
+fn planted_violation_removing_a_required_field_flips_ok_example_to_refusal() {
+    let mut flipped = 0;
+    for ex in examples() {
+        if ex["outcome"] != "ok" || ex["op"] == "capabilities" {
+            continue;
+        }
+        let req = ex["request"].as_object().unwrap();
+        // Drop the op key: unknown keys are ignored, but the op is mandatory.
+        let mut stripped = req.clone();
+        stripped.remove("op");
+        let v = common::native(&Value::Object(stripped));
+        assert_eq!(v["ok"], false, "{}: op-less request admitted", ex["id"]);
+        assert!(v["error"]["kind"].is_string(), "{}: typed kind", ex["id"]);
+        flipped += 1;
+    }
+    assert!(flipped >= 30, "planted violations exercised, got {flipped}");
+}
+
 #[test]
 fn unknown_keys_on_the_capabilities_op_leave_the_advertised_surface_intact() {
     let base = common::wasm_bytes(&json!({"op": "capabilities"}));
@@ -170,5 +243,5 @@ fn unknown_keys_on_the_capabilities_op_leave_the_advertised_surface_intact() {
         "op": "capabilities", "pad": 1, "x": {"y": [1, 2, 3]}}));
     assert_eq!(base, padded);
     let v: Value = serde_json::from_slice(&padded).unwrap();
-    assert_eq!(v["ops"].as_array().unwrap().len(), 14);
+    assert_eq!(v["ops"].as_array().unwrap().len(), 39);
 }

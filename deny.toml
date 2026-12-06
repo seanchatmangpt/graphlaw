@@ -30,7 +30,7 @@ ignore = [
     # zstd 0.14.3 / zstd-safe 8.2.0 already sit in the lock via zip 9.1.3).
     # Host tooling only (wasmtime cache layer), not the in-WASM runtime or
     # receipt-signing path. Fix tracks the wasmtime upstream bump.
-    # accepted 2026-10-29. EXPIRES 2026-11-28 -- tracking: wasmtime-internal-cache zstd bump;
+    # accepted 2026-10-29. RE-REVIEWED 2026-12-01, EXPIRES 2026-12-25 -- tracking: wasmtime-internal-cache zstd bump;
     # still in Cargo.lock (verified), so kept.
     "RUSTSEC-2026-0391",
     "RUSTSEC-2026-0398",
@@ -43,6 +43,10 @@ yanked = "deny"
 [licenses]
 version = 2
 confidence-threshold = 0.9
+
+# graphlaw-wasm (publish = false) carries LicenseRef-P28-SIL-2.1.0; unpublished
+# workspace members are not license-checked.
+private = { ignore = true }
 allow = [
     "0BSD",
     "Apache-2.0",
@@ -53,39 +57,43 @@ allow = [
     "BSL-1.0",
     "bzip2-1.0.6",
     "CC0-1.0",
+    # purrdf-hash 5.1.0: "... AND CC-BY-4.0" term
+    "CC-BY-4.0",
     "CDLA-Permissive-2.0",
+    # purrdf-hash 5.1.0 / purrdf-lex 5.1.0: ICU AND term (Unicode data tables)
+    "ICU",
     "ISC",
     "MIT",
     "MIT-0",
-    # purrdf 3.x family (RUST-8 lane L7: keep a purrdf 3.x migration unblocked).
-    # NOTE: the workspace crate (graphlaw) is "MIT" (LICENSE.md), so no
-    # [[licenses.clarify]] stanza is needed for it; the purrdf family,
-    # git-sourced from https://github.com/seanchatmangpt/purrdf (rev-pinned),
-    # carries its own "MIT OR Apache-2.0 OR MulanPSL-2.0" expression — the
-    # MulanPSL-2.0 allow entry below exists for exactly that expression.
+    # purrdf 5.1.0 (crates.io): purrdf-lex/-core/-iri/-text carry AND terms
+    # BSD-3-Clause, Unicode-3.0, MulanPSL-2.0 (all allowed here); purrdf-zstd is
+    # Apache-2.0. The workspace crate (graphlaw) is "MIT" (LICENSE.md), so no
+    # [[licenses.clarify]] stanza is needed for it.
     "MulanPSL-2.0",
     "Unicode-3.0",
+    # purrdf-hash 5.1.0 / purrdf-lex 5.1.0: Unicode-DFS-2016 AND term
+    "Unicode-DFS-2016",
     "Unlicense",
     "Zlib",
 ]
 
 [bans]
 multiple-versions = "warn"
-# "warn" (2026-10-29, receipted): the only wildcards in the tree are the two
-# git deps at Cargo.toml:50-51 -- purrdf/purrdf-columnar, each pinned to an
-# exact rev (2223f894...). An exact-rev pin is strictly stronger identity than
-# a version requirement; the wildcard gate's real target (floating "*" reqs)
-# stays covered here and by the [sources] gate. Witnessed: deny log names
-# exactly those two crates (tag run 40797877854).
-wildcards = "warn"
+# purrdf 5.1.0 comes from crates.io with version requirements; no wildcard deps remain.
+wildcards = "deny"
 allow-wildcard-paths = true
 highlight = "all"
+skip = [
+    # duplicate versions from differing transitive pins (multiple-versions is warn-only)
+    { name = "getrandom", version = "=0.2.17" },
+    { name = "getrandom", version = "=0.3.4" },
+    { name = "hashbrown", version = "=0.15.5" },
+    { name = "hashbrown", version = "=0.16.1" },
+]
 
 [sources]
 unknown-registry = "deny"
 unknown-git = "deny"
 allow-registry = ["https://github.com/rust-lang/crates.io-index"]
-# The pinned purrdf fork is the one lawful git source: the WASI clock gate and
-# the P01 proof-checker hardening live at its rev (see [dependencies] in
-# Cargo.toml and tests/wasi_patch_guard.rs).
-allow-git = ["https://github.com/seanchatmangpt/purrdf"]
+# crates.io only: purrdf 5.1.0 is published; no git sources are allowed.
+allow-git = []

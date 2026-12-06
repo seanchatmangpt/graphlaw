@@ -246,8 +246,8 @@ fn row2_viewscope_predicate_leak_refused_03_before_execution() {
 // evidentiary_ring_dropped surfaces in capabilities
 // ---------------------------------------------------------------------------
 
-/// Row 3 is compiled only with `--features evidentiary-ring`. There is no
-/// off-feature test: a notice that returns would be recorded as a pass.
+// Row 3 is compiled only with `--features evidentiary-ring`. There is no
+// off-feature test: a notice that returns would be recorded as a pass.
 
 /// Real row-3 court under the feature: ring saturation, transaction completion,
 /// ledger gap persistence, and the capabilities-keys assertion.

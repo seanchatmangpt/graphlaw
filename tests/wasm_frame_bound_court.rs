@@ -276,10 +276,7 @@ enum StdinPlan {
     /// child has not exited by then, close stdin (lets an unbound runner hit
     /// its EOF-mid-frame outcome) and keep polling to the deadline.
     /// `open_exit` reports whether the child exited while stdin was open.
-    Padded {
-        bytes: Vec<u8>,
-        window: Duration,
-    },
+    Padded { bytes: Vec<u8>, window: Duration },
     /// Feed bytes, close stdin immediately, poll to the deadline.
     Close(Vec<u8>),
 }
@@ -334,13 +331,14 @@ fn run_frame(bin: &Path, artifact: &Path, plan: StdinPlan, deadline: Duration) -
         match child.try_wait().expect("poll runner") {
             Some(s) => break s,
             None => {
-                if let StdinPlan::Padded { window, .. } = &plan {
-                    if si.is_some() && start.elapsed() > *window {
-                        // Phase 1 lapsed: the runner did NOT exit with stdin
-                        // open — release stdin and observe what it does at
-                        // EOF (a bound-checking runner never reaches here).
-                        drop(si.take());
-                    }
+                if let StdinPlan::Padded { window, .. } = &plan
+                    && si.is_some()
+                    && start.elapsed() > *window
+                {
+                    // Phase 1 lapsed: the runner did NOT exit with stdin
+                    // open — release stdin and observe what it does at
+                    // EOF (a bound-checking runner never reaches here).
+                    drop(si.take());
                 }
                 if start.elapsed() > deadline {
                     let _ = child.kill();
@@ -358,7 +356,9 @@ fn run_frame(bin: &Path, artifact: &Path, plan: StdinPlan, deadline: Duration) -
     let stdout = stdout_handle.join().expect("stdout reader thread");
     let stderr = stderr_handle.join().expect("stderr reader thread");
     Outcome {
-        code: status.code().unwrap_or_else(|| panic!("no exit code: {status}")),
+        code: status
+            .code()
+            .unwrap_or_else(|| panic!("no exit code: {status}")),
         stdout,
         stderr,
     }
@@ -428,15 +428,15 @@ fn eh_at_cap_frame_admitted_and_answered() {
 /// EH twin of the 0xFFFFFFFF leg, in the repo's pending-pin shape: when the
 /// bound is landed the leg asserts the full contract (exit 92 + length + cap
 /// + no reply); while `src/bin/graphlaw_run_eh.rs` still allocates before the
-/// check, the leg pins the observed pending state (exit 90 after stdin close)
-/// LOUDLY — a pin is not a pass of the spec, it is the ledger entry that
-/// flips green the moment the EH mirror lands.
+///   check, the leg pins the observed pending state (exit 90 after stdin close)
+///   LOUDLY — a pin is not a pass of the spec, it is the ledger entry that
+///   flips green the moment the EH mirror lands.
 #[test]
 fn eh_oversize_0xffffffff_exit92_before_body() {
     let bin = ensure_bin("graphlaw-run-eh", "runner-eh");
     let stub = write_stub();
     let mut bytes = 0xFFFFFFFFu32.to_be_bytes().to_vec();
-    bytes.extend(std::iter::repeat(0x20u8).take(4096));
+    bytes.extend(std::iter::repeat_n(0x20u8, 4096));
     let out = run_frame(
         &bin,
         &stub,
@@ -485,7 +485,7 @@ fn eh_over_cap_by_one_exit92() {
     let bin = ensure_bin("graphlaw-run-eh", "runner-eh");
     let stub = write_stub();
     let mut bytes = ((CAP + 1) as u32).to_be_bytes().to_vec();
-    bytes.extend(std::iter::repeat(0x20u8).take(4096));
+    bytes.extend(std::iter::repeat_n(0x20u8, 4096));
     let out = run_frame(
         &bin,
         &stub,
@@ -509,7 +509,5 @@ fn eh_over_cap_by_one_exit92() {
         "expected 92 (landed) or 90 (pinned pending); stderr: {}",
         out.stderr
     );
-    eprintln!(
-        "EH FRAME-BOUND PENDING PIN: cap+1 answered 90 — EH mirror not landed"
-    );
+    eprintln!("EH FRAME-BOUND PENDING PIN: cap+1 answered 90 — EH mirror not landed");
 }

@@ -1,0 +1,16 @@
+{
+  "artifact_blake3": "32808aae8b4bf11862e112467fe5cc7f8deda94a0270c5c984ec791b4e5b2295",
+  "chain": {
+    "mode": "append-only-fold",
+    "script": "scripts/receipt_chain_sync.sh"
+  },
+  "schema": "v2030-step3",
+  "signature": {
+    "attestation": "/Users/sac/graphlaw/receipts/transition-2026-12-01T205353Z-Write-32808aae.json.attest.json",
+    "status": "UNSIGNED-NO-KEY"
+  },
+  "target": "/Users/sac/graphlaw/docs/jira/v26.12.1/receipts/purrdf-5-1-0-release.md",
+  "timestamp_utc": "2026-12-01T205353Z",
+  "tool": "Write",
+  "type": "transition-receipt"
+}

@@ -51,7 +51,7 @@ fn is_path_byte(c: u8) -> bool {
 }
 
 /// Every `receipts/logs/<name>.log EXIT=<n>` citation in a receipt text.
-fn find_citations(receipt: &str, text: &str) -> Vec<Citation> {
+fn find_citations(_receipt: &str, text: &str) -> Vec<Citation> {
     let mut out = Vec::new();
     for (i, line) in text.lines().enumerate() {
         let mut from = 0;
@@ -230,8 +230,7 @@ fn leg1_fixture_exit_mismatch_flags() {
         "running 3 courts...\nEXIT=1\n",
     )
     .expect("write fixture log");
-    let receipt_text =
-        "court run over receipts/logs/fake-run.log EXIT=0 (all green)\n";
+    let receipt_text = "court run over receipts/logs/fake-run.log EXIT=0 (all green)\n";
 
     let (_, violations) = audit_receipt("<fixture>", receipt_text, &dir);
     assert!(
@@ -284,8 +283,11 @@ fn leg1c_log_without_exit_tail_flags() {
             .as_nanos()
     ));
     fs::create_dir_all(dir.join("receipts/logs")).expect("temp receipts/logs");
-    fs::write(dir.join("receipts/logs/tail-less.log"), "all output, no tail\n")
-        .expect("write fixture log");
+    fs::write(
+        dir.join("receipts/logs/tail-less.log"),
+        "all output, no tail\n",
+    )
+    .expect("write fixture log");
     let receipt_text = "court run over receipts/logs/tail-less.log EXIT=0\n";
     let (_, violations) = audit_receipt("<fixture-c>", receipt_text, &dir);
     assert!(

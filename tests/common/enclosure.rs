@@ -83,16 +83,16 @@ pub const EPOCH_DISARMED_TICKS: u64 = 1u64 << 62;
 /// the shared on-demand build (`common::wasm_path` honors
 /// `CARGO_TARGET_DIR`, so concurrent lanes never collide on a path).
 pub fn artifact_path() -> PathBuf {
-    if let Some(p) = std::env::var_os("GRAPHLAW_WASM") {
-        if !p.is_empty() {
-            let path = PathBuf::from(p);
-            assert!(
-                path.is_file(),
-                "GRAPHLAW_WASM is set but the artifact is missing: {}",
-                path.display()
-            );
-            return path;
-        }
+    if let Some(p) = std::env::var_os("GRAPHLAW_WASM")
+        && !p.is_empty()
+    {
+        let path = PathBuf::from(p);
+        assert!(
+            path.is_file(),
+            "GRAPHLAW_WASM is set but the artifact is missing: {}",
+            path.display()
+        );
+        return path;
     }
     super::wasm_path()
 }
@@ -303,7 +303,7 @@ impl EnclosureHost {
         let mut linker = <Linker<EncState>>::new(engine);
         add_to_linker_sync(&mut linker, |ctx| &mut ctx.wasi).expect("links WASI");
         let instance: Instance = linker
-            .instantiate(&mut store, &module)
+            .instantiate(&mut store, module)
             .expect("enclosure: instantiates under seeded budgets");
         if let Ok(init) = instance.get_typed_func::<(), ()>(&mut store, "_initialize") {
             init.call(&mut store, ())

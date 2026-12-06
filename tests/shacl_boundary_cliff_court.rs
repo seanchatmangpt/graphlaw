@@ -31,7 +31,8 @@ use graphlaw::shacl::engine::{parse_shapes, validate_dataset};
 use graphlaw::shacl_guard::{self, ShaclLimitExceeded};
 use serde_json::json;
 
-const PREFIX: &str = "@prefix sh: <http://www.w3.org/ns/shacl#> .\n@prefix ex: <http://example.org/> .\n";
+const PREFIX: &str =
+    "@prefix sh: <http://www.w3.org/ns/shacl#> .\n@prefix ex: <http://example.org/> .\n";
 
 /// Acyclic `sh:node` chain of exactly `n` link edges.
 fn node_chain(n: usize) -> String {
@@ -83,21 +84,24 @@ fn byte_blob(target: usize) -> String {
 
 /// Pure `sh:node` cycle (a<->b) plus an independent conforming shape.
 fn cyclic_shapes() -> String {
-    format!(
-        "@prefix sh: <http://www.w3.org/ns/shacl#> .\n\
+    "@prefix sh: <http://www.w3.org/ns/shacl#> .\n\
          @prefix ex: <http://example.org/> .\n\
          ex:a a sh:NodeShape ; sh:node ex:b .\n\
          ex:b a sh:NodeShape ; sh:node ex:a .\n\
          ex:c a sh:NodeShape ; sh:targetNode ex:x ; sh:property [ sh:path ex:p ] .\n"
-    )
+        .to_string()
 }
 
+mod common;
+
 /// The exact shipped bytes of the trusted canonical shapes surface.
-const CANONICAL_SHAPES: &str = concat!(
-    include_str!("../ontologies/sql-ast.ttl"),
-    "\n",
-    include_str!("../ggen/sql-dialect/statement_classes.ttl")
-);
+fn canonical_shapes() -> String {
+    format!(
+        "{}\n{}",
+        common::SQL_AST_TTL,
+        include_str!("../ggen/sql-dialect/statement_classes.ttl")
+    )
+}
 
 /// A minimal VALID AST document (the `compile_turtle` doctest document).
 const AST_DOC: &str = concat!(
@@ -123,7 +127,10 @@ fn admit(state: &LawState, shapes: &str) -> Result<(), LawError> {
 /// error is exactly one such violation.
 fn limit_component(err: &LawError) -> Option<String> {
     match err {
-        LawError::NotAdmitted { violations, results } if *violations == 1 && results.len() == 1 => {
+        LawError::NotAdmitted {
+            violations,
+            results,
+        } if *violations == 1 && results.len() == 1 => {
             // `component` is the typed limit name; the observed/max prose is in `message`.
             assert!(
                 results[0].component.starts_with("shacl_validation_"),
@@ -167,7 +174,10 @@ fn at_cap_inputs_admit_at_all_three_sites() {
     admit(&state, &blob).expect("bytes-at-cap blob must admit through the law boundary");
     sql_shacl(&blob).expect("bytes-at-cap blob must admit through the sql-rdf boundary");
     let (ok, err) = abi_shacl(&blob);
-    assert!(ok, "bytes-at-cap blob must admit through the ABI boundary: {err:?}");
+    assert!(
+        ok,
+        "bytes-at-cap blob must admit through the ABI boundary: {err:?}"
+    );
 
     // degree exactly at cap: admits.
     let star = degree_star(shacl_guard::MAX_SHACL_DEGREE);
@@ -189,7 +199,7 @@ fn canonical_compile_surface_admits_under_the_caps() {
     let compiled = graphlaw::sql_ast::compile_turtle(AST_DOC)
         .expect("canonical surface must compile under the caps");
     assert!(compiled.verify_seal(), "compiled seal must verify");
-    sql_shacl(CANONICAL_SHAPES).expect("canonical shapes admit at the sql-rdf boundary");
+    sql_shacl(&canonical_shapes()).expect("canonical shapes admit at the sql-rdf boundary");
 }
 
 /// An over-cap blob: the exact-or-under filler stops short of the target, so
@@ -218,13 +228,23 @@ fn over_cap_bytes_refuses_typed_at_all_three_sites() {
     let err = admit(&state, &over).expect_err("over-cap bytes must refuse");
     let comp = limit_component(&err).expect("single typed violation");
     assert!(comp.contains("shacl_validation_bytes"), "component: {comp}");
-    assert!(comp.contains(&format!("observed {} > max {}", over.len(), shacl_guard::MAX_SHACL_SHAPES_BYTES)), "component: {comp}");
+    assert!(
+        comp.contains(&format!(
+            "observed {} > max {}",
+            over.len(),
+            shacl_guard::MAX_SHACL_SHAPES_BYTES
+        )),
+        "component: {comp}"
+    );
 
     let (ok, err) = abi_shacl(&over);
     assert!(!ok, "over-cap bytes must refuse at the ABI boundary");
     assert_eq!(err["kind"], "ResourceLimit");
     assert_eq!(err["details"]["limit"], "shacl_validation_bytes");
-    assert_eq!(err["details"]["max"], json!(shacl_guard::MAX_SHACL_SHAPES_BYTES));
+    assert_eq!(
+        err["details"]["max"],
+        json!(shacl_guard::MAX_SHACL_SHAPES_BYTES)
+    );
 
     let err = sql_shacl(&over).expect_err("over-cap bytes must refuse at the sql-rdf boundary");
     let msg = err.to_string();
@@ -249,7 +269,10 @@ fn over_cap_degree_refuses_typed_at_all_three_sites() {
     let state = empty_state();
     let err = admit(&state, &over).expect_err("over-cap degree must refuse");
     let comp = limit_component(&err).expect("single typed violation");
-    assert!(comp.contains("shacl_validation_degree"), "component: {comp}");
+    assert!(
+        comp.contains("shacl_validation_degree"),
+        "component: {comp}"
+    );
     assert!(
         comp.contains(&format!(
             "observed shape out-degree {} > max {}",
@@ -263,7 +286,10 @@ fn over_cap_degree_refuses_typed_at_all_three_sites() {
     assert!(!ok);
     assert_eq!(err["kind"], "ResourceLimit");
     assert_eq!(err["details"]["limit"], "shacl_validation_degree");
-    assert_eq!(err["details"]["observed"], json!(shacl_guard::MAX_SHACL_DEGREE + 1));
+    assert_eq!(
+        err["details"]["observed"],
+        json!(shacl_guard::MAX_SHACL_DEGREE + 1)
+    );
 
     let err = sql_shacl(&over).expect_err("over-cap degree must refuse");
     let msg = err.to_string();
@@ -284,7 +310,10 @@ fn over_cap_depth_refuses_typed_at_all_three_sites() {
     assert!(!ok);
     assert_eq!(err["kind"], "ResourceLimit");
     assert_eq!(err["details"]["limit"], "shacl_validation_depth");
-    assert_eq!(err["details"]["observed"], json!(shacl_guard::MAX_SHACL_VALIDATION_DEPTH + 1));
+    assert_eq!(
+        err["details"]["observed"],
+        json!(shacl_guard::MAX_SHACL_VALIDATION_DEPTH + 1)
+    );
 
     let err = sql_shacl(&over).expect_err("depth-17 control must refuse");
     let msg = err.to_string();
@@ -298,7 +327,9 @@ fn over_cap_depth_refuses_typed_at_all_three_sites() {
 fn quads_arm_is_typed_and_bytes_gate_dense_turtle_fail_closed() {
     // Typed-arm witness: the Quads variant carries its own limit name and
     // cap (defense-in-depth backstop).
-    let q = ShaclLimitExceeded::Quads { observed: shacl_guard::MAX_SHACL_QUADS + 1 };
+    let q = ShaclLimitExceeded::Quads {
+        observed: shacl_guard::MAX_SHACL_QUADS + 1,
+    };
     assert_eq!(q.limit_name(), "shacl_validation_quads");
     assert_eq!(q.cap(), shacl_guard::MAX_SHACL_QUADS);
     assert!(q.to_string().contains("quads"));
@@ -312,8 +343,8 @@ fn quads_arm_is_typed_and_bytes_gate_dense_turtle_fail_closed() {
         dense.push_str(&format!("ex:a{i} ex:b ex:c .\n"));
     }
     assert!(dense.len() > shacl_guard::MAX_SHACL_SHAPES_BYTES);
-    let over = shacl_guard::check_shape_limits(&dense)
-        .expect_err("dense over-quads Turtle must refuse");
+    let over =
+        shacl_guard::check_shape_limits(&dense).expect_err("dense over-quads Turtle must refuse");
     assert!(
         matches!(over, ShaclLimitExceeded::Bytes { .. }),
         "byte cap must gate dense Turtle before the quads arm, got {over}"
@@ -337,8 +368,14 @@ fn guard_removal_flip_raw_engine_admits_over_cap_inputs() {
 
     for (name, shapes) in [
         ("over-cap bytes", over_bytes),
-        ("over-cap degree", degree_star(shacl_guard::MAX_SHACL_DEGREE + 1)),
-        ("over-cap depth (17 control)", node_chain(shacl_guard::MAX_SHACL_VALIDATION_DEPTH + 1)),
+        (
+            "over-cap degree",
+            degree_star(shacl_guard::MAX_SHACL_DEGREE + 1),
+        ),
+        (
+            "over-cap depth (17 control)",
+            node_chain(shacl_guard::MAX_SHACL_VALIDATION_DEPTH + 1),
+        ),
     ] {
         // The flip: the guard refuses the exact input the engine accepts.
         assert!(
@@ -346,8 +383,30 @@ fn guard_removal_flip_raw_engine_admits_over_cap_inputs() {
             "{name}: guard must refuse this input"
         );
         let parsed = parse_shapes(&shapes, None).expect("raw engine parses the shapes");
-        let report = validate_dataset(&data, &parsed).expect("raw engine validates");
-        std::hint::black_box(report.conforms);
+        // Disjunct 1: the raw engine admits the over-cap input. Disjunct 2: it refuses with its
+        // own typed physical stack/depth limit (stack-dependent, can fire before the guard's
+        // logical cap would). Any other refusal is a defect.
+        match validate_dataset(&data, &parsed) {
+            Ok(report) => {
+                std::hint::black_box(report.conforms);
+            }
+            Err(purrdf::shapes::ShapesError::Processor(p)) => {
+                assert!(
+                    matches!(
+                        p,
+                        purrdf::shapes::ProcessorFailure::ValidationStackMargin { .. }
+                            | purrdf::shapes::ProcessorFailure::ValidationDepth { .. }
+                    ),
+                    "{name}: raw engine may refuse only with a typed validation stack/depth limit, got {p:?}"
+                );
+                assert_eq!(
+                    graphlaw::dialect::Refusal::from_processor_failure(&p).kind,
+                    graphlaw::dialect::RefusalKind::ResourceLimit,
+                    "{name}: raw-engine refusal must map to ResourceLimit"
+                );
+            }
+            Err(e) => panic!("{name}: raw engine refused with a non-resource error: {e:?}"),
+        }
     }
 }
 

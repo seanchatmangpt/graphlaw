@@ -45,8 +45,8 @@ use graphlaw::datalog::seminaive;
 use graphlaw::datalog::store::RelationStore;
 use serde_json::json;
 
-const PURRDF: &str = "3.0.1";
-const N3_ENGINE: &str = "purrdf-n3/3.0.1";
+const PURRDF: &str = "5.1.0";
+const N3_ENGINE: &str = "purrdf-n3@2223f89";
 const SUBJ: &str = "t";
 const TRUE_OBJ: &str = "true";
 
@@ -121,7 +121,8 @@ fn least_model(facts: &[&str], rules: &[DlClause]) -> BTreeSet<String> {
     let exe = seminaive::compile(rules.to_vec()).expect("program compiles");
     let mut edb = RelationStore::new();
     for f in facts {
-        edb.insert(SUBJ, f, TRUE_OBJ, RelationStore::DEFAULT_GRAPH);
+        edb.insert(SUBJ, f, TRUE_OBJ, RelationStore::DEFAULT_GRAPH)
+            .expect("EDB fact insert is well-formed");
     }
     let eval = seminaive::evaluate(&exe, edb).expect("evaluation succeeds");
     let store = eval.facts();

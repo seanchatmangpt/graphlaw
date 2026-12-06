@@ -280,7 +280,9 @@ pub fn parse_shapes_for_guard(
     shapes_ttl: &str,
     base: Option<&str>,
 ) -> Result<std::sync::Arc<RdfDataset>, Vec<String>> {
-    purrdf::shapes::text_ingest::parse_turtle_document(shapes_ttl, base).map(|d| d.dataset)
+    purrdf::shapes::text_ingest::parse_turtle_document(shapes_ttl, base)
+        .map(|d| d.dataset)
+        .map_err(|e| e.diagnostics().iter().map(ToString::to_string).collect())
 }
 
 /// Build the shape-link adjacency over `ds` and refuse at the first cap the

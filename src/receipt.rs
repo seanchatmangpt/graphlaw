@@ -97,8 +97,10 @@ fn facts_of(state: &LawState) -> Vec<Fact> {
 /// Refuse (typed) any IRI text that could escape `<...>` in N-Triples.
 fn check_iri(iri: &str) -> Result<(), LawError> {
     let bad = iri.chars().find(|c| {
-        matches!(c, '<' | '>' | '"' | ' ' | '{' | '}' | '|' | '\\' | '^' | '`')
-            || (*c as u32) <= 0x20
+        matches!(
+            c,
+            '<' | '>' | '"' | ' ' | '{' | '}' | '|' | '\\' | '^' | '`'
+        ) || (*c as u32) <= 0x20
             || ((*c as u32) >= 0x7f && (*c as u32) <= 0x9f)
     });
     match bad {
@@ -226,7 +228,11 @@ fn record_facts(
         match objects_of(&existing, &s, &pred(p)).as_slice() {
             [] => missing.push((*p, o.clone())),
             [x] if *x == o.as_str() => {}
-            _ => return Err(conflict(format!("is already recorded with a different `{p}`"))),
+            _ => {
+                return Err(conflict(format!(
+                    "is already recorded with a different `{p}`"
+                )));
+            }
         }
     }
     let prefix = format!("{NS}p:");

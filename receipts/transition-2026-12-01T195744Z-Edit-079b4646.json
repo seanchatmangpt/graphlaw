@@ -1,0 +1,16 @@
+{
+  "artifact_blake3": "079b46465bea76d91c86dfb171d60eb98b8d0aeb2019fab98d217056009f8c06",
+  "chain": {
+    "mode": "append-only-fold",
+    "script": "scripts/receipt_chain_sync.sh"
+  },
+  "schema": "v2030-step3",
+  "signature": {
+    "attestation": "/Users/sac/graphlaw/receipts/transition-2026-12-01T195744Z-Edit-079b4646.json.attest.json",
+    "status": "UNSIGNED-NO-KEY"
+  },
+  "target": "/Users/sac/graphlaw/examples/bayes_pop_vectors.rs",
+  "timestamp_utc": "2026-12-01T195744Z",
+  "tool": "Edit",
+  "type": "transition-receipt"
+}

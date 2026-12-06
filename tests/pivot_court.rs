@@ -144,7 +144,10 @@ fn empty_pivot_in_list_refuses_refusal_01() {
     // Anti-vacuity twin: a PIVOT with an empty IN list (rdf:nil) refuses
     // typed REFUSAL-01 (the SHACL shape demands >= 1 sql:pivotInValue), never
     // renders a zero-column pivot.
-    let doc = PIVOT_DOC.replace("sql:pivotInValue \"east\" , \"west\"", "sql:pivotInValue ( )");
+    let doc = PIVOT_DOC.replace(
+        "sql:pivotInValue \"east\" , \"west\"",
+        "sql:pivotInValue ( )",
+    );
     let err = compile_turtle(&doc).unwrap_err().to_string();
     assert!(err.contains("REFUSAL-01"), "{err}");
 }

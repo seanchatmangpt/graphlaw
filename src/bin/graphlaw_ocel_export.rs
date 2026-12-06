@@ -131,7 +131,7 @@ fn write_ocel2_sqlite(trace: &OcelTrace, path: &str) -> Result<usize, String> {
     object_types.dedup();
     for t in &event_types {
         let mut cap = String::from(*t);
-        if let Some(c) = cap.get_mut(0..1) {
+        if let Some(_c) = cap.get_mut(0..1) {
             cap.get_mut(0..1).unwrap().make_ascii_uppercase();
         }
         sql.push_str(&format!(
@@ -140,7 +140,7 @@ fn write_ocel2_sqlite(trace: &OcelTrace, path: &str) -> Result<usize, String> {
     }
     for t in &object_types {
         let mut cap = String::from(*t);
-        if let Some(c) = cap.get_mut(0..1) {
+        if let Some(_c) = cap.get_mut(0..1) {
             cap.get_mut(0..1).unwrap().make_ascii_uppercase();
         }
         sql.push_str(&format!(
@@ -305,7 +305,7 @@ fn write_ocel2_sqlite(trace: &OcelTrace, path: &str) -> Result<usize, String> {
 /// 1. `s0 --DeriveN3--> s1`              admit + receipt
 /// 2. `s1 --AdmitShacl--> s1`            admit + receipt
 /// 3. `s0 --AdmitShacl--> Err`           refuse (pre-derivation state lacks
-///                                       the mandatory ERRC surface)
+///    the mandatory ERRC surface)
 fn build_trace() -> OcelTrace {
     let rules = read("innovation/blue-ocean-triz.n3");
     let ruleset = validate_n3_rules(rules.as_bytes(), None).expect("rules validate");
@@ -322,17 +322,17 @@ fn build_trace() -> OcelTrace {
     let mut clock: u64 = 0;
     let mut eid: usize = 0;
 
-    let mut emit = |activity: &'static str,
-                    receipt: Option<&Receipt>,
-                    code: Option<String>,
-                    detail: String,
-                    parent: &str,
-                    child: &str,
-                    subject: &str,
-                    authority: &str,
-                    events: &mut Vec<OcelEvent>,
-                    eid: &mut usize,
-                    clock: &mut u64| {
+    let emit = |activity: &'static str,
+                receipt: Option<&Receipt>,
+                code: Option<String>,
+                detail: String,
+                parent: &str,
+                child: &str,
+                subject: &str,
+                authority: &str,
+                events: &mut Vec<OcelEvent>,
+                eid: &mut usize,
+                clock: &mut u64| {
         let ts = stamp(clock);
         let id = format!("e{eid}");
         *eid += 1;
@@ -378,7 +378,7 @@ fn build_trace() -> OcelTrace {
             kind: activity,
             time: ts,
             attrs,
-            rels: rels,
+            rels,
         });
     };
 
@@ -400,7 +400,7 @@ fn build_trace() -> OcelTrace {
             .clone()
             .unwrap_or_else(|| s1.id().to_string())
             .as_str(),
-        r1.authority.authority.clone(),
+        r1.authority.authority,
         &mut events,
         &mut eid,
         &mut clock,
@@ -416,7 +416,7 @@ fn build_trace() -> OcelTrace {
             .clone()
             .unwrap_or_else(|| s1.id().to_string())
             .as_str(),
-        r1.authority.authority.clone(),
+        r1.authority.authority,
         &mut events,
         &mut eid,
         &mut clock,
@@ -439,7 +439,7 @@ fn build_trace() -> OcelTrace {
             .clone()
             .unwrap_or_else(|| s2.id().to_string())
             .as_str(),
-        r2.authority.authority.clone(),
+        r2.authority.authority,
         &mut events,
         &mut eid,
         &mut clock,
@@ -455,7 +455,7 @@ fn build_trace() -> OcelTrace {
             .clone()
             .unwrap_or_else(|| s2.id().to_string())
             .as_str(),
-        r2.authority.authority.clone(),
+        r2.authority.authority,
         &mut events,
         &mut eid,
         &mut clock,
@@ -463,13 +463,12 @@ fn build_trace() -> OcelTrace {
 
     // Step 3: refusal path — a shape that requires a predicate no node in
     // the derived state carries, so SHACL reports non-conformance.
-    let refusing_shapes = format!(
-        "@prefix sh: <http://www.w3.org/ns/shacl#> .\n\
+    let refusing_shapes = "@prefix sh: <http://www.w3.org/ns/shacl#> .\n\
          @prefix inv: <https://graphlaw.chatman.io/innovation#> .\n\
          inv:RefusalProbeShape a sh:NodeShape ;\n\
              sh:targetSubjectsOf inv:replaces ;\n\
              sh:property [ sh:path inv:ocelRefusalProbe ; sh:minCount 1 ] .\n"
-    );
+        .to_string();
     let refuse_err = s1
         .transition(&Step::AdmitShacl {
             shapes_ttl: &refusing_shapes,

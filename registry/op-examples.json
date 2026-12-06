@@ -1593,6 +1593,1291 @@
           ]
         }
       }
+    },
+    {
+      "description": "Project JSON source into a lossless RDF byte cover and prove the round trip.",
+      "id": "carrier_project.json",
+      "op": "carrier_project",
+      "outcome": "ok",
+      "positive_control": true,
+      "refusal_code": null,
+      "refusal_kind": null,
+      "request": {
+        "codec": "json",
+        "op": "carrier_project",
+        "text": "{\"a\":1}"
+      }
+    },
+    {
+      "description": "Malformed JSON source is a typed carrier refusal.",
+      "id": "carrier_project.malformed-refused",
+      "op": "carrier_project",
+      "outcome": "refused",
+      "positive_control": false,
+      "refusal_code": "CarrierRefused",
+      "refusal_kind": "EngineRejected",
+      "request": {
+        "codec": "json",
+        "op": "carrier_project",
+        "text": "{\"a\":"
+      }
+    },
+    {
+      "description": "XML is unsupported by design (lexical layer, no carrier API).",
+      "id": "carrier_project.xml-unsupported-refused",
+      "op": "carrier_project",
+      "outcome": "refused",
+      "positive_control": false,
+      "refusal_code": "CarrierUnsupportedCodec",
+      "refusal_kind": "Unsupported",
+      "request": {
+        "codec": "xml",
+        "op": "carrier_project",
+        "text": "<a/>"
+      }
+    },
+    {
+      "description": "Reconstruct the source bytes from a JSON carrier cover.",
+      "id": "carrier_decode.json",
+      "op": "carrier_decode",
+      "outcome": "ok",
+      "positive_control": true,
+      "refusal_code": null,
+      "refusal_kind": null,
+      "request": {
+        "codec": "json",
+        "data": {
+          "dialect": "nquads",
+          "text": "<https://w3id.org/purrdf/json/document-27bb4c9783a1f00e224404537d7cbba7f264fa36c8a3ba1b1f89054feafff0e7#s0> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://w3id.org/purrdf/json#Structure> .\n<https://w3id.org/purrdf/json/document-27bb4c9783a1f00e224404537d7cbba7f264fa36c8a3ba1b1f89054feafff0e7#s0> <https://w3id.org/purrdf/json#byteEnd> \"5\"^^<http://www.w3.org/2001/XMLSchema#integer> .\n<https://w3id.org/purrdf/json/document-27bb4c9783a1f00e224404537d7cbba7f264fa36c8a3ba1b1f89054feafff0e7#s0> <https://w3id.org/purrdf/json#byteStart> \"0\"^^<http://www.w3.org/2001/XMLSchema#integer> .\n<https://w3id.org/purrdf/json/document-27bb4c9783a1f00e224404537d7cbba7f264fa36c8a3ba1b1f89054feafff0e7#s0> <https://w3id.org/purrdf/json#document> <https://w3id.org/purrdf/json/document-27bb4c9783a1f00e224404537d7cbba7f264fa36c8a3ba1b1f89054feafff0e7> .\n<https://w3id.org/purrdf/json/document-27bb4c9783a1f00e224404537d7cbba7f264fa36c8a3ba1b1f89054feafff0e7#s0> <https://w3id.org/purrdf/json#verbatim> \"{\\\"a\\\":\"^^<https://w3id.org/purrdf/json#verbatimText> .\n<https://w3id.org/purrdf/json/document-27bb4c9783a1f00e224404537d7cbba7f264fa36c8a3ba1b1f89054feafff0e7#s1> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://w3id.org/purrdf/json#Structure> .\n<https://w3id.org/purrdf/json/document-27bb4c9783a1f00e224404537d7cbba7f264fa36c8a3ba1b1f89054feafff0e7#s1> <https://w3id.org/purrdf/json#byteEnd> \"7\"^^<http://www.w3.org/2001/XMLSchema#integer> .\n<https://w3id.org/purrdf/json/document-27bb4c9783a1f00e224404537d7cbba7f264fa36c8a3ba1b1f89054feafff0e7#s1> <https://w3id.org/purrdf/json#byteStart> \"6\"^^<http://www.w3.org/2001/XMLSchema#integer> .\n<https://w3id.org/purrdf/json/document-27bb4c9783a1f00e224404537d7cbba7f264fa36c8a3ba1b1f89054feafff0e7#s1> <https://w3id.org/purrdf/json#document> <https://w3id.org/purrdf/json/document-27bb4c9783a1f00e224404537d7cbba7f264fa36c8a3ba1b1f89054feafff0e7> .\n<https://w3id.org/purrdf/json/document-27bb4c9783a1f00e224404537d7cbba7f264fa36c8a3ba1b1f89054feafff0e7#s1> <https://w3id.org/purrdf/json#verbatim> \"}\"^^<https://w3id.org/purrdf/json#verbatimText> .\n<https://w3id.org/purrdf/json/document-27bb4c9783a1f00e224404537d7cbba7f264fa36c8a3ba1b1f89054feafff0e7#v0> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://w3id.org/purrdf/json#Value> .\n<https://w3id.org/purrdf/json/document-27bb4c9783a1f00e224404537d7cbba7f264fa36c8a3ba1b1f89054feafff0e7#v0> <https://w3id.org/purrdf/json#byteEnd> \"7\"^^<http://www.w3.org/2001/XMLSchema#integer> .\n<https://w3id.org/purrdf/json/document-27bb4c9783a1f00e224404537d7cbba7f264fa36c8a3ba1b1f89054feafff0e7#v0> <https://w3id.org/purrdf/json#byteStart> \"0\"^^<http://www.w3.org/2001/XMLSchema#integer> .\n<https://w3id.org/purrdf/json/document-27bb4c9783a1f00e224404537d7cbba7f264fa36c8a3ba1b1f89054feafff0e7#v0> <https://w3id.org/purrdf/json#document> <https://w3id.org/purrdf/json/document-27bb4c9783a1f00e224404537d7cbba7f264fa36c8a3ba1b1f89054feafff0e7> .\n<https://w3id.org/purrdf/json/document-27bb4c9783a1f00e224404537d7cbba7f264fa36c8a3ba1b1f89054feafff0e7#v0> <https://w3id.org/purrdf/json#kind> \"object\" .\n<https://w3id.org/purrdf/json/document-27bb4c9783a1f00e224404537d7cbba7f264fa36c8a3ba1b1f89054feafff0e7#v0> <https://w3id.org/purrdf/json#occurrence> \"0\"^^<http://www.w3.org/2001/XMLSchema#integer> .\n<https://w3id.org/purrdf/json/document-27bb4c9783a1f00e224404537d7cbba7f264fa36c8a3ba1b1f89054feafff0e7#v0> <https://w3id.org/purrdf/json#ordinal> \"0\"^^<http://www.w3.org/2001/XMLSchema#integer> .\n<https://w3id.org/purrdf/json/document-27bb4c9783a1f00e224404537d7cbba7f264fa36c8a3ba1b1f89054feafff0e7#v0> <https://w3id.org/purrdf/json#parent> <https://w3id.org/purrdf/json/document-27bb4c9783a1f00e224404537d7cbba7f264fa36c8a3ba1b1f89054feafff0e7> .\n<https://w3id.org/purrdf/json/document-27bb4c9783a1f00e224404537d7cbba7f264fa36c8a3ba1b1f89054feafff0e7#v0> <https://w3id.org/purrdf/json#path> \"\" .\n<https://w3id.org/purrdf/json/document-27bb4c9783a1f00e224404537d7cbba7f264fa36c8a3ba1b1f89054feafff0e7#v0> <https://w3id.org/purrdf/json#size> \"1\"^^<http://www.w3.org/2001/XMLSchema#integer> .\n<https://w3id.org/purrdf/json/document-27bb4c9783a1f00e224404537d7cbba7f264fa36c8a3ba1b1f89054feafff0e7#v1> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://w3id.org/purrdf/json#Value> .\n<https://w3id.org/purrdf/json/document-27bb4c9783a1f00e224404537d7cbba7f264fa36c8a3ba1b1f89054feafff0e7#v1> <https://w3id.org/purrdf/json#byteEnd> \"6\"^^<http://www.w3.org/2001/XMLSchema#integer> .\n<https://w3id.org/purrdf/json/document-27bb4c9783a1f00e224404537d7cbba7f264fa36c8a3ba1b1f89054feafff0e7#v1> <https://w3id.org/purrdf/json#byteStart> \"5\"^^<http://www.w3.org/2001/XMLSchema#integer> .\n<https://w3id.org/purrdf/json/document-27bb4c9783a1f00e224404537d7cbba7f264fa36c8a3ba1b1f89054feafff0e7#v1> <https://w3id.org/purrdf/json#document> <https://w3id.org/purrdf/json/document-27bb4c9783a1f00e224404537d7cbba7f264fa36c8a3ba1b1f89054feafff0e7> .\n<https://w3id.org/purrdf/json/document-27bb4c9783a1f00e224404537d7cbba7f264fa36c8a3ba1b1f89054feafff0e7#v1> <https://w3id.org/purrdf/json#kind> \"number\" .\n<https://w3id.org/purrdf/json/document-27bb4c9783a1f00e224404537d7cbba7f264fa36c8a3ba1b1f89054feafff0e7#v1> <https://w3id.org/purrdf/json#occurrence> \"1\"^^<http://www.w3.org/2001/XMLSchema#integer> .\n<https://w3id.org/purrdf/json/document-27bb4c9783a1f00e224404537d7cbba7f264fa36c8a3ba1b1f89054feafff0e7#v1> <https://w3id.org/purrdf/json#ordinal> \"0\"^^<http://www.w3.org/2001/XMLSchema#integer> .\n<https://w3id.org/purrdf/json/document-27bb4c9783a1f00e224404537d7cbba7f264fa36c8a3ba1b1f89054feafff0e7#v1> <https://w3id.org/purrdf/json#parent> <https://w3id.org/purrdf/json/document-27bb4c9783a1f00e224404537d7cbba7f264fa36c8a3ba1b1f89054feafff0e7#v0> .\n<https://w3id.org/purrdf/json/document-27bb4c9783a1f00e224404537d7cbba7f264fa36c8a3ba1b1f89054feafff0e7#v1> <https://w3id.org/purrdf/json#path> \"/a\" .\n<https://w3id.org/purrdf/json/document-27bb4c9783a1f00e224404537d7cbba7f264fa36c8a3ba1b1f89054feafff0e7#v1> <https://w3id.org/purrdf/json#text> \"1\" .\n<https://w3id.org/purrdf/json/document-27bb4c9783a1f00e224404537d7cbba7f264fa36c8a3ba1b1f89054feafff0e7> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://w3id.org/purrdf/json#Document> .\n<https://w3id.org/purrdf/json/document-27bb4c9783a1f00e224404537d7cbba7f264fa36c8a3ba1b1f89054feafff0e7> <https://w3id.org/purrdf/json#byteLength> \"7\"^^<http://www.w3.org/2001/XMLSchema#integer> .\n<https://w3id.org/purrdf/json/document-27bb4c9783a1f00e224404537d7cbba7f264fa36c8a3ba1b1f89054feafff0e7> <https://w3id.org/purrdf/json#profile> \"46facb1dd2ba6dceed509a9371d2c539a0c7d99eed2dfaed81d6ceb245d0f666\" .\n<https://w3id.org/purrdf/json/document-27bb4c9783a1f00e224404537d7cbba7f264fa36c8a3ba1b1f89054feafff0e7> <https://w3id.org/purrdf/json#source> <https://example.org/carrier/source> .\n<https://w3id.org/purrdf/json/document-27bb4c9783a1f00e224404537d7cbba7f264fa36c8a3ba1b1f89054feafff0e7> <https://w3id.org/purrdf/json#sourceDigest> \"sha256:015abd7f5cc57a2dd94b7590f04ad8084273905ee33ec5cebeae62276a97f862\"^^<https://w3id.org/purrdf/json#digest> .\n"
+        },
+        "op": "carrier_decode",
+        "root": "https://w3id.org/purrdf/json/document-27bb4c9783a1f00e224404537d7cbba7f264fa36c8a3ba1b1f89054feafff0e7"
+      }
+    },
+    {
+      "description": "A decode request without a root IRI is unsupported.",
+      "id": "carrier_decode.missing-root-refused",
+      "op": "carrier_decode",
+      "outcome": "refused",
+      "positive_control": false,
+      "refusal_code": null,
+      "refusal_kind": "Unsupported",
+      "request": {
+        "codec": "json",
+        "op": "carrier_decode"
+      }
+    },
+    {
+      "description": "XML decode is unsupported by design.",
+      "id": "carrier_decode.xml-unsupported-refused",
+      "op": "carrier_decode",
+      "outcome": "refused",
+      "positive_control": false,
+      "refusal_code": "CarrierUnsupportedCodec",
+      "refusal_kind": "Unsupported",
+      "request": {
+        "codec": "xml",
+        "op": "carrier_decode"
+      }
+    },
+    {
+      "description": "Write a dataset as five in-memory Parquet tables plus a source manifest.",
+      "id": "columnar_project.nquads",
+      "op": "columnar_project",
+      "outcome": "ok",
+      "positive_control": true,
+      "refusal_code": null,
+      "refusal_kind": null,
+      "request": {
+        "data": {
+          "dialect": "nquads",
+          "text": "<http://example.org/s> <http://example.org/p> \"v\" .\n<http://example.org/s> <http://example.org/q> \"7\"^^<http://www.w3.org/2001/XMLSchema#integer> <http://example.org/g> .\n<http://example.org/s> <http://example.org/r> \"hi\"@en .\n"
+        },
+        "op": "columnar_project"
+      }
+    },
+    {
+      "description": "A projection request without a data spec is unsupported.",
+      "id": "columnar_project.missing-data-refused",
+      "op": "columnar_project",
+      "outcome": "refused",
+      "positive_control": false,
+      "refusal_code": null,
+      "refusal_kind": "Unsupported",
+      "request": {
+        "op": "columnar_project"
+      }
+    },
+    {
+      "description": "Read the five Parquet tables back to N-Quads.",
+      "id": "columnar_read.nquads",
+      "op": "columnar_read",
+      "outcome": "ok",
+      "positive_control": true,
+      "refusal_code": null,
+      "refusal_kind": null,
+      "request": {
+        "files": {
+          "annotations": "UEFSMRUCGVxIBnNjaGVtYRUIABUEJQAYB3JlaWZpZXIAFQQlABgJcHJlZGljYXRlABUEJQAYBXZhbHVlABUEJQIYAWcAFgAZDBksGB5wdXJyZGYuY29sdW1uYXIuc2NoZW1hLXZlcnNpb24YATEAGBVwdXJyZGYuY29sdW1uYXIudGFibGUYC2Fubm90YXRpb25zAClMHAAAHAAAHAAAHAAAAJ8AAABQQVIx",
+          "blobs": "UEFSMRUCGTxIBnNjaGVtYRUEABUMJQAYBmRpZ2VzdCUATBwAAAAVDCUAGAVieXRlcwAWABkMGSwYHnB1cnJkZi5jb2x1bW5hci5zY2hlbWEtdmVyc2lvbhgBMQAYFXB1cnJkZi5jb2x1bW5hci50YWJsZRgFYmxvYnMAKSwcAAAcAAAAgAAAAFBBUjE=",
+          "quads": "UEFSMRUGFQoVClwVAhUAFQIVChUAFQASHDYAKAgBAAAAAAAAABgIAQAAAAAAAAAREQAAAIABBAECFQYVChUKXBUCFQAVAhUKFQAVABIcNgAoCAAAAAAAAAAAGAgAAAAAAAAAABERAAAAgAEEAQAVBhUKFQpcFQIVABUCFQoVABUAEhw2ACgIAwAAAAAAAAAYCAMAAAAAAAAAEREAAACAAQQBBhUGFQQVBFwVAhUCFQIVABUEFQASHDYCAAAAAgAZEQIZGAgBAAAAAAAAABkYCAEAAAAAAAAAFQAZFgAAGRwWCBVqFgAAABkRAhkYCAAAAAAAAAAAGRgIAAAAAAAAAAAVABkWAAAZHBZyFWoWAAAAGRECGRgIAwAAAAAAAAAZGAgDAAAAAAAAABUAGRYAABkcFtwBFWoWAAAAGREBGRgAGRgAFQAZFgIAGRwWxgIVOBYAAAAVAhlcSAZzY2hlbWEVCAAVBCUAGAFzABUEJQAYAXAAFQQlABgBbwAVBCUCGAFnABYCGRwZTCYAHBUEGRUKGRgBcxUAFgIWahZqJgg8NgAoCAEAAAAAAAAAGAgBAAAAAAAAABERAAAWvAMVFBb+AhU+ACYAHBUEGRUKGRgBcBUAFgIWahZqJnI8NgAoCAAAAAAAAAAAGAgAAAAAAAAAABERAAAWjgQVFBbQAxU+ACYAHBUEGRUKGRgBbxUAFgIWahZqJtwBPDYAKAgDAAAAAAAAABgIAwAAAAAAAAAREQAAFuAEFRYWogQVPgAmABwVBBklAAYZGAFnFQAWAhY4FjgmxgI8NgIAABaUBRUWFvYEFR4AFvYCFgImCBb2AgAZLBgecHVycmRmLmNvbHVtbmFyLnNjaGVtYS12ZXJzaW9uGAExABgVcHVycmRmLmNvbHVtbmFyLnRhYmxlGAVxdWFkcwApTBwAABwAABwAABwAAABxAQAAUEFSMQ==",
+          "reifiers": "UEFSMRUCGWxIBnNjaGVtYRUKABUEJQAYB3JlaWZpZXIAFQQlABgBcwAVBCUAGAFwABUEJQAYAW8AFQQlAhgBZwAWABkMGSwYHnB1cnJkZi5jb2x1bW5hci5zY2hlbWEtdmVyc2lvbhgBMQAYFXB1cnJkZi5jb2x1bW5hci50YWJsZRgIcmVpZmllcnMAKVwcAAAcAAAcAAAcAAAcAAAAmwAAAFBBUjE=",
+          "terms": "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"
+        },
+        "op": "columnar_read"
+      }
+    },
+    {
+      "description": "A read request without a files object is unsupported.",
+      "id": "columnar_read.missing-files-refused",
+      "op": "columnar_read",
+      "outcome": "refused",
+      "positive_control": false,
+      "refusal_code": null,
+      "refusal_kind": "Unsupported",
+      "request": {
+        "op": "columnar_read"
+      }
+    },
+    {
+      "description": "A non-object files field is unsupported.",
+      "id": "columnar_read.files-wrong-type-refused",
+      "op": "columnar_read",
+      "outcome": "refused",
+      "positive_control": false,
+      "refusal_code": null,
+      "refusal_kind": "Unsupported",
+      "request": {
+        "files": "AAAA",
+        "op": "columnar_read"
+      }
+    },
+    {
+      "description": "Symmetric concise bounded description of one subject.",
+      "id": "describe.subject-cbd",
+      "op": "describe",
+      "outcome": "ok",
+      "positive_control": true,
+      "refusal_code": null,
+      "refusal_kind": null,
+      "request": {
+        "data": {
+          "dialect": "turtle",
+          "text": "@prefix ex: <http://e/> .\nex:a ex:p ex:b .\nex:a ex:q \"hello\" .\nex:c ex:p ex:d .\n"
+        },
+        "op": "describe",
+        "subject": "http://e/a"
+      }
+    },
+    {
+      "description": "A describe request without a subject is unsupported.",
+      "id": "describe.missing-subject-refused",
+      "op": "describe",
+      "outcome": "refused",
+      "positive_control": false,
+      "refusal_code": null,
+      "refusal_kind": "Unsupported",
+      "request": {
+        "data": {
+          "dialect": "turtle",
+          "text": "@prefix ex: <http://e/> .\nex:a ex:p ex:b .\n"
+        },
+        "op": "describe"
+      }
+    },
+    {
+      "description": "Term, subject, predicate, object and graph statistics of a dataset.",
+      "id": "dataset_statistics.nquads",
+      "op": "dataset_statistics",
+      "outcome": "ok",
+      "positive_control": true,
+      "refusal_code": null,
+      "refusal_kind": null,
+      "request": {
+        "data": {
+          "dialect": "nquads",
+          "text": "<http://e/a> <http://e/p> <http://e/b> .\n<http://e/a> <http://e/q> \"x y\"@en <http://e/g> .\n<http://e/c> <http://e/p> \"1\"^^<http://www.w3.org/2001/XMLSchema#integer> <http://e/g> .\n"
+        },
+        "op": "dataset_statistics"
+      }
+    },
+    {
+      "description": "A statistics request without a data spec is unsupported.",
+      "id": "dataset_statistics.missing-data-refused",
+      "op": "dataset_statistics",
+      "outcome": "refused",
+      "positive_control": false,
+      "refusal_code": null,
+      "refusal_kind": "Unsupported",
+      "request": {
+        "op": "dataset_statistics"
+      }
+    },
+    {
+      "description": "Parse hand-authored SSSOM TSV into a mapping set with the RDF projection.",
+      "id": "sssom_parse.tsv",
+      "op": "sssom_parse",
+      "outcome": "ok",
+      "positive_control": true,
+      "refusal_code": null,
+      "refusal_kind": null,
+      "request": {
+        "op": "sssom_parse",
+        "rdf": true,
+        "text": "#curie_map:\n#  ex: http://e/\n#  skos: http://www.w3.org/2004/02/skos/core#\n#mapping_set_id: http://e/set\n#license: http://e/license\nsubject_id\tpredicate_id\tobject_id\tmapping_justification\nex:a\tskos:exactMatch\tex:b\tsemapv:ManualMappingCuration\n"
+      }
+    },
+    {
+      "description": "A parse request without text is unsupported.",
+      "id": "sssom_parse.missing-text-refused",
+      "op": "sssom_parse",
+      "outcome": "refused",
+      "positive_control": false,
+      "refusal_code": null,
+      "refusal_kind": "Unsupported",
+      "request": {
+        "op": "sssom_parse"
+      }
+    },
+    {
+      "description": "Serialize a mapping set to SSSOM TSV.",
+      "id": "sssom_serialize.mapping-set",
+      "op": "sssom_serialize",
+      "outcome": "ok",
+      "positive_control": true,
+      "refusal_code": null,
+      "refusal_kind": null,
+      "request": {
+        "mappings": [
+          {
+            "mapping_justification": "semapv:ManualMappingCuration",
+            "object_id": "ex:b",
+            "object_label": "Beta",
+            "predicate_id": "skos:exactMatch",
+            "subject_id": "ex:a",
+            "subject_label": "Alpha"
+          }
+        ],
+        "meta": {
+          "curie_map": {
+            "ex": "http://e/",
+            "skos": "http://www.w3.org/2004/02/skos/core#"
+          },
+          "license": "http://e/license",
+          "mapping_set_id": "http://e/set"
+        },
+        "op": "sssom_serialize"
+      }
+    },
+    {
+      "description": "A mapping without subject_id is unsupported.",
+      "id": "sssom_serialize.missing-subject-refused",
+      "op": "sssom_serialize",
+      "outcome": "refused",
+      "positive_control": false,
+      "refusal_code": null,
+      "refusal_kind": "Unsupported",
+      "request": {
+        "mappings": [
+          {
+            "mapping_justification": "semapv:ManualMappingCuration",
+            "object_id": "ex:b",
+            "predicate_id": "skos:exactMatch"
+          }
+        ],
+        "op": "sssom_serialize"
+      }
+    },
+    {
+      "description": "Walk owl:imports over supplied documents and report the unresolved import.",
+      "id": "imports_closure.supplied-documents",
+      "op": "imports_closure",
+      "outcome": "ok",
+      "positive_control": true,
+      "refusal_code": null,
+      "refusal_kind": null,
+      "request": {
+        "data": {
+          "dialect": "turtle",
+          "text": "@prefix owl: <http://www.w3.org/2002/07/owl#> .\n<http://e/root> owl:imports <http://e/a> .\n"
+        },
+        "documents": {
+          "http://e/a": {
+            "dialect": "turtle",
+            "text": "@prefix owl: <http://www.w3.org/2002/07/owl#> .\n<http://e/a> owl:imports <http://e/b> .\n"
+          }
+        },
+        "op": "imports_closure"
+      }
+    },
+    {
+      "description": "Fetching imports is refused: the closure is offline only.",
+      "id": "imports_closure.fetch-refused",
+      "op": "imports_closure",
+      "outcome": "refused",
+      "positive_control": false,
+      "refusal_code": null,
+      "refusal_kind": "Unsupported",
+      "request": {
+        "data": {
+          "dialect": "turtle",
+          "text": "@prefix owl: <http://www.w3.org/2002/07/owl#> .\n<http://e/root> owl:imports <http://e/a> .\n"
+        },
+        "fetch": true,
+        "op": "imports_closure"
+      }
+    },
+    {
+      "description": "Parse an IRI into its RFC 3986 components.",
+      "id": "iri.parse",
+      "op": "iri",
+      "outcome": "ok",
+      "positive_control": true,
+      "refusal_code": null,
+      "refusal_kind": null,
+      "request": {
+        "action": "parse",
+        "inputs": [
+          "http://u@example.org:8080/a/b?q=1#frag",
+          "no scheme here"
+        ],
+        "op": "iri"
+      }
+    },
+    {
+      "description": "Normalize folds case, dot segments and percent-encoding.",
+      "id": "iri.normalize",
+      "op": "iri",
+      "outcome": "ok",
+      "positive_control": false,
+      "refusal_code": null,
+      "refusal_kind": null,
+      "request": {
+        "action": "normalize",
+        "inputs": [
+          "HTTP://EXAMPLE.org/a/./b/../c/%7Ename"
+        ],
+        "op": "iri"
+      }
+    },
+    {
+      "description": "Resolve relative references against a base.",
+      "id": "iri.resolve",
+      "op": "iri",
+      "outcome": "ok",
+      "positive_control": false,
+      "refusal_code": null,
+      "refusal_kind": null,
+      "request": {
+        "action": "resolve",
+        "base": "http://example.org/a/b/c",
+        "inputs": [
+          "../d?x=1",
+          "#f"
+        ],
+        "op": "iri"
+      }
+    },
+    {
+      "description": "An unknown action is unsupported.",
+      "id": "iri.unknown-action-refused",
+      "op": "iri",
+      "outcome": "refused",
+      "positive_control": false,
+      "refusal_code": null,
+      "refusal_kind": "Unsupported",
+      "request": {
+        "action": "frobnicate",
+        "inputs": [
+          "x"
+        ],
+        "op": "iri"
+      }
+    },
+    {
+      "description": "Resolve without a base is unsupported.",
+      "id": "iri.resolve-missing-base-refused",
+      "op": "iri",
+      "outcome": "refused",
+      "positive_control": false,
+      "refusal_code": null,
+      "refusal_kind": "Unsupported",
+      "request": {
+        "action": "resolve",
+        "inputs": [
+          "x"
+        ],
+        "op": "iri"
+      }
+    },
+    {
+      "description": "Semi-naive transitive closure over a 3-chain with per-row completeness evidence.",
+      "id": "datalog_evidence.closure",
+      "op": "datalog_evidence",
+      "outcome": "ok",
+      "positive_control": true,
+      "refusal_code": null,
+      "refusal_kind": null,
+      "request": {
+        "facts": [
+          [
+            "http://e/n0",
+            "http://e/p",
+            "http://e/n1"
+          ],
+          [
+            "http://e/n1",
+            "http://e/p",
+            "http://e/n2"
+          ],
+          [
+            "http://e/n2",
+            "http://e/p",
+            "http://e/n3"
+          ]
+        ],
+        "op": "datalog_evidence",
+        "rules": [
+          {
+            "body": [
+              [
+                "?x",
+                "http://e/p",
+                "?y"
+              ]
+            ],
+            "head": [
+              "?x",
+              "http://e/t",
+              "?y"
+            ]
+          },
+          {
+            "body": [
+              [
+                "?x",
+                "http://e/t",
+                "?y"
+              ],
+              [
+                "?y",
+                "http://e/p",
+                "?z"
+              ]
+            ],
+            "head": [
+              "?x",
+              "http://e/t",
+              "?z"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "description": "An unknown completeness mode is unsupported.",
+      "id": "datalog_evidence.unknown-completeness-refused",
+      "op": "datalog_evidence",
+      "outcome": "refused",
+      "positive_control": false,
+      "refusal_code": null,
+      "refusal_kind": "Unsupported",
+      "request": {
+        "completeness": "bogus",
+        "facts": [],
+        "op": "datalog_evidence",
+        "rules": [
+          {
+            "body": [
+              [
+                "?x",
+                "http://e/p",
+                "?y"
+              ]
+            ],
+            "head": [
+              "?x",
+              "http://e/t",
+              "?y"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "description": "Backward resolution of a goal; every answer proof is re-checked.",
+      "id": "datalog_check.goal",
+      "op": "datalog_check",
+      "outcome": "ok",
+      "positive_control": true,
+      "refusal_code": null,
+      "refusal_kind": null,
+      "request": {
+        "facts": [
+          [
+            "http://e/n0",
+            "http://e/p",
+            "http://e/n1"
+          ],
+          [
+            "http://e/n1",
+            "http://e/p",
+            "http://e/n2"
+          ],
+          [
+            "http://e/n2",
+            "http://e/p",
+            "http://e/n3"
+          ]
+        ],
+        "goal": [
+          "http://e/n0",
+          "http://e/t",
+          "?z"
+        ],
+        "op": "datalog_check",
+        "rules": [
+          {
+            "body": [
+              [
+                "?x",
+                "http://e/p",
+                "?y"
+              ]
+            ],
+            "head": [
+              "?x",
+              "http://e/t",
+              "?y"
+            ]
+          },
+          {
+            "body": [
+              [
+                "?x",
+                "http://e/t",
+                "?y"
+              ],
+              [
+                "?y",
+                "http://e/p",
+                "?z"
+              ]
+            ],
+            "head": [
+              "?x",
+              "http://e/t",
+              "?z"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "description": "A check request without a goal is unsupported.",
+      "id": "datalog_check.missing-goal-refused",
+      "op": "datalog_check",
+      "outcome": "refused",
+      "positive_control": false,
+      "refusal_code": null,
+      "refusal_kind": "Unsupported",
+      "request": {
+        "facts": [],
+        "op": "datalog_check",
+        "rules": [
+          {
+            "body": [
+              [
+                "?x",
+                "http://e/p",
+                "?y"
+              ]
+            ],
+            "head": [
+              "?x",
+              "http://e/t",
+              "?y"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "description": "A negated read is stratified above its source predicate.",
+      "id": "datalog_strata.negation",
+      "op": "datalog_strata",
+      "outcome": "ok",
+      "positive_control": true,
+      "refusal_code": null,
+      "refusal_kind": null,
+      "request": {
+        "op": "datalog_strata",
+        "rules": [
+          {
+            "body": [
+              [
+                "?x",
+                "http://e/p",
+                "?y"
+              ],
+              {
+                "not": [
+                  "?x",
+                  "http://e/t",
+                  "?y"
+                ]
+              }
+            ],
+            "head": [
+              "?x",
+              "http://e/q",
+              "?y"
+            ]
+          },
+          {
+            "body": [
+              [
+                "?x",
+                "http://e/p",
+                "?y"
+              ]
+            ],
+            "head": [
+              "?x",
+              "http://e/t",
+              "?y"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "description": "Negation inside a cycle is not stratifiable and is refused.",
+      "id": "datalog_strata.negation-cycle-refused",
+      "op": "datalog_strata",
+      "outcome": "refused",
+      "positive_control": false,
+      "refusal_code": null,
+      "refusal_kind": "Unsupported",
+      "request": {
+        "op": "datalog_strata",
+        "rules": [
+          {
+            "body": [
+              [
+                "?x",
+                "http://e/p",
+                "?y"
+              ],
+              {
+                "not": [
+                  "?x",
+                  "http://e/t",
+                  "?y"
+                ]
+              }
+            ],
+            "head": [
+              "?x",
+              "http://e/q",
+              "?y"
+            ]
+          },
+          {
+            "body": [
+              [
+                "?x",
+                "http://e/p",
+                "?y"
+              ],
+              {
+                "not": [
+                  "?x",
+                  "http://e/q",
+                  "?y"
+                ]
+              }
+            ],
+            "head": [
+              "?x",
+              "http://e/t",
+              "?y"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "description": "Prove the Socrates program and return the proof as N3 text.",
+      "id": "n3_prove.socrates",
+      "op": "n3_prove",
+      "outcome": "ok",
+      "positive_control": true,
+      "refusal_code": null,
+      "refusal_kind": null,
+      "request": {
+        "op": "n3_prove",
+        "text": "@prefix : <http://example.org/p01/> .\n@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\n:Socrates a :Human .\n:Human rdfs:subClassOf :Mortal .\n{ ?s a ?a . ?a rdfs:subClassOf ?b } => { ?s a ?b } .\n"
+      }
+    },
+    {
+      "description": "A fuse in the source refuses proof production.",
+      "id": "n3_prove.fuse-refused",
+      "op": "n3_prove",
+      "outcome": "refused",
+      "positive_control": false,
+      "refusal_code": "Fuse",
+      "refusal_kind": "Fuse",
+      "request": {
+        "op": "n3_prove",
+        "text": "@prefix : <http://example.org/n3-fuse/> .\n:alice :parent :bob .\n:bob :parent :carol .\n{ ?a :parent ?b . ?b :parent ?c } => { ?a :invalidJoin true } .\n{ ?q :invalidJoin true } => false .\n"
+      }
+    },
+    {
+      "description": "A request without text is unsupported.",
+      "id": "n3_prove.missing-text-refused",
+      "op": "n3_prove",
+      "outcome": "refused",
+      "positive_control": false,
+      "refusal_code": null,
+      "refusal_kind": "Unsupported",
+      "request": {
+        "op": "n3_prove"
+      }
+    },
+    {
+      "description": "Check a hand-authored proof whose single step is a source fact.",
+      "id": "n3_check.source-fact",
+      "op": "n3_check",
+      "outcome": "ok",
+      "positive_control": true,
+      "refusal_code": null,
+      "refusal_kind": null,
+      "request": {
+        "op": "n3_check",
+        "proof": "@prefix : <http://example.org/p01/> .\n@prefix pe: <https://eyereasoner.github.io/pe#> .\n\n:s :p :o .\n\n{ :s :p :o }\n  pe:fact \"source.n3\" .\n",
+        "source": "@prefix : <http://example.org/p01/> .\n:s :p :o .\n"
+      }
+    },
+    {
+      "description": "A forged head-variable proof is refused as invalid.",
+      "id": "n3_check.forged-proof-refused",
+      "op": "n3_check",
+      "outcome": "refused",
+      "positive_control": false,
+      "refusal_code": "N3-PROOF-INVALID",
+      "refusal_kind": "EngineRejected",
+      "request": {
+        "op": "n3_check",
+        "proof": "@prefix : <http://example.org/p01/> .\n@prefix pe: <https://eyereasoner.github.io/pe#> .\n\n:s :t :evil .\n\n{ :s :t :evil } pe:rule 1 ; pe:uses { :s :p :o } .\n",
+        "source": "@prefix : <http://example.org/p01/> .\n:s :p :o .\n{ ?a :p ?b } => { ?a :t ?x } .\n"
+      }
+    },
+    {
+      "description": "The legacy check policy is not reachable over the ABI.",
+      "id": "n3_check.legacy-policy-refused",
+      "op": "n3_check",
+      "outcome": "refused",
+      "positive_control": false,
+      "refusal_code": null,
+      "refusal_kind": "Unsupported",
+      "request": {
+        "legacy": true,
+        "op": "n3_check",
+        "proof": "@prefix : <http://example.org/p01/> .\n",
+        "source": "@prefix : <http://example.org/p01/> .\n"
+      }
+    },
+    {
+      "description": "OWL-RL materialization report for a subclass chain.",
+      "id": "entail_report.owl-rl",
+      "op": "entail_report",
+      "outcome": "ok",
+      "positive_control": true,
+      "refusal_code": null,
+      "refusal_kind": null,
+      "request": {
+        "data": {
+          "dialect": "turtle",
+          "text": "@prefix ex: <https://e/> . @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> . ex:Cat rdfs:subClassOf ex:Animal . ex:tom a ex:Cat ."
+        },
+        "op": "entail_report",
+        "regime": "owl-rl"
+      }
+    },
+    {
+      "description": "An inconsistent knowledge base is refused with a witness.",
+      "id": "entail_report.inconsistent-refused",
+      "op": "entail_report",
+      "outcome": "refused",
+      "positive_control": false,
+      "refusal_code": "ENTAIL-INCONSISTENT",
+      "refusal_kind": "EngineRejected",
+      "request": {
+        "data": {
+          "dialect": "turtle",
+          "text": "@prefix ex: <https://e/> . @prefix owl: <http://www.w3.org/2002/07/owl#> . @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> . ex:A a owl:Class . ex:B a owl:Class . ex:A owl:disjointWith ex:B . ex:a a ex:A . ex:a a ex:B ."
+        },
+        "op": "entail_report",
+        "regime": "owl-rl"
+      }
+    },
+    {
+      "description": "An unknown regime is unsupported.",
+      "id": "entail_report.unknown-regime-refused",
+      "op": "entail_report",
+      "outcome": "refused",
+      "positive_control": false,
+      "refusal_code": null,
+      "refusal_kind": "Unsupported",
+      "request": {
+        "data": {
+          "dialect": "turtle",
+          "text": "@prefix ex: <https://e/> . @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> . ex:Cat rdfs:subClassOf ex:Animal . ex:tom a ex:Cat ."
+        },
+        "op": "entail_report",
+        "regime": "rif"
+      }
+    },
+    {
+      "description": "Consistency of a small OWL ontology, with its certificate.",
+      "id": "reason_check.consistency",
+      "op": "reason_check",
+      "outcome": "ok",
+      "positive_control": true,
+      "refusal_code": null,
+      "refusal_kind": null,
+      "request": {
+        "data": {
+          "dialect": "turtle",
+          "text": "@prefix ex: <https://e/> . @prefix owl: <http://www.w3.org/2002/07/owl#> . @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .  ex:Cat a owl:Class . ex:Animal a owl:Class . ex:Cat rdfs:subClassOf ex:Animal . ex:tom a owl:NamedIndividual , ex:Cat ."
+        },
+        "op": "reason_check",
+        "service": "consistency"
+      }
+    },
+    {
+      "description": "Classifying an unsatisfiable knowledge base is a typed refusal.",
+      "id": "reason_check.unsatisfiable-refused",
+      "op": "reason_check",
+      "outcome": "refused",
+      "positive_control": false,
+      "refusal_code": "REASONER-UNSATISFIABLE",
+      "refusal_kind": "EngineRejected",
+      "request": {
+        "data": {
+          "dialect": "turtle",
+          "text": "@prefix ex: <https://e/> . @prefix owl: <http://www.w3.org/2002/07/owl#> . @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> . ex:A a owl:Class . ex:B a owl:Class . ex:A owl:disjointWith ex:B . ex:a a ex:A , ex:B ."
+        },
+        "op": "reason_check",
+        "service": "classify"
+      }
+    },
+    {
+      "description": "An unknown reasoning service is unsupported.",
+      "id": "reason_check.unknown-service-refused",
+      "op": "reason_check",
+      "outcome": "refused",
+      "positive_control": false,
+      "refusal_code": null,
+      "refusal_kind": "Unsupported",
+      "request": {
+        "data": {
+          "dialect": "turtle",
+          "text": "@prefix ex: <https://e/> . @prefix owl: <http://www.w3.org/2002/07/owl#> . ex:Cat a owl:Class ."
+        },
+        "op": "reason_check",
+        "service": "teleport"
+      }
+    },
+    {
+      "description": "A re-checked chase proof for a derived rdf:type triple.",
+      "id": "entail_explain.derived",
+      "op": "entail_explain",
+      "outcome": "ok",
+      "positive_control": true,
+      "refusal_code": null,
+      "refusal_kind": null,
+      "request": {
+        "data": {
+          "dialect": "turtle",
+          "text": "@prefix ex: <https://e/> . @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> . ex:Cat rdfs:subClassOf ex:Animal . ex:tom a ex:Cat ."
+        },
+        "object": "https://e/Animal",
+        "op": "entail_explain",
+        "predicate": "http://www.w3.org/1999/02/22-rdf-syntax-ns#type",
+        "regime": "owl-rl",
+        "subject": "https://e/tom"
+      }
+    },
+    {
+      "description": "A triple the regime does not derive is a typed refusal.",
+      "id": "entail_explain.not-derived-refused",
+      "op": "entail_explain",
+      "outcome": "refused",
+      "positive_control": false,
+      "refusal_code": "EXPLAIN-NOT-DERIVED",
+      "refusal_kind": "EngineRejected",
+      "request": {
+        "data": {
+          "dialect": "turtle",
+          "text": "@prefix ex: <https://e/> . @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> . ex:Cat rdfs:subClassOf ex:Animal . ex:tom a ex:Cat ."
+        },
+        "object": "https://e/Fish",
+        "op": "entail_explain",
+        "predicate": "http://www.w3.org/1999/02/22-rdf-syntax-ns#type",
+        "regime": "owl-rl",
+        "subject": "https://e/tom"
+      }
+    },
+    {
+      "description": "A regime without explanation support is unsupported.",
+      "id": "entail_explain.unknown-regime-refused",
+      "op": "entail_explain",
+      "outcome": "refused",
+      "positive_control": false,
+      "refusal_code": null,
+      "refusal_kind": "Unsupported",
+      "request": {
+        "data": {
+          "dialect": "turtle",
+          "text": "@prefix ex: <https://e/> . @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> . ex:Cat rdfs:subClassOf ex:Animal . ex:tom a ex:Cat ."
+        },
+        "object": "https://e/Cat",
+        "op": "entail_explain",
+        "predicate": "http://www.w3.org/1999/02/22-rdf-syntax-ns#type",
+        "regime": "owl-direct",
+        "subject": "https://e/tom"
+      }
+    },
+    {
+      "description": "A clean shapes graph lints with no findings.",
+      "id": "shapes_lint.clean",
+      "op": "shapes_lint",
+      "outcome": "ok",
+      "positive_control": true,
+      "refusal_code": null,
+      "refusal_kind": null,
+      "request": {
+        "op": "shapes_lint",
+        "shapes": "@prefix sh: <http://www.w3.org/ns/shacl#> .\n@prefix ex: <http://example.org/> .\nex:S a sh:NodeShape ; sh:targetClass ex:Person ;\nsh:property [ sh:path ex:name ; sh:minCount 1 ] ."
+      }
+    },
+    {
+      "description": "An empty sh:in list is reported as a diagnostic finding.",
+      "id": "shapes_lint.empty-in-finding",
+      "op": "shapes_lint",
+      "outcome": "ok",
+      "positive_control": false,
+      "refusal_code": null,
+      "refusal_kind": null,
+      "request": {
+        "op": "shapes_lint",
+        "shapes": "@prefix sh: <http://www.w3.org/ns/shacl#> .\n@prefix ex: <http://example.org/> .\nex:S a sh:NodeShape ; sh:in () ."
+      }
+    },
+    {
+      "description": "Malformed Turtle is a typed engine refusal.",
+      "id": "shapes_lint.malformed-refused",
+      "op": "shapes_lint",
+      "outcome": "refused",
+      "positive_control": false,
+      "refusal_code": null,
+      "refusal_kind": "EngineRejected",
+      "request": {
+        "op": "shapes_lint",
+        "shapes": "<http://example.org/s <http://example.org/p> <http://example.org/o> ."
+      }
+    },
+    {
+      "description": "Describe a dated SHACL law identity.",
+      "id": "shapes_profile.law-identity",
+      "op": "shapes_profile",
+      "outcome": "ok",
+      "positive_control": true,
+      "refusal_code": null,
+      "refusal_kind": null,
+      "request": {
+        "op": "shapes_profile",
+        "profile": "shacl-ed-2026-11-26"
+      }
+    },
+    {
+      "description": "Admit a plain SELECT constraint query under the 2017 recommendation.",
+      "id": "shapes_profile.admits-select",
+      "op": "shapes_profile",
+      "outcome": "ok",
+      "positive_control": false,
+      "refusal_code": null,
+      "refusal_kind": null,
+      "request": {
+        "op": "shapes_profile",
+        "profile": "shacl-rec-2017-07-20",
+        "purpose": "select-constraint",
+        "query": "SELECT $this WHERE { $this <urn:p> ?v }"
+      }
+    },
+    {
+      "description": "An unknown profile id is unsupported.",
+      "id": "shapes_profile.unknown-profile-refused",
+      "op": "shapes_profile",
+      "outcome": "refused",
+      "positive_control": false,
+      "refusal_code": null,
+      "refusal_kind": "Unsupported",
+      "request": {
+        "op": "shapes_profile",
+        "profile": "shacl-ed-1999-01-01"
+      }
+    },
+    {
+      "description": "A sh:TripleRule infers one triple for a matching focus node.",
+      "id": "shapes_rules.triple-rule",
+      "op": "shapes_rules",
+      "outcome": "ok",
+      "positive_control": true,
+      "refusal_code": null,
+      "refusal_kind": null,
+      "request": {
+        "data": {
+          "dialect": "ntriples",
+          "text": "<http://example.org/alice> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://example.org/Person> .\n"
+        },
+        "op": "shapes_rules",
+        "shapes": "@prefix sh: <http://www.w3.org/ns/shacl#> .\n@prefix ex: <http://example.org/> .\nex:S a sh:NodeShape ; sh:targetClass ex:Person ;\n    sh:rule [ a sh:TripleRule ; sh:subject sh:this ;\n              sh:predicate ex:kind ; sh:object ex:Human ] ."
+      }
+    },
+    {
+      "description": "Malformed shapes are a typed engine refusal.",
+      "id": "shapes_rules.malformed-shapes-refused",
+      "op": "shapes_rules",
+      "outcome": "refused",
+      "positive_control": false,
+      "refusal_code": null,
+      "refusal_kind": "EngineRejected",
+      "request": {
+        "data": {
+          "dialect": "ntriples",
+          "text": "<http://example.org/alice> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://example.org/Person> .\n"
+        },
+        "op": "shapes_rules",
+        "shapes": "@prefix sh: <http://www.w3.org/ns/shacl#> .\n@prefix ex: <http://example.org/> .\nex:S a sh:NodeShape ; sh:rule [ a sh:TripleRule ; sh:subject"
+      }
+    },
+    {
+      "description": "A caller join-step limit above the ceiling is a resource-limit refusal.",
+      "id": "shapes_rules.limit-above-ceiling-refused",
+      "op": "shapes_rules",
+      "outcome": "refused",
+      "positive_control": false,
+      "refusal_code": "ResourceLimit",
+      "refusal_kind": "ResourceLimit",
+      "request": {
+        "data": {
+          "dialect": "ntriples",
+          "text": "<http://example.org/alice> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://example.org/Person> .\n"
+        },
+        "limits": {
+          "max_join_steps": 50000001
+        },
+        "op": "shapes_rules",
+        "shapes": "@prefix sh: <http://www.w3.org/ns/shacl#> .\n@prefix ex: <http://example.org/> .\nex:S a sh:NodeShape ; sh:targetClass ex:Person ;\n    sh:rule [ a sh:TripleRule ; sh:subject sh:this ;\n              sh:predicate ex:kind ; sh:object ex:Human ] ."
+      }
+    },
+    {
+      "description": "Compile SHACL shapes to JSON Schema and OpenAPI with a coverage manifest.",
+      "id": "shapes_compile.person",
+      "op": "shapes_compile",
+      "outcome": "ok",
+      "positive_control": true,
+      "refusal_code": null,
+      "refusal_kind": null,
+      "request": {
+        "op": "shapes_compile",
+        "prefixes": {
+          "ex": "http://example.org/"
+        },
+        "primary_prefix": "ex",
+        "shapes": "\n@prefix ex: <http://example.org/> .\n@prefix sh: <http://www.w3.org/ns/shacl#> .\n@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .\nex:PersonShape a sh:NodeShape ;\n  sh:targetClass ex:Person ;\n  sh:property [ sh:path ex:name ; sh:datatype xsd:string ; sh:minCount 1 ; sh:maxCount 1 ] .\n"
+      }
+    },
+    {
+      "description": "An undeclared primary prefix is a namespace refusal.",
+      "id": "shapes_compile.undeclared-prefix-refused",
+      "op": "shapes_compile",
+      "outcome": "refused",
+      "positive_control": false,
+      "refusal_code": "SHAPES-SCHEMA-NAMESPACE-REFUSED",
+      "refusal_kind": "EngineRejected",
+      "request": {
+        "op": "shapes_compile",
+        "prefixes": {
+          "ex": "http://example.org/"
+        },
+        "primary_prefix": "nope",
+        "shapes": "\n@prefix ex: <http://example.org/> .\n@prefix sh: <http://www.w3.org/ns/shacl#> .\n@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .\nex:PersonShape a sh:NodeShape ;\n  sh:targetClass ex:Person ;\n  sh:property [ sh:path ex:name ; sh:datatype xsd:string ; sh:minCount 1 ; sh:maxCount 1 ] .\n"
+      }
+    },
+    {
+      "description": "Malformed shapes text is a shapes refusal.",
+      "id": "shapes_compile.malformed-shapes-refused",
+      "op": "shapes_compile",
+      "outcome": "refused",
+      "positive_control": false,
+      "refusal_code": "SHAPES-SCHEMA-SHAPES-REFUSED",
+      "refusal_kind": "EngineRejected",
+      "request": {
+        "op": "shapes_compile",
+        "prefixes": {
+          "ex": "http://example.org/"
+        },
+        "primary_prefix": "ex",
+        "shapes": "this is not turtle {{{"
+      }
+    },
+    {
+      "description": "Compile shapes then project to TypeScript.",
+      "id": "shapes_emit.typescript",
+      "op": "shapes_emit",
+      "outcome": "ok",
+      "positive_control": true,
+      "refusal_code": null,
+      "refusal_kind": null,
+      "request": {
+        "docstring": "People schema generated through graphlaw.",
+        "format": "typescript",
+        "name": "people",
+        "op": "shapes_emit",
+        "prefixes": {
+          "ex": "http://example.org/"
+        },
+        "primary_prefix": "ex",
+        "shapes": "\n@prefix ex: <http://example.org/> .\n@prefix sh: <http://www.w3.org/ns/shacl#> .\n@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .\nex:PersonShape a sh:NodeShape ;\n  sh:targetClass ex:Person ;\n  sh:property [ sh:path ex:name ; sh:datatype xsd:string ; sh:minCount 1 ; sh:maxCount 1 ] .\n"
+      }
+    },
+    {
+      "description": "An invalid package name is an emit refusal.",
+      "id": "shapes_emit.bad-name-refused",
+      "op": "shapes_emit",
+      "outcome": "refused",
+      "positive_control": false,
+      "refusal_code": "SHAPES-SCHEMA-EMIT-REFUSED",
+      "refusal_kind": "EngineRejected",
+      "request": {
+        "docstring": "People schema generated through graphlaw.",
+        "format": "typescript",
+        "name": "Not A Valid NPM Name!",
+        "op": "shapes_emit",
+        "prefixes": {
+          "ex": "http://example.org/"
+        },
+        "primary_prefix": "ex",
+        "shapes": "\n@prefix ex: <http://example.org/> .\n@prefix sh: <http://www.w3.org/ns/shacl#> .\n@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .\nex:PersonShape a sh:NodeShape ;\n  sh:targetClass ex:Person ;\n  sh:property [ sh:path ex:name ; sh:datatype xsd:string ; sh:minCount 1 ; sh:maxCount 1 ] .\n"
+      }
+    },
+    {
+      "description": "Import a hand-authored JSON Schema back to SHACL node shapes.",
+      "id": "shapes_import.json-schema",
+      "op": "shapes_import",
+      "outcome": "ok",
+      "positive_control": true,
+      "refusal_code": null,
+      "refusal_kind": null,
+      "request": {
+        "format": "json_schema",
+        "op": "shapes_import",
+        "prefixes": {
+          "ex": "http://example.org/"
+        },
+        "primary_prefix": "ex",
+        "schema": "{\"$defs\":{\"ex:Person\":{\"properties\":{\"ex:name\":{\"type\":\"string\"}},\"type\":\"object\"}}}"
+      }
+    },
+    {
+      "description": "Unparseable schema text is an import refusal.",
+      "id": "shapes_import.malformed-refused",
+      "op": "shapes_import",
+      "outcome": "refused",
+      "positive_control": false,
+      "refusal_code": "SHAPES-SCHEMA-IMPORT-REFUSED",
+      "refusal_kind": "EngineRejected",
+      "request": {
+        "format": "json_schema",
+        "op": "shapes_import",
+        "prefixes": {
+          "ex": "http://example.org/"
+        },
+        "primary_prefix": "ex",
+        "schema": "{not json"
+      }
+    },
+    {
+      "description": "INSERT DATA adds a quad to the in-memory dataset.",
+      "id": "sparql_update.insert-data",
+      "op": "sparql_update",
+      "outcome": "ok",
+      "positive_control": true,
+      "refusal_code": null,
+      "refusal_kind": null,
+      "request": {
+        "data": {
+          "dialect": "ntriples",
+          "text": "<https://e/s> <https://e/p> \"1\" .\n<https://e/s> <https://e/p> \"2\" .\n"
+        },
+        "op": "sparql_update",
+        "update": "INSERT DATA { <https://e/s> <https://e/p> \"3\" }"
+      }
+    },
+    {
+      "description": "DELETE WHERE removes every matching quad.",
+      "id": "sparql_update.delete-where",
+      "op": "sparql_update",
+      "outcome": "ok",
+      "positive_control": false,
+      "refusal_code": null,
+      "refusal_kind": null,
+      "request": {
+        "data": {
+          "dialect": "ntriples",
+          "text": "<https://e/s> <https://e/p> \"1\" .\n<https://e/s> <https://e/p> \"2\" .\n"
+        },
+        "op": "sparql_update",
+        "update": "DELETE WHERE { <https://e/s> <https://e/p> ?o }"
+      }
+    },
+    {
+      "description": "LOAD is refused by design: no network or filesystem fetch.",
+      "id": "sparql_update.load-refused",
+      "op": "sparql_update",
+      "outcome": "refused",
+      "positive_control": false,
+      "refusal_code": "SparqlUpdateLoadRefused",
+      "refusal_kind": "Unsupported",
+      "request": {
+        "data": {
+          "dialect": "ntriples",
+          "text": "<https://e/s> <https://e/p> \"1\" .\n<https://e/s> <https://e/p> \"2\" .\n"
+        },
+        "op": "sparql_update",
+        "update": "LOAD <http://example.invalid/g>"
+      }
+    },
+    {
+      "description": "SERVICE federation is refused by design.",
+      "id": "sparql_update.service-refused",
+      "op": "sparql_update",
+      "outcome": "refused",
+      "positive_control": false,
+      "refusal_code": "SparqlUpdateServiceRefused",
+      "refusal_kind": "Unsupported",
+      "request": {
+        "data": {
+          "dialect": "ntriples",
+          "text": "<https://e/s> <https://e/p> \"1\" .\n<https://e/s> <https://e/p> \"2\" .\n"
+        },
+        "op": "sparql_update",
+        "update": "INSERT { ?s <https://e/q> ?o } WHERE { SERVICE <http://example.invalid/sparql> { ?s ?p ?o } }"
+      }
     }
   ],
   "schema": "graphlaw.op-examples/1"

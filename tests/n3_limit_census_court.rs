@@ -23,12 +23,12 @@
 //! then pins the full `(name, observed, max)` row per arm on real runs.
 #![cfg(feature = "abi")]
 
+use graphlaw::law::ReasonerLimitCensus;
 use graphlaw::law::{
     N3_MAX_BACKWARD_DEPTH, N3_MAX_BACKWARD_SOLUTIONS_PER_GOAL, N3_MAX_DERIVED_FACTS,
     N3_MAX_ITERATIONS, N3_MAX_MATCH_STEPS, N3_MAX_TERM_BYTES, N3_MAX_TERM_DEPTH,
     N3_MAX_TOTAL_BYTES, N3_MAX_TOTAL_STEPS,
 };
-use graphlaw::law::ReasonerLimitCensus;
 use graphlaw::n3::{ReasonerLimit, ReasonerOptions, ReasonerResult};
 use serde_json::{Value, json};
 
@@ -49,8 +49,16 @@ const NAMES: [&str; 8] = [
 /// ABI options.
 fn law_table() -> [(ReasonerLimit, &'static str, usize); 8] {
     [
-        (ReasonerLimit::Iterations, "n3_iterations", N3_MAX_ITERATIONS),
-        (ReasonerLimit::MatchSteps, "n3_match_steps", N3_MAX_MATCH_STEPS),
+        (
+            ReasonerLimit::Iterations,
+            "n3_iterations",
+            N3_MAX_ITERATIONS,
+        ),
+        (
+            ReasonerLimit::MatchSteps,
+            "n3_match_steps",
+            N3_MAX_MATCH_STEPS,
+        ),
         (
             ReasonerLimit::BackwardDepth,
             "n3_backward_depth",
@@ -63,7 +71,11 @@ fn law_table() -> [(ReasonerLimit, &'static str, usize); 8] {
         ),
         (ReasonerLimit::TermSize, "n3_term_bytes", N3_MAX_TERM_BYTES),
         (ReasonerLimit::TermDepth, "n3_term_depth", N3_MAX_TERM_DEPTH),
-        (ReasonerLimit::ClosureSize, "n3_total_bytes", N3_MAX_TOTAL_BYTES),
+        (
+            ReasonerLimit::ClosureSize,
+            "n3_total_bytes",
+            N3_MAX_TOTAL_BYTES,
+        ),
         (
             ReasonerLimit::ClosureFacts,
             "n3_derived_facts",
@@ -217,9 +229,12 @@ fn census_names_set_equal_with_registry_limit_meta() {
         let scope = entry.get("scope").and_then(Value::as_str);
         let refusal = entry.get("refusal_name").and_then(Value::as_str);
         if scope == Some("n3") {
-            assert!(key.starts_with("n3_max_"), "n3-scope limit {key} off-family");
-            let refusal = refusal
-                .unwrap_or_else(|| panic!("n3-scope limit {key} carries no refusal_name"));
+            assert!(
+                key.starts_with("n3_max_"),
+                "n3-scope limit {key} off-family"
+            );
+            let refusal =
+                refusal.unwrap_or_else(|| panic!("n3-scope limit {key} carries no refusal_name"));
             registry_names.insert(refusal);
         }
     }
@@ -247,7 +262,10 @@ fn census_names_set_equal_with_registry_limit_meta() {
     let limits = doc.get("limits").and_then(Value::as_object).unwrap();
     assert_eq!(limits["n3_max_match_steps"], json!(N3_MAX_MATCH_STEPS));
     assert_eq!(limits["n3_max_total_steps"], json!(N3_MAX_TOTAL_STEPS));
-    assert_eq!(limits["n3_max_backward_depth"], json!(N3_MAX_BACKWARD_DEPTH));
+    assert_eq!(
+        limits["n3_max_backward_depth"],
+        json!(N3_MAX_BACKWARD_DEPTH)
+    );
     assert_eq!(
         limits["n3_max_backward_solutions_per_goal"],
         json!(N3_MAX_BACKWARD_SOLUTIONS_PER_GOAL)
@@ -320,10 +338,10 @@ fn a_real_multi_limit_run_names_the_census_first_limit() {
     assert_eq!(picked, ReasonerLimit::BackwardDepth, "census order wins");
     assert_eq!(name, "n3_backward_depth");
     assert_eq!(
-                observed,
-                max + 1,
-                "unrecorded depth: the documented at-cap sentinel (max + 1)"
-            );
+        observed,
+        max + 1,
+        "unrecorded depth: the documented at-cap sentinel (max + 1)"
+    );
 }
 
 /// ---------- 5. per-variant rows on real runs ----------
@@ -338,7 +356,10 @@ fn row_pins_iterations_on_real_runs() {
     for cap in [8usize, 64] {
         let options = tuned(|o| o.max_iterations = cap);
         let r = run(text, &options);
-        assert!(r.limits_reached.contains(&ReasonerLimit::Iterations), "{r:?}");
+        assert!(
+            r.limits_reached.contains(&ReasonerLimit::Iterations),
+            "{r:?}"
+        );
         let (name, observed, max) = ReasonerLimit::Iterations.graphlaw_row(&r, &options);
         assert_eq!((name, observed, max), ("n3_iterations", cap, cap));
     }
@@ -349,9 +370,8 @@ fn row_pins_match_steps_run_wide_on_real_runs() {
     // A crossproduct join deriving N*N facts: its total step count crosses
     // a small run-wide ceiling and only that ceiling.
     let facts: String = (0..40).map(|i| format!(":n{i} :p :m{i} .\n")).collect();
-    let text = format!(
-        "@prefix : <urn:r:> .\n{facts}{{ ?a :p ?x . ?b :p ?x }} => {{ ?a :q ?b }} .\n"
-    );
+    let text =
+        format!("@prefix : <urn:r:> .\n{facts}{{ ?a :p ?x . ?b :p ?x }} => {{ ?a :q ?b }} .\n");
     // Find a total-steps ceiling the run actually crosses, then pin the row.
     let mut cap = 1usize;
     loop {
@@ -401,7 +421,10 @@ fn row_pins_match_steps_per_search_on_real_runs() {
             return;
         }
         cap *= 2;
-        assert!(cap <= 1 << 20, "fixture drifted: no per-search breach found");
+        assert!(
+            cap <= 1 << 20,
+            "fixture drifted: no per-search breach found"
+        );
     }
 }
 
@@ -421,7 +444,10 @@ fn row_pins_backward_depth_on_real_runs() {
         let options = tuned(|o| o.max_backward_depth = cap);
         let r = run(&text, &options);
         if cap < depth {
-            assert!(r.limits_reached.contains(&ReasonerLimit::BackwardDepth), "{cap}");
+            assert!(
+                r.limits_reached.contains(&ReasonerLimit::BackwardDepth),
+                "{cap}"
+            );
             let (name, observed, max) = ReasonerLimit::BackwardDepth.graphlaw_row(&r, &options);
             assert_eq!(
                 (name, observed, max),
@@ -453,7 +479,8 @@ fn row_pins_backward_solutions_on_real_runs() {
         let options = tuned(|o| o.max_backward_solutions_per_goal = cap);
         let r = run(&text, &options);
         assert_eq!(
-            r.limits_reached.contains(&ReasonerLimit::BackwardSolutionsPerGoal),
+            r.limits_reached
+                .contains(&ReasonerLimit::BackwardSolutionsPerGoal),
             should_fire,
             "cap {cap}"
         );
@@ -532,5 +559,9 @@ fn row_pins_term_size_on_real_runs() {
     let (name, observed, max) = ReasonerLimit::TermSize.graphlaw_row(&r, &options);
     assert_eq!(name, "n3_term_bytes");
     assert_eq!(max, N3_MAX_TERM_BYTES);
-    assert_eq!(observed, N3_MAX_TERM_BYTES + 1, "documented at-cap sentinel");
+    assert_eq!(
+        observed,
+        N3_MAX_TERM_BYTES + 1,
+        "documented at-cap sentinel"
+    );
 }

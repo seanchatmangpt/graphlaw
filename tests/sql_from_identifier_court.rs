@@ -3,8 +3,7 @@
 //! so a hostile identifier never reaches emitted SQL.
 
 use graphlaw::sql_ast::{
-    AstError, QualifiedIdent, RefusalCode, SelectItem, SelectStatement, SqlExpr, SqlIdent,
-    TableRef,
+    AstError, QualifiedIdent, RefusalCode, SelectItem, SelectStatement, SqlExpr, SqlIdent, TableRef,
 };
 
 fn select(schema: Option<&str>, alias: Option<&str>) -> SelectStatement {
@@ -68,9 +67,7 @@ fn sql_ident_and_qualified_ident_admit_valid_and_refuse_hostile() {
 
     assert_invalid_identifier(SqlIdent::new("").expect_err("empty SqlIdent"));
     assert_invalid_identifier(SqlIdent::new("a.b").expect_err("dotted SqlIdent"));
-    assert_invalid_identifier(
-        SqlIdent::new("x; DROP TABLE t").expect_err("injection SqlIdent"),
-    );
+    assert_invalid_identifier(SqlIdent::new("x; DROP TABLE t").expect_err("injection SqlIdent"));
 
     assert_invalid_identifier(QualifiedIdent::new("").expect_err("empty QualifiedIdent"));
     assert_invalid_identifier(

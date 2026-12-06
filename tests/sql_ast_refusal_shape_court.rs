@@ -37,7 +37,10 @@ fn limit_refusal_carries_observed_and_max() {
     assert_eq!(e.ctx.aux_num, 77);
     assert_eq!(e.ctx.num, 64);
     let msg = e.to_string();
-    assert!(msg.contains("(64)") && msg.contains("observed 77, max 64"), "{msg}");
+    assert!(
+        msg.contains("(64)") && msg.contains("observed 77, max 64"),
+        "{msg}"
+    );
     // Legacy constructor text is byte-identical.
     assert_eq!(
         AstError::RecursionLimitExceeded(32).to_string(),

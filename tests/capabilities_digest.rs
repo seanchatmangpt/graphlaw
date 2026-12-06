@@ -202,7 +202,7 @@ fn existing_capabilities_fields_are_unchanged() {
         caps["other_dialects"],
         json!(["n3", "sparql", "sql", "shexc", "shexj"])
     );
-    assert_eq!(caps["ops"].as_array().unwrap().len(), 14);
+    assert_eq!(caps["ops"].as_array().unwrap().len(), 39);
 }
 
 #[test]

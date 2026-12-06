@@ -47,7 +47,11 @@ fn validate(records: &[ReceiptRecord]) -> graphlaw::receipt_chain::validator::Ve
 /// (a) Correct linkage, ts_ns skewed 1 ms backwards: verifies OK.
 #[test]
 fn one_ms_backward_skew_with_valid_linkage_verifies() {
-    let records = chain_with_ts(&[BASE_TS, BASE_TS + 10_000_000, BASE_TS + 10_000_000 - 1_000_000]);
+    let records = chain_with_ts(&[
+        BASE_TS,
+        BASE_TS + 10_000_000,
+        BASE_TS + 10_000_000 - 1_000_000,
+    ]);
     let v = validate(&records);
     assert!(v.ok, "verdict: {v:?}");
 }
@@ -130,6 +134,10 @@ fn broken_linkage_with_large_ts_regression_is_refused_by_linkage_stage() {
     let v = ReceiptValidator::validate(&records, &FixedClock(u64::MAX));
     assert!(!v.ok, "{v:?}");
     assert!(monotonic_outcome(&v).is_pass(), "{v:?}");
-    let linkage = v.stages.iter().find(|s| s.stage == "chain_linkage").unwrap();
+    let linkage = v
+        .stages
+        .iter()
+        .find(|s| s.stage == "chain_linkage")
+        .unwrap();
     assert!(!linkage.outcome.is_pass(), "{v:?}");
 }

@@ -61,7 +61,10 @@ pub enum ProofLeaseError {
 impl std::fmt::Display for ProofLeaseError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            ProofLeaseError::LeaseDigestMismatch { lease_digest, source_digest } => write!(
+            ProofLeaseError::LeaseDigestMismatch {
+                lease_digest,
+                source_digest,
+            } => write!(
                 f,
                 "proof lease digest mismatch: the lease covers {lease_digest}, the presented source hashes to {source_digest}"
             ),
@@ -149,7 +152,9 @@ pub fn verify_leased_proof(
             .bytes()
             .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b));
     if !canonical {
-        return Err(ProofLeaseError::MalformedLeaseDigest { len: lease_digest.len() });
+        return Err(ProofLeaseError::MalformedLeaseDigest {
+            len: lease_digest.len(),
+        });
     }
     let source_digest = lease_digest_source(source);
     if source_digest != lease_digest {
@@ -188,9 +193,15 @@ mod tests {
         let other = crate::attest::lease_digest(b"not the leased bytes");
         let outcome = verify_leased_proof(&other, SOURCE, proof, "leased.n3");
         match outcome {
-            Err(ProofLeaseError::LeaseDigestMismatch { lease_digest, source_digest }) => {
+            Err(ProofLeaseError::LeaseDigestMismatch {
+                lease_digest,
+                source_digest,
+            }) => {
                 assert_eq!(lease_digest, other);
-                assert_eq!(source_digest, crate::attest::lease_digest(SOURCE.as_bytes()));
+                assert_eq!(
+                    source_digest,
+                    crate::attest::lease_digest(SOURCE.as_bytes())
+                );
             }
             other => panic!("expected a lease digest mismatch, got {other:?}"),
         }

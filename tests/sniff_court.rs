@@ -33,7 +33,10 @@ fn row_01b_literal_statement_class_is_turtle() {
 /// mention in a comment never routes SqlRdf.
 #[test]
 fn row_01c_comment_mention_is_turtle() {
-    let d = sniff(b"# comment mentioning sql:SelectStatement\nex:s <p> <o> .", None);
+    let d = sniff(
+        b"# comment mentioning sql:SelectStatement\nex:s <p> <o> .",
+        None,
+    );
     assert_eq!(d.map_err(|r| r.kind), Ok(Dialect::Turtle));
 }
 

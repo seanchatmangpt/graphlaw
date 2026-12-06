@@ -1,0 +1,16 @@
+{
+  "artifact_blake3": "93cab0eda5c2b376fd8c09d706c44260173b8b2f632915cf6d91a01f8f307e52",
+  "chain": {
+    "mode": "append-only-fold",
+    "script": "scripts/receipt_chain_sync.sh"
+  },
+  "schema": "v2030-step3",
+  "signature": {
+    "attestation": "/Users/sac/graphlaw/receipts/transition-2026-12-01T195335Z-Edit-93cab0ed.json.attest.json",
+    "status": "UNSIGNED-NO-KEY"
+  },
+  "target": "/Users/sac/graphlaw/benches/shacl_boundary_cliff.rs",
+  "timestamp_utc": "2026-12-01T195335Z",
+  "tool": "Edit",
+  "type": "transition-receipt"
+}

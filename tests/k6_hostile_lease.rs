@@ -65,8 +65,6 @@ fn unverified_req(l: Value, now: u64, steps: Value) -> Value {
            "now_unix": now, "steps": steps})
 }
 
-const NOW: u64 = 1_800_000_000; // far from both epoch and u64 wrap
-
 // ---------------------------------------------------------------------------
 // Attack 1: expiry wrap-around / 0 / far-future.
 // ---------------------------------------------------------------------------

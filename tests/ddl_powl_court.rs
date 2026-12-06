@@ -26,7 +26,10 @@ fn method(name: &str, task: &str, subs: &[&str], order: &[(usize, usize)]) -> Me
 fn model(methods: Vec<Method>) -> Model {
     Model {
         name: "m".into(),
-        tasks: vec![Task { name: "deliver".into(), params: vec![] }],
+        tasks: vec![Task {
+            name: "deliver".into(),
+            params: vec![],
+        }],
         methods,
         ..Model::default()
     }
@@ -40,7 +43,6 @@ fn base() -> Model {
         &[(0, 1), (1, 2)],
     )])
 }
-
 
 // ---- independent reader of the PO / X / tau / label grammar (not shared with the emitter) ----
 #[derive(Debug, PartialEq)]
@@ -56,16 +58,26 @@ fn split_top(s: &str) -> Vec<String> {
     let (mut depth, mut cur, mut out) = (0usize, String::new(), Vec::new());
     for ch in s.chars() {
         match ch {
-            '(' | '{' => { depth += 1; cur.push(ch); }
-            ')' | '}' => { depth = depth.saturating_sub(1); cur.push(ch); }
+            '(' | '{' => {
+                depth += 1;
+                cur.push(ch);
+            }
+            ')' | '}' => {
+                depth = depth.saturating_sub(1);
+                cur.push(ch);
+            }
             ',' if depth == 0 => {
-                if !cur.trim().is_empty() { out.push(cur.trim().to_string()); }
+                if !cur.trim().is_empty() {
+                    out.push(cur.trim().to_string());
+                }
                 cur.clear();
             }
             _ => cur.push(ch),
         }
     }
-    if !cur.trim().is_empty() { out.push(cur.trim().to_string()); }
+    if !cur.trim().is_empty() {
+        out.push(cur.trim().to_string());
+    }
     out
 }
 
@@ -78,7 +90,9 @@ fn braced(s: &str, key: &str, from: usize) -> Result<(String, usize), String> {
             '{' => depth += 1,
             '}' => {
                 depth -= 1;
-                if depth == 0 { return Ok((s[at..at + i].to_string(), at + i + 1)); }
+                if depth == 0 {
+                    return Ok((s[at..at + i].to_string(), at + i + 1));
+                }
             }
             _ => {}
         }
@@ -88,44 +102,73 @@ fn braced(s: &str, key: &str, from: usize) -> Result<(String, usize), String> {
 
 fn parse(s: &str) -> Result<Powl, String> {
     let s = s.trim();
-    if s.is_empty() { return Err("empty".into()); }
+    if s.is_empty() {
+        return Err("empty".into());
+    }
     if s.starts_with("PO=(") {
-        if !s.ends_with(')') { return Err("PO not closed".into()); }
+        if !s.ends_with(')') {
+            return Err("PO not closed".into());
+        }
         let (nodes, after) = braced(s, "nodes={", 0)?;
         let (order, _) = braced(s, "order={", after)?;
         let toks = split_top(&nodes);
-        let kids = toks.iter().map(|t| parse(t)).collect::<Result<Vec<_>, _>>()?;
+        let kids = toks
+            .iter()
+            .map(|t| parse(t))
+            .collect::<Result<Vec<_>, _>>()?;
         let mut edges = Vec::new();
         for e in split_top(&order) {
             let (a, b) = e.split_once("-->").ok_or(format!("bad edge {e}"))?;
-            let idx = |x: &str| toks.iter().position(|t| t == x.trim()).ok_or(format!("edge endpoint {x} not in nodes"));
+            let idx = |x: &str| {
+                toks.iter()
+                    .position(|t| t == x.trim())
+                    .ok_or(format!("edge endpoint {x} not in nodes"))
+            };
             edges.push((idx(a)?, idx(b)?));
         }
         return Ok(Powl::Po(kids, edges));
     }
     if let Some(rest) = s.strip_prefix("X (") {
         let inner = rest.strip_suffix(')').ok_or("X not closed")?;
-        let kids = split_top(inner).iter().map(|t| parse(t)).collect::<Result<Vec<_>, _>>()?;
-        if kids.len() < 2 { return Err("X needs >= 2 children".into()); }
+        let kids = split_top(inner)
+            .iter()
+            .map(|t| parse(t))
+            .collect::<Result<Vec<_>, _>>()?;
+        if kids.len() < 2 {
+            return Err("X needs >= 2 children".into());
+        }
         return Ok(Powl::Xor(kids));
     }
-    if s == "tau" { return Ok(Powl::Tau); }
-    if let Some(l) = s.strip_prefix('\'').and_then(|r| r.strip_suffix('\'')) {
-        if !l.is_empty() && l.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-') {
-            return Ok(Powl::Act(l.to_string()));
-        }
+    if s == "tau" {
+        return Ok(Powl::Tau);
+    }
+    if let Some(l) = s.strip_prefix('\'').and_then(|r| r.strip_suffix('\''))
+        && !l.is_empty()
+        && l.chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
+    {
+        return Ok(Powl::Act(l.to_string()));
     }
     Err(format!("bad label {s}"))
 }
 
 fn has_cycle(n: usize, e: &[(usize, usize)]) -> bool {
     let mut indeg = vec![0; n];
-    for &(_, b) in e { indeg[b] += 1; }
+    for &(_, b) in e {
+        indeg[b] += 1;
+    }
     let mut st: Vec<usize> = (0..n).filter(|&i| indeg[i] == 0).collect();
     let mut seen = 0;
     while let Some(v) = st.pop() {
         seen += 1;
-        for &(a, b) in e { if a == v { indeg[b] -= 1; if indeg[b] == 0 { st.push(b); } } }
+        for &(a, b) in e {
+            if a == v {
+                indeg[b] -= 1;
+                if indeg[b] == 0 {
+                    st.push(b);
+                }
+            }
+        }
     }
     seen != n
 }
@@ -138,7 +181,15 @@ fn independent_parser_recovers_structure_and_edges() {
         Powl::Po(k, e) => {
             assert_eq!(k.len(), 3);
             assert_eq!(e, m.methods[0].order);
-            assert!(!has_cycle(k.len(), &e));
+            let cyclic = has_cycle(k.len(), &e);
+            assert!(!cyclic, "emitted order must be acyclic: {e:?}");
+            // Positive control: the in-court cycle detector must be able to say yes.
+            let planted = [(0usize, 1usize), (1, 2), (2, 0)];
+            let planted_cyclic = has_cycle(3, &planted);
+            assert!(planted_cyclic, "planted 3-cycle must be detected");
+            let planted_self = [(0usize, 0usize)];
+            let self_cyclic = has_cycle(1, &planted_self);
+            assert!(self_cyclic, "planted self-loop must be detected");
         }
         other => panic!("{other:?}"),
     }
@@ -163,7 +214,10 @@ fn independent_parser_recovers_structure_and_edges() {
 #[test]
 fn independent_parser_handles_multi_task_root_and_tau() {
     let mut m = base();
-    m.tasks.push(Task { name: "idle".into(), params: vec![] });
+    m.tasks.push(Task {
+        name: "idle".into(),
+        params: vec![],
+    });
     m.methods.push(method("m2", "idle", &[], &[]));
     match parse(&emit(&m).unwrap()).expect("parse") {
         Powl::Po(k, e) => {
@@ -240,7 +294,10 @@ fn out_of_range_edge_and_bad_label_are_typed_refusals() {
 fn undeclared_task_and_empty_model_are_refused() {
     let r = emit(&model(vec![method("m", "ghost", &["a"], &[])]));
     assert!(matches!(r, Err(DdlRefusal::Malformed { .. })));
-    assert!(matches!(emit(&Model::default()), Err(DdlRefusal::Malformed { .. })));
+    assert!(matches!(
+        emit(&Model::default()),
+        Err(DdlRefusal::Malformed { .. })
+    ));
 }
 
 /// Real pm4py `parse_powl_model_string`; prints `str(model)` (its canonical repr) on stdout.
@@ -248,10 +305,8 @@ const PY: &str = "import sys\nfrom pm4py.objects.powl.parser import parse_powl_m
 
 fn python() -> String {
     std::env::var("GRAPHLAW_VALIDATOR_PYTHON").unwrap_or_else(|_| {
-        format!(
-            "{}/.cache/graphlaw-validators/venv/bin/python",
-            std::env::var("HOME").unwrap_or_default()
-        )
+        let home = std::env::var("HOME").expect("HOME must be set to locate the validator venv");
+        format!("{home}/.cache/graphlaw-validators/venv/bin/python")
     })
 }
 
@@ -272,7 +327,9 @@ fn real_parse(text: &str) -> Result<Option<String>, String> {
                 eprintln!("BLOCKED(validator): cannot spawn {py}: {e}");
                 return Ok(None);
             }
-            panic!("validator interpreter missing ({py}): {e}; set GRAPHLAW_ALLOW_BLOCKED=1 to permit BLOCKED");
+            panic!(
+                "validator interpreter missing ({py}): {e}; set GRAPHLAW_ALLOW_BLOCKED=1 to permit BLOCKED"
+            );
         }
     };
     child
@@ -295,16 +352,25 @@ fn real_parse(text: &str) -> Result<Option<String>, String> {
     }
     let stdout = String::from_utf8_lossy(&out.stdout).to_string();
     // pm4py prints a banner on import; the model repr is the last non-empty line.
-    Ok(stdout.lines().rev().find(|l| !l.trim().is_empty()).map(|l| l.trim().to_string()))
+    Ok(stdout
+        .lines()
+        .rev()
+        .find(|l| !l.trim().is_empty())
+        .map(|l| l.trim().to_string()))
 }
 
 fn norm(s: &str) -> String {
-    s.chars().filter(|c| !c.is_whitespace() && *c != '\'').collect()
+    s.chars()
+        .filter(|c| !c.is_whitespace() && *c != '\'')
+        .collect()
 }
 
 fn corpus() -> Vec<Model> {
     let mut multi = base();
-    multi.tasks.push(Task { name: "idle".into(), params: vec![] });
+    multi.tasks.push(Task {
+        name: "idle".into(),
+        params: vec![],
+    });
     multi.methods.push(method("m2", "idle", &[], &[]));
     vec![
         base(),
@@ -313,7 +379,12 @@ fn corpus() -> Vec<Model> {
             method("b", "deliver", &["z"], &[]),
         ]),
         model(vec![method("m", "deliver", &["a", "a"], &[(0, 1)])]),
-        model(vec![method("m", "deliver", &["a", "ab", "Xray", "taut", "POx"], &[(1, 0), (2, 3), (3, 4)])]),
+        model(vec![method(
+            "m",
+            "deliver",
+            &["a", "ab", "Xray", "taut", "POx"],
+            &[(1, 0), (2, 3), (3, 4)],
+        )]),
         model(vec![method("m", "deliver", &["a", "b", "c"], &[])]),
         multi,
         model(vec![]),
@@ -330,7 +401,11 @@ fn real_pm4py_accepts_and_round_trips_every_emission() {
             Ok(Some(repr)) => {
                 // pm4py's canonical str() must carry the same node set and edges as the
                 // emission (quotes and whitespace are presentation only).
-                assert_eq!(norm(&repr), norm(&text), "pm4py repr diverges from emission `{text}`");
+                assert_eq!(
+                    norm(&repr),
+                    norm(&text),
+                    "pm4py repr diverges from emission `{text}`"
+                );
             }
         }
     }
@@ -354,9 +429,8 @@ fn real_pm4py_edge_mutation_is_visible() {
 fn real_pm4py_rejects_corrupted_text() {
     // An XOR with a single child violates "choice of at least 2 submodels".
     let corrupted = "X ('only')";
-    match real_parse(corrupted) {
-        Ok(Some(r)) => panic!("pm4py accepted corrupted text, repr `{r}`"),
-        Ok(None) | Err(_) => {}
+    if let Ok(Some(r)) = real_parse(corrupted) {
+        panic!("pm4py accepted corrupted text, repr `{r}`")
     }
     // Control: the same grammar position with two children is accepted.
     if let Ok(Some(r)) = real_parse("X ('a', 'b')") {

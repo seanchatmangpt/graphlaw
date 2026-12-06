@@ -604,7 +604,10 @@ fn v2611_4182_quoted_bare_extension_names_admit_paths_still_refuse() {
         "INSTALL httpfs FROM 'core_nightly'",
     ] {
         assert!(enforce_copy_policy_with(ok, Some(&r)).is_ok(), "{ok}");
-        assert!(enforce_copy_policy_with(ok, None).is_ok(), "{ok} (no roots)");
+        assert!(
+            enforce_copy_policy_with(ok, None).is_ok(),
+            "{ok} (no roots)"
+        );
     }
     for bad in [
         "LOAD 'http://x'",
@@ -630,7 +633,7 @@ fn w269_export_import_check_every_path_literal() {
     std::fs::create_dir_all(&dir).expect("dir");
     for bad in [
         format!("EXPORT DATABASE '{r}/ok-out' TO '/tmp/evil-w269'"),
-        format!("EXPORT DATABASE db TO '/tmp/evil-w269'"),
+        "EXPORT DATABASE db TO '/tmp/evil-w269'".to_string(),
         format!("EXPORT DATABASE '/tmp/evil-w269' TO '{r}/ok-out'"),
         format!("IMPORT DATABASE '{dir}' FROM '/tmp/evil-w269'"),
     ] {

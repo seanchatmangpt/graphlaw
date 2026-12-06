@@ -41,28 +41,29 @@ struct Setup {
 }
 
 fn setup() -> std::sync::MutexGuard<'static, Setup> {
-    SETUP.get_or_init(|| {
-        Mutex::new(build_setup())
-    }).lock().unwrap_or_else(|e| e.into_inner())
+    SETUP
+        .get_or_init(|| Mutex::new(build_setup()))
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
 }
 
 fn build_setup() -> Setup {
-        ENGINE_LOCK.get_or_init(|| {
-            // Hold the engine mutex for the process lifetime: this bench
-            // binary is the only engine user in its process.
-            let _guard = engine_lock();
-        });
-        let db = GraphLawDuckDB::open_in_memory().expect("in-memory frozen-duckdb");
-        db.raw_connection()
-            .execute(
-                &format!(
-                    "CREATE TABLE t AS SELECT i AS id, (i*1.5)::DOUBLE AS val FROM range({ROWS}) t(i)"
-                ),
-                [],
-            )
-            .expect("seed 10k-row table");
-        let compiled = compile_turtle(SELECT_TURTLE).expect("compile SELECT turtle");
-        Setup { db, compiled }
+    ENGINE_LOCK.get_or_init(|| {
+        // Hold the engine mutex for the process lifetime: this bench
+        // binary is the only engine user in its process.
+        let _guard = engine_lock();
+    });
+    let db = GraphLawDuckDB::open_in_memory().expect("in-memory frozen-duckdb");
+    db.raw_connection()
+        .execute(
+            &format!(
+                "CREATE TABLE t AS SELECT i AS id, (i*1.5)::DOUBLE AS val FROM range({ROWS}) t(i)"
+            ),
+            [],
+        )
+        .expect("seed 10k-row table");
+    let compiled = compile_turtle(SELECT_TURTLE).expect("compile SELECT turtle");
+    Setup { db, compiled }
 }
 
 fn engine_lock() -> std::sync::MutexGuard<'static, ()> {
@@ -86,8 +87,7 @@ ex:Q a sql:SelectStatement ;
 fn egress_result_triples() -> ExecutionReceipt {
     let s = setup();
     black_box(
-        s.db
-            .eval_ast_query("http://example.org/egress", &s.compiled, "urn:r:", "urn:p:")
+        s.db.eval_ast_query("http://example.org/egress", &s.compiled, "urn:r:", "urn:p:")
             .expect("10k-row eval"),
     )
 }
@@ -98,10 +98,9 @@ fn egress_result_triples() -> ExecutionReceipt {
 #[divan::bench(bytes_count = ROWS as u64 * NT_BYTES_PER_ROW)]
 fn ntriples_format() -> usize {
     let s = setup();
-    let receipt = s
-        .db
-        .eval_ast_query("http://example.org/egress", &s.compiled, "urn:r:", "urn:p:")
-        .expect("10k-row eval");
+    let receipt =
+        s.db.eval_ast_query("http://example.org/egress", &s.compiled, "urn:r:", "urn:p:")
+            .expect("10k-row eval");
     let triples = &receipt.result_triples;
     assert_eq!(triples.len(), (ROWS * 2) as usize, "2 triples per row");
     let mut total = 0usize;
@@ -123,11 +122,7 @@ fn ntriples_format() -> usize {
             }
             TermValue::Triple { .. } => continue,
         };
-        total += black_box(format!(
-            "<{}> <{}> {} .\n",
-            t.subject, t.predicate, obj
-        ))
-        .len();
+        total += black_box(format!("<{}> <{}> {} .\n", t.subject, t.predicate, obj)).len();
     }
     total
 }
@@ -138,11 +133,10 @@ fn ntriples_format() -> usize {
 #[divan::bench(bytes_count = ROWS as u64 * RAW_BYTES_PER_ROW)]
 fn columnar_digest_proxy() -> [u8; 32] {
     let s = setup();
-    let mut stmt = s
-        .db
-        .raw_connection()
-        .prepare("SELECT id, val FROM t")
-        .expect("prepare raw scan");
+    let mut stmt =
+        s.db.raw_connection()
+            .prepare("SELECT id, val FROM t")
+            .expect("prepare raw scan");
     let mut rows = stmt.query([]).expect("query raw scan");
     let mut hasher = blake3::Hasher::new();
     while let Some(row) = rows.next().expect("row") {

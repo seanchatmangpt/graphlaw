@@ -1,7 +1,7 @@
 # graphlaw_ex
 
-Version `26.11.25` (`mix.exs`; `wasmex ~> 0.18.1`, `jason`, `telemetry`), engine
-graphlaw `26.11.25`, ABI 1 (`priv/graphlaw/MANIFEST.json`). Migrating ash_r2rml from a
+Version `26.12.1` (`mix.exs`; `wasmex ~> 0.18.1`, `jason`, `telemetry`), engine
+graphlaw `26.12.1`, ABI 1 (`priv/graphlaw/MANIFEST.json`). Migrating ash_r2rml from a
 `path:` dep: `guides/ash_r2rml_migration.md`.
 
 BEAM bridge for the graphlaw WASM law kernel — the deterministic turnstile
@@ -57,7 +57,7 @@ host owns authority, standing, refusals.
 # mix.exs
 defp deps do
   [
-    {:graphlaw_ex, "~> 26.11.25"},
+    {:graphlaw_ex, "~> 26.12.1"},
     {:wasmex, "~> 0.18.1"},
     {:jason, "~> 1.4"}
   ]
@@ -70,7 +70,7 @@ Hex limit). It ships the pins only: `priv/graphlaw/MANIFEST.json`
 `priv/graphlaw/graphlaw.wasm.sha256`. Obtain the engine one of two ways:
 
 ```bash
-mix graphlaw_ex.fetch   # downloads from GitHub Release v26.11.25 on
+mix graphlaw_ex.fetch   # downloads from GitHub Release v26.12.1 on
                         # seanchatmangpt/graphlaw; pins come from priv/graphlaw/MANIFEST.json
 export GRAPHLAW_WASM_PATH=/abs/path/graphlaw.wasm   # air-gapped: vendor the file yourself
 ```

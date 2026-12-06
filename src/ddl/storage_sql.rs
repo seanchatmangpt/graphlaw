@@ -28,10 +28,34 @@ fn quote_ident(name: &str) -> Result<String, DdlRefusal> {
 /// Every XSD local name this emitter maps. Must equal the DuckDB emitter's set
 /// (`storage_duckdb`), asserted by `tests/ddl_postgres_court.rs`.
 pub const SUPPORTED_XSD: &[&str] = &[
-    "string", "normalizedString", "token", "anyURI", "language", "integer", "long", "int", "short",
-    "byte", "nonNegativeInteger", "positiveInteger", "negativeInteger", "nonPositiveInteger",
-    "unsignedLong", "unsignedInt", "unsignedShort", "unsignedByte", "decimal", "double", "float",
-    "boolean", "date", "dateTime", "dateTimeStamp", "time", "duration", "hexBinary",
+    "string",
+    "normalizedString",
+    "token",
+    "anyURI",
+    "language",
+    "integer",
+    "long",
+    "int",
+    "short",
+    "byte",
+    "nonNegativeInteger",
+    "positiveInteger",
+    "negativeInteger",
+    "nonPositiveInteger",
+    "unsignedLong",
+    "unsignedInt",
+    "unsignedShort",
+    "unsignedByte",
+    "decimal",
+    "double",
+    "float",
+    "boolean",
+    "date",
+    "dateTime",
+    "dateTimeStamp",
+    "time",
+    "duration",
+    "hexBinary",
     "base64Binary",
 ];
 
@@ -48,7 +72,10 @@ fn xsd_type(xsd: &str) -> Result<(&'static str, Option<&'static str>), DdlRefusa
         "positiveInteger" => ("BIGINT", Some("{c} > 0")),
         "negativeInteger" => ("BIGINT", Some("{c} < 0")),
         "nonPositiveInteger" => ("BIGINT", Some("{c} <= 0")),
-        "unsignedLong" => ("NUMERIC(20,0)", Some("{c} BETWEEN 0 AND 18446744073709551615")),
+        "unsignedLong" => (
+            "NUMERIC(20,0)",
+            Some("{c} BETWEEN 0 AND 18446744073709551615"),
+        ),
         "unsignedInt" => ("BIGINT", Some("{c} BETWEEN 0 AND 4294967295")),
         "unsignedShort" => ("INTEGER", Some("{c} BETWEEN 0 AND 65535")),
         "unsignedByte" => ("SMALLINT", Some("{c} BETWEEN 0 AND 255")),
@@ -93,21 +120,32 @@ fn validate(model: &Model) -> Result<(), DdlRefusal> {
         let mut seen: BTreeMap<&str, ()> = BTreeMap::new();
         for c in &t.columns {
             if seen.insert(c.name.as_str(), ()).is_some() {
-                return Err(malformed(format!("duplicate column {:?}.{:?}", t.name, c.name)));
+                return Err(malformed(format!(
+                    "duplicate column {:?}.{:?}",
+                    t.name, c.name
+                )));
             }
         }
     }
     for t in &model.tables {
         for c in &t.columns {
             if let Some((rt, rc)) = &c.references {
-                let target = by_name
-                    .get(rt.as_str())
-                    .ok_or_else(|| malformed(format!("{}.{} references unknown table {rt:?}", t.name, c.name)))?;
+                let target = by_name.get(rt.as_str()).ok_or_else(|| {
+                    malformed(format!(
+                        "{}.{} references unknown table {rt:?}",
+                        t.name, c.name
+                    ))
+                })?;
                 let tcol = target
                     .columns
                     .iter()
                     .find(|x| &x.name == rc)
-                    .ok_or_else(|| malformed(format!("{}.{} references unknown column {rt}.{rc}", t.name, c.name)))?;
+                    .ok_or_else(|| {
+                        malformed(format!(
+                            "{}.{} references unknown column {rt}.{rc}",
+                            t.name, c.name
+                        ))
+                    })?;
                 let pk_count = target.columns.iter().filter(|x| x.primary_key).count();
                 if !tcol.primary_key || pk_count != 1 {
                     return Err(malformed(format!(

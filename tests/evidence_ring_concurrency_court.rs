@@ -28,10 +28,8 @@ mod concurrency_courts {
     #[test]
     fn concurrent_pushes_keep_chain_and_sequence_intact() {
         assert!(((THREADS * PER_THREAD) as usize) < RING_CAPACITY);
-        let dir = std::env::temp_dir().join(format!(
-            "graphlaw-ring-concurrency-{}",
-            std::process::id()
-        ));
+        let dir =
+            std::env::temp_dir().join(format!("graphlaw-ring-concurrency-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).expect("court dir");
         let ring = EvidenceRing::init_with_clock(&dir, Arc::new(FixedClock(42))).expect("init");
@@ -45,7 +43,10 @@ mod concurrency_courts {
                     barrier.wait();
                     for i in 0..PER_THREAD {
                         let o = ring.push(desc(t * PER_THREAD + i + 1));
-                        assert!(matches!(o, PushOutcome::Buffered), "no drops expected: {o:?}");
+                        assert!(
+                            matches!(o, PushOutcome::Buffered),
+                            "no drops expected: {o:?}"
+                        );
                     }
                 })
             })

@@ -5,7 +5,7 @@ defmodule GraphlawEx.MixProject do
   use Mix.Project
 
   @app :graphlaw_ex
-  @version "26.11.25"
+  @version "26.12.1"
   @source_url "https://github.com/seanchatmangpt/graphlaw"
 
   def project do
@@ -113,7 +113,7 @@ defmodule GraphlawEx.MixProject do
   defp package do
     [
       # Option 2: the wasm artifact exceeds Hex's 8 MB limit and is NOT packaged.
-      # Obtain it with `mix graphlaw_ex.fetch` (GitHub Release v26.11.25) or
+      # Obtain it with `mix graphlaw_ex.fetch` (GitHub Release v26.12.1) or
       # GRAPHLAW_WASM_PATH. Order: GRAPHLAW_WASM_PATH -> staged priv/graphlaw -> fetch.
       files: ~w(lib guides mix.exs README.md CHANGELOG.md graphlaw_ex.livemd LICENSE* LICENSES
            priv/graphlaw/MANIFEST.json priv/graphlaw/graphlaw.wasm.blake3

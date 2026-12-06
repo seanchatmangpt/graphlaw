@@ -1,0 +1,16 @@
+{
+  "artifact_blake3": "b904792abb2376bac17f7619d127d7ec6cefac953ae0d05d071ea85cd6b3cdb8",
+  "chain": {
+    "mode": "append-only-fold",
+    "script": "scripts/receipt_chain_sync.sh"
+  },
+  "schema": "v2030-step3",
+  "signature": {
+    "attestation": "/Users/sac/graphlaw/receipts/transition-2026-12-01T183036Z-Write-b904792a.json.attest.json",
+    "status": "UNSIGNED-NO-KEY"
+  },
+  "target": "/Users/sac/graphlaw/tests/wasi_patch_guard.rs",
+  "timestamp_utc": "2026-12-01T183036Z",
+  "tool": "Write",
+  "type": "transition-receipt"
+}

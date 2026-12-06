@@ -12,8 +12,8 @@ use std::sync::{Mutex, OnceLock};
 
 use serde_json::{Value, json};
 use wasmtime::{Config, Engine, Instance, Linker, Memory, Module, Store, TypedFunc};
-use wasmtime_wasi::p1::{WasiP1Ctx, add_to_linker_sync};
 use wasmtime_wasi::WasiCtxBuilder;
+use wasmtime_wasi::p1::{WasiP1Ctx, add_to_linker_sync};
 
 fn wasm_path() -> PathBuf {
     if let Some(p) = std::env::var_os("GRAPHLAW_WASM") {
@@ -970,5 +970,8 @@ fn wasm_ops_table_equals_registry_op_names() {
         .iter()
         .map(|s| s.to_string())
         .collect();
-    assert_eq!(wasm_ops, registry, "wasm ops table drifted from registry op_names()");
+    assert_eq!(
+        wasm_ops, registry,
+        "wasm ops table drifted from registry op_names()"
+    );
 }

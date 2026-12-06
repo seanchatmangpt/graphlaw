@@ -341,7 +341,12 @@ impl EvidenceRing {
     ) -> Result<Arc<Self>, RingError> {
         let ledger_dir = ledger_dir.as_ref().to_path_buf();
         std::fs::create_dir_all(&ledger_dir)?;
-        Self::init_inner(dir, Some(ledger_dir), producer_attempted, Arc::new(SystemClock))
+        Self::init_inner(
+            dir,
+            Some(ledger_dir),
+            producer_attempted,
+            Arc::new(SystemClock),
+        )
     }
 
     fn init_inner(
@@ -532,10 +537,10 @@ impl EvidenceRing {
     /// the ledger (a trailing drop line covers pushes refused after the last
     /// drained slot, so the ledger covers every attempted push). Idempotent.
     pub fn close(&self) {
-        if !self.shutdown_flag.swap(true, Ordering::Relaxed) {
-            if let Some(h) = self.drainer.lock().expect("drainer lock poisoned").take() {
-                let _ = h.join();
-            }
+        if !self.shutdown_flag.swap(true, Ordering::Relaxed)
+            && let Some(h) = self.drainer.lock().expect("drainer lock poisoned").take()
+        {
+            let _ = h.join();
         }
     }
 }
@@ -701,12 +706,11 @@ fn drain_loop(
     let mut buf = String::new();
     if let Some((d, slot)) = ledger.as_mut() {
         open_ledger(slot, d, ledger_error, restart_seq);
-        if producer_attempted > restart_seq {
-            if let Some(l) = slot.as_mut() {
-                if let Err(e) = l.record_gap(restart_seq + 1, producer_attempted) {
-                    *ledger_error.lock().expect("ledger error lock poisoned") = Some(e.to_string());
-                }
-            }
+        if producer_attempted > restart_seq
+            && let Some(l) = slot.as_mut()
+            && let Err(e) = l.record_gap(restart_seq + 1, producer_attempted)
+        {
+            *ledger_error.lock().expect("ledger error lock poisoned") = Some(e.to_string());
         }
     }
     if producer_attempted > restart_seq {
@@ -759,18 +763,18 @@ fn drain_loop(
                         // Drop-newest gap: NDJSON drop line + ledger gap
                         // marker. The pending batch flushes first so the
                         // ledger never reorders records around the gap.
-                        if let Some((_, Some(l))) = ledger.as_mut() {
-                            if let Err(e) = l.flush() {
-                                *ledger_error.lock().expect("ledger error lock poisoned") =
-                                    Some(e.to_string());
-                            }
+                        if let Some((_, Some(l))) = ledger.as_mut()
+                            && let Err(e) = l.flush()
+                        {
+                            *ledger_error.lock().expect("ledger error lock poisoned") =
+                                Some(e.to_string());
                         }
                         let count = slot.seq - expected_seq - 1;
-                        if let Some((_, Some(l))) = ledger.as_mut() {
-                            if let Err(e) = l.record_gap(expected_seq + 1, slot.seq - 1) {
-                                *ledger_error.lock().expect("ledger error lock poisoned") =
-                                    Some(e.to_string());
-                            }
+                        if let Some((_, Some(l))) = ledger.as_mut()
+                            && let Err(e) = l.record_gap(expected_seq + 1, slot.seq - 1)
+                        {
+                            *ledger_error.lock().expect("ledger error lock poisoned") =
+                                Some(e.to_string());
                         }
                         let (line, child) =
                             drop_line(expected_seq + 1, count, &slot.desc.h_query, &parent, clock);
@@ -804,10 +808,10 @@ fn drain_loop(
             }
         }
         if drained > 0 {
-            if let Some((_, Some(l))) = ledger.as_mut() {
-                if let Err(e) = l.record_batch(&batch) {
-                    *ledger_error.lock().expect("ledger error lock poisoned") = Some(e.to_string());
-                }
+            if let Some((_, Some(l))) = ledger.as_mut()
+                && let Err(e) = l.record_batch(&batch)
+            {
+                *ledger_error.lock().expect("ledger error lock poisoned") = Some(e.to_string());
             }
             // RUST-4: a failed batch write NEVER advances the on-disk
             // watermark. The speculative chain head (`parent`) is committed
@@ -822,7 +826,7 @@ fn drain_loop(
                         committed_parent = parent.clone();
                         covered_seq = expected_seq;
                         flushes += 1;
-                        if flushes % FSYNC_EVERY == 0 {
+                        if flushes.is_multiple_of(FSYNC_EVERY) {
                             let _ = out.get_ref().sync_data();
                         }
                     }
@@ -854,35 +858,33 @@ fn drain_loop(
     // final flush.
     let final_seq = seq.load(Ordering::Relaxed);
     if final_seq > covered_seq {
-        if let Some((_, Some(l))) = ledger.as_mut() {
-            if let Err(e) = l.record_gap(covered_seq + 1, final_seq) {
-                *ledger_error.lock().expect("ledger error lock poisoned") = Some(e.to_string());
-            }
+        if let Some((_, Some(l))) = ledger.as_mut()
+            && let Err(e) = l.record_gap(covered_seq + 1, final_seq)
+        {
+            *ledger_error.lock().expect("ledger error lock poisoned") = Some(e.to_string());
         }
         let count = final_seq - covered_seq;
-        let (line, _child) = drop_line(covered_seq + 1, count, &[0u8; 32], &committed_parent, clock);
-        if !ndjson_dead {
-            if let Err(e) = write_batch(&mut out, &line) {
-                record_write_error(
-                    write_error,
-                    format!(
-                        "ndjson closing drop line write failed (seqs {}..{}): {e}",
-                        covered_seq + 1,
-                        final_seq
-                    ),
-                );
-            }
+        let (line, _child) =
+            drop_line(covered_seq + 1, count, &[0u8; 32], &committed_parent, clock);
+        if !ndjson_dead && let Err(e) = write_batch(&mut out, &line) {
+            record_write_error(
+                write_error,
+                format!(
+                    "ndjson closing drop line write failed (seqs {}..{}): {e}",
+                    covered_seq + 1,
+                    final_seq
+                ),
+            );
         }
     }
     let _ = out.flush();
     let _ = out.get_ref().sync_data();
-    if let Some((_, Some(l))) = ledger.as_mut() {
-        if let Err(e) = l.flush() {
-            *ledger_error.lock().expect("ledger error lock poisoned") = Some(e.to_string());
-        }
+    if let Some((_, Some(l))) = ledger.as_mut()
+        && let Err(e) = l.flush()
+    {
+        *ledger_error.lock().expect("ledger error lock poisoned") = Some(e.to_string());
     }
 }
-
 
 // ---------------------------------------------------------------------------
 // Strict ledger parser + chain fold (shared by `verify` and startup recovery).
@@ -897,7 +899,9 @@ struct Cur<'a> {
 
 impl<'a> Cur<'a> {
     fn lit(&mut self, l: &str) -> Option<()> {
-        self.s[self.pos..].starts_with(l).then(|| self.pos += l.len())
+        self.s[self.pos..]
+            .starts_with(l)
+            .then(|| self.pos += l.len())
     }
 
     fn u64(&mut self) -> Option<u64> {

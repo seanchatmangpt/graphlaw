@@ -106,7 +106,10 @@ fn star_exclude_reads_back_without_the_excluded_column() {
         !has_column(&receipt, "latency_ms"),
         "excluded column must be absent from the readback"
     );
-    assert_eq!(column_values(&receipt, "batch_id"), vec!["alpha", "beta", "gamma"]);
+    assert_eq!(
+        column_values(&receipt, "batch_id"),
+        vec!["alpha", "beta", "gamma"]
+    );
 }
 
 #[test]
@@ -139,7 +142,10 @@ fn star_replace_reads_back_the_replacement_values() {
         column_values(&receipt, "latency_ms"),
         vec!["1000", "110", "580"]
     );
-    assert_eq!(column_values(&receipt, "batch_id"), vec!["alpha", "beta", "gamma"]);
+    assert_eq!(
+        column_values(&receipt, "batch_id"),
+        vec!["alpha", "beta", "gamma"]
+    );
 }
 
 #[test]

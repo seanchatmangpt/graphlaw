@@ -5,20 +5,32 @@ use graphlaw::dialect::{Refusal, RefusalKind};
 
 fn all() -> Vec<DdlRefusal> {
     vec![
-        DdlRefusal::Unsupported { construct: "owl:Restriction".into() },
-        DdlRefusal::Malformed { detail: "dangling list".into() },
-        DdlRefusal::ResourceLimit { limit: "ddl_tables" },
-        DdlRefusal::Validator { detail: "duckdb: syntax".into() },
-        DdlRefusal::Drift { detail: "hash differs".into() },
+        DdlRefusal::Unsupported {
+            construct: "owl:Restriction".into(),
+        },
+        DdlRefusal::Malformed {
+            detail: "dangling list".into(),
+        },
+        DdlRefusal::ResourceLimit {
+            limit: "ddl_tables",
+        },
+        DdlRefusal::Validator {
+            detail: "duckdb: syntax".into(),
+        },
+        DdlRefusal::Drift {
+            detail: "hash differs".into(),
+        },
     ]
 }
 
 /// Parse register rows: first-cell code -> (name cell, full row).
 fn register_row<'a>(md: &'a str, code: &str) -> Option<(String, &'a str)> {
     let prefix = format!("| `{code}` |");
-    md.lines().find(|l| l.starts_with(&prefix)).map(|l| {
+    md.lines().find(|l| l.starts_with(&prefix)).and_then(|l| {
         let cells: Vec<&str> = l.split('|').map(str::trim).collect();
-        (cells.get(2).copied().unwrap_or("").trim_matches('`').to_string(), l)
+        // A row without a name cell is not a register row: None, never "".
+        let name = cells.get(2).copied()?.trim_matches('`').to_string();
+        Some((name, l))
     })
 }
 
@@ -30,7 +42,11 @@ fn every_code_is_registered_with_matching_name() {
         let (name, row) = register_row(&md, r.code())
             .unwrap_or_else(|| panic!("code {} missing from docs/refusals.md", r.code()));
         assert_eq!(name, r.name(), "name cell for {}", r.code());
-        assert!(row.contains("DdlRefusal::"), "carrier cell for {}", r.code());
+        assert!(
+            row.contains("DdlRefusal::"),
+            "carrier cell for {}",
+            r.code()
+        );
     }
 }
 

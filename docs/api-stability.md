@@ -1,6 +1,6 @@
 # API stability
 
-GraphLaw's workspace version is 26.11.25 (`Cargo.toml`); the capability-registry
+GraphLaw's workspace version is 26.12.1 (`Cargo.toml`); the capability-registry
 schema `graphlaw.capability-registry/1` and `ABI_VERSION = 1` were frozen at v26.9.29 and
 remain additive-only. This page states what downstream crates and JSON-ABI hosts may
 rely on, how deprecations work, and how the minimum supported Rust version moves.
@@ -36,11 +36,14 @@ rely on, how deprecations work, and how the minimum supported Rust version moves
 - **Removed: `graphlaw::abi_bin`** (experimental echo-only framing) is archived under
   `docs/archive/abi-bin-v2/`; it is not part of the crate.
 - **Hidden op**: ABI op `duckdb` (op 15) dispatches on every target but is absent from the
-  registry's 14 ops and from `surface_blake3`; the 14-op table is the stable surface.
+  registry's 39 ops and from `surface_blake3`; the 39-op table (14 original + 25 purrdf 5.1.0
+  expansion ops) is the stable surface.
 - **Re-exports**: `graphlaw::purrdf` and `graphlaw::purrdf_columnar` are whole-crate escape
   hatches (`src/lib.rs:112-115`); `graphlaw::duckdb_eval` (with `frozen_duckdb`) likewise.
-  Their API is that of the pinned upstream (`purrdf` git rev `2223f89` in `Cargo.toml:50`,
-  `frozen-duckdb 2.0.2`).
+  Their API is that of the pinned upstream (`purrdf` 5.1.0 from crates.io in `Cargo.toml:51`,
+  `frozen-duckdb 2.0.2`). The `n3` module is backed by the n3 engine vendored in
+  `src/n3_engine` (purrdf 5.x no longer ships `purrdf::n3`), and receipt canonicalization goes
+  through the shim in `src/canon.rs`.
   The modules `rdf`, `sparql`, `shacl`, `shex`, `datalog`, `entailment`, `events` and `n3`
   re-export explicit item lists from purrdf (`src/lib.rs:115-166`); the lists are the surface,
   nothing outside them is promised, and `rdf` is documented unstable.

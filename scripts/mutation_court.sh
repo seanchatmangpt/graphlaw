@@ -194,7 +194,7 @@ OUTPUT_DIR="${MUTANTS_OUTPUT:-$ROOT}"
 # behind a narrower restore set LEAKS MUTATED FILES on SIGKILL (the EXIT trap
 # is skipped; mc4 precedent). Any glob added to examine_globs gets a
 # corresponding concrete entry here.
-GUARDED=(src/registry.rs src/registry/definitions.rs src/registry/emit_json.rs src/registry/emit_ttl.rs src/abi.rs)
+GUARDED=(src/registry.rs src/registry/definitions.rs src/registry/emit_json.rs src/registry/emit_ttl.rs src/registry/emit_mcp.rs src/abi.rs)
 SNAP="$(mktemp -d "${TMPDIR:-/tmp}/mutation-court.XXXXXX")"
 STATUS_BEFORE="$SNAP/status.before"
 git status --porcelain -- src/ >"$STATUS_BEFORE" 2>/dev/null || : >"$STATUS_BEFORE"

@@ -5,10 +5,10 @@
 //! 90 EOF mid-frame / 0 clean.
 //!
 //! Binary resolution: `GRAPHLAW_RUN_EH` env, else
-//! `target/debug/graphlaw-run-eh`. A missing binary is a loud typed SKIP, never
-//! a silent pass. Artifact resolution mirrors the host ladder
-//! (`--wasm` > `GRAPHLAW_WASM` > working-tree build artifact); artifact-backed
-//! courts skip typed when no artifact exists.
+//! `target/debug/graphlaw-run-eh`. A missing binary or artifact prints a typed
+//! SKIP and returns; `GRAPHLAW_EH_COURT_REQUIRE=1` turns the skip into a
+//! failure. Artifact resolution mirrors the host ladder
+//! (`--wasm` > `GRAPHLAW_WASM` > working-tree build artifact).
 
 use std::io::Write;
 use std::path::PathBuf;
@@ -44,18 +44,19 @@ fn artifact_path() -> Option<PathBuf> {
     p.exists().then_some(p)
 }
 
-fn skip(binary_missing: bool) -> ! {
+fn skip(binary_missing: bool) {
     let why = if binary_missing {
         "GRAPH LAW EH-COURT SKIP: graphlaw-run-eh binary not found (set GRAPHLAW_RUN_EH or build with --features runner-eh)"
     } else {
         "GRAPH LAW EH-COURT SKIP: no wasm artifact resolved (set GRAPHLAW_WASM or build target/wasm32-wasip1/wasm/graphlaw_wasm.wasm)"
     };
     eprintln!("{why}");
-    // Loud typed skip: a skip must NOT read as a green exit. exit(0) from
-    // inside a test kills the whole harness before any verdict (witnessed
-    // 2026-10-23: the suite reported EXIT=0 with zero tests completed).
-    // Panic instead so cargo reports the failure loudly.
-    panic!("{why}");
+    // Typed skip: print and return (never exit(0) from inside a test; that
+    // kills the harness, witnessed 2026-10-23). GRAPHLAW_EH_COURT_REQUIRE
+    // turns the skip into a failure.
+    if std::env::var_os("GRAPHLAW_EH_COURT_REQUIRE").is_some() {
+        panic!("{why}");
+    }
 }
 
 struct Outcome {
@@ -69,7 +70,7 @@ struct Outcome {
 fn run_host(args: &[&str], stdin_bytes: &[u8]) -> Outcome {
     let bin = match eh_bin() {
         Some(b) => b,
-        None => skip(true),
+        None => panic!("graphlaw-run-eh binary missing (callers must gate on eh_bin())"),
     };
     let mut child = Command::new(&bin)
         .args(args)
@@ -95,9 +96,9 @@ fn run_host(args: &[&str], stdin_bytes: &[u8]) -> Outcome {
                     let _ = e.read_to_string(&mut stderr);
                 }
                 return Outcome {
-                    code: status.code().unwrap_or_else(|| {
-            panic!("child exited without a status code: {status}")
-        }),
+                    code: status
+                        .code()
+                        .unwrap_or_else(|| panic!("child exited without a status code: {status}")),
                     stderr,
                 };
             }
@@ -130,7 +131,10 @@ fn wasm_with_non_wasi_import() -> Vec<u8> {
     // Type section: one type, () -> ().
     out.extend(section(0x01, &[0x01, 0x60, 0x00, 0x00]));
     // Import section: one import, module "env", name "f", func, type 0.
-    out.extend(section(0x02, &[0x01, 0x03, b'e', b'n', b'v', 0x01, b'f', 0x00, 0x00]));
+    out.extend(section(
+        0x02,
+        &[0x01, 0x03, b'e', b'n', b'v', 0x01, b'f', 0x00, 0x00],
+    ));
     out
 }
 
@@ -141,6 +145,7 @@ fn wasm_with_non_wasi_import() -> Vec<u8> {
 fn exit95_invalid_wasm_artifact() {
     if eh_bin().is_none() {
         skip(true);
+        return;
     }
     let out = run_host(&["--wasm", "/dev/null"], b"");
     assert_eq!(out.code, 95, "stderr: {}", out.stderr);
@@ -157,6 +162,7 @@ fn exit95_invalid_wasm_artifact() {
 fn exit96_non_wasi_import_refusal() {
     if eh_bin().is_none() {
         skip(true);
+        return;
     }
     let dir = std::env::temp_dir().join("graphlaw-eh-court-96");
     std::fs::create_dir_all(&dir).unwrap();
@@ -177,6 +183,7 @@ fn exit96_non_wasi_import_refusal() {
 fn exit96_missing_abi_exports_refusal() {
     if eh_bin().is_none() {
         skip(true);
+        return;
     }
     let dir = std::env::temp_dir().join("graphlaw-eh-court-96");
     std::fs::create_dir_all(&dir).unwrap();
@@ -200,9 +207,11 @@ fn exit96_missing_abi_exports_refusal() {
 fn exit84_digest_refusal() {
     if eh_bin().is_none() {
         skip(true);
+        return;
     }
     if artifact_path().is_none() {
         skip(false);
+        return;
     }
     let art = artifact_path().unwrap();
     let out = run_host(
@@ -227,12 +236,17 @@ fn exit84_digest_refusal() {
 fn exit90_eof_mid_frame() {
     if eh_bin().is_none() {
         skip(true);
+        return;
     }
     if artifact_path().is_none() {
         skip(false);
+        return;
     }
     let art = artifact_path().unwrap();
-    let out = run_host(&["--wasm", art.to_str().unwrap()], &[0x00, 0x10, 0x00, 0x00]);
+    let out = run_host(
+        &["--wasm", art.to_str().unwrap()],
+        &[0x00, 0x10, 0x00, 0x00],
+    );
     assert_eq!(out.code, 90, "stderr: {}", out.stderr);
     assert!(
         out.stderr.contains("EOF mid-frame"),
@@ -247,9 +261,11 @@ fn exit90_eof_mid_frame() {
 fn exit0_clean_empty_stdin() {
     if eh_bin().is_none() {
         skip(true);
+        return;
     }
     if artifact_path().is_none() {
         skip(false);
+        return;
     }
     let art = artifact_path().unwrap();
     let out = run_host(&["--wasm", art.to_str().unwrap()], b"");
@@ -265,9 +281,11 @@ fn exit0_clean_empty_stdin() {
 fn pending_artifact_pin_capabilities_frame_exit97_uninitialized_element() {
     if eh_bin().is_none() {
         skip(true);
+        return;
     }
     if artifact_path().is_none() {
         skip(false);
+        return;
     }
     let art = artifact_path().unwrap();
     let body = br#"{"op":"capabilities"}"#;

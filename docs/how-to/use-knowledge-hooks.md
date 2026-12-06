@@ -2,7 +2,7 @@
 
 Derive obligations and state transitions directly from the knowledge graph: declarative `kh:` triggers + SPARQL CONSTRUCT actions, run to fixpoint over a `LawState`, with a deterministic BLAKE3-keyed firing marker recorded in the state for every firing.
 
-Knowledge Hooks are implemented in this crate, `graphlaw::hooks` (`src/hooks.rs`); every query is parsed and executed by PurRDF's SPARQL engine. Verified against `src/hooks.rs` on 2026-11-09: there is no separate `purrdf-hooks` crate in the pinned purrdf checkout (rev `2223f89`), and the only supported `kh:kind` and handler are `"sparql"` and `handler#sparql-construct`.
+Knowledge Hooks are implemented in this crate, `graphlaw::hooks` (`src/hooks.rs`); every query is parsed and executed by PurRDF's SPARQL engine. Verified against `src/hooks.rs` on 2026-11-09: there is no separate `purrdf-hooks` crate in the purrdf 5.1.0 dependency set from crates.io (`Cargo.toml`), and the only supported `kh:kind` and handler are `"sparql"` and `handler#sparql-construct`.
 
 ## Prerequisites
 

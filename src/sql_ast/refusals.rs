@@ -155,7 +155,7 @@ pub mod refusal_arm {
         })
     }
 
-        /// REFUSAL-01 arm (SQLRDF-27 dialect gap #1, appended append-only): a
+    /// REFUSAL-01 arm (SQLRDF-27 dialect gap #1, appended append-only): a
     /// `sql:SetOperationStatement` node carries no `sql:setRight` — the
     /// rendered SQL would be `( SELECT … ) UNION ` with an empty right
     /// operand. A set operation is binary by construction. Recovery: attach

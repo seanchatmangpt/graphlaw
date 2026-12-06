@@ -3,7 +3,7 @@
 
 use graphlaw::attest::lease_digest;
 use graphlaw::proof_lease::{
-    verify_leased_proof, ProofLeaseError, MAX_LEASED_PROOF_BYTES, MAX_LEASED_SOURCE_BYTES,
+    MAX_LEASED_PROOF_BYTES, MAX_LEASED_SOURCE_BYTES, ProofLeaseError, verify_leased_proof,
 };
 
 const SOURCE: &str = "@prefix : <http://example.org/> .\n:Socrates a :Human .\n";
@@ -28,9 +28,17 @@ fn uppercase_and_padded_digests_are_refused_not_normalized() {
     let d = lease_digest(SOURCE.as_bytes());
     let upper = d.to_ascii_uppercase();
     let padded = format!(" {d}\n");
-    for bad in [upper, padded, d[..63].to_string(), format!("{d}0"), String::new()] {
+    for bad in [
+        upper,
+        padded,
+        d[..63].to_string(),
+        format!("{d}0"),
+        String::new(),
+    ] {
         let got = verify_leased_proof(&bad, SOURCE, PROOF, "h.n3");
-        assert!(matches!(got, Err(ProofLeaseError::MalformedLeaseDigest { len }) if len == bad.len()));
+        assert!(
+            matches!(got, Err(ProofLeaseError::MalformedLeaseDigest { len }) if len == bad.len())
+        );
     }
     let nonhex = "g".repeat(64);
     assert!(matches!(
@@ -92,6 +100,9 @@ fn abi_source_has_no_request_path_expect() {
         .split("#[cfg(test)]")
         .next()
         .expect("split always yields a first segment");
-    assert!(!prod.contains(".expect("), "abi.rs must not .expect( on request/response paths");
+    assert!(
+        !prod.contains(".expect("),
+        "abi.rs must not .expect( on request/response paths"
+    );
     assert!(!prod.contains(".unwrap()"), "abi.rs must not .unwrap()");
 }

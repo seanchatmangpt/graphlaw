@@ -22,7 +22,10 @@ fn data() -> Value {
 fn q(query: &str) -> Value {
     let t = Instant::now();
     let r = call_json(&json!({"op": "sparql", "data": data(), "query": query}));
-    assert!(t.elapsed() < Duration::from_secs(5), "deadline exceeded: {query}");
+    assert!(
+        t.elapsed() < Duration::from_secs(5),
+        "deadline exceeded: {query}"
+    );
     r
 }
 
@@ -52,7 +55,10 @@ fn construct_nquads() {
     lines.sort_unstable();
     assert_eq!(
         lines,
-        vec![r#"<urn:a> <urn:label> "Alice" ."#, r#"<urn:b> <urn:label> "Bob" ."#],
+        vec![
+            r#"<urn:a> <urn:label> "Alice" ."#,
+            r#"<urn:b> <urn:label> "Bob" ."#
+        ],
         "{r}"
     );
 }
@@ -70,9 +76,19 @@ fn describe() {
     assert_eq!(payload(&r)["kind"], "graph", "{r}");
     let p = payload(&r);
     let nq = p["nquads"].as_str().unwrap();
-    assert_eq!(p["quads"].as_u64().unwrap() as usize, nq.lines().count(), "{r}");
-    assert!(nq.lines().any(|l| l == "<urn:a> <urn:knows> <urn:b> ."), "{r}");
-    assert!(nq.lines().any(|l| l == r#"<urn:a> <urn:name> "Alice" ."#), "{r}");
+    assert_eq!(
+        p["quads"].as_u64().unwrap() as usize,
+        nq.lines().count(),
+        "{r}"
+    );
+    assert!(
+        nq.lines().any(|l| l == "<urn:a> <urn:knows> <urn:b> ."),
+        "{r}"
+    );
+    assert!(
+        nq.lines().any(|l| l == r#"<urn:a> <urn:name> "Alice" ."#),
+        "{r}"
+    );
 }
 
 #[test]
@@ -85,15 +101,21 @@ fn property_paths() {
 #[test]
 fn optional_union_filter() {
     assert_eq!(
-        rows(&q("SELECT ?s ?n WHERE { ?s <urn:knows> ?o OPTIONAL { ?s <urn:name> ?n } }")),
+        rows(&q(
+            "SELECT ?s ?n WHERE { ?s <urn:knows> ?o OPTIONAL { ?s <urn:name> ?n } }"
+        )),
         3
     );
     assert_eq!(
-        rows(&q("SELECT ?s WHERE { { ?s <urn:name> ?n } UNION { ?s <urn:age> ?n } }")),
+        rows(&q(
+            "SELECT ?s WHERE { { ?s <urn:name> ?n } UNION { ?s <urn:age> ?n } }"
+        )),
         3
     );
     assert_eq!(
-        rows(&q("SELECT ?s WHERE { ?s <urn:name> ?n FILTER(?n = \"Bob\") }")),
+        rows(&q(
+            "SELECT ?s WHERE { ?s <urn:name> ?n FILTER(?n = \"Bob\") }"
+        )),
         1
     );
 }
@@ -107,7 +129,10 @@ fn assert_typed_refusal(r: &Value, kind: &str) {
     assert_eq!(e["kind"], kind, "{r}");
     assert_eq!(e["dialect"], "Sparql", "{r}");
     assert_eq!(e["engine"], "PurRdf", "{r}");
-    assert!(e["message"].as_str().is_some_and(|m| !m.is_empty()), "empty message: {r}");
+    assert!(
+        e["message"].as_str().is_some_and(|m| !m.is_empty()),
+        "empty message: {r}"
+    );
     assert!(e.get("details").is_none(), "unexpected details: {r}");
 }
 
@@ -121,7 +146,10 @@ fn service_is_typed_refusal() {
 
 #[test]
 fn update_is_typed_refusal() {
-    assert_typed_refusal(&q("INSERT DATA { <urn:x> <urn:p> <urn:y> }"), "EngineRejected");
+    assert_typed_refusal(
+        &q("INSERT DATA { <urn:x> <urn:p> <urn:y> }"),
+        "EngineRejected",
+    );
     assert_typed_refusal(&q("DELETE WHERE { ?s <urn:knows> ?o }"), "EngineRejected");
 }
 
@@ -133,11 +161,16 @@ fn run_with(data: Value, query: String) -> Value {
     let (tx, rx) = std::sync::mpsc::channel();
     let q2 = query.clone();
     std::thread::spawn(move || {
-        let _ = tx.send(call_json(&json!({"op": "sparql", "data": data, "query": q2})));
+        let _ = tx.send(call_json(
+            &json!({"op": "sparql", "data": data, "query": q2}),
+        ));
     });
     match rx.recv_timeout(Duration::from_secs(5)) {
         Ok(v) => v,
-        Err(e) => panic!("deadline/panic ({e:?}) for query prefix: {}", &query[..query.len().min(80)]),
+        Err(e) => panic!(
+            "deadline/panic ({e:?}) for query prefix: {}",
+            &query[..query.len().min(80)]
+        ),
     }
 }
 
@@ -153,8 +186,14 @@ fn n(query: &str) -> usize {
 fn aggregates() {
     assert_eq!(n("SELECT (COUNT(*) AS ?c) WHERE { ?s ?p ?o }"), 1);
     assert_eq!(n("SELECT (SUM(?a) AS ?t) WHERE { ?s <urn:age> ?a }"), 1);
-    assert_eq!(n("SELECT ?s (COUNT(?o) AS ?c) WHERE { ?s <urn:knows> ?o } GROUP BY ?s"), 3);
-    assert_eq!(n("SELECT ?p (COUNT(*) AS ?c) WHERE { ?s ?p ?o } GROUP BY ?p"), 3);
+    assert_eq!(
+        n("SELECT ?s (COUNT(?o) AS ?c) WHERE { ?s <urn:knows> ?o } GROUP BY ?s"),
+        3
+    );
+    assert_eq!(
+        n("SELECT ?p (COUNT(*) AS ?c) WHERE { ?s ?p ?o } GROUP BY ?p"),
+        3
+    );
     assert_eq!(
         n("SELECT ?p WHERE { ?s ?p ?o } GROUP BY ?p HAVING (COUNT(*) > 2)"),
         1 // only urn:knows has 3
@@ -163,8 +202,14 @@ fn aggregates() {
 
 #[test]
 fn subquery_bind_values() {
-    assert_eq!(n("SELECT ?s WHERE { { SELECT ?s WHERE { ?s <urn:name> ?n } } }"), 2);
-    assert_eq!(n("SELECT ?s ?x WHERE { ?s <urn:name> ?n BIND(1 AS ?x) }"), 2);
+    assert_eq!(
+        n("SELECT ?s WHERE { { SELECT ?s WHERE { ?s <urn:name> ?n } } }"),
+        2
+    );
+    assert_eq!(
+        n("SELECT ?s ?x WHERE { ?s <urn:name> ?n BIND(1 AS ?x) }"),
+        2
+    );
     assert_eq!(
         n("SELECT ?s WHERE { VALUES ?s { <urn:a> <urn:c> } ?s <urn:knows> ?o }"),
         2
@@ -199,19 +244,38 @@ fn order_limit_offset_distinct() {
 
 #[test]
 fn builtin_functions() {
-    assert_eq!(n("SELECT ?s WHERE { ?s <urn:name> ?n FILTER(STRLEN(?n) = 3) }"), 1);
-    assert_eq!(n("SELECT ?s WHERE { ?s <urn:name> ?n FILTER(REGEX(?n, \"^A\")) }"), 1);
-    assert_eq!(n("SELECT ?s WHERE { ?s <urn:name> ?n FILTER(LANG(?n) = \"\") }"), 2);
     assert_eq!(
-        n("SELECT ?s WHERE { ?s <urn:age> ?a FILTER(DATATYPE(?a) = <http://www.w3.org/2001/XMLSchema#integer>) }"),
+        n("SELECT ?s WHERE { ?s <urn:name> ?n FILTER(STRLEN(?n) = 3) }"),
         1
     );
-    assert_eq!(n("SELECT ?s WHERE { ?s <urn:age> ?a FILTER(ABS(?a - 40) = 10) }"), 1);
     assert_eq!(
-        n("SELECT ?m WHERE { ?s <urn:name> ?n BIND(CONCAT(?n, \"!\") AS ?m) FILTER(?m = \"Bob!\") }"),
+        n("SELECT ?s WHERE { ?s <urn:name> ?n FILTER(REGEX(?n, \"^A\")) }"),
         1
     );
-    assert_eq!(n("SELECT ?s WHERE { ?s <urn:knows> ?o FILTER(STR(?s) = \"urn:a\") }"), 1);
+    assert_eq!(
+        n("SELECT ?s WHERE { ?s <urn:name> ?n FILTER(LANG(?n) = \"\") }"),
+        2
+    );
+    assert_eq!(
+        n(
+            "SELECT ?s WHERE { ?s <urn:age> ?a FILTER(DATATYPE(?a) = <http://www.w3.org/2001/XMLSchema#integer>) }"
+        ),
+        1
+    );
+    assert_eq!(
+        n("SELECT ?s WHERE { ?s <urn:age> ?a FILTER(ABS(?a - 40) = 10) }"),
+        1
+    );
+    assert_eq!(
+        n(
+            "SELECT ?m WHERE { ?s <urn:name> ?n BIND(CONCAT(?n, \"!\") AS ?m) FILTER(?m = \"Bob!\") }"
+        ),
+        1
+    );
+    assert_eq!(
+        n("SELECT ?s WHERE { ?s <urn:knows> ?o FILTER(STR(?s) = \"urn:a\") }"),
+        1
+    );
 }
 
 #[test]
@@ -219,7 +283,10 @@ fn property_path_alt_inverse_negated() {
     assert_eq!(n("SELECT ?x WHERE { ?s <urn:knows>|<urn:name> ?x }"), 5);
     assert_eq!(n("SELECT ?x WHERE { <urn:b> ^<urn:knows> ?x }"), 1);
     assert_eq!(n("SELECT ?x WHERE { ?s !<urn:knows> ?x }"), 3);
-    assert_eq!(n("SELECT ?x WHERE { <urn:a> <urn:knows>/<urn:knows> ?x }"), 1);
+    assert_eq!(
+        n("SELECT ?x WHERE { <urn:a> <urn:knows>/<urn:knows> ?x }"),
+        1
+    );
 }
 
 const TRIG: &str = r#"
@@ -261,7 +328,11 @@ fn malformed_queries_refuse_typed() {
 
 #[test]
 fn deep_nesting_bounded() {
-    let deep = format!("SELECT * WHERE {{ {}?s ?p ?o{} }}", "{ ".repeat(200), " }".repeat(200));
+    let deep = format!(
+        "SELECT * WHERE {{ {}?s ?p ?o{} }}",
+        "{ ".repeat(200),
+        " }".repeat(200)
+    );
     assert_eq!(rows(&run(&deep)), 6);
     let parens = format!(
         "SELECT * WHERE {{ ?s ?p ?o FILTER({}true{}) }}",

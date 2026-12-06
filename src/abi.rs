@@ -233,7 +233,11 @@ pub fn call(request: &[u8]) -> Vec<u8> {
     let out = check_limit("request_bytes", request.len(), MAX_REQUEST_BYTES)
         .and_then(|()| check_limit("json_depth", json_depth(request), MAX_JSON_DEPTH))
         .and_then(|()| {
-            check_limit("number_digits", max_number_token(request), MAX_NUMBER_DIGITS)
+            check_limit(
+                "number_digits",
+                max_number_token(request),
+                MAX_NUMBER_DIGITS,
+            )
         })
         .and_then(|()| {
             serde_json::from_slice::<Value>(request)
@@ -366,7 +370,7 @@ fn nquads_of(ds: &RdfDataset) -> Res<String> {
 }
 fn dispatch(v: &Value) -> Res<Value> {
     match str_field(v, "op")? {
-        "capabilities" => Ok(ops::meta::capabilities()),
+        "capabilities" => Ok(ops::meta::capabilities_with(v)),
         "sniff" => ops::meta::op_sniff(v),
         "parse" => ops::parse_convert::op_parse(v),
         "convert" => ops::parse_convert::op_convert(v),
@@ -380,6 +384,31 @@ fn dispatch(v: &Value) -> Res<Value> {
         "hooks" => ops::governance::op_hooks(v),
         "law" => ops::governance::op_law(v),
         "policy" => ops::governance::op_policy(v),
+        "carrier_project" => ops::carriers::op_carrier_project(v),
+        "carrier_decode" => ops::carriers::op_carrier_decode(v),
+        "columnar_project" => ops::columnar::op_columnar_project(v),
+        "columnar_read" => ops::columnar::op_columnar_read(v),
+        "describe" => ops::core_utils::op_describe(v),
+        "dataset_statistics" => ops::core_utils::op_dataset_statistics(v),
+        "sssom_parse" => ops::core_utils::op_sssom_parse(v),
+        "sssom_serialize" => ops::core_utils::op_sssom_serialize(v),
+        "imports_closure" => ops::core_utils::op_imports_closure(v),
+        "datalog_evidence" => ops::datalog_evidence::op_datalog_evidence(v),
+        "datalog_check" => ops::datalog_evidence::op_datalog_check(v),
+        "datalog_strata" => ops::datalog_evidence::op_datalog_strata(v),
+        "iri" => ops::iri::op_iri(v),
+        "n3_prove" => ops::n3_proof::op_n3_prove(v),
+        "n3_check" => ops::n3_proof::op_n3_check(v),
+        "entail_report" => ops::reasoner::op_entail_report(v),
+        "reason_check" => ops::reasoner::op_reason_check(v),
+        "entail_explain" => ops::reasoner::op_entail_explain(v),
+        "shapes_lint" => ops::shapes_lint::op_shapes_lint(v),
+        "shapes_profile" => ops::shapes_lint::op_shapes_profile(v),
+        "shapes_rules" => ops::shapes_lint::op_shapes_rules(v),
+        "shapes_compile" => ops::shapes_schema::op_shapes_compile(v),
+        "shapes_emit" => ops::shapes_schema::op_shapes_emit(v),
+        "shapes_import" => ops::shapes_schema::op_shapes_import(v),
+        "sparql_update" => ops::sparql_update::op_sparql_update(v),
         "duckdb" => crate::duckdb_op::dispatch(v),
         other => Err(bad(format!("unknown op `{other}`"))),
     }

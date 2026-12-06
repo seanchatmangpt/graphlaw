@@ -393,9 +393,9 @@ Cross-dialect claims are enforced by court tests, not prose:
   extras accepted in Turtle; 1 positive: Turtle `123.E+1` DOUBLE refused).
   Per-dialect known-diverged counts are pinned by literal assertions that
   break when an engine fix closes a divergence, forcing register removal.
-- The purrdf fork's N3 court suite (`crates/n3/tests/`: `n3_parse.rs`, `n3_reason.rs`,
-  `n3_proofs.rs`, `n3_forgery.rs`; `harness = false`, run in fork CI at the rev
-  pinned in `Cargo.toml`).
+- The purrdf N3 court suite (`crates/n3/tests/`: `n3_parse.rs`, `n3_reason.rs`,
+  `n3_proofs.rs`, `n3_forgery.rs`; `harness = false`, run in purrdf CI at the
+  5.1.0 version pinned in `Cargo.toml`).
   Pins the N3 row's advertised surface: positive `@forAll`/`@forSome` parse
   courts (`for_all_registers_root_universals`,
   `for_some_registers_root_existentials`), one strict langtag grammar shared

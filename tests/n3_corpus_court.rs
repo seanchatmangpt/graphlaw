@@ -17,7 +17,7 @@
 //! state. The corpus tree is read cross-repo (sibling canonical checkout,
 //! one-canonical-checkout law) — never written.
 
-use graphlaw::n3::{parse_n3, PreparedReasoner, ReasonerOptions, Triple};
+use graphlaw::n3::{PreparedReasoner, ReasonerOptions, Triple, parse_n3};
 use serde_json::Value;
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
@@ -51,7 +51,8 @@ fn expected_set(text: &str) -> BTreeSet<String> {
 fn corpus_inventory_drives_the_court() {
     let inv: Value = serde_json::from_str(&read("n3/inventory.json")).expect("inventory JSON");
     assert_eq!(
-        inv["contractVersion"], Value::from(1),
+        inv["contractVersion"],
+        Value::from(1),
         "corpus contract version"
     );
     let cases = inv["cases"].as_array().expect("cases array");
@@ -90,7 +91,10 @@ fn corpus_inventory_drives_the_court() {
                 } else {
                     "compare"
                 };
-                println!("DIVERGENCE-CANDIDATE {id} {stage} {}", msg.replace('\n', " "));
+                println!(
+                    "DIVERGENCE-CANDIDATE {id} {stage} {}",
+                    msg.replace('\n', " ")
+                );
                 failures += 1;
             }
         } else {
@@ -98,9 +102,15 @@ fn corpus_inventory_drives_the_court() {
         }
     }
     if print_mode {
-        assert_eq!(failures, 0, "N3_CORPUS_PRINT: {failures} case(s) failed (listed above)");
+        assert_eq!(
+            failures, 0,
+            "N3_CORPUS_PRINT: {failures} case(s) failed (listed above)"
+        );
     }
-    assert!(kinds.contains_key("query-evaluation"), "positive parses covered");
+    assert!(
+        kinds.contains_key("query-evaluation"),
+        "positive parses covered"
+    );
     let registered_hits = cases
         .iter()
         .filter(|c| is_registered(c["id"].as_str().expect("id")))
@@ -112,7 +122,10 @@ fn corpus_inventory_drives_the_court() {
          breaks this count — close the divergence, remove the row)"
     );
     assert!(kinds.contains_key("rules"), "rule derivations covered");
-    assert!(kinds.contains_key("negative-syntax"), "negative syntax covered");
+    assert!(
+        kinds.contains_key("negative-syntax"),
+        "negative syntax covered"
+    );
 }
 
 fn case_data_path(case: &Value) -> String {
@@ -202,7 +215,9 @@ fn run_rules(id: &str, case: &Value) {
     // rules cases carry rules.n3 + facts.n3 + expected-inferences.n3 in the
     // case directory (the manifest path locates it).
     let manifest = case["manifest"].as_str().expect("manifest");
-    let base = Path::new(manifest).parent().expect("case dir from manifest path");
+    let base = Path::new(manifest)
+        .parent()
+        .expect("case dir from manifest path");
     let rules = read(&base.join("rules.n3").to_string_lossy());
     let facts = read(&base.join("facts.n3").to_string_lossy());
     let expected = read(&base.join("expected-inferences.n3").to_string_lossy());
@@ -215,14 +230,17 @@ fn run_rules(id: &str, case: &Value) {
             )
         });
         assert!(
-            err.message.contains("quantifier requires an IRI or prefixed name"),
+            err.message
+                .contains("quantifier requires an IRI or prefixed name"),
             "{id}: registered divergence must fail at the quantifier operand, got: {}",
             err.message
         );
         return;
     }
-    let rules_doc = parse_n3(&rules, None).unwrap_or_else(|e| panic!("{id}: rules parse: {}", e.message));
-    let facts_doc = parse_n3(&facts, None).unwrap_or_else(|e| panic!("{id}: facts parse: {}", e.message));
+    let rules_doc =
+        parse_n3(&rules, None).unwrap_or_else(|e| panic!("{id}: rules parse: {}", e.message));
+    let facts_doc =
+        parse_n3(&facts, None).unwrap_or_else(|e| panic!("{id}: facts parse: {}", e.message));
 
     let prepared = PreparedReasoner::new(rules_doc);
     let result = prepared.reason(&facts_doc, &ReasonerOptions::default());
@@ -262,5 +280,8 @@ fn run_negative(id: &str, case: &Value) {
     let err = parse_n3(&data, None)
         .err()
         .unwrap_or_else(|| panic!("{id}: negative-syntax case must be REFUSED, not parsed"));
-    assert!(!err.message.is_empty(), "{id}: refusal must carry a message");
+    assert!(
+        !err.message.is_empty(),
+        "{id}: refusal must carry a message"
+    );
 }

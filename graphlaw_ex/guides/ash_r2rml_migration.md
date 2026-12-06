@@ -7,14 +7,14 @@ added; errors are plain structs you map into your own error classes.
 
 ```elixir
 # mix.exs
-{:graphlaw_ex, "~> 26.11.25"},   # was: {:graphlaw_ex, path: "../graphlaw_ex"}
+{:graphlaw_ex, "~> 26.12.1"},   # was: {:graphlaw_ex, path: "../graphlaw_ex"}
 {:wasmex, "~> 0.18.1"},
 {:jason, "~> 1.4"}
 ```
 
 The package does NOT ship `graphlaw.wasm` (excluded, 8 MB Hex limit). It ships
 `priv/graphlaw/MANIFEST.json`, `graphlaw.wasm.blake3` and `graphlaw.wasm.sha256`. Obtain
-the engine with `mix graphlaw_ex.fetch` (GitHub Release v26.11.25 on
+the engine with `mix graphlaw_ex.fetch` (GitHub Release v26.12.1 on
 seanchatmangpt/graphlaw; pins come from `MANIFEST.json`), or set `GRAPHLAW_WASM_PATH`
 for air-gapped hosts.
 

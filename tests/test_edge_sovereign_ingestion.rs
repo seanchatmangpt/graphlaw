@@ -210,10 +210,10 @@ ex:Q a sql:SelectStatement ;
 
     let mut locked_out = Vec::new();
     for t in &receipt.result_triples {
-        if t.predicate == "http://edge.device/vocab/device_id" {
-            if let TermValue::Literal { lexical_form, .. } = &t.object {
-                locked_out.push(lexical_form.clone());
-            }
+        if t.predicate == "http://edge.device/vocab/device_id"
+            && let TermValue::Literal { lexical_form, .. } = &t.object
+        {
+            locked_out.push(lexical_form.clone());
         }
     }
     locked_out.sort();

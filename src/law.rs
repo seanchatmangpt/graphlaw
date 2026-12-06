@@ -9,8 +9,8 @@
 use std::sync::Arc;
 
 use crate::dialect::{Dialect, Refusal, RefusalKind, RefusalMessage, parse_rdf};
+use crate::n3_engine as n3;
 use crate::{BACKEND_AUTHORITIES, BackendAuthority};
-use purrdf::n3;
 
 /// An immutable, content-addressed RDF dataset.
 ///
@@ -159,20 +159,26 @@ pub fn parse_shapes_selecting_recursion_with_limits(
                 &options,
             )
             .map_err(|e| {
-                use purrdf::shapes::report::CompleteValidationError as E;
                 use purrdf::shapes::ProcessorFailure as P;
+                use purrdf::shapes::report::CompleteValidationError as E;
                 match e {
                     E::Shapes(s) => s,
                     E::Admission(a) => ShapesError::Processor(P::Admission {
-                        message: a.to_string(),
+                        cause: std::sync::Arc::new(*a),
                     }),
                     E::Execution(message) => ShapesError::Processor(P::Query {
-                        code: "execution".to_string(),
-                        message,
+                        cause: std::sync::Arc::new(purrdf::RdfDiagnostic::new(
+                            purrdf::RdfSeverity::Error,
+                            "execution",
+                            message,
+                        )),
                     }),
                     E::Resource(r) => ShapesError::Processor(P::Query {
-                        code: "resource".to_string(),
-                        message: r.to_string(),
+                        cause: std::sync::Arc::new(purrdf::RdfDiagnostic::new(
+                            purrdf::RdfSeverity::Error,
+                            "resource",
+                            r.to_string(),
+                        )),
                     }),
                     other => ShapesError::Invalid(other.to_string()),
                 }
@@ -619,10 +625,6 @@ impl ReasonerLimitCensus for n3::ReasonerLimit {
             n3::ReasonerLimit::TermDepth => "n3_term_depth",
             n3::ReasonerLimit::ClosureSize => "n3_total_bytes",
             n3::ReasonerLimit::ClosureFacts => "n3_derived_facts",
-            // The fork marks the enum non_exhaustive: a future limit variant
-            // must join this census; until it does the row is named as
-            // unknown rather than panicking in a library path.
-            _ => "n3_unknown_limit",
         }
     }
 
@@ -665,11 +667,9 @@ impl ReasonerLimitCensus for n3::ReasonerLimit {
             // The fork enforces nesting depth as a parser/reasoner const
             // (`MAX_TERM_NESTING_DEPTH`), not a per-run option; the census
             // row answers against graphlaw's own law ceiling.
-            n3::ReasonerLimit::TermDepth => (
-                "n3_term_depth",
-                N3_MAX_TERM_DEPTH + 1,
-                N3_MAX_TERM_DEPTH,
-            ),
+            n3::ReasonerLimit::TermDepth => {
+                ("n3_term_depth", N3_MAX_TERM_DEPTH + 1, N3_MAX_TERM_DEPTH)
+            }
             n3::ReasonerLimit::ClosureSize => (
                 "n3_total_bytes",
                 options.max_total_bytes + 1,
@@ -680,7 +680,6 @@ impl ReasonerLimitCensus for n3::ReasonerLimit {
                 result.derived.len(),
                 options.max_closure_facts,
             ),
-            _ => ("n3_unknown_limit", result.derived.len().max(1), 0),
         }
     }
 }
@@ -1049,12 +1048,8 @@ fn blank_labels(nquads: &str) -> std::collections::BTreeSet<&str> {
 impl LawState {
     /// Wrap a dataset, computing its canonical identity.
     pub fn from_dataset(dataset: Arc<purrdf::RdfDataset>) -> Result<Self, Refusal> {
-        let canon = purrdf::try_canonicalize(&dataset).map_err(|e| Refusal {
-            kind: RefusalKind::EngineRejected,
-            dialect: None,
-            engine: Some(crate::dialect::Engine::PurRdf),
-            message: format!("canonicalization refused: {e}").into(),
-        })?;
+        let canon =
+            crate::canon::try_canonicalize(&dataset).map_err(|e| Refusal::from_canon_error(&e))?;
         let digest = blake3::hash(canon.nquads.as_bytes());
         let id = format!("blake3:{}", digest.to_hex());
         Ok(LawState { dataset, id })
@@ -1153,50 +1148,49 @@ impl LawState {
                             path: None,
                             component: over.limit_name().to_string(),
                             message: match &over {
-                                crate::shacl_guard::ShaclLimitExceeded::Depth { .. } =>
-                                    format!(
-                                        "shacl_validation_depth: maximum safe validation depth \
+                                crate::shacl_guard::ShaclLimitExceeded::Depth { .. } => format!(
+                                    "shacl_validation_depth: maximum safe validation depth \
                                          exceeded: observed shape nesting depth {} > max \
                                          {} (failing closed instead of recursing toward a stack \
                                          overflow)",
-                                        over.observed(),
-                                        crate::shacl_guard::MAX_SHACL_VALIDATION_DEPTH
-                                    ),
-                                crate::shacl_guard::ShaclLimitExceeded::Degree { .. } =>
-                                    format!(
-                                        "shacl_validation_degree: maximum safe shape-link \
+                                    over.observed(),
+                                    crate::shacl_guard::MAX_SHACL_VALIDATION_DEPTH
+                                ),
+                                crate::shacl_guard::ShaclLimitExceeded::Degree { .. } => format!(
+                                    "shacl_validation_degree: maximum safe shape-link \
                                          degree exceeded: observed shape out-degree {} > max \
                                          {} (failing closed instead of a degree-multiplied \
                                          validation blowup)",
-                                        over.observed(),
-                                        crate::shacl_guard::MAX_SHACL_DEGREE
-                                    ),
-                                crate::shacl_guard::ShaclLimitExceeded::Quads { .. } =>
-                                    format!(
-                                        "shacl_validation_quads: maximum safe shapes-quad \
+                                    over.observed(),
+                                    crate::shacl_guard::MAX_SHACL_DEGREE
+                                ),
+                                crate::shacl_guard::ShaclLimitExceeded::Quads { .. } => format!(
+                                    "shacl_validation_quads: maximum safe shapes-quad \
                                          count exceeded: observed {} > max {} (failing \
                                          closed instead of an unbounded guard walk)",
-                                        over.observed(),
-                                        crate::shacl_guard::MAX_SHACL_QUADS
-                                    ),
-                                crate::shacl_guard::ShaclLimitExceeded::ExpansionBudget { .. } =>
-                                    format!(
-                                        "shacl_validation_expansion_budget: shape-link expansion \
+                                    over.observed(),
+                                    crate::shacl_guard::MAX_SHACL_QUADS
+                                ),
+                                crate::shacl_guard::ShaclLimitExceeded::ExpansionBudget {
+                                    ..
+                                } => format!(
+                                    "shacl_validation_expansion_budget: shape-link expansion \
                                          budget exhausted after {} expansions (max {}); cannot \
                                          prove the shapes graph bounded (failing closed)",
-                                        over.observed(),
-                                        crate::shacl_guard::EXPANSION_BUDGET
-                                    ),
-                                crate::shacl_guard::ShaclLimitExceeded::Unparseable { .. } =>
-                                    "shacl_validation_unparseable: shapes graph does not parse".to_string(),
-                                crate::shacl_guard::ShaclLimitExceeded::Bytes { .. } =>
-                                    format!(
-                                        "shacl_validation_bytes: maximum safe shapes-graph \
+                                    over.observed(),
+                                    crate::shacl_guard::EXPANSION_BUDGET
+                                ),
+                                crate::shacl_guard::ShaclLimitExceeded::Unparseable { .. } => {
+                                    "shacl_validation_unparseable: shapes graph does not parse"
+                                        .to_string()
+                                }
+                                crate::shacl_guard::ShaclLimitExceeded::Bytes { .. } => format!(
+                                    "shacl_validation_bytes: maximum safe shapes-graph \
                                          size exceeded: observed {} > max {} bytes (failing \
                                          closed instead of parse-bound recursion)",
-                                        over.observed(),
-                                        crate::shacl_guard::MAX_SHACL_SHAPES_BYTES
-                                    ),
+                                    over.observed(),
+                                    crate::shacl_guard::MAX_SHACL_SHAPES_BYTES
+                                ),
                             },
                             severity: "Violation".to_string(),
                         }],
@@ -1216,7 +1210,11 @@ impl LawState {
                                 focus: r.focus_node.to_string(),
                                 path: r.result_path.as_ref().map(ToString::to_string),
                                 component: r.source_constraint_component.to_string(),
-                                message: r.messages.first().map(|l| l.value().to_string()).unwrap_or_default(),
+                                message: r
+                                    .messages
+                                    .first()
+                                    .map(|l| l.value().to_string())
+                                    .unwrap_or_default(),
                                 severity: format!("{:?}", r.severity),
                             })
                             .collect(),

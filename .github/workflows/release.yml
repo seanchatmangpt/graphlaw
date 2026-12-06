@@ -5,9 +5,9 @@ name: Release
 #   1. build and test the WASI module and the whole workspace,
 #   2. tag vX.Y.Z and create the GitHub release with graphlaw.wasm, the capability
 #      registry (capability-registry.json/.ttl) and op-examples.json, each with a .blake3,
-#   3. publish: none. graphlaw does not publish to crates.io — its purrdf
-#      dependency is the rev-pinned seanchatmangpt/purrdf fork, so the crate
-#      cannot publish; distribution is the repository and these release assets.
+#   3. publish: crates.io publication is permitted (purrdf comes from crates.io
+#      5.1.0) once `cargo publish --dry-run` is green; distribution is also the
+#      repository and these release assets.
 # A run with nothing to release exits in seconds. All steps are idempotent.
 # To release: merge a change that bumps the version. Nothing else is required.
 # HOLD: while the repository variable RELEASE_HOLD is `true`, every step below
@@ -91,7 +91,7 @@ jobs:
         run: |
           set -euo pipefail
           cargo build --locked -p graphlaw-wasm --target wasm32-wasip1 --profile wasm
-          GRAPHLAW_WASM="$PWD/target/wasm32-wasip1/wasm/graphlaw_wasm.wasm" cargo test --locked --all-targets --all-features
+          GRAPHLAW_REQUIRE_WASM=1 GRAPHLAW_WASM="$PWD/target/wasm32-wasip1/wasm/graphlaw_wasm.wasm" cargo test --locked --all-targets --all-features
 
       - name: Tag and create the GitHub release
         if: steps.plan.outputs.work == 'yes'
@@ -123,8 +123,3 @@ jobs:
           set -euo pipefail
           gh workflow run publish-npm.yml --ref "v${{ steps.plan.outputs.graphlaw }}"
 
-      - name: No crates.io publication (policy witness)
-        run: |
-          echo "graphlaw does not publish to crates.io: its purrdf dependency is the"
-          echo "rev-pinned seanchatmangpt/purrdf fork. Distribution is this repository"
-          echo "and the GitHub release assets."

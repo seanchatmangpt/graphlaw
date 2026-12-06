@@ -1,0 +1,16 @@
+{
+  "artifact_blake3": "1a44dcbbecc9ba41671e452efcbbd9f8d64dd6c0b9dacd65d9fa23b7174e0f50",
+  "chain": {
+    "mode": "append-only-fold",
+    "script": "scripts/receipt_chain_sync.sh"
+  },
+  "schema": "v2030-step3",
+  "signature": {
+    "attestation": "/Users/sac/graphlaw/receipts/transition-2026-12-01T222646Z-Edit-1a44dcbb.json.attest.json",
+    "status": "UNSIGNED-NO-KEY"
+  },
+  "target": "/Users/sac/graphlaw/tests/chicago_fibo.rs",
+  "timestamp_utc": "2026-12-01T222646Z",
+  "tool": "Edit",
+  "type": "transition-receipt"
+}

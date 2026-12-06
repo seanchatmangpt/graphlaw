@@ -18,7 +18,7 @@ fn names() -> Vec<String> {
 
 /// Registry op names plus `duckdb`, which is module-owned: it dispatches and
 /// executes in-unit (host and wasm, one ungated arm) and stays off the hashed
-/// 14-op OPS table. Together they are the complete dispatch contract.
+/// 39-op OPS table. Together they are the complete dispatch contract.
 fn full_names() -> Vec<String> {
     let mut full = names();
     full.extend(registry::NATIVE_ONLY_OPS.iter().map(|s| s.to_string()));
@@ -112,10 +112,10 @@ fn op_absent_from_registry_is_unsupported_unknown_op() {
     assert!(is_unknown_op(&resp));
 }
 
-// Registry lists 14 ops; `dispatch` in src/abi.rs has 15 arms (the extra `duckdb` arm is
+// Registry lists 39 ops; `dispatch` in src/abi.rs has 40 arms (the extra `duckdb` arm is
 // routed to crate::duckdb_op and is not a registry op).
 #[test]
-fn capabilities_ops_equal_registry_names_in_order_with_fourteen_entries() {
+fn capabilities_ops_equal_registry_names_in_order_with_thirty_nine_entries() {
     let resp = call_json(&json!({"op": "capabilities"}));
     let ops: Vec<String> = resp["ops"]
         .as_array()
@@ -124,7 +124,7 @@ fn capabilities_ops_equal_registry_names_in_order_with_fourteen_entries() {
         .map(|v| v.as_str().expect("op name string").to_string())
         .collect();
     assert_eq!(ops, names());
-    assert_eq!(ops.len(), 14);
+    assert_eq!(ops.len(), 39);
 }
 
 #[test]

@@ -225,7 +225,7 @@ are deliberately kept out of the numeric register above.
 
 | code | surface | trigger | exit | recovery |
 |---|---|---|---|---|
-| `WASI_PATCH_BUILD_REFUSED` | `build.rs` (wasi-patched-deps feature) | **RETIRED 2026-10-28** (purrdf swapped to the rev-pinned seanchatmangpt/purrdf fork; build.rs, the wasi-patched-deps feature and the patch machinery are deleted — building WASM needs no patch input). | cargo build script failure | n/a — the trigger no longer exists. |
+| `WASI_PATCH_BUILD_REFUSED` | `build.rs` (wasi-patched-deps feature) | **RETIRED 2026-10-28** (purrdf swapped to a purrdf fork, since replaced by crates.io 5.1.0; build.rs, the wasi-patched-deps feature and the patch machinery are deleted — building WASM needs no patch input). | cargo build script failure | n/a — the trigger no longer exists. |
 | `MUTATION-COURT-DIRTY-TREE` | `scripts/mutation_court.sh` | Uncommitted work under `src/` while the court runs `--in-place` (false-red channel); bypassed only with `--force`. | 6 | Commit the work, or pass `--force` deliberately. |
 | `GRAPHLAW-WASM-BUILD-FAILED` / `BLOCKED-LINK` | `tests/common/mod.rs` wasm harness | `cargo build -p graphlaw-wasm --target wasm32-wasip1 --profile wasm` fails with the typed frozen-duckdb-sys `build.rs` refusal (`WASI_SDK_PATH required`): without a wasi-sdk root on `WASI_SDK_PATH` (`bin/clang`, `share/cmake/wasi-sdk-p1.cmake`) the build script refuses before any compilation. (Historical, 2026-10: the pre-typed-refusal failure mode was the linker failing to resolve `-lduckdb`; that class is superseded by the typed build.rs refusal.) The harness also panics when cargo reports success and the artifact is missing. Update 2026-10-23 (EH wall closed by uniform new-EH rebuild, wasmtime 48): the link now succeeds with `WASI_SDK_PATH=<staging> CARGO_TARGET_WASM32_WASIP1_RUSTFLAGS="-C target-feature=+exception-handling"`; wasmi remains unable to host — wasmtime 48 is the host. Receipt: `receipts/2026-10-23-eh-closure-wave.md` §1 (opcode EH gate try_table=99/legacy=0 PASS; wasmtime 48.0.1 EH-OK probe exit 0) + §8 (canonical pin as-of-2026-10-23, superseded by 58a44095…d2280a 2026-10-24). | test panic (loud) | Recovery: `docs/WASM.md` (WASI_SDK_PATH setup; the engine cache is not a wasi-sdk). |
 | `DOC-STALENESS-FINDINGS` | `scripts/doc_staleness_gate.sh` | Rules R1-R4 fire: unresolvable fenced commands, unregistered 64-hex digests, banned stale strings, or count/digest claims without a `receipts/` pointer. | 1 (findings), 0 (clean), 2 (startup failure, e.g. cd) | Fix each finding line; re-run the gate to exit 0. |
@@ -365,6 +365,32 @@ whether that is intended; the table is generated, so change it at its source, no
 |---|---|---|
 | `RECEIPT-RECORD-CONFLICT` | `LawError::Refused` (`RefusalKind::Unsupported`), const `REFUSAL_RECEIPT_RECORD_CONFLICT` in `src/receipt.rs` | `receipt::record_signed` was given a `child` already recorded with a different value for a field, or without an optional field the state holds. An exact re-record is a no-op; attaching an attestation to an unattested record is a pure extension. Recovery: use the original receipt, or a new child id. |
 | `RECEIPT-STORE-CORRUPT` | `CoreError::Io` message tag from `ReceiptStore::append_with` (`SerializationFailed` from `load_all`) | A newline-terminated ledger line does not parse as a `ReceiptRecord`. An unterminated trailing fragment is crash residue (ignored by readers, repaired by the next append) and is not this refusal. Recovery: restore the ledger from backup; never hand-edit. |
+
+## ABI expansion op refusals (2026-12-01, purrdf 5.1.0 ops)
+
+Appended; never renumbered. All are string `details.code` values carried by the ABI response
+`error.details`; registry rows live in `src/registry/definitions.rs` `REFUSAL_CODES`.
+Status: wired in source, courts authored, not yet receipted as a set.
+
+| Code | Raised as | Trigger and recovery |
+|---|---|---|
+| `CarrierRefused` | `EngineRejected`, op `carrier_project`/`carrier_decode` | The purrdf carrier decoder rejected the document for that codec. Fix the source document. |
+| `CarrierUnsupportedCodec` | `Unsupported`, op `carrier_project`/`carrier_decode` | Codec `xml` or `cbor` has no to-RDF carrier API. Use `yaml`, `json`, `toml` or `markdown`. |
+| `N3-PROOF-INVALID` | `EngineRejected`, op `n3_check` | A proof step failed re-performance under the hardened `CheckPolicy`. Repair the proof or the source program. |
+| `ENTAIL-INCONSISTENT` | `EngineRejected`, ops `entail_report`/`entail_explain` | A rule was satisfied by asserted triples that forbid it. Remove the triples named in `details.witness.premises`. |
+| `REASONER-UNSATISFIABLE` | `EngineRejected`, reasoner ops | The OWL-Direct knowledge base has no model. Repair the contradictory axioms. |
+| `REASONER-UNDECIDED` | `EngineRejected`, reasoner ops | The decision could not complete and no resource budget explains it. Reduce the ontology. |
+| `EXPLAIN-NOT-DERIVED` | `EngineRejected`, op `entail_explain` | The triple is neither asserted nor inferred. Ask for a triple in the regime closure. |
+| `EXPLAIN-EXISTENTIAL` | `EngineRejected`, op `entail_explain` | The regime has existential rules, so no checkable proof term exists. Use a non-existential regime. |
+| `EXPLAIN-BACKWARD-DISAGREEMENT` | `EngineRejected`, op `entail_explain` | Forward chase and backward resolution disagree. Engine defect; report with the input. |
+| `EXPLAIN-UNCHECKED` | `EngineRejected`, op `entail_explain` | The proof term was produced but did not check. Engine defect; report with the input. |
+| `SparqlUpdateLoadRefused` | `Unsupported`, op `sparql_update` | `LOAD <iri>`: graphlaw performs no network or filesystem fetch. Supply data with `INSERT DATA`. |
+| `SparqlUpdateServiceRefused` | `Unsupported`, op `sparql_update` | `SERVICE` federation is refused by design. Query local data only. |
+| `SHAPES-SCHEMA-COMPILE-REFUSED` | `EngineRejected`, op `shapes_compile`/`shapes_emit` | Schema compile request or shapes were rejected. Fix the input. |
+| `SHAPES-SCHEMA-NAMESPACE-REFUSED` | `EngineRejected`, shapes schema ops | Namespace or prefix configuration rejected. Fix the config. |
+| `SHAPES-SCHEMA-SHAPES-REFUSED` | `EngineRejected`, shapes schema ops | The shapes graph was rejected on the canonicalization-control path. Fix the shapes. |
+| `SHAPES-SCHEMA-EMIT-REFUSED` | `EngineRejected`, op `shapes_emit` | Emission failed, including a non-UTF-8 artifact. Fix the emit target. |
+| `SHAPES-SCHEMA-IMPORT-REFUSED` | `EngineRejected`, op `shapes_import` | A `json_schema` or LinkML import failed. Fix the source schema. |
 
 ## See Also
 

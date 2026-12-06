@@ -3,7 +3,7 @@
 
 use graphlaw::attest::{SigningKey, TrustedKeys, sign_receipt};
 use graphlaw::dialect::Dialect;
-use graphlaw::law::{LawState, Receipt, ReceiptReason, Step, LawError};
+use graphlaw::law::{LawError, LawState, Receipt, ReceiptReason, Step};
 use graphlaw::receipt;
 
 fn base() -> LawState {

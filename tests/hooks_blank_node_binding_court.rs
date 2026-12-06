@@ -19,9 +19,12 @@ fn call(req: Value) -> Value {
             let _ = tx.send(graphlaw::abi::call(&bytes));
         })
         .expect("spawn");
-    let out = rx
-        .recv_timeout(DEADLINE)
-        .unwrap_or_else(|e| panic!("hooks call exceeded {DEADLINE:?} (t={:?}): {e}", t0.elapsed()));
+    let out = rx.recv_timeout(DEADLINE).unwrap_or_else(|e| {
+        panic!(
+            "hooks call exceeded {DEADLINE:?} (t={:?}): {e}",
+            t0.elapsed()
+        )
+    });
     serde_json::from_slice(&out).expect("response is JSON")
 }
 
@@ -46,7 +49,10 @@ fn assert_blank_refusal(label: &str, v: &Value) {
     assert_eq!(v["ok"], json!(false), "{label}: {v}");
     assert_eq!(v["error"]["kind"], json!("Unsupported"), "{label}: {v}");
     let msg = v["error"]["message"].as_str().unwrap_or_default();
-    assert!(msg.contains("blank node"), "{label}: message lacks `blank node`: {v}");
+    assert!(
+        msg.contains("blank node"),
+        "{label}: message lacks `blank node`: {v}"
+    );
 }
 
 const TRIGGER: &str = "SELECT ?x WHERE { ?x a <https://e/A> }";
@@ -54,7 +60,10 @@ const ADD_B: &str = "CONSTRUCT { ?x a <https://e/B> } WHERE { ?x a <https://e/A>
 
 #[test]
 fn self_feeding_blank_pack_is_refused_typed_in_time() {
-    let pack = hook_pack(TRIGGER, "CONSTRUCT { [] a <https://e/A> } WHERE { ?x a <https://e/A> }");
+    let pack = hook_pack(
+        TRIGGER,
+        "CONSTRUCT { [] a <https://e/A> } WHERE { ?x a <https://e/A> }",
+    );
     // The seed subject is an IRI: the first firing binds an IRI and mints a blank
     // node; the next round's trigger then binds that blank node and is refused.
     let v = run("@prefix : <https://e/> .\n:a a :A .\n", &pack);
@@ -63,7 +72,10 @@ fn self_feeding_blank_pack_is_refused_typed_in_time() {
 
 #[test]
 fn iri_only_trigger_still_fires() {
-    let v = run("@prefix : <https://e/> .\n:a a :A .\n:c a :A .\n", &hook_pack(TRIGGER, ADD_B));
+    let v = run(
+        "@prefix : <https://e/> .\n:a a :A .\n:c a :A .\n",
+        &hook_pack(TRIGGER, ADD_B),
+    );
     assert_eq!(v["ok"], json!(true), "{v}");
     assert_eq!(v["firings"].as_array().map(Vec::len), Some(2), "{v}");
 }
@@ -71,7 +83,10 @@ fn iri_only_trigger_still_fires() {
 #[test]
 fn blank_subject_selected_by_trigger_is_refused_identically() {
     // No minting in the action: the refusal is on the binding of `_:b`.
-    let v = run("@prefix : <https://e/> .\n_:b a :A .\n", &hook_pack(TRIGGER, ADD_B));
+    let v = run(
+        "@prefix : <https://e/> .\n_:b a :A .\n",
+        &hook_pack(TRIGGER, ADD_B),
+    );
     assert_blank_refusal("blank-selected", &v);
 }
 

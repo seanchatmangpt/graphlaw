@@ -23,7 +23,7 @@
 use std::hint::black_box;
 use std::sync::Mutex;
 
-use graphlaw::duckdb_eval::{GraphLawDuckDB, ExecutionReceipt};
+use graphlaw::duckdb_eval::{ExecutionReceipt, GraphLawDuckDB};
 use graphlaw::sql_ast::{CompiledQuery, compile_turtle};
 
 static ENGINE_LOCK: Mutex<()> = Mutex::new(());
@@ -76,7 +76,11 @@ fn main() {
             )
             .expect("warm eval must succeed");
         assert_eq!(r.rows_emitted, 2, "warm SELECT must read back both rows");
-        assert!(compiled.sql.contains("SELECT"), "lowered sql: {}", compiled.sql);
+        assert!(
+            compiled.sql.contains("SELECT"),
+            "lowered sql: {}",
+            compiled.sql
+        );
     }
 
     divan::Divan::from_args().main();
@@ -105,8 +109,13 @@ fn c1_hit_eval(bencher: divan::Bencher) {
     let db = open_seeded();
     let compiled = compiled_select();
     // First eval populates the C1 cache; all timed iterations are hits.
-    db.eval_ast_query("http://example.org/bench/hit", &compiled, "urn:r:", "urn:p:")
-        .expect("cache-fill eval must succeed");
+    db.eval_ast_query(
+        "http://example.org/bench/hit",
+        &compiled,
+        "urn:r:",
+        "urn:p:",
+    )
+    .expect("cache-fill eval must succeed");
     // The C1 compiled-plan cache serves this leg: the entry is stored by the
     // fill eval, and every timed eval consults it (short-circuiting before
     // any engine call). Witness the stored entry.
@@ -117,7 +126,12 @@ fn c1_hit_eval(bencher: divan::Bencher) {
     );
     let reference_hash = {
         let r = db
-            .eval_ast_query("http://example.org/bench/hit", &compiled, "urn:r:", "urn:p:")
+            .eval_ast_query(
+                "http://example.org/bench/hit",
+                &compiled,
+                "urn:r:",
+                "urn:p:",
+            )
             .expect("reference eval must succeed");
         assert!(r.cached, "reference eval must be served from the C1 cache");
         r.query_hash

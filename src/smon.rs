@@ -489,10 +489,7 @@ pub fn broaden(
             iot(&mut b, &ds.to_owned_term(q.p))?,
             iot(&mut b, &ds.to_owned_term(q.o))?,
         );
-        let g = q
-            .g
-            .map(|g| iot(&mut b, &ds.to_owned_term(g)))
-            .transpose()?;
+        let g = q.g.map(|g| iot(&mut b, &ds.to_owned_term(g))).transpose()?;
         pq(&mut b, s, p, o, g)?;
     }
     let kind_p = iiri(&mut b, &p_kind)?;

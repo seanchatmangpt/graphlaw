@@ -4,7 +4,7 @@
 
 | version | supported |
 |---|---|
-| 26.11.25 (current workspace release line) | yes — the current workspace release line on `main` |
+| 26.12.1 (current workspace release line) | yes — the current workspace release line on `main` |
 | 26.10.28 | prior workspace version; fixed forward on `main`, no per-version patches |
 | 26.10.22 – 26.10.26 | prior workspace versions; fixed forward on `main`, no per-version patches |
 | 26.10.14 – 26.10.21 | intermediate workspace versions; fixed forward on `main`, no per-version patches |

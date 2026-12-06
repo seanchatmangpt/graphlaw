@@ -351,13 +351,13 @@ fn halt_latency_table_and_honesty_memo() {
     );
     println!(
         "| {:<38} | {:<28} | {:>13?} |",
-        format_args!("worst legal (fuse @ closure, {WORST_LEGAL_LINKS} links)"),
+        format!("worst legal (fuse @ closure, {WORST_LEGAL_LINKS} links)"),
         "N3Error::Fuse",
         e_worst
     );
     println!(
         "| {:<38} | {:<28} | {:>13?} |",
-        format_args!("honest ceiling (budget, {CEILING_LINKS} links)"),
+        format!("honest ceiling (budget, {CEILING_LINKS} links)"),
         "N3Error::Limit(n3_iterations)",
         e_ceiling
     );

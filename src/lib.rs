@@ -7,7 +7,8 @@
 //!   RDF/RDFS/OWL-RL entailment, one admission law
 //!   ([`LawState`]: parse → shape-validate → entail → step, each transition
 //!   content-addressed and receipted), and RDF event ingestion.
-//! - purrdf::n3 (upstream purrdf-n3, vendored) owns Notation3 parsing and reasoning.
+//! - The vendored Notation3 engine (src/n3_engine, origin purrdf crates/n3 @2223f89;
+//!   authority label purrdf::n3) owns Notation3 parsing and reasoning.
 //!
 //! GraphLaw intentionally contains no fallback parser, rule evaluator, triplestore,
 //! SHACL/ShEx validator, SPARQL evaluator, or OWL ruleset of its own. Missing
@@ -71,29 +72,35 @@
 #![deny(missing_docs)]
 #![cfg_attr(docsrs, feature(doc_cfg))]
 
-#[cfg(feature = "abi")]
-#[cfg_attr(docsrs, doc(cfg(feature = "abi")))]
 pub mod abi;
+pub mod admission;
 #[cfg(feature = "abi")]
 #[cfg_attr(docsrs, doc(cfg(feature = "abi")))]
 pub mod abi_manifest;
 pub mod attest;
+#[cfg(feature = "abi")]
+#[cfg_attr(docsrs, doc(cfg(feature = "abi")))]
+pub mod canon;
 pub mod dialect;
-/// Lease-bound proof verification: `check_proof` behind a caller lease digest (WP P01).
-pub mod proof_lease;
 /// CanonArrow dual-witness columnar egress (ADR-CANONARROW).
 pub mod egress;
 pub mod hooks;
 pub mod law;
+pub mod n3_engine;
 pub mod plan;
 pub mod policy;
+/// Lease-bound proof verification: `check_proof` behind a caller lease digest (WP P01).
+pub mod proof_lease;
 #[cfg(feature = "abi")]
 #[cfg_attr(docsrs, doc(cfg(feature = "abi")))]
 pub mod qualification;
 pub mod query_ledger;
+/// Receipted quarantine admission over the existing SHACL/ShEx validators.
+pub mod quarantine;
 pub mod receipt;
 pub mod receipt_chain;
 pub mod receipt_store;
+pub mod wasm_host_source;
 pub use receipt_chain::{ReceiptRecord, validator::ReceiptValidator};
 #[cfg(feature = "abi")]
 #[cfg_attr(docsrs, doc(cfg(feature = "abi")))]
@@ -113,10 +120,11 @@ pub use purrdf_columnar;
 
 /// Unstable re-export of PurRDF's RDF API. Not covered by GraphLaw's stability promise.
 pub mod rdf {
+    pub use crate::canon::{Canon, try_canonicalize};
     pub use purrdf::{
-        CanonHash, RdfDataset, RdfDatasetBuilder, RdfDiagnostic, RdfLiteral, SerializeGraph,
-        SparqlEngine, SparqlRequest, SparqlResult, TermId, TermValue, parse_dataset,
-        parse_dataset_with, serialize_dataset, try_canonicalize,
+        RdfDataset, RdfDatasetBuilder, RdfDiagnostic, RdfLiteral, SerializeGraph, SparqlEngine,
+        SparqlRequest, SparqlResult, TermId, TermValue, parse_dataset, parse_dataset_with,
+        serialize_dataset,
     };
 }
 
@@ -154,7 +162,7 @@ pub mod events {
 
 /// Re-export of the Notation3 items GraphLaw's API and courts use (explicit list).
 pub mod n3 {
-    pub use purrdf::n3::{
+    pub use crate::n3_engine::{
         CompletionStatus, Document, EyeronError, Graph, PreparedReasoner, ReasonerLimit,
         ReasonerOptions, ReasonerResult, ReasonerStatistics, Term, Triple, parse_n3,
         parse_n3_with_source, proof_check, proof_check_n3, proof_to_n3, reason, reason_document,
@@ -181,53 +189,59 @@ pub const BACKEND_AUTHORITIES: &[BackendAuthority] = &[
     BackendAuthority {
         capability: "RDF 1.2 / codecs / storage IR",
         authority: "purrdf",
-        revision: "3.0.1",
+        revision: "5.1.0",
     },
     BackendAuthority {
         capability: "SPARQL 1.1/1.2",
         authority: "purrdf::sparql",
-        revision: "3.0.1",
+        revision: "5.1.0",
     },
     BackendAuthority {
         capability: "SHACL",
         authority: "purrdf::shapes",
-        revision: "3.0.1",
+        revision: "5.1.0",
     },
     BackendAuthority {
         capability: "ShEx 2.1",
         authority: "purrdf::shex",
-        revision: "3.0.1",
+        revision: "5.1.0",
     },
     BackendAuthority {
         capability: "Datalog",
         authority: "purrdf::datalog",
-        revision: "3.0.1",
+        revision: "5.1.0",
     },
     BackendAuthority {
         capability: "RDF/RDFS/OWL-RL entailment",
         authority: "purrdf::entail",
-        revision: "3.0.1",
+        revision: "5.1.0",
     },
     BackendAuthority {
         capability: "Knowledge hooks (kh: orchestration over SPARQL)",
         authority: "purrdf::sparql",
-        revision: "3.0.1",
+        revision: "5.1.0",
     },
     BackendAuthority {
         capability: "Notation3",
         authority: "purrdf::n3",
-        revision: "3.0.1",
+        revision: "vendored@2223f89",
     },
     BackendAuthority {
         capability: "Vectorized columnar execution, Parquet scan, and SIMD aggregations",
         authority: "frozen-duckdb",
         revision: "2.0.2",
     },
+    BackendAuthority {
+        capability: "Columnar RDF storage (Arrow/Parquet-shaped content store) and CanonArrow egress",
+        authority: "purrdf-columnar",
+        revision: "5.1.0",
+    },
 ];
 
 /// This release has no legacy semantic fallback path.
 pub const LEGACY_FALLBACK_ENABLED: bool = false;
 
+pub mod ddl;
 /// SQL evaluation against frozen-duckdb. frozen-duckdb's wasm static archive is
 /// rebuilt with `-fwasm-exceptions -mllvm -wasm-use-legacy-eh=0` (uniform W3C
 /// exception handling) and is hosted by wasmtime 48 `wasm_exceptions`; DuckDB is
@@ -240,16 +254,15 @@ pub mod duckdb_op;
 #[cfg(all(feature = "evidentiary-ring", not(target_arch = "wasm32")))]
 #[cfg_attr(docsrs, doc(cfg(feature = "evidentiary-ring")))]
 pub mod evidence_ring;
+/// PCCf wire-frame leaf (736-byte length fence only; no admission entry
+/// point). Not a [`law::Step`] variant. Client verify is `pccf-verifier-wasm`,
+/// not this wasm.
+pub mod pccf;
 /// Compiled-plan cache for SQL evaluation. The frozen-duckdb wasm static
 /// archive uses uniform W3C exception handling (legacy EH disabled), hosted by
 /// wasmtime 48 `wasm_exceptions` — no wasmi EH rejection.
 pub mod query_cache;
 /// SQL builtins; they call `duckdb_eval`.
 pub mod rules;
-/// PCCf wire-frame leaf (736-byte length fence only; no admission entry
-/// point). Not a [`law::Step`] variant. Client verify is `pccf-verifier-wasm`,
-/// not this wasm.
-pub mod pccf;
 pub mod sql_ast;
 pub mod sql_statement_kinds;
-pub mod ddl;

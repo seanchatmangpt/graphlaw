@@ -1,0 +1,20 @@
+@prefix gw:   <https://graphlaw.dev/wiring#> .
+@prefix rdf:  <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
+
+# Wiring vocabulary: which crate owns which capability, and which ABI op is backed by it.
+
+gw:Crate a rdfs:Class ; rdfs:comment "Crate or repository that owns executable semantics." .
+gw:Capability a rdfs:Class ; rdfs:comment "One externally-owned semantic capability family." .
+gw:Authority a rdfs:Class ; rdfs:comment "A pinned authority (crate path) that provides capabilities." .
+gw:Op a rdfs:Class ; rdfs:comment "An ABI op from registry/capability-registry.json." .
+
+gw:label a rdf:Property ; rdfs:comment "Authority path or capability family text, verbatim." .
+gw:revision a rdf:Property ; rdfs:comment "Pinned release; exactly one per Authority." .
+gw:docComment a rdf:Property ; rdfs:comment "Optional per-row doc comment rendered as /// lines." .
+gw:order a rdf:Property ; rdfs:range xsd:integer ; rdfs:comment "Row order in the const slice." .
+gw:provides a rdf:Property ; rdfs:domain gw:Authority ; rdfs:range gw:Capability .
+gw:backedBy a rdf:Property ; rdfs:domain gw:Op ; rdfs:range gw:Capability .
+gw:ownedBy a rdf:Property ; rdfs:domain gw:Authority ; rdfs:range gw:Crate .
+gw:divergence a rdf:Property ; rdfs:comment "Registered divergence: graph cannot yet express this op's step path." .

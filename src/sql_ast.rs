@@ -12,6 +12,10 @@
 // a lane-level edit.
 #![allow(clippy::result_large_err)]
 
+type QName = (String, Option<String>);
+type QNamePair = (QName, QName);
+type DocRoots = (Option<(String, String)>, Option<String>);
+
 use std::collections::{HashMap, HashSet};
 use std::fmt;
 
@@ -205,7 +209,8 @@ pub trait RdfAstGraphReader {
                                 member.to_string(),
                             )
                         })?;
-                    let expr = self.extract_expr_scoped(&target, depth + 1, ScopePos::SelectList)?;
+                    let expr =
+                        self.extract_expr_scoped(&target, depth + 1, ScopePos::SelectList)?;
                     let (name, _) = self
                         .get_datatype_literal(&member, "http://graphlaw.org/sql#aliasName")
                         .or_else(|| {
@@ -232,31 +237,26 @@ pub trait RdfAstGraphReader {
                 || (self.object_count(node, "http://graphlaw.org/sql#columnsPattern") > 0
                     && !has_columns_pattern);
             if lambda {
-                return Err(AstError::new(
-                    RefusalCode::MalformedAst,
-                    refusal_arm::COLUMNS_LAMBDA,
-                )
-                .with_ident(node));
+                return Err(
+                    AstError::new(RefusalCode::MalformedAst, refusal_arm::COLUMNS_LAMBDA)
+                        .with_ident(node),
+                );
             }
             let pattern = self
                 .get_datatype_literal(node, "http://graphlaw.org/sql#columnsPattern")
                 .map(|(p, _)| p)
                 .ok_or_else(|| {
-                    AstError::new(
-                        RefusalCode::MalformedAst,
-                        refusal_arm::COLUMNS_PATTERN,
-                    )
-                    .with_ident(node)
+                    AstError::new(RefusalCode::MalformedAst, refusal_arm::COLUMNS_PATTERN)
+                        .with_ident(node)
                 })?;
             if pattern.trim().is_empty() {
                 // SQLRDF-25 malformed-member twin: an empty (or whitespace)
                 // `sql:columnsPattern` is no usable pattern literal — never a
                 // silent `COLUMNS('')`. REFUSAL-01, COLUMNS_PATTERN arm.
-                return Err(AstError::new(
-                    RefusalCode::MalformedAst,
-                    refusal_arm::COLUMNS_PATTERN,
-                )
-                .with_ident(node));
+                return Err(
+                    AstError::new(RefusalCode::MalformedAst, refusal_arm::COLUMNS_PATTERN)
+                        .with_ident(node),
+                );
             }
             return Ok(SelectItem::Columns(pattern));
         }
@@ -728,7 +728,11 @@ pub trait RdfAstGraphReader {
                 self.single_object_checked(node, "http://graphlaw.org/sql#partitionBy")?
             {
                 for part in self.unroll_rdf_list(&part_head, 64)? {
-                    partition_by.push(self.extract_expr_scoped(&part, depth + 1, ScopePos::GroupBy)?);
+                    partition_by.push(self.extract_expr_scoped(
+                        &part,
+                        depth + 1,
+                        ScopePos::GroupBy,
+                    )?);
                 }
             }
 
@@ -760,7 +764,7 @@ pub trait RdfAstGraphReader {
                             RefusalCode::MalformedAst,
                             refusal_arm::FRAME_UNIT,
                         )
-                        .with_ident(unit_lex))
+                        .with_ident(unit_lex));
                     }
                 };
                 let read_bound = |prop: &str| -> Result<Option<FrameBound>, AstError> {
@@ -854,11 +858,10 @@ pub trait RdfAstGraphReader {
         pos: ScopePos,
     ) -> Result<SqlExpr, AstError> {
         if comp_depth > ast::MAX_COMPOSITE_DEPTH {
-            return Err(AstError::new(
-                RefusalCode::MalformedAst,
-                refusal_arm::COMPOSITE_DEPTH,
-            )
-            .with_num(comp_depth));
+            return Err(
+                AstError::new(RefusalCode::MalformedAst, refusal_arm::COMPOSITE_DEPTH)
+                    .with_num(comp_depth),
+            );
         }
         // A member is either itself composite (recurse on the composite
         // depth counter) or a plain expression (ordinary extraction, one
@@ -883,21 +886,15 @@ pub trait RdfAstGraphReader {
                     let (key, _) = self
                         .get_datatype_literal(field, "http://graphlaw.org/sql#fieldKey")
                         .ok_or_else(|| {
-                            AstError::new(
-                                RefusalCode::MalformedAst,
-                                refusal_arm::COMPOSITE_MEMBER,
-                            )
-                            .with_ident(field)
+                            AstError::new(RefusalCode::MalformedAst, refusal_arm::COMPOSITE_MEMBER)
+                                .with_ident(field)
                         })?;
                     let value_node = self
                         .single_object_checked(field, "http://graphlaw.org/sql#fieldValue")?
                         .ok_or_else(|| {
-                            AstError::new(
-                                RefusalCode::MalformedAst,
-                                refusal_arm::COMPOSITE_MEMBER,
-                            )
-                            .with_ident(field)
-                    })?;
+                            AstError::new(RefusalCode::MalformedAst, refusal_arm::COMPOSITE_MEMBER)
+                                .with_ident(field)
+                        })?;
                     let value = member(&value_node)?;
                     fields.push((key, value));
                 }
@@ -950,7 +947,8 @@ pub trait RdfAstGraphReader {
                         AstError::new(RefusalCode::MalformedAst, refusal_arm::COMPOSITE_MEMBER)
                             .with_ident(node)
                     })?;
-                let end_node = self.single_object_checked(node, "http://graphlaw.org/sql#sliceEnd")?;
+                let end_node =
+                    self.single_object_checked(node, "http://graphlaw.org/sql#sliceEnd")?;
                 let base = member(&base_node)?;
                 let start = member(&start_node)?;
                 let end = match end_node {
@@ -1059,9 +1057,11 @@ pub trait RdfAstGraphReader {
                     } else if d.eq_ignore_ascii_case("ASC") {
                         Ok(false)
                     } else {
-                        Err(AstError::new(RefusalCode::MalformedAst, refusal_arm::DIRECTION_LEX)
-                            .with_ident(d)
-                            .with_aux_ident(parent))
+                        Err(
+                            AstError::new(RefusalCode::MalformedAst, refusal_arm::DIRECTION_LEX)
+                                .with_ident(d)
+                                .with_aux_ident(parent),
+                        )
                     }
                 }
                 None => Err(
@@ -1474,11 +1474,11 @@ pub trait RdfAstGraphReader {
         // QUALIFY (SQLRDF-25, optional): window-filtering predicate, legal
         // position law for window functions and aggregates. A duplicate
         // sql:qualify is REFUSAL-01 (single-cardinality clause predicate).
-        let qualify = match self.single_object_checked(query_node, "http://graphlaw.org/sql#qualify")?
-        {
-            Some(q_node) => Some(self.extract_expr_scoped(&q_node, 0, ScopePos::Qualify)?),
-            None => None,
-        };
+        let qualify =
+            match self.single_object_checked(query_node, "http://graphlaw.org/sql#qualify")? {
+                Some(q_node) => Some(self.extract_expr_scoped(&q_node, 0, ScopePos::Qualify)?),
+                None => None,
+            };
 
         Ok(SelectStatement {
             ctes,
@@ -1571,25 +1571,24 @@ pub trait RdfAstGraphReader {
             .with_ident("http://graphlaw.org/sql#setOperator")
             .with_aux_ident(query_node));
         }
-        let op_token = match self
-            .get_datatype_literal(query_node, "http://graphlaw.org/sql#setOperator")
-        {
-            Some((tok, _)) => tok,
-            None => self
-                .get_single_object(query_node, "http://graphlaw.org/sql#setOperator")
-                .ok_or_else(|| {
-                    AstError::MissingProperty(
-                        "http://graphlaw.org/sql#setOperator".to_string(),
-                        query_node.to_string(),
-                    )
-                })?
-                .to_string(),
-        };
+        let op_token =
+            match self.get_datatype_literal(query_node, "http://graphlaw.org/sql#setOperator") {
+                Some((tok, _)) => tok,
+                None => self
+                    .get_single_object(query_node, "http://graphlaw.org/sql#setOperator")
+                    .ok_or_else(|| {
+                        AstError::MissingProperty(
+                            "http://graphlaw.org/sql#setOperator".to_string(),
+                            query_node.to_string(),
+                        )
+                    })?
+                    .to_string(),
+            };
         let kind = SetOpKind::from_token(&op_token)?;
 
         // Flags: E4-style literal reads (count-checked; a present-but-Iri
         // object is the malformed-lexical arm, never an absent flag).
-        let mut flag_lex = |pred: &str| -> Result<bool, AstError> {
+        let flag_lex = |pred: &str| -> Result<bool, AstError> {
             let full = format!("{SQL_NS}{pred}");
             if self.object_count(query_node, &full) > 1 {
                 return Err(AstError::new(
@@ -1602,11 +1601,12 @@ pub trait RdfAstGraphReader {
             match self.get_datatype_literal(query_node, &full) {
                 Some((v, _)) if v == "true" => Ok(true),
                 Some((v, _)) if v == "false" => Ok(false),
-                Some((v, _)) => Err(
-                    AstError::new(RefusalCode::MalformedAst, refusal_arm::SET_OP_FLAG_LEX)
-                        .with_ident(pred)
-                        .with_aux_ident(&v),
-                ),
+                Some((v, _)) => Err(AstError::new(
+                    RefusalCode::MalformedAst,
+                    refusal_arm::SET_OP_FLAG_LEX,
+                )
+                .with_ident(pred)
+                .with_aux_ident(&v)),
                 None if self.object_count(query_node, &full) > 0 => Err(AstError::new(
                     RefusalCode::MalformedAst,
                     refusal_arm::SET_OP_FLAG_LEX,
@@ -1620,11 +1620,10 @@ pub trait RdfAstGraphReader {
         let by_name = flag_lex("byName")?;
 
         if by_name && kind != SetOpKind::Union {
-            return Err(AstError::new(
-                RefusalCode::MalformedAst,
-                refusal_arm::SET_OP_BY_NAME_KIND,
-            )
-            .with_ident(query_node));
+            return Err(
+                AstError::new(RefusalCode::MalformedAst, refusal_arm::SET_OP_BY_NAME_KIND)
+                    .with_ident(query_node),
+            );
         }
 
         Ok(SetOperationStatement {
@@ -1772,9 +1771,7 @@ fn expr_references_target(expr: &SqlExpr, target: &TableRef) -> bool {
         SqlExpr::StructLiteral { fields } => fields
             .iter()
             .any(|(_, v)| expr_references_target(v, target)),
-        SqlExpr::ListLiteral { items } => {
-            items.iter().any(|i| expr_references_target(i, target))
-        }
+        SqlExpr::ListLiteral { items } => items.iter().any(|i| expr_references_target(i, target)),
         SqlExpr::IndexAccess { base, index } => {
             expr_references_target(base, target) || expr_references_target(index, target)
         }
@@ -1792,8 +1789,12 @@ fn expr_references_target(expr: &SqlExpr, target: &TableRef) -> bool {
             frame,
         } => {
             expr_references_target(function, target)
-                || partition_by.iter().any(|e| expr_references_target(e, target))
-                || order_by.iter().any(|t| expr_references_target(&t.expr, target))
+                || partition_by
+                    .iter()
+                    .any(|e| expr_references_target(e, target))
+                || order_by
+                    .iter()
+                    .any(|t| expr_references_target(&t.expr, target))
                 || frame
                     .as_ref()
                     .is_some_and(|f| frame_references_target(f, target))
@@ -1819,19 +1820,21 @@ pub fn validate_ast_shacl(turtle_dataset: &str, shapes_ttl: &str) -> Result<(), 
         // table) is coordinator-owned and NOT in this lane's lease, so no
         // new arms are minted here (refusal codes stay append-only).
         return match over {
-            crate::shacl_guard::ShaclLimitExceeded::Depth { observed } => Err(
-                AstError::new(RefusalCode::MalformedAst, refusal_arm::SHACL_DEPTH)
-                    .with_num(observed)
-                    .with_aux_num(crate::shacl_guard::MAX_SHACL_VALIDATION_DEPTH),
-            ),
+            crate::shacl_guard::ShaclLimitExceeded::Depth { observed } => Err(AstError::new(
+                RefusalCode::MalformedAst,
+                refusal_arm::SHACL_DEPTH,
+            )
+            .with_num(observed)
+            .with_aux_num(crate::shacl_guard::MAX_SHACL_VALIDATION_DEPTH)),
             other => Err(
-                AstError::new(RefusalCode::MalformedAst, refusal_arm::LEGACY_MESSAGE)
-                    .with_ident(format!(
+                AstError::new(RefusalCode::MalformedAst, refusal_arm::LEGACY_MESSAGE).with_ident(
+                    format!(
                         "{}: observed {} > max {} (fail closed)",
                         other.limit_name(),
                         other.observed(),
                         other.cap()
-                    )),
+                    ),
+                ),
             ),
         };
     }
@@ -1851,7 +1854,7 @@ pub fn validate_ast_shacl(turtle_dataset: &str, shapes_ttl: &str) -> Result<(), 
         // shape message already names a refusal arm (its `[REFUSAL-01 ARM]`
         // marker), re-emit that typed arm — the marker is the single source
         // of truth, so a gate refusal carries the spec'd code instead of
-        // burying it under the generic carrier (pur(rd)f 3.0.1 enforces the
+        // burying it under the generic carrier (pur(rd)f enforces the
         // SQLRDF-25 shapes at the gate).
         let first = report.results.first().ok_or_else(|| {
             AstError::new(RefusalCode::MalformedAst, refusal_arm::SHACL_VIOLATIONS)
@@ -1868,12 +1871,10 @@ pub fn validate_ast_shacl(turtle_dataset: &str, shapes_ttl: &str) -> Result<(), 
             .and_then(|tag| tag.split_whitespace().nth(1))
             .and_then(refusal_arm::by_marker);
         let arm = typed_arm.unwrap_or(refusal_arm::SHACL_VIOLATIONS);
-        return Err(
-            AstError::new(RefusalCode::MalformedAst, arm)
-                .with_ident(&first.focus_node)
-                .with_aux_ident(message)
-                .with_num(report.results.len()),
-        );
+        return Err(AstError::new(RefusalCode::MalformedAst, arm)
+            .with_ident(&first.focus_node)
+            .with_aux_ident(message)
+            .with_num(report.results.len()));
     }
 
     Ok(())
@@ -2025,7 +2026,9 @@ pub fn compile_turtle(turtle: &str) -> Result<CompiledQuery, AstError> {
 /// the document path enforces the identical check per member.
 fn require_statement_index(reader: &DatasetReader, n: &String) -> Result<(), AstError> {
     match reader.object_count(n, "http://graphlaw.org/sql#statementIndex") {
-        0 => Err(AstError::new(RefusalCode::MalformedAst, refusal_arm::INDEX_MISSING).with_ident(n)),
+        0 => {
+            Err(AstError::new(RefusalCode::MalformedAst, refusal_arm::INDEX_MISSING).with_ident(n))
+        }
         c if c > 1 => Err(
             AstError::new(RefusalCode::MalformedAst, refusal_arm::INDEX_DUP)
                 .with_ident(n)
@@ -2039,11 +2042,10 @@ fn require_statement_index(reader: &DatasetReader, n: &String) -> Result<(), Ast
                         .with_ident(n)
                 })?;
             if datatype.as_deref() != Some("http://www.w3.org/2001/XMLSchema#integer") {
-                return Err(AstError::new(
-                    RefusalCode::MalformedAst,
-                    refusal_arm::INDEX_BAD_DTYPE,
-                )
-                .with_ident(n));
+                return Err(
+                    AstError::new(RefusalCode::MalformedAst, refusal_arm::INDEX_BAD_DTYPE)
+                        .with_ident(n),
+                );
             }
             match index_lex.parse::<i64>() {
                 Ok(v) if v >= 0 => Ok(()),
@@ -2093,7 +2095,9 @@ fn compile_statement_arm(
         // EXCEPT [ALL] over two full nested SelectStatement operands. The
         // cacheable-class memo and `cacheable` bit keep excluding composite
         // arms (merge precedent): only the SelectStatement arm enters either.
-        "SetOperationStatement" => reader.extract_set_operation_statement(node)?.compile_set_operation(),
+        "SetOperationStatement" => reader
+            .extract_set_operation_statement(node)?
+            .compile_set_operation(),
         other => reader.compile_command(node, other),
     }
 }
@@ -2156,12 +2160,12 @@ fn compile_pivot_statement(reader: &DatasetReader, node: &str) -> Result<Compile
         [one, ..] => {
             return Err(pivot_refusal(format!(
                 "{REFUSAL_01_MALFORMED_AST} sql:pivotAggregate '{one}' on {node} is not an approved aggregate (sum|count|avg|min|max)"
-            )))
+            )));
         }
         [] => {
             return Err(pivot_refusal(format!(
                 "{REFUSAL_01_MALFORMED_AST} statement {node} is missing required sql:pivotAggregate (exactly one of sum|count|avg|min|max)"
-            )))
+            )));
         }
     };
     // Aggregate argument column (sql:pivotAggregateColumn, e.g. "amount").
@@ -2227,9 +2231,7 @@ fn compile_unpivot_statement(
     let value_col = validate_identifier(&value_col)?;
     let on_list = on_cols.join(", ");
     Ok(CompiledQuery::raw_compiled(
-        format!(
-            "UNPIVOT {table} ON {on_list} INTO NAME {name_col} VALUE {value_col}"
-        ),
+        format!("UNPIVOT {table} ON {on_list} INTO NAME {name_col} VALUE {value_col}"),
         Vec::new(),
     ))
 }
@@ -2247,6 +2249,7 @@ fn compile_unpivot_statement(
 /// - `SEQUENCE_EMPTY` — the sequence's `sql:statements` list has no members.
 /// - `INDEX_SEQUENCE_DISORDER` — the `sql:statementIndex` cross-check over
 ///   the spine fails (non-integer, duplicate, gapped, or non-ascending).
+///
 /// Member-level refusals (REFUSAL-02/05) fire unchanged with the member's
 /// 0-based position stamped into `ctx.predicate_idx`.
 pub fn compile_turtle_document(turtle: &str) -> Result<CompiledDocument, AstError> {
@@ -2292,14 +2295,16 @@ pub fn compile_turtle_document(turtle: &str) -> Result<CompiledDocument, AstErro
         (None, Some(seq_node)) => {
             let statements_head = reader
                 .get_single_object(&seq_node, "http://graphlaw.org/sql#statements")
-                .ok_or_else(|| AstError::new(RefusalCode::MalformedAst, refusal_arm::SEQUENCE_EMPTY).with_ident(&seq_node))?;
+                .ok_or_else(|| {
+                    AstError::new(RefusalCode::MalformedAst, refusal_arm::SEQUENCE_EMPTY)
+                        .with_ident(&seq_node)
+                })?;
             let members = reader.unroll_rdf_list(&statements_head, 1024)?;
             if members.is_empty() {
-                return Err(AstError::new(
-                    RefusalCode::MalformedAst,
-                    refusal_arm::SEQUENCE_EMPTY,
-                )
-                .with_ident(&seq_node));
+                return Err(
+                    AstError::new(RefusalCode::MalformedAst, refusal_arm::SEQUENCE_EMPTY)
+                        .with_ident(&seq_node),
+                );
             }
             let mut statements = Vec::with_capacity(members.len());
             for (i, member) in members.iter().enumerate() {
@@ -2346,24 +2351,22 @@ pub fn compile_turtle_document(turtle: &str) -> Result<CompiledDocument, AstErro
             // Absent (or explicitly `false`) keeps SQLRDF-23 pipeline
             // semantics; `true` selects BEGIN/COMMIT/ROLLBACK execution.
             const XSD_BOOLEAN: &str = "http://www.w3.org/2001/XMLSchema#boolean";
-            let atomic = match reader.get_datatype_literal(
-                &seq_node,
-                "http://graphlaw.org/sql#atomic",
-            ) {
-                None => false,
-                Some((lex, dtype)) => {
-                    if dtype.as_deref() != Some(XSD_BOOLEAN)
-                        || !matches!(lex.as_str(), "true" | "false")
-                    {
-                        return Err(AstError::new(
-                            RefusalCode::MalformedAst,
-                            refusal_arm::ATOMIC_LITERAL,
-                        )
-                        .with_ident(&seq_node));
+            let atomic =
+                match reader.get_datatype_literal(&seq_node, "http://graphlaw.org/sql#atomic") {
+                    None => false,
+                    Some((lex, dtype)) => {
+                        if dtype.as_deref() != Some(XSD_BOOLEAN)
+                            || !matches!(lex.as_str(), "true" | "false")
+                        {
+                            return Err(AstError::new(
+                                RefusalCode::MalformedAst,
+                                refusal_arm::ATOMIC_LITERAL,
+                            )
+                            .with_ident(&seq_node));
+                        }
+                        lex == "true"
                     }
-                    lex == "true"
-                }
-            };
+                };
             Ok(CompiledDocument {
                 doc_hash: *hasher.finalize().as_bytes(),
                 statements,
@@ -2504,7 +2507,10 @@ impl DatasetReader {
                          ({prefix}); only http://graphlaw.org/sql#*Statement \
                          classes are admissible"
                     ))),
-                    None => Err(AstError::MissingProperty(ty.into(), "sql:*Statement".into())),
+                    None => Err(AstError::MissingProperty(
+                        ty.into(),
+                        "sql:*Statement".into(),
+                    )),
                 }
             }
             1 => Ok(candidates.pop().expect("len == 1 guarded")),
@@ -2520,9 +2526,7 @@ impl DatasetReader {
     /// document has exactly one of either; anything else (both, multiples of
     /// either, none) is `MIXED_DOCUMENT_ROOTS` — the silent lexicographic
     /// pick is closed.
-    fn document_roots(
-        &self,
-    ) -> Result<(Option<(String, String)>, Option<String>), AstError> {
+    fn document_roots(&self) -> Result<DocRoots, AstError> {
         let ty = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type";
         let prefix = "http://graphlaw.org/sql#";
         // Unlike statement_kind's blank-label-only filter (kept untouched for
@@ -2545,13 +2549,13 @@ impl DatasetReader {
             let Some(objs) = preds.get(ty) else { continue };
             for term in objs {
                 let RdfTerm::Iri(iri) = term else { continue };
-                if !is_object.contains(subj) {
-                    if let Some(kind) = iri.strip_prefix(prefix) {
-                        if kind == "StatementSequence" {
-                            seq.push(subj.clone());
-                        } else if kind.ends_with("Statement") {
-                            bare.push((subj.clone(), kind.to_string()));
-                        }
+                if !is_object.contains(subj)
+                    && let Some(kind) = iri.strip_prefix(prefix)
+                {
+                    if kind == "StatementSequence" {
+                        seq.push(subj.clone());
+                    } else if kind.ends_with("Statement") {
+                        bare.push((subj.clone(), kind.to_string()));
                     }
                 }
             }
@@ -2671,18 +2675,17 @@ impl DatasetReader {
     /// statement-splitting tokenizer). Returns `None` when the subject's
     /// textual statement cannot be located (blank-node subjects, exotic
     /// serializations) — the caller falls back to reader order.
-    fn document_order_assigns(
-        &self,
-        node: &str,
-        col: &str,
-        val: &str,
-    ) -> Option<Vec<((String, Option<String>), (String, Option<String>))>> {
+    fn document_order_assigns(&self, node: &str, col: &str, val: &str) -> Option<Vec<QNamePair>> {
         // Minimal @prefix map over the document.
         let mut prefixes: std::collections::HashMap<&str, &str> = std::collections::HashMap::new();
         for line in self.turtle.lines() {
             let l = line.trim();
-            let Some(rest) = l.strip_prefix("@prefix") else { continue };
-            let Some((pfx, iri_part)) = rest.trim().split_once(':') else { continue };
+            let Some(rest) = l.strip_prefix("@prefix") else {
+                continue;
+            };
+            let Some((pfx, iri_part)) = rest.trim().split_once(':') else {
+                continue;
+            };
             let iri = iri_part
                 .trim()
                 .strip_prefix('<')
@@ -2694,18 +2697,19 @@ impl DatasetReader {
             }
         }
 
-        let expand = |tok: &str, prefixes: &std::collections::HashMap<&str, &str>| -> Option<String> {
-            let tok = tok.trim_end_matches(';');
-            if let Some(inner) = tok.strip_prefix('<') {
-                return inner.strip_suffix('>').map(str::to_string);
-            }
-            if let Some((pfx, local)) = tok.split_once(':') {
-                if let Some(ns) = prefixes.get(pfx) {
+        let expand =
+            |tok: &str, prefixes: &std::collections::HashMap<&str, &str>| -> Option<String> {
+                let tok = tok.trim_end_matches(';');
+                if let Some(inner) = tok.strip_prefix('<') {
+                    return inner.strip_suffix('>').map(str::to_string);
+                }
+                if let Some((pfx, local)) = tok.split_once(':')
+                    && let Some(ns) = prefixes.get(pfx)
+                {
                     return Some(format!("{ns}{local}"));
                 }
-            }
-            None
-        };
+                None
+            };
 
         // Strip '#' comments (outside strings and <IRI>s) first: comment
         // text is not Turtle syntax and must not seed statement boundaries.
@@ -2720,7 +2724,10 @@ impl DatasetReader {
                     b'"' if !iri => q = !q,
                     b'<' if !q => iri = true,
                     b'>' if !q => iri = false,
-                    b'#' if !q && !iri => { cut = idx; break; }
+                    b'#' if !q && !iri => {
+                        cut = idx;
+                        break;
+                    }
                     _ => {}
                 }
             }
@@ -2751,24 +2758,33 @@ impl DatasetReader {
                 continue;
             }
             match c {
-                b'"' => { in_string = true; i += 1; }
-                b'<' => { in_iri = true; i += 1; }
-                b'>' => { in_iri = false; i += 1; }
-                b'.' if !in_iri
-                    && (i + 1 >= n || (b[i + 1] as char).is_ascii_whitespace()) =>
-                {
+                b'"' => {
+                    in_string = true;
+                    i += 1;
+                }
+                b'<' => {
+                    in_iri = true;
+                    i += 1;
+                }
+                b'>' => {
+                    in_iri = false;
+                    i += 1;
+                }
+                b'.' if !in_iri && (i + 1 >= n || (b[i + 1] as char).is_ascii_whitespace()) => {
                     stmts.push((start, i));
                     start = i + 1;
                     i += 1;
                 }
-                _ => { i += 1; }
+                _ => {
+                    i += 1;
+                }
             }
         }
         if i > start {
             stmts.push((start, i));
         }
 
-        let mut pairs: Vec<((String, Option<String>), (String, Option<String>))> = Vec::new();
+        let mut pairs: Vec<QNamePair> = Vec::new();
         let mut open_col: Option<(String, Option<String>)> = None;
         for (s0, s1) in stmts {
             let stmt = &doc[s0..s1];
@@ -2776,7 +2792,6 @@ impl DatasetReader {
             let bs = stmt.as_bytes();
             let mut j = 0usize;
             let mut instr = false;
-            let mut iniri = false;
             let mut tok = 0usize;
             while j < bs.len() {
                 let c = bs[j];
@@ -2792,9 +2807,10 @@ impl DatasetReader {
                     continue;
                 }
                 match c {
-                    b'"' => { instr = true; j += 1; }
-                    b'<' => { iniri = true; j += 1; }
-                    b'>' => { iniri = false; j += 1; }
+                    b'"' => {
+                        instr = true;
+                        j += 1;
+                    }
                     c if (c as char).is_ascii_whitespace() => {
                         if j > tok {
                             tokens.push(&stmt[tok..j]);
@@ -2802,7 +2818,9 @@ impl DatasetReader {
                         j += 1;
                         tok = j;
                     }
-                    _ => { j += 1; }
+                    _ => {
+                        j += 1;
+                    }
                 }
             }
             if bs.len() > tok {
@@ -2836,12 +2854,14 @@ impl DatasetReader {
                 if is_col || is_val {
                     let otok = tokens.get(k + 1).map(|s| s.trim_end_matches(';'));
                     let Some(otok) = otok else { break };
-                    let Some(lit) = Self::parse_turtle_literal_token(otok, &prefixes) else { break };
+                    let Some(lit) = Self::parse_turtle_literal_token(otok, &prefixes) else {
+                        break;
+                    };
                     if is_col {
                         open_col = Some(lit);
                     } else if let Some(c) = open_col.take() {
                         pairs.push((c, lit));
-        }
+                    }
                     k += 2;
                     continue;
                 }
@@ -2930,25 +2950,20 @@ impl DatasetReader {
     fn render_scalar_literal(lex: &str, dtype: Option<&str>) -> String {
         let decimal_lexical = {
             let mut parts = lex.split('.');
-            match (parts.next(), parts.next(), parts.next()) {
+            matches!(
+                (parts.next(), parts.next(), parts.next()),
                 (Some(i), Some(f), None)
                     if !i.is_empty()
                         && !f.is_empty()
                         && i.chars().all(|c| c.is_ascii_digit())
-                        && f.chars().all(|c| c.is_ascii_digit()) =>
-                {
-                    true
-                }
-                _ => false,
-            }
+                        && f.chars().all(|c| c.is_ascii_digit())
+            )
         };
-        let numeric = dtype
-            .is_some_and(|d| {
-                d.ends_with("integer")
-                    || d.ends_with("double")
-                    || (d.ends_with("decimal") && decimal_lexical)
-            })
-            || lex.chars().all(|c| c.is_ascii_digit());
+        let numeric = dtype.is_some_and(|d| {
+            d.ends_with("integer")
+                || d.ends_with("double")
+                || (d.ends_with("decimal") && decimal_lexical)
+        }) || lex.chars().all(|c| c.is_ascii_digit());
         if numeric {
             lex.to_string()
         } else {
@@ -3486,22 +3501,22 @@ impl DatasetReader {
             SqlExpr::StructLiteral { .. } => {
                 return Err(AstError::UnsupportedTerm(
                     "SqlExpr::StructLiteral (inline path)".to_string(),
-                ))
+                ));
             }
             SqlExpr::ListLiteral { .. } => {
                 return Err(AstError::UnsupportedTerm(
                     "SqlExpr::ListLiteral (inline path)".to_string(),
-                ))
+                ));
             }
             SqlExpr::IndexAccess { .. } => {
                 return Err(AstError::UnsupportedTerm(
                     "SqlExpr::IndexAccess (inline path)".to_string(),
-                ))
+                ));
             }
             SqlExpr::SliceAccess { .. } => {
                 return Err(AstError::UnsupportedTerm(
                     "SqlExpr::SliceAccess (inline path)".to_string(),
-                ))
+                ));
             }
         }
         Ok(())
@@ -3552,10 +3567,7 @@ impl DatasetReader {
                     self.ident(node, col)?; // MissingProperty on sql:assignColumn
                 }
                 if cols.len() != vals.len() {
-                    return Err(AstError::MissingProperty(
-                        val.into(),
-                        node.to_string(),
-                    ));
+                    return Err(AstError::MissingProperty(val.into(), node.to_string()));
                 }
                 format!(
                     "INSERT INTO {} ({}) VALUES ({})",
@@ -3570,10 +3582,7 @@ impl DatasetReader {
                     self.ident(node, col)?; // MissingProperty on sql:assignColumn
                 }
                 if cols.len() != vals.len() {
-                    return Err(AstError::MissingProperty(
-                        val.into(),
-                        node.to_string(),
-                    ));
+                    return Err(AstError::MissingProperty(val.into(), node.to_string()));
                 }
                 let assigns: Vec<String> = cols
                     .iter()
@@ -3893,7 +3902,7 @@ mod r1_canon_once_tests {
         // canonical form computed outside the compile path.
         let dataset =
             purrdf::parse_dataset(select_graph().as_bytes(), "text/turtle", None).expect("parse");
-        let independent = purrdf::try_canonicalize(&dataset)
+        let independent = crate::canon::try_canonicalize(&dataset)
             .expect("canonicalize")
             .nquads;
         assert_eq!(
@@ -4152,16 +4161,17 @@ mod unbounded_mutation_courts {
     /// unbounded SQL. The stricter both-predicates law refuses it.
     #[test]
     fn where_value_only_update_refuses_typed() {
-        let err =
-            compile_command_of(&update_doc(WHERE_VALUE_ONLY)).expect_err("must refuse");
+        let err = compile_command_of(&update_doc(WHERE_VALUE_ONLY)).expect_err("must refuse");
         assert!(matches!(err.code, RefusalCode::UnboundedMutation));
-        assert!(err.to_string().contains("[REFUSAL-05] UnboundedMutationRefusal:"));
+        assert!(
+            err.to_string()
+                .contains("[REFUSAL-05] UnboundedMutationRefusal:")
+        );
     }
 
     #[test]
     fn where_value_only_delete_refuses_typed() {
-        let err =
-            compile_command_of(&delete_doc(WHERE_VALUE_ONLY)).expect_err("must refuse");
+        let err = compile_command_of(&delete_doc(WHERE_VALUE_ONLY)).expect_err("must refuse");
         assert!(matches!(err.code, RefusalCode::UnboundedMutation));
     }
 
@@ -4169,15 +4179,13 @@ mod unbounded_mutation_courts {
     /// which is malformed SQL — also refused under the both-predicates law.
     #[test]
     fn where_column_only_update_refuses_typed() {
-        let err =
-            compile_command_of(&update_doc(WHERE_COLUMN_ONLY)).expect_err("must refuse");
+        let err = compile_command_of(&update_doc(WHERE_COLUMN_ONLY)).expect_err("must refuse");
         assert!(matches!(err.code, RefusalCode::UnboundedMutation));
     }
 
     #[test]
     fn where_column_only_delete_refuses_typed() {
-        let err =
-            compile_command_of(&delete_doc(WHERE_COLUMN_ONLY)).expect_err("must refuse");
+        let err = compile_command_of(&delete_doc(WHERE_COLUMN_ONLY)).expect_err("must refuse");
         assert!(matches!(err.code, RefusalCode::UnboundedMutation));
     }
 
@@ -4204,14 +4212,21 @@ mod unbounded_mutation_courts {
             "unexpected SQL: {}",
             compiled.sql
         );
-        assert!(compiled.sql.contains("WHERE id = "), "missing WHERE: {}", compiled.sql);
+        assert!(
+            compiled.sql.contains("WHERE id = "),
+            "missing WHERE: {}",
+            compiled.sql
+        );
     }
 
     #[test]
     fn where_less_delete_refuses_typed() {
         let err = compile_command_of(&delete_doc("")).expect_err("WHERE-less DELETE must refuse");
         assert!(matches!(err.code, RefusalCode::UnboundedMutation));
-        assert!(err.to_string().contains("[REFUSAL-05] UnboundedMutationRefusal:"));
+        assert!(
+            err.to_string()
+                .contains("[REFUSAL-05] UnboundedMutationRefusal:")
+        );
     }
 
     #[test]
@@ -4307,8 +4322,7 @@ mod decimal_courts {
             "decimal lexical must render unquoted"
         );
 
-        let create =
-            compile_command_of(&create_doc("DECIMAL")).expect("DECIMAL CREATE compiles");
+        let create = compile_command_of(&create_doc("DECIMAL")).expect("DECIMAL CREATE compiles");
         let db = GraphLawDuckDB::open_in_memory().expect("in-memory DuckDB");
         db.raw_connection()
             .execute_batch(&format!("{};\n{};", create.sql, insert.sql))
@@ -4335,7 +4349,7 @@ mod decimal_courts {
             "    sql:assignColumn \"v\" ;\n",
             "    sql:assignValue \"N/A\"^^xsd:decimal ."
         );
-        let compiled = compile_command_of(&doc).expect("INSERT compiles");
+        let compiled = compile_command_of(doc).expect("INSERT compiles");
         assert_eq!(
             compiled.sql, "INSERT INTO t (v) VALUES ('N/A')",
             "non-numeric decimal-typed lexical stays quoted"
@@ -4456,7 +4470,9 @@ mod multi_column_assign_courts {
             .raw_connection()
             .prepare("SELECT id, name FROM t")
             .expect("SELECT prepares");
-        let (id, name): (i64, String) = stmt.query_row([], |r| Ok((r.get(0)?, r.get(1)?))).expect("row");
+        let (id, name): (i64, String) = stmt
+            .query_row([], |r| Ok((r.get(0)?, r.get(1)?)))
+            .expect("row");
         assert_eq!(id, 1, "id readback");
         assert_eq!(name, "ada", "name readback");
     }
@@ -4506,7 +4522,9 @@ mod multi_column_assign_courts {
         );
         let db = GraphLawDuckDB::open_in_memory().expect("in-memory DuckDB");
         db.raw_connection()
-            .execute_batch("CREATE TABLE t (id INTEGER, name VARCHAR); INSERT INTO t VALUES (1, 'x');")
+            .execute_batch(
+                "CREATE TABLE t (id INTEGER, name VARCHAR); INSERT INTO t VALUES (1, 'x');",
+            )
             .expect("setup");
         db.raw_connection()
             .execute_batch(&compiled.sql)
@@ -4515,7 +4533,9 @@ mod multi_column_assign_courts {
             .raw_connection()
             .prepare("SELECT id, name FROM t")
             .expect("SELECT prepares");
-        let (id, name): (i64, String) = stmt.query_row([], |r| Ok((r.get(0)?, r.get(1)?))).expect("row");
+        let (id, name): (i64, String) = stmt
+            .query_row([], |r| Ok((r.get(0)?, r.get(1)?)))
+            .expect("row");
         assert_eq!(id, 1);
         assert_eq!(name, "ada");
     }
@@ -4579,7 +4599,12 @@ mod sequence_courts {
                 1 => ("insert", "t1"),
                 _ => ("select", "t2"),
             };
-            doc.push_str(&member(kind, &format!("http://example.org/{}", m), i as u64, table));
+            doc.push_str(&member(
+                kind,
+                &format!("http://example.org/{}", m),
+                i as u64,
+                table,
+            ));
         }
         doc
     }
@@ -4654,17 +4679,17 @@ mod sequence_courts {
     #[test]
     fn sequence_of_one_doc_hash_differs_from_bare() {
         let bare = compile_turtle(&bare_select_doc()).expect("bare compiles");
-        let seq1 = compile_turtle_document(&sequence_doc(&["m0".into()]))
-            .expect("sequence-of-1 is legal");
+        let seq1 =
+            compile_turtle_document(&sequence_doc(&["m0".into()])).expect("sequence-of-1 is legal");
         assert_eq!(seq1.statements.len(), 1);
         assert_ne!(
-            seq1.doc_hash, bare.receipt_state.expect("anchor"),
+            seq1.doc_hash,
+            bare.receipt_state.expect("anchor"),
             "sequence envelope is part of the identity"
         );
         assert!(seq1.statements[0].verify_seal());
         // Determinism: the same document recompiles to the same doc_hash.
-        let again = compile_turtle_document(&sequence_doc(&["m0".into()]))
-            .expect("recompile");
+        let again = compile_turtle_document(&sequence_doc(&["m0".into()])).expect("recompile");
         assert_eq!(seq1.doc_hash, again.doc_hash);
     }
 
@@ -4674,10 +4699,7 @@ mod sequence_courts {
     fn connect_member_refuses_with_position() {
         let mut doc = sequence_doc(&["m0".into(), "m1".into()]);
         // Replace member 1 with a ConnectStatement (index 1 preserved).
-        doc = doc.replace(
-            "a sql:InsertStatement",
-            "a sql:ConnectStatement",
-        );
+        doc = doc.replace("a sql:InsertStatement", "a sql:ConnectStatement");
         doc = doc.replace(
             "    sql:targetTable \"t1\" ;\n    sql:columns ( [ sql:columnName \"id\" ] ) ;\n    sql:values ( ( [ sql:literalValue \"1\"^^xsd:integer ] ) )",
             "    sql:targetTable \"t1\"",
@@ -4698,8 +4720,10 @@ mod sequence_courts {
     /// Court (d): 2-then-1 ordering fires INDEX_SEQUENCE_DISORDER.
     #[test]
     fn index_disorder_refuses() {
-        let doc = sequence_doc(&["m0".into(), "m1".into()])
-            .replace("sql:statementIndex 1 ;\n    sql:targetTable \"t1\"", "sql:statementIndex 0 ;\n    sql:targetTable \"t1\"");
+        let doc = sequence_doc(&["m0".into(), "m1".into()]).replace(
+            "sql:statementIndex 1 ;\n    sql:targetTable \"t1\"",
+            "sql:statementIndex 0 ;\n    sql:targetTable \"t1\"",
+        );
         // Both members now carry index 0: the cross-check at position 1 fails.
         let err = compile_turtle_document(&doc).expect_err("disordered indices must refuse");
         assert_eq!(err.code, RefusalCode::MalformedAst);
@@ -4794,8 +4818,6 @@ mod sequence_courts {
         );
     }
 }
-
-
 
 // ===========================================================================
 // SQLRDF-25 gap-2 (v26.10.22) courts: CTEs (standard + recursive), end to
@@ -4914,8 +4936,7 @@ mod cte_courts {
         );
         let compiled = compile_select(doc);
         assert_eq!(
-            compiled.sql,
-            "WITH RECURSIVE count(n) AS (SELECT n FROM count) SELECT n FROM count",
+            compiled.sql, "WITH RECURSIVE count(n) AS (SELECT n FROM count) SELECT n FROM count",
             "sql:recursive true promotes the WITH to WITH RECURSIVE"
         );
 
@@ -4923,8 +4944,7 @@ mod cte_courts {
         // WITH — the court flips exactly on the promotion branch.
         let plain = compile_select(&doc.replace(" sql:recursive true ;\n", "\n"));
         assert_eq!(
-            plain.sql,
-            "WITH count(n) AS (SELECT n FROM count) SELECT n FROM count",
+            plain.sql, "WITH count(n) AS (SELECT n FROM count) SELECT n FROM count",
             "absent sql:recursive stays plain WITH"
         );
 
@@ -5057,7 +5077,8 @@ mod cte_courts {
         let err = compile_turtle(doc).expect_err("missing cteQuery must refuse");
         assert_eq!(err.code, RefusalCode::MalformedAst, "REFUSAL-01 family");
         assert_eq!(
-            err.ctx.shape_id, refusal_arm::CTE_NO_QUERY,
+            err.ctx.shape_id,
+            refusal_arm::CTE_NO_QUERY,
             "typed arm CTE_NO_QUERY = 47"
         );
         assert!(
@@ -5209,7 +5230,9 @@ mod window_qualify_courts {
             .raw_connection()
             .prepare(&compiled.sql)
             .expect("QUALIFY SELECT prepares");
-        let mut rows = stmt.query(frozen_duckdb::params![1i64]).expect("QUALIFY executes");
+        let mut rows = stmt
+            .query(frozen_duckdb::params![1i64])
+            .expect("QUALIFY executes");
         let mut names = Vec::new();
         while let Some(r) = rows.next().expect("row") {
             names.push(r.get::<_, String>(0).expect("name"));
@@ -5303,9 +5326,6 @@ mod window_qualify_courts {
     }
 }
 
-
-
-
 #[cfg(test)]
 mod star_modifier_tests {
     //! SQLRDF-25 Rows 1+2: star modifiers (EXCLUDE/REPLACE) + COLUMNS
@@ -5361,7 +5381,7 @@ mod star_modifier_tests {
             "{PRE}ex:S a sql:SelectStatement ; sql:statementIndex 1 ;\n  sql:fromTable [ sql:tableName \"telemetry_events\" ] ;\n  sql:selectList ( ex:cols ) .\nex:cols a sql:Columns ;\n  sql:columnsLambda [ sql:columnName \"c\" ] .\n"
         );
         let err = compile_turtle(&doc).expect_err("lambda refuses");
-        // purrdf 3.0.1's SHACL engine enforces the SQLRDF-25 shapes at the
+        // purrdf's SHACL engine enforces the SQLRDF-25 shapes at the
         // gate, so a lambda-form Columns is caught as the pattern-requirement
         // refusal; the gate re-emits the shape's own typed marker arm
         // (by_marker) instead of the generic SHACL_VIOLATIONS carrier. The

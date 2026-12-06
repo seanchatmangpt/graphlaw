@@ -65,7 +65,10 @@ fn unverified_req(l: Value, steps: Value) -> Value {
 /// `(code, reason, step)` of a refusal; also asserts no step ran.
 fn refused(r: &Value) -> (String, String, String) {
     assert_eq!(r["ok"], false, "expected refusal: {r}");
-    assert!(r.get("receipts").is_none() && r.get("states").is_none(), "{r}");
+    assert!(
+        r.get("receipts").is_none() && r.get("states").is_none(),
+        "{r}"
+    );
     let d = &r["error"]["details"];
     // A detail key may be legitimately absent/null (e.g. no step); any other
     // non-string shape is a loud failure.
@@ -84,9 +87,17 @@ fn key() -> SigningKey {
 #[test]
 fn untrusted_key_refused_before_any_step() {
     let l = lease_json("construct", &["derive:rdfs"], NOW_FAR, 0);
-    let req = signed_req(&l, &key(), &SigningKey::from_seed([6; 32]), json!([{"step": "rdfs"}]));
+    let req = signed_req(
+        &l,
+        &key(),
+        &SigningKey::from_seed([6; 32]),
+        json!([{"step": "rdfs"}]),
+    );
     let (code, reason, _) = refused(&call(req));
-    assert_eq!((code.as_str(), reason.as_str()), ("LeaseRefused", "untrusted_key"));
+    assert_eq!(
+        (code.as_str(), reason.as_str()),
+        ("LeaseRefused", "untrusted_key")
+    );
 }
 
 #[test]
@@ -97,7 +108,10 @@ fn tampered_lease_refused_bad_signature() {
     // Escalate the ceiling after signing.
     req["signed_lease"]["lease"]["ceiling"] = json!("construct");
     let (code, reason, _) = refused(&call(req));
-    assert_eq!((code.as_str(), reason.as_str()), ("LeaseRefused", "bad_signature"));
+    assert_eq!(
+        (code.as_str(), reason.as_str()),
+        ("LeaseRefused", "bad_signature")
+    );
 }
 
 #[test]
@@ -105,7 +119,10 @@ fn expired_lease_refused_even_when_steps_are_in_scope() {
     let k = key();
     let l = lease_json("construct", &["derive:rdfs"], 1, 0);
     let (code, reason, _) = refused(&call(signed_req(&l, &k, &k, json!([{"step": "rdfs"}]))));
-    assert_eq!((code.as_str(), reason.as_str()), ("LeaseRefused", "expired"));
+    assert_eq!(
+        (code.as_str(), reason.as_str()),
+        ("LeaseRefused", "expired")
+    );
     let l = lease_json("construct", &["derive:rdfs"], 1000, 0);
     let (_, reason, _) = refused(&call(unverified_req(l, json!([{"step": "rdfs"}]))));
     assert_eq!(reason, "expired");
@@ -191,7 +208,10 @@ fn record_receipts_honors_presented_lease_without_scope_row() {
         &k,
         json!([{"step": "record-receipts"}]),
     )));
-    assert_eq!((reason.as_str(), step.as_str()), ("expired", "admit:record-receipts"));
+    assert_eq!(
+        (reason.as_str(), step.as_str()),
+        ("expired", "admit:record-receipts")
+    );
     // Untrusted signer: refused for a record-receipts-only request.
     let (_, reason, _) = refused(&call(signed_req(
         &lease_json("observe", &[], NOW_FAR, 0),

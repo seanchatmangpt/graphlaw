@@ -329,7 +329,6 @@ fn main() {
             black_box(d);
             tail = d;
             baseline_hist.record(el.as_nanos() as u64).expect("record");
-
         }
         // Leg 3: refusal invariant, run FIRST inside each batch (before the
         // timed clone-path windows) so its per-sample Instant sampling cannot

@@ -153,18 +153,43 @@ gle:ls-policy a gle:LimitScope ; gle:limitPrefix "max_policy_" ; gle:scopedToOp 
 
 gle:op-canonical a gle:Op ; gle:opName "canonical" .
 gle:op-capabilities a gle:Op ; gle:opName "capabilities" .
+gle:op-carrier-decode a gle:Op ; gle:opName "carrier_decode" .
+gle:op-carrier-project a gle:Op ; gle:opName "carrier_project" .
+gle:op-columnar-project a gle:Op ; gle:opName "columnar_project" .
+gle:op-columnar-read a gle:Op ; gle:opName "columnar_read" .
 gle:op-convert a gle:Op ; gle:opName "convert" .
 gle:op-datalog a gle:Op ; gle:opName "datalog" .
+gle:op-datalog-check a gle:Op ; gle:opName "datalog_check" .
+gle:op-datalog-evidence a gle:Op ; gle:opName "datalog_evidence" .
+gle:op-datalog-strata a gle:Op ; gle:opName "datalog_strata" .
+gle:op-dataset-statistics a gle:Op ; gle:opName "dataset_statistics" .
+gle:op-describe a gle:Op ; gle:opName "describe" .
 gle:op-entail a gle:Op ; gle:opName "entail" .
+gle:op-entail-explain a gle:Op ; gle:opName "entail_explain" .
+gle:op-entail-report a gle:Op ; gle:opName "entail_report" .
 gle:op-hooks a gle:Op ; gle:opName "hooks" .
+gle:op-imports-closure a gle:Op ; gle:opName "imports_closure" .
+gle:op-iri a gle:Op ; gle:opName "iri" .
 gle:op-law a gle:Op ; gle:opName "law" .
 gle:op-n3 a gle:Op ; gle:opName "n3" .
+gle:op-n3-check a gle:Op ; gle:opName "n3_check" .
+gle:op-n3-prove a gle:Op ; gle:opName "n3_prove" .
 gle:op-parse a gle:Op ; gle:opName "parse" .
 gle:op-policy a gle:Op ; gle:opName "policy" .
+gle:op-reason-check a gle:Op ; gle:opName "reason_check" .
 gle:op-shacl a gle:Op ; gle:opName "shacl" .
+gle:op-shapes-compile a gle:Op ; gle:opName "shapes_compile" .
+gle:op-shapes-emit a gle:Op ; gle:opName "shapes_emit" .
+gle:op-shapes-import a gle:Op ; gle:opName "shapes_import" .
+gle:op-shapes-lint a gle:Op ; gle:opName "shapes_lint" .
+gle:op-shapes-profile a gle:Op ; gle:opName "shapes_profile" .
+gle:op-shapes-rules a gle:Op ; gle:opName "shapes_rules" .
 gle:op-shex a gle:Op ; gle:opName "shex" .
 gle:op-sniff a gle:Op ; gle:opName "sniff" .
 gle:op-sparql a gle:Op ; gle:opName "sparql" .
+gle:op-sparql-update a gle:Op ; gle:opName "sparql_update" .
+gle:op-sssom-parse a gle:Op ; gle:opName "sssom_parse" .
+gle:op-sssom-serialize a gle:Op ; gle:opName "sssom_serialize" .
 
 # --- op examples (projection of registry/op-examples.json) ---
 

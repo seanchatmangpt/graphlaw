@@ -162,8 +162,7 @@ impl QueryLedger {
         let next_seq = first_seq + u64::from(count);
         let batches = self.batches + 1;
         // COMMIT POINT.
-        if let Err(e) = write_chain_file(&self.dir, &digest, &tail, batches, next_seq, &self.aggs)
-        {
+        if let Err(e) = write_chain_file(&self.dir, &digest, &tail, batches, next_seq, &self.aggs) {
             match prev_agg {
                 Some(v) => {
                     self.aggs.insert(digest, v);
@@ -529,7 +528,8 @@ fn verify_dir(dir: &Path) -> Result<ChainState, LedgerError> {
     }
     // F8: every recorded .agg digest must match the sidecar bytes on disk —
     // the sidecar is tamper-EVIDENT against the CHAIN, not spot-check-only.
-    let known: std::collections::HashSet<&str> = batches.iter().map(|b| b.digest.as_str()).collect();
+    let known: std::collections::HashSet<&str> =
+        batches.iter().map(|b| b.digest.as_str()).collect();
     for (batch, agg_digest) in &st.aggs {
         if !known.contains(batch.as_str()) {
             return Err(LedgerError::ChainIndex {

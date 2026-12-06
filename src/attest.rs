@@ -774,7 +774,12 @@ pub mod receipt_fold {
         fn v2_differs_from_v1_and_prefix_is_15_bytes() {
             assert_eq!(GLAW_RECEIPT_V2.len(), 15);
             assert_eq!(b"GLAW_RECEIPT_V2", GLAW_RECEIPT_V2);
-            let (a, b, c, d) = (test_digest(1), test_digest(2), test_digest(3), test_digest(4));
+            let (a, b, c, d) = (
+                test_digest(1),
+                test_digest(2),
+                test_digest(3),
+                test_digest(4),
+            );
             let v1 = receipt_v1(&a, &b, &c, &d, 7);
             let v2 = receipt_v2(&a, &b, &c, &d, &test_digest(5), 7);
             assert_ne!(v1, v2);
@@ -785,7 +790,12 @@ pub mod receipt_fold {
         /// (determinism), per ADR §3.1.
         #[test]
         fn v2_empty_columnar_arm_is_deterministic() {
-            let (a, b, c, d) = (test_digest(1), test_digest(2), test_digest(3), test_digest(4));
+            let (a, b, c, d) = (
+                test_digest(1),
+                test_digest(2),
+                test_digest(3),
+                test_digest(4),
+            );
             let empty = canon_arrow_empty_v1();
             // CANON_ARROW_EMPTY_V1 itself is pinned (minted with b3sum over
             // the literal bytes b"CANON_ARROW_EMPTY_V1").

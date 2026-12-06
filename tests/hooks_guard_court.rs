@@ -18,9 +18,12 @@ fn call(req: Value) -> Value {
             let _ = tx.send(graphlaw::abi::call(&bytes));
         })
         .expect("spawn");
-    let out = rx
-        .recv_timeout(DEADLINE)
-        .unwrap_or_else(|e| panic!("hooks call exceeded {DEADLINE:?} (t={:?}): {e}", t0.elapsed()));
+    let out = rx.recv_timeout(DEADLINE).unwrap_or_else(|e| {
+        panic!(
+            "hooks call exceeded {DEADLINE:?} (t={:?}): {e}",
+            t0.elapsed()
+        )
+    });
     serde_json::from_slice(&out).expect("response is JSON")
 }
 
@@ -44,7 +47,10 @@ fn run(data: &str, effect: &str) -> Value {
 }
 
 fn msg(v: &Value) -> String {
-    v["error"]["message"].as_str().unwrap_or_default().to_string()
+    v["error"]["message"]
+        .as_str()
+        .unwrap_or_default()
+        .to_string()
 }
 
 #[test]
@@ -53,7 +59,10 @@ fn refuse_hook_with_blank_trigger_yields_hook_refused() {
     assert_eq!(v["ok"], json!(false), "{v}");
     assert!(msg(&v).contains("hook-refused"), "{v}");
     assert!(msg(&v).contains("fuse blown"), "{v}");
-    assert!(!msg(&v).contains("blank node"), "guard must not mask the fuse: {v}");
+    assert!(
+        !msg(&v).contains("blank node"),
+        "guard must not mask the fuse: {v}"
+    );
 }
 
 #[test]
@@ -67,7 +76,10 @@ fn blank_guard_precedes_firing_accounting() {
 
 #[test]
 fn iri_only_data_unchanged() {
-    let v = run("@prefix : <https://e/> .\n:a a :A .\n:c a :A .\n", "emit-delta");
+    let v = run(
+        "@prefix : <https://e/> .\n:a a :A .\n:c a :A .\n",
+        "emit-delta",
+    );
     assert_eq!(v["ok"], json!(true), "{v}");
     assert_eq!(v["firings"].as_array().map(Vec::len), Some(2), "{v}");
 }

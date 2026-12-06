@@ -168,9 +168,33 @@ mod pack_tools {
 fn smon_coverage_is_feature_gated_and_the_gate_is_declared() {
     let manifest = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/Cargo.toml"))
         .expect("read Cargo.toml");
+    // Structured parse of the [features] table: a key `pack-tools` whose value
+    // is an array, independent of whitespace, comments, or array contents.
+    let mut in_features = false;
+    let mut declared = false;
+    for raw in manifest.lines() {
+        let l = raw.trim();
+        if l.starts_with('[') {
+            let header = l
+                .split('#')
+                .next()
+                .expect("str::split always yields at least one item");
+            in_features = header.trim() == "[features]";
+            continue;
+        }
+        if !in_features || l.starts_with('#') {
+            continue;
+        }
+        if let Some((k, v)) = l.split_once('=')
+            && k.trim().trim_matches('"') == "pack-tools"
+            && v.trim().starts_with('[')
+        {
+            declared = true;
+        }
+    }
     assert!(
-        manifest.contains("pack-tools = [\"dep:regex\"]"),
-        "pack-tools feature vanished from Cargo.toml; tests/smon_tools.rs coverage is orphaned"
+        declared,
+        "pack-tools feature vanished from Cargo.toml [features]; tests/smon_tools.rs coverage is orphaned"
     );
     if cfg!(feature = "pack-tools") {
         println!(

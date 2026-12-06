@@ -30,14 +30,16 @@ d584e72d1e251cab71bf73b97e789a22ac271e77957f29ca53bd751b5437f8fa  8661  Turtle  
 bbb8de71fb68438ae02608f69ef13b42ae2e4bc83c1fc67ebb223995b9808333  7614  RdfXml  ontologies/core/skos-xl.rdf
 ff114c5c20184d31e9ccbc59091b689dd108ec94910ed019446b6fdc5855cbfa  28966  RdfXml  ontologies/core/skos.rdf
 038172e061c6379ba1648f2402a651e76c1f7f4358d55567dca0428b0e27ff2b  3204  Turtle  ontologies/core/xmlschema-datatypes.ttl
+83dc65389af7110a429a31b0266db3742bf6198a714b470f6740c63b306da9df  4802  Turtle  ontologies/ddl.ttl
+e8bac34e3b9f8416477f08f2bf402303ce39e5d50130adf15bff77bff6a79bad  3327  Turtle  ontologies/dfcm-divergences.ttl
 c9c59a7443d26bef7cdf9ec3805fab56d84540dc2a5be05da92b8421666c263c  7866  RdfXml  ontologies/domain/geo.rdf
 932586a522451bcb1690334a451ab350007bc7b2a3f7f69e8737206a66ec0ef7  101486  Turtle  ontologies/domain/owl-time.ttl
 ae0667770506b4e77a6b25a31886153c77c2b33d1969e46c9ad9a090a14e53b0  134067  Turtle  ontologies/domain/qudt-ontology.ttl
 f73a111ff021492879bafc8184dc4e77290fff22d40203feea9051d283937ac8  27326  Turtle  ontologies/domain/sosa.ttl
 db480bc40d9d82ab6fac2d3bd9574c7e7854edbddbc47a20390ecd527f57b4db  5804  Turtle  ontologies/dublin-core-elements-1.1.ttl
 d6626c624f613f7e5ee660897d56286a9aa0b0cf94a245e107b0ba700b5b2fb9  22344  Turtle  ontologies/foaf.ttl
-641139e077a906edacc50a64d9a4d67e3a034c95d547dedb44ce3e0546d5d61e  50504  Turtle  ontologies/graphlaw-elixir.ttl
-28dcaf4147557f494e516274633170f45a867557015969923b50e78ec5f6ad66  51066  Turtle  ontologies/graphlaw-governance.ttl
+936c7e3d8bca3ae3a0ae7dabc0e0bd9a31d7f153f006676ca69ebcc050b6dc85  52100  Turtle  ontologies/graphlaw-elixir.ttl
+1f1d084c6fff77ecfc0a307ee6582b8eb648f04bcad5951f67c7db07428fc93e  51063  Turtle  ontologies/graphlaw-governance.ttl
 57995e61e110a042d923f71851ce154fe2257c548a525009a874d72e5f00f719  4377  Turtle  ontologies/graphlaw-wasm.ttl
 2ca10d4a9cf147a67e40d4e1009bfe840e6fda8cb256bc70c40d465a134f7390  186700  RdfXml  ontologies/industry/ecommerce/goodrelations-v1.owl
 ae0667770506b4e77a6b25a31886153c77c2b33d1969e46c9ad9a090a14e53b0  134067  Turtle  ontologies/industry/ecommerce/qudt-2.1-schema.ttl
@@ -449,6 +451,7 @@ d501ffc93e5b2ba6568dcd93e4442a80abab1e65f6a2aa2a99910d5ae0ee4566  2369438  NTrip
 c0755632e69639cb89d57d7ff392efd1c59b63fd86aa29a724decd4e02fd1788  1553866  RdfXml  ontologies/schema-org/schema_all_https.rdf
 0dc80464d4719608c5e4fa96a3a00a282262ad6c6bfbed0825f20b9aad9d4bff  1111367  Turtle  ontologies/schema-org/schemaorg-all-https.ttl
 6cc160e0cafda90b8afb41e2c3081932da15f34f738bf667faffe1917dcb8c3d  6089  Turtle  ontologies/shapes/ast_governance.ttl
+f7aa98adb5facbba790cb28d6bcf2477dcea64872e2e2d59d2020dd830bccc85  7704  Turtle  ontologies/shapes/ddl.shacl.ttl
 199c5aa51b6b68a4ab9fdaacd01bc6768169270a992178165144b9d6a42ac419  5405  Turtle  ontologies/shapes/graphlaw-elixir.shapes.ttl
 94d200708cea8dece7e2535f0d7292cd0fad5e5ab6aadf2f1daba85d1ec327ab  15280  Turtle  ontologies/shapes/graphlaw-governance.shapes.ttl
 d26cb5b37919a0606e4f821efbc087dba33c60cb7b2187bf32f59f647513e229  18901  Turtle  ontologies/shapes/process-conformance.shacl.ttl

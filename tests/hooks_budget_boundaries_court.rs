@@ -118,7 +118,10 @@ fn added_quads_at_max_plus_one_refused() {
     let (kind, msg) = added_outcome(MAX_ADDED_QUADS - 1).expect_err("refused at max+1");
     assert_eq!(kind, RefusalKind::ResourceLimit);
     assert!(msg.contains("hook_added_quads"), "{msg}");
-    assert!(msg.contains(&format!("{} > {MAX_ADDED_QUADS}", MAX_ADDED_QUADS + 1)), "{msg}");
+    assert!(
+        msg.contains(&format!("{} > {MAX_ADDED_QUADS}", MAX_ADDED_QUADS + 1)),
+        "{msg}"
+    );
 }
 
 // ---------- MAX_WORK_QUADS ----------
@@ -170,8 +173,8 @@ fn seen_marker_skips_refiring_on_saturated_state() {
             "CONSTRUCT { ?x <https://e/q> <https://e/z> } WHERE { ?x <https://e/t> <https://e/v> }",
         );
         let out: Result<(usize, usize, String, String), String> = (|| {
-            let pack_state = LawState::parse(p.as_bytes(), Dialect::Turtle, None)
-                .map_err(|r| r.to_string())?;
+            let pack_state =
+                LawState::parse(p.as_bytes(), Dialect::Turtle, None).map_err(|r| r.to_string())?;
             let hooks = HookPack::load(&pack_state).map_err(|r| r.to_string())?;
             let s0 = LawState::parse(ONE_ROW_STATE, Dialect::NTriples, None)
                 .map_err(|r| r.to_string())?;

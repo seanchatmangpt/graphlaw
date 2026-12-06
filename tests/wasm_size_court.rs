@@ -123,8 +123,12 @@ fn wasm_artifact_within_size_ceiling_and_valid_header() {
         MAX_BYTES,
         len - MAX_BYTES
     );
-    let (sections, tags) = walk_sections(&bytes)
-        .unwrap_or_else(|e| panic!("WASM_SIZE_COURT: section walk of {} failed: {e}", path.display()));
+    let (sections, tags) = walk_sections(&bytes).unwrap_or_else(|e| {
+        panic!(
+            "WASM_SIZE_COURT: section walk of {} failed: {e}",
+            path.display()
+        )
+    });
     println!(
         "NOTICE [wasm-size-verified]: {} = {} bytes <= {} ceiling; header \\0asm valid; \
          {sections} sections, {tags} Tag(13) sections.",
@@ -165,8 +169,12 @@ fn wasm_artifact_proves_engine_link_when_env_resolves() {
         );
         return;
     }
-    let (_, tags) = walk_sections(&bytes)
-        .unwrap_or_else(|e| panic!("WASM_SIZE_COURT: section walk of {} failed: {e}", path.display()));
+    let (_, tags) = walk_sections(&bytes).unwrap_or_else(|e| {
+        panic!(
+            "WASM_SIZE_COURT: section walk of {} failed: {e}",
+            path.display()
+        )
+    });
     assert!(
         tags > 0,
         "WASM_SIZE_COURT: {} is {} bytes (engine-link size class) but carries ZERO \

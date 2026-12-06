@@ -335,15 +335,13 @@ fn e2_aggregate_wrapped_on_is_typed_refusal() {
 /// benign twin must still compile.
 #[test]
 fn e3_unqualified_on_column_is_typed_refusal() {
-    let unqualified = format!(
-        "{}",
-        merge_doc(
-            "vault",
-            None,
-            "[ sql:columnName \"id\" ; sql:scope sql:ProcessScope ]",
-            &qcol("src", "id")
-        )
-    );
+    let unqualified = merge_doc(
+        "vault",
+        None,
+        "[ sql:columnName \"id\" ; sql:scope sql:ProcessScope ]",
+        &qcol("src", "id"),
+    )
+    .to_string();
     match compile_turtle(&unqualified) {
         Ok(c) => panic!("(e3) DEFECT: unqualified-only ON admitted as `{}`", c.sql),
         Err(e) => {

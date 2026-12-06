@@ -50,8 +50,8 @@ use serde_json::{Value, json};
 mod common;
 
 use common::enclosure::{
-    EnclosureError, EnclosureHost, FuelPolicy, CALIBRATION_FLOOR, CALIBRATION_SEED,
-    EPOCH_DISARMED_TICKS, UNBOUNDED_FUEL, next_pow2_ceil,
+    CALIBRATION_FLOOR, CALIBRATION_SEED, EPOCH_DISARMED_TICKS, EnclosureError, EnclosureHost,
+    FuelPolicy, UNBOUNDED_FUEL, next_pow2_ceil,
 };
 
 // ---------------------------------------------------------------- registry
@@ -60,8 +60,15 @@ use common::enclosure::{
 /// examples in `registry/op-examples.json`, all deterministic (same request
 /// byte-for-byte ⇒ same response byte-for-byte).
 const OPS: &[&str] = &[
-    "capabilities", "sniff", "parse", "convert", "canonical",
-    "sparql", "shacl", "n3", "entail",
+    "capabilities",
+    "sniff",
+    "parse",
+    "convert",
+    "canonical",
+    "sparql",
+    "shacl",
+    "n3",
+    "entail",
 ];
 
 /// Load the positive control request for `op` from the machine-readable
@@ -153,7 +160,11 @@ const EH_BIN_REL: &str = "debug/graphlaw-run-eh";
 fn eh_bin() -> PathBuf {
     if let Some(p) = std::env::var_os("GRAPHLAW_RUN_EH") {
         let p = PathBuf::from(p);
-        assert!(p.is_file(), "GRAPHLAW_RUN_EH set but missing: {}", p.display());
+        assert!(
+            p.is_file(),
+            "GRAPHLAW_RUN_EH set but missing: {}",
+            p.display()
+        );
         return p;
     }
     if let Some(dir) = std::env::var_os("CARGO_TARGET_DIR") {
@@ -162,7 +173,9 @@ fn eh_bin() -> PathBuf {
             return p;
         }
     }
-    let p = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("target").join(EH_BIN_REL);
+    let p = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("target")
+        .join(EH_BIN_REL);
     assert!(
         p.is_file(),
         "graphlaw-run-eh binary not found (set GRAPHLAW_RUN_EH or build with \
@@ -209,9 +222,9 @@ fn run_eh(args: &[&str], frames: &[u8], deadline: Duration) -> Outcome {
                     let _ = o.read_to_end(&mut stdout);
                 }
                 return Outcome {
-                    code: status.code().unwrap_or_else(|| {
-                        panic!("child exited without a status code: {status}")
-                    }),
+                    code: status
+                        .code()
+                        .unwrap_or_else(|| panic!("child exited without a status code: {status}")),
                     stderr,
                     stdout,
                 };
@@ -239,8 +252,12 @@ fn frame(body: &[u8]) -> Vec<u8> {
 /// `error.kind == "ResourceLimit"`, `details.{code,limit,observed,max}` with
 /// observed 0 and max `budget`.
 fn assert_limit_envelope(bytes: &[u8], limit: &str, budget: u64) -> Value {
-    let v: Value = serde_json::from_slice(bytes)
-        .unwrap_or_else(|e| panic!("envelope is not JSON ({e}): {}", String::from_utf8_lossy(bytes)));
+    let v: Value = serde_json::from_slice(bytes).unwrap_or_else(|e| {
+        panic!(
+            "envelope is not JSON ({e}): {}",
+            String::from_utf8_lossy(bytes)
+        )
+    });
     assert_eq!(v["ok"], json!(false), "envelope must refuse: {v}");
     assert_eq!(v["error"]["kind"], json!("ResourceLimit"), "{v}");
     assert_eq!(v["error"]["details"]["code"], json!("ResourceLimit"), "{v}");
@@ -253,7 +270,10 @@ fn assert_limit_envelope(bytes: &[u8], limit: &str, budget: u64) -> Value {
 /// Calibrate one control and return (budget, spend, admission_bytes).
 fn calibrated_budget(host: &mut EnclosureHost, op: &str, control: &Value) -> (u64, u64, Vec<u8>) {
     let (_, spend) = host.exec_seeded(control, CALIBRATION_SEED);
-    assert!(spend > 0, "op {op} spent no fuel at the {CALIBRATION_SEED} seed — metering is off");
+    assert!(
+        spend > 0,
+        "op {op} spent no fuel at the {CALIBRATION_SEED} seed — metering is off"
+    );
     let budget = next_pow2_ceil(4 * spend).max(CALIBRATION_FLOOR);
     (budget, spend, Vec::new())
 }
@@ -287,7 +307,8 @@ fn calibration_per_op_budgets_admit_with_headroom_and_stay_deterministic() {
         // Headroom: the control admits at its own budget (response ok).
         let (admission, spend_adm) = host.exec_seeded(&control, budget);
         assert_eq!(
-            admission["ok"], json!(true),
+            admission["ok"],
+            json!(true),
             "op {op} refused at its calibrated budget {budget}: {admission}"
         );
         assert!(
@@ -299,7 +320,11 @@ fn calibration_per_op_budgets_admit_with_headroom_and_stay_deterministic() {
         let seed2 = (budget as f64 * 1.2).ceil() as u64;
         let (bytes2, spend2) = host.exec_seeded_bytes(&control, seed2);
         let v2: Value = serde_json::from_slice(&bytes2).expect("determinism response is JSON");
-        assert_eq!(v2["ok"], json!(true), "op {op} refused at 1.2x budget: {v2}");
+        assert_eq!(
+            v2["ok"],
+            json!(true),
+            "op {op} refused at 1.2x budget: {v2}"
+        );
         let (bytes1, _) = host.exec_seeded_bytes(&control, budget);
         assert_eq!(
             bytes1, bytes2,
@@ -327,13 +352,10 @@ fn synthesized_envelopes_match_the_module_limit_shape_and_a_real_fuel_breach_is_
     // through a native json_depth refusal (observed 200, max 64), is exactly
     // what the host synthesizer produces for the same (limit, observed, max).
     let native = graphlaw::abi::limit_response("json_depth", 200, 64);
-    let synthesized = common::enclosure::synthesized_envelope(&EnclosureError::Trap(
-        "unused".into(),
-    ));
+    let synthesized =
+        common::enclosure::synthesized_envelope(&EnclosureError::Trap("unused".into()));
     let _ = synthesized; // Trap synthesizes the missing-buffer shape, asserted below
-    let miss = common::enclosure::synthesized_envelope(&EnclosureError::Fatal(
-        "unused".into(),
-    ));
+    let miss = common::enclosure::synthesized_envelope(&EnclosureError::Fatal("unused".into()));
     let miss_v: Value = serde_json::from_slice(&miss).expect("missing-buffer envelope is JSON");
     assert_eq!(miss_v["ok"], json!(false));
     assert_eq!(miss_v["error"]["kind"], json!("Unsupported"));
@@ -392,7 +414,8 @@ fn epoch_stall_fires_interrupt_typed_and_the_instance_still_serves() {
     );
     assert_eq!(done["ok"], json!(false), "fixture completes typed: {done}");
     assert_eq!(
-        done["error"]["kind"], json!("ResourceLimit"),
+        done["error"]["kind"],
+        json!("ResourceLimit"),
         "the in-module term cap answers: {done}"
     );
     drop(disarmed);
@@ -426,7 +449,10 @@ fn epoch_stall_fires_interrupt_typed_and_the_instance_still_serves() {
     let env = host.request_envelope(&stall);
     assert_limit_envelope(&env, "guest_epoch", ARMED_TICKS);
     // Byte-identity with the module limit renderer.
-    assert_eq!(env, graphlaw::abi::limit_response("guest_epoch", 0, ARMED_TICKS as usize));
+    assert_eq!(
+        env,
+        graphlaw::abi::limit_response("guest_epoch", 0, ARMED_TICKS as usize)
+    );
 
     // The instance SURVIVES an epoch kill and keeps serving.
     let cap = control_for("capabilities");
@@ -485,7 +511,8 @@ fn campaign_9ops_1000_leaking_calls_windows_fenced_typed_and_respawn_serves() {
                     )
                 });
                 assert_eq!(
-                    v["ok"], json!(true),
+                    v["ok"],
+                    json!(true),
                     "{op} window {w} call {c} refused mid-campaign: {v}"
                 );
                 if c == 0 {
@@ -511,7 +538,10 @@ fn campaign_9ops_1000_leaking_calls_windows_fenced_typed_and_respawn_serves() {
         }
         let curve = &curves[op];
         let deltas: Vec<u64> = curve.windows(2).map(|d| d[1] - d[0]).collect();
-        let worst = *deltas.iter().max().expect("campaign yields >= 2 window samples");
+        let worst = *deltas
+            .iter()
+            .max()
+            .expect("campaign yields >= 2 window samples");
         let first_delta = *deltas.first().expect("campaign yields >= 2 window samples");
         eprintln!("campaign {op}: pages {curve:?} deltas {deltas:?}");
         assert!(
@@ -527,7 +557,11 @@ fn campaign_9ops_1000_leaking_calls_windows_fenced_typed_and_respawn_serves() {
     // The instance survives the whole campaign and still serves.
     let cap = control_for("capabilities");
     let after = host.exec(&cap);
-    assert_eq!(after["ok"], json!(true), "post-campaign capabilities: {after}");
+    assert_eq!(
+        after["ok"],
+        json!(true),
+        "post-campaign capabilities: {after}"
+    );
     drop(host);
 
     // Respawn serves.
@@ -560,7 +594,8 @@ fn stack_probes_formula_nesting_63_64_and_backward_depth_31_33() {
         .unwrap_or_else(|e| panic!("depth 64 must hit the in-module guard, not {e:?}"));
     assert_eq!(refuse["ok"], json!(false), "depth 64 must refuse: {refuse}");
     assert_eq!(
-        refuse["error"]["kind"], json!("EngineRejected"),
+        refuse["error"]["kind"],
+        json!("EngineRejected"),
         "the in-module parse guard must answer (a host fuel envelope would be ResourceLimit): {refuse}"
     );
     let msg = refuse["error"]["message"]
@@ -594,13 +629,17 @@ fn stack_probes_formula_nesting_63_64_and_backward_depth_31_33() {
             "depth {d} spend {spend} must keep the {CALIBRATION_FLOOR} budget >= 4x measured"
         );
         // The admit under the real >= 4x policy budget (not the 1e12 seed).
-        let v = host_b.probe(&doc)
+        let v = host_b
+            .probe(&doc)
             .unwrap_or_else(|e| panic!("depth {d} must admit under its budget, got {e:?}"));
         assert_eq!(
-            v["ok"], json!(true),
+            v["ok"],
+            json!(true),
             "depth {d} must admit typed (witnessed observed law): {v}"
         );
-        eprintln!("backward depth {d}: admitted typed under {CALIBRATION_FLOOR} budget, spend {spend} fuel");
+        eprintln!(
+            "backward depth {d}: admitted typed under {CALIBRATION_FLOOR} budget, spend {spend} fuel"
+        );
     }
 }
 
@@ -637,7 +676,11 @@ fn run_eh_epoch_watchdog_exit99_and_default_posture_serves() {
     let mut cap_frames = frame(br#"{"op":"capabilities"}"#);
     cap_frames.extend(frame(br#"{"op":"capabilities"}"#));
     let out = run_eh(&[], &cap_frames, Duration::from_secs(240));
-    assert_eq!(out.code, 0, "default posture must serve; stderr: {}", out.stderr);
+    assert_eq!(
+        out.code, 0,
+        "default posture must serve; stderr: {}",
+        out.stderr
+    );
     assert!(
         out.stdout.len() > 8,
         "at least one reply frame expected, got {} bytes",
@@ -659,8 +702,10 @@ fn run_eh_epoch_watchdog_exit99_and_default_posture_serves() {
 /// residual fuel.
 #[test]
 fn enclosure_constants_and_failclosed_uncalibrated_ops_hold() {
-    assert!(UNBOUNDED_FUEL >= 1_000_000_000_000_000);
-    assert!(EPOCH_DISARMED_TICKS == 1u64 << 62);
+    const {
+        assert!(UNBOUNDED_FUEL >= 1_000_000_000_000_000);
+        assert!(EPOCH_DISARMED_TICKS == 1u64 << 62);
+    }
 
     let mut table = BTreeMap::new();
     table.insert("parse".to_string(), CALIBRATION_FLOOR);
@@ -697,7 +742,9 @@ fn unseeded_store_false_red_is_real() {
     let module = wasmtime::Module::new(&engine, &bytes[..]).expect("module");
     let mut store = wasmtime::Store::new(
         &engine,
-        wasmtime_wasi::WasiCtxBuilder::new().inherit_stdio().build_p1(),
+        wasmtime_wasi::WasiCtxBuilder::new()
+            .inherit_stdio()
+            .build_p1(),
     );
     let mut linker = <wasmtime::Linker<wasmtime_wasi::p1::WasiP1Ctx>>::new(&engine);
     wasmtime_wasi::p1::add_to_linker_sync(&mut linker, |ctx| ctx).expect("links WASI");
@@ -725,8 +772,10 @@ fn unseeded_store_false_red_is_real() {
                 );
                 eprintln!("false-red witnessed at _initialize: {s}");
             } else {
-                panic!("module instantiates unseeded and exposes no _initialize — \
-                        the false red did not fire; the enclosure's seeding law is untestable");
+                panic!(
+                    "module instantiates unseeded and exposes no _initialize — \
+                        the false red did not fire; the enclosure's seeding law is untestable"
+                );
             }
         }
     }

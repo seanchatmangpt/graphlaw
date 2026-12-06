@@ -7,26 +7,14 @@ use graphlaw::abi::call_json;
 use serde_json::{Value, json};
 
 const DATASET: &[(&str, &str, &str)] = &[
-    (
-        "turtle",
-        "Turtle",
-        "<http://e/s> <http://e/p> \"o\" .\n",
-    ),
-    (
-        "trig",
-        "TriG",
-        "{ <http://e/s> <http://e/p> \"o\" . }\n",
-    ),
+    ("turtle", "Turtle", "<http://e/s> <http://e/p> \"o\" .\n"),
+    ("trig", "TriG", "{ <http://e/s> <http://e/p> \"o\" . }\n"),
     (
         "ntriples",
         "NTriples",
         "<http://e/s> <http://e/p> \"o\" .\n",
     ),
-    (
-        "nquads",
-        "NQuads",
-        "<http://e/s> <http://e/p> \"o\" .\n",
-    ),
+    ("nquads", "NQuads", "<http://e/s> <http://e/p> \"o\" .\n"),
     (
         "rdfxml",
         "RdfXml",
@@ -37,11 +25,7 @@ const DATASET: &[(&str, &str, &str)] = &[
         "JsonLd",
         "{\"@id\":\"http://e/s\",\"http://e/p\":\"o\"}",
     ),
-    (
-        "yamlld",
-        "YamlLd",
-        "\"@id\": http://e/s\nhttp://e/p: o\n",
-    ),
+    ("yamlld", "YamlLd", "\"@id\": http://e/s\nhttp://e/p: o\n"),
     (
         "trix",
         "TriX",
@@ -68,7 +52,10 @@ const BAD: &[(&str, &str)] = &[
     ("shexc", "<http://e/S> { <http://e/p"),
     ("shexj", "{\"type\":"),
     ("sparql", "SELECT * WHERE { ?s ?p"),
-    ("sql", "@prefix sql: <http://graphlaw.org/sql#> . <http://e/q> a sql:SelectStatement ."),
+    (
+        "sql",
+        "@prefix sql: <http://graphlaw.org/sql#> . <http://e/q> a sql:SelectStatement .",
+    ),
 ];
 
 const N3: &str = "@prefix : <http://e/> .\n{ ?x :p :o } => { ?x :q :o } .\n";
@@ -156,10 +143,7 @@ fn unambiguous_samples_sniff_to_their_own_name_without_a_hint() {
 
 #[test]
 fn hint_required_dialects_sniff_with_their_hint_and_refuse_without() {
-    for (hint, dname, text) in [
-        ("trig", "TriG", DATASET[1].2),
-        ("shexc", "ShExC", SHEXC),
-    ] {
+    for (hint, dname, text) in [("trig", "TriG", DATASET[1].2), ("shexc", "ShExC", SHEXC)] {
         let s = call_json(&json!({"op":"sniff","text":text,"hint":hint}));
         ok(&s, hint);
         assert_eq!(s["dialect"], json!(dname), "{hint}: {s}");
@@ -215,7 +199,11 @@ fn convert_to_or_from_non_dataset_dialects_is_refused_unsupported() {
     for to in ["n3", "shexc", "shexj", "sparql"] {
         let c = call_json(&json!({"op":"convert","dialect":"turtle","text":DATASET[0].2,"to":to}));
         refused(&c, &format!("turtle->{to}"));
-        assert_eq!(c["error"]["kind"], json!("Unsupported"), "turtle->{to}: {c}");
+        assert_eq!(
+            c["error"]["kind"],
+            json!("Unsupported"),
+            "turtle->{to}: {c}"
+        );
         let msg = c["error"]["message"].as_str().expect("refusal message");
         assert!(msg.contains("RDF dialect"), "turtle->{to}: {c}");
     }

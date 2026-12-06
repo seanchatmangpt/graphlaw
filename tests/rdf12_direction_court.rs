@@ -25,15 +25,25 @@ fn direction(dialect: &str, text: &str) {
     let r = call_json(&json!({"op": "parse", "dialect": dialect, "text": text}));
     if r["ok"] == Value::Bool(true) {
         assert_eq!(r["quads"].as_u64(), Some(1), "{dialect}: {r}");
-        let c = call_json(&json!({"op": "convert", "dialect": dialect, "to": "nquads", "text": text}));
+        let c =
+            call_json(&json!({"op": "convert", "dialect": dialect, "to": "nquads", "text": text}));
         assert_eq!(c["ok"], Value::Bool(true), "{dialect}: convert failed: {c}");
         let nq = c["text"].as_str().expect("convert text");
         let again = call_json(&json!({"op": "parse", "dialect": "nquads", "text": nq}));
-        assert_eq!(again["ok"], Value::Bool(true), "{dialect}: re-parse refused: {again}\n{nq}");
+        assert_eq!(
+            again["ok"],
+            Value::Bool(true),
+            "{dialect}: re-parse refused: {again}\n{nq}"
+        );
         assert_eq!(again["quads"].as_u64(), Some(1));
     } else {
-        let kind = r["error"]["kind"].as_str().unwrap_or("<missing>");
-        assert!(TYPED.contains(&kind), "{dialect}: untyped refusal kind `{kind}`: {r}");
+        let kind = r["error"]["kind"]
+            .as_str()
+            .unwrap_or_else(|| panic!("{dialect}: refusal carries no error.kind: {r}"));
+        assert!(
+            TYPED.contains(&kind),
+            "{dialect}: untyped refusal kind `{kind}`: {r}"
+        );
     }
 }
 

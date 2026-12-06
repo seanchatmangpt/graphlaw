@@ -33,6 +33,30 @@ pub mod abi_meta;
 /// ontologies/graphlaw-wasm.ttl; never edit by hand.
 pub mod ffi;
 
+/// Installs graphlaw's WASI-backed SPARQL host source (clock + entropy) at
+/// module initialisation, before the first `gl_call`. `wasm32-unknown-unknown`
+/// style evaluation refuses `NOW()`/`RAND()` without one; the SQL surface is
+/// not cfg-gated, only this init hook is wasm-specific.
+mod host_source_init {
+    /// Install the source; an already-installed source is kept (idempotent).
+    #[unsafe(no_mangle)]
+    pub extern "C" fn graphlaw_wasm_install_host_source() -> i32 {
+        i32::from(!graphlaw::wasm_host_source::ensure_installed())
+    }
+
+    #[cfg(target_arch = "wasm32")]
+    #[used]
+    #[unsafe(link_section = ".init_array")]
+    static INSTALL: unsafe extern "C" fn() = {
+        unsafe extern "C" fn run() {
+            if graphlaw_wasm_install_host_source() != 0 {
+                std::process::abort();
+            }
+        }
+        run
+    };
+}
+
 // Compile-time pins: the rendered limits (graphlaw-wasm.ttl -> abi_meta.rs)
 // must equal graphlaw::abi, the single source of truth for the ABI limits.
 const _: () = {

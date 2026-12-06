@@ -31,7 +31,7 @@ mod tests {
 
     #[test]
     fn surface_matches_contract_shape() {
-        assert_eq!(OPS.len(), 14);
+        assert_eq!(OPS.len(), 39);
         assert_eq!(rdf_dialect_names().len(), 9);
         assert_eq!(other_dialect_names().len(), 5);
         assert_eq!(op_names()[0], "capabilities");
@@ -45,7 +45,9 @@ mod tests {
     fn hidden_ops_are_disjoint_from_advertised_ops() {
         assert_eq!(HIDDEN_OPS.len(), 1);
         assert_eq!(HIDDEN_OPS[0].name, "duckdb");
-        assert_eq!(HIDDEN_OPS[0].abi_op_number as usize, OPS.len() + 1);
+        // `duckdb` keeps its historical op-15 identity (14 original ops + 1); the expansion ops
+        // appended to `OPS` after `policy` carry no ABI op number.
+        assert_eq!(HIDDEN_OPS[0].abi_op_number, 15);
         assert!(!op_names().contains(&HIDDEN_OPS[0].name));
     }
 
@@ -127,6 +129,6 @@ mod tests {
         let a = registry_turtle();
         assert_eq!(a, registry_turtle());
         assert_eq!(a.matches("a gac:Capability ;").count(), OPS.len());
-        assert!(a.contains("gac:opCount 14"));
+        assert!(a.contains("gac:opCount 39"));
     }
 }

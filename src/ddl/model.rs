@@ -18,13 +18,26 @@ pub struct Model {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct TypeDecl { pub name: String, pub parent: Option<String> }
+pub struct TypeDecl {
+    pub name: String,
+    pub parent: Option<String>,
+}
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Obj { pub name: String, pub ty: String }
+pub struct Obj {
+    pub name: String,
+    pub ty: String,
+}
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Pred { pub name: String, pub args: Vec<(String, String)> }
+pub struct Pred {
+    pub name: String,
+    pub args: Vec<(String, String)>,
+}
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Lit { pub pred: String, pub args: Vec<String>, pub neg: bool }
+pub struct Lit {
+    pub pred: String,
+    pub args: Vec<String>,
+    pub neg: bool,
+}
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Action {
     pub name: String,
@@ -34,7 +47,10 @@ pub struct Action {
     pub duration: Option<u32>,
 }
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Task { pub name: String, pub params: Vec<(String, String)> }
+pub struct Task {
+    pub name: String,
+    pub params: Vec<(String, String)>,
+}
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Method {
     pub name: String,
@@ -48,9 +64,16 @@ pub struct Method {
 }
 /// Stochastic fluent for RDDL: Bernoulli probability in parts-per-million (integer, deterministic).
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Shock { pub pred: String, pub ppm: u32 }
+pub struct Shock {
+    pub pred: String,
+    pub ppm: u32,
+}
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Table { pub name: String, pub columns: Vec<Column>, pub pred: Option<String> }
+pub struct Table {
+    pub name: String,
+    pub columns: Vec<Column>,
+    pub pred: Option<String>,
+}
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Column {
     pub name: String,

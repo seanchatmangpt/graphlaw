@@ -46,7 +46,9 @@ impl std::fmt::Display for DdlRefusal {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(f, "[{}] {}: ", self.code(), self.name())?;
         match self {
-            DdlRefusal::Unsupported { construct } => write!(f, "unsupported construct `{construct}`"),
+            DdlRefusal::Unsupported { construct } => {
+                write!(f, "unsupported construct `{construct}`")
+            }
             DdlRefusal::Malformed { detail } => write!(f, "malformed input: {detail}"),
             DdlRefusal::ResourceLimit { limit } => write!(f, "resource limit `{limit}` exceeded"),
             DdlRefusal::Validator { detail } => write!(f, "validator rejected output: {detail}"),

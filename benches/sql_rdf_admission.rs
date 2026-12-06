@@ -54,8 +54,7 @@ fn canonical_ast_graph_bytes(bencher: Bencher) {
 /// REAL compiled `receipt_state` anchor (`fold_params_anchored`).
 #[divan::bench]
 fn fold_params_anchored_compiled(bencher: Bencher) {
-    let compiled = graphlaw::sql_ast::compile_turtle(POINT_QUERY)
-        .expect("point query must admit");
+    let compiled = graphlaw::sql_ast::compile_turtle(POINT_QUERY).expect("point query must admit");
     let h_ast = compiled
         .receipt_state
         .expect("graph-backed compile carries receipt_state");
@@ -104,8 +103,11 @@ fn main() {
 // ---------------------------------------------------------------------------
 
 /// Iterations per timing sample; small N because compile_turtle is ~ms-class.
+// Used only by the libtest-mode `#[test]` below; a `harness = false` bench build strips it.
+#[allow(dead_code)]
 const LIBTEST_ITERS: u32 = 50;
 
+#[allow(dead_code)]
 fn time_ns<F: FnMut()>(mut f: F) -> f64 {
     let start = std::time::Instant::now();
     for _ in 0..LIBTEST_ITERS {
@@ -141,9 +143,14 @@ fn admission_hot_path_timings() {
 
     // 4. Receipt anchor fold on the REAL compiled params (steady state).
     let compiled = graphlaw::sql_ast::compile_turtle(POINT_QUERY).expect("must admit");
-    let h_ast = compiled.receipt_state.expect("graph-backed compile carries receipt_state");
+    let h_ast = compiled
+        .receipt_state
+        .expect("graph-backed compile carries receipt_state");
     let fold_ns = time_ns(|| {
-        std::hint::black_box(graphlaw::duckdb_eval::fold_params_anchored(&h_ast, &compiled.params));
+        std::hint::black_box(graphlaw::duckdb_eval::fold_params_anchored(
+            &h_ast,
+            &compiled.params,
+        ));
     });
 
     // Ordered-sanity guard: admission must dominate the raw-hash floor.

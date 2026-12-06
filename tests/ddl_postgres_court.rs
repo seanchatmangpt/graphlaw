@@ -68,18 +68,38 @@ fn emitted_ddl_executes_and_constraints_hold() {
     let c = db.raw_connection();
     c.execute_batch(&sql).unwrap();
 
-    assert_eq!(nullable(&db, "order", "note"), "NO");
-    assert_eq!(nullable(&db, "order", "placed"), "YES");
-    assert_eq!(nullable(&db, "customer", "id"), "NO");
+    let order_note = nullable(&db, "order", "note");
+    let order_placed = nullable(&db, "order", "placed");
+    let customer_id = nullable(&db, "customer", "id");
+    assert_eq!(order_note, "NO");
+    assert_eq!(order_placed, "YES");
+    assert_eq!(customer_id, "NO");
 
-    c.execute_batch("INSERT INTO \"customer\" VALUES ('c1', 1.5, true)").unwrap();
-    c.execute_batch("INSERT INTO \"order\" VALUES ('o1','c1',2,'n',NULL)").unwrap();
+    c.execute_batch("INSERT INTO \"customer\" VALUES ('c1', 1.5, true)")
+        .unwrap();
+    c.execute_batch("INSERT INTO \"order\" VALUES ('o1','c1',2,'n',NULL)")
+        .unwrap();
     // FK violation, PK duplicate, CHECK violation, NOT NULL violation, empty-text-key CHECK.
-    assert!(c.execute_batch("INSERT INTO \"order\" VALUES ('o2','nobody',2,'n',NULL)").is_err());
-    assert!(c.execute_batch("INSERT INTO \"order\" VALUES ('o1','c1',2,'n',NULL)").is_err());
-    assert!(c.execute_batch("INSERT INTO \"order\" VALUES ('o3','c1',0,'n',NULL)").is_err());
-    assert!(c.execute_batch("INSERT INTO \"order\" VALUES ('o4','c1',1,NULL,NULL)").is_err());
-    assert!(c.execute_batch("INSERT INTO \"customer\" VALUES ('', 1.0, true)").is_err());
+    assert!(
+        c.execute_batch("INSERT INTO \"order\" VALUES ('o2','nobody',2,'n',NULL)")
+            .is_err()
+    );
+    assert!(
+        c.execute_batch("INSERT INTO \"order\" VALUES ('o1','c1',2,'n',NULL)")
+            .is_err()
+    );
+    assert!(
+        c.execute_batch("INSERT INTO \"order\" VALUES ('o3','c1',0,'n',NULL)")
+            .is_err()
+    );
+    assert!(
+        c.execute_batch("INSERT INTO \"order\" VALUES ('o4','c1',1,NULL,NULL)")
+            .is_err()
+    );
+    assert!(
+        c.execute_batch("INSERT INTO \"customer\" VALUES ('', 1.0, true)")
+            .is_err()
+    );
     let n: i64 = c
         .query_row("SELECT count(*)::BIGINT FROM \"order\"", [], |r| r.get(0))
         .unwrap();
@@ -129,7 +149,9 @@ fn unprojectable_input_is_refused_not_emitted() {
     m.tables[0].columns[1].references = Some(("ghost".into(), "id".into()));
     assert!(emit(&m).is_err());
     let mut m = model(true);
-    m.tables[1].columns.push(col("o", "string", false, false, Some(("order", "id"))));
+    m.tables[1]
+        .columns
+        .push(col("o", "string", false, false, Some(("order", "id"))));
     assert!(emit(&m).is_err(), "fk cycle");
 }
 
@@ -137,7 +159,10 @@ fn unprojectable_input_is_refused_not_emitted() {
 /// loud, non-passing-silently note (the duckdb court above is the gate).
 #[test]
 fn postgres_binary_probe() {
-    match std::process::Command::new("postgres").arg("--version").output() {
+    match std::process::Command::new("postgres")
+        .arg("--version")
+        .output()
+    {
         Ok(o) if o.status.success() => eprintln!(
             "postgres present: {} (server-side parse not driven by this court)",
             String::from_utf8_lossy(&o.stdout).trim()

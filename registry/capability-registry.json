@@ -36,6 +36,10 @@
     {
       "authority": "frozen-duckdb",
       "capability": "Vectorized columnar execution, Parquet scan, and SIMD aggregations"
+    },
+    {
+      "authority": "purrdf-columnar",
+      "capability": "Columnar RDF storage (Arrow/Parquet-shaped content store) and CanonArrow egress"
     }
   ],
   "engines": [
@@ -2121,6 +2125,2887 @@
         }
       ],
       "summary": "Admit a FOND policy as strong-cyclic against a planning problem."
+    },
+    {
+      "name": "carrier_project",
+      "order": 15,
+      "refusal_codes": [
+        "ResourceLimit",
+        "CarrierRefused",
+        "CarrierUnsupportedCodec"
+      ],
+      "refusal_kinds": [
+        "EngineRejected",
+        "Unsupported",
+        "ResourceLimit"
+      ],
+      "request": {
+        "fields": [
+          {
+            "default": null,
+            "doc": "Carrier codec.",
+            "enum": [
+              "yaml",
+              "json",
+              "toml",
+              "markdown"
+            ],
+            "name": "codec",
+            "nullable": false,
+            "order": 1,
+            "required": true,
+            "type": "string"
+          },
+          {
+            "default": null,
+            "doc": "Source text.",
+            "enum": null,
+            "name": "text",
+            "nullable": false,
+            "order": 2,
+            "required": true,
+            "type": "string"
+          },
+          {
+            "default": null,
+            "doc": "Source label.",
+            "enum": null,
+            "name": "source",
+            "nullable": false,
+            "order": 3,
+            "required": false,
+            "type": "string"
+          },
+          {
+            "default": null,
+            "doc": "Tighten the source-byte cap.",
+            "enum": null,
+            "name": "max_source_bytes",
+            "nullable": true,
+            "order": 4,
+            "required": false,
+            "type": "integer"
+          }
+        ]
+      },
+      "responses": [
+        {
+          "fields": [
+            {
+              "default": null,
+              "doc": "Canonical codec name.",
+              "enum": null,
+              "name": "codec",
+              "nullable": false,
+              "order": 1,
+              "required": true,
+              "type": "string"
+            },
+            {
+              "default": null,
+              "doc": "Cover root IRI.",
+              "enum": null,
+              "name": "root",
+              "nullable": false,
+              "order": 2,
+              "required": true,
+              "type": "string"
+            },
+            {
+              "default": null,
+              "doc": "Cover as N-Quads.",
+              "enum": null,
+              "name": "nquads",
+              "nullable": false,
+              "order": 3,
+              "required": true,
+              "type": "string"
+            },
+            {
+              "default": null,
+              "doc": "Quad count.",
+              "enum": null,
+              "name": "quads",
+              "nullable": false,
+              "order": 4,
+              "required": true,
+              "type": "integer"
+            },
+            {
+              "default": null,
+              "doc": "Source byte length.",
+              "enum": null,
+              "name": "source_bytes",
+              "nullable": false,
+              "order": 5,
+              "required": true,
+              "type": "integer"
+            },
+            {
+              "default": null,
+              "doc": "Cover decoded back to the exact source bytes.",
+              "enum": null,
+              "name": "roundtrip",
+              "nullable": false,
+              "order": 6,
+              "required": true,
+              "type": "boolean"
+            }
+          ],
+          "tag": null,
+          "tag_field": null
+        }
+      ],
+      "summary": "Project YAML/JSON/TOML/Markdown source into a lossless RDF byte cover and prove the round trip."
+    },
+    {
+      "name": "carrier_decode",
+      "order": 16,
+      "refusal_codes": [
+        "ResourceLimit",
+        "CarrierRefused",
+        "CarrierUnsupportedCodec"
+      ],
+      "refusal_kinds": [
+        "NotSemanticContent",
+        "Ambiguous",
+        "EngineRejected",
+        "Unsupported",
+        "ResourceLimit"
+      ],
+      "request": {
+        "fields": [
+          {
+            "default": null,
+            "doc": "Carrier codec.",
+            "enum": [
+              "yaml",
+              "json",
+              "toml",
+              "markdown"
+            ],
+            "name": "codec",
+            "nullable": false,
+            "order": 1,
+            "required": true,
+            "type": "string"
+          },
+          {
+            "default": null,
+            "doc": "Cover root IRI.",
+            "enum": null,
+            "name": "root",
+            "nullable": false,
+            "order": 2,
+            "required": true,
+            "type": "string"
+          },
+          {
+            "default": null,
+            "doc": "Data to operate on: an object {text, dialect?, hint?, base?}; the dialect is sniffed when omitted.",
+            "enum": null,
+            "name": "data",
+            "nullable": false,
+            "order": 3,
+            "required": true,
+            "type": "data_spec"
+          }
+        ]
+      },
+      "responses": [
+        {
+          "fields": [
+            {
+              "default": null,
+              "doc": "Canonical codec name.",
+              "enum": null,
+              "name": "codec",
+              "nullable": false,
+              "order": 1,
+              "required": true,
+              "type": "string"
+            },
+            {
+              "default": null,
+              "doc": "Decoded source text.",
+              "enum": null,
+              "name": "text",
+              "nullable": false,
+              "order": 2,
+              "required": true,
+              "type": "string"
+            },
+            {
+              "default": null,
+              "doc": "Decoded byte length.",
+              "enum": null,
+              "name": "bytes",
+              "nullable": false,
+              "order": 3,
+              "required": true,
+              "type": "integer"
+            }
+          ],
+          "tag": null,
+          "tag_field": null
+        }
+      ],
+      "summary": "Reconstruct source bytes from a carrier cover."
+    },
+    {
+      "name": "columnar_project",
+      "order": 17,
+      "refusal_codes": [
+        "ResourceLimit"
+      ],
+      "refusal_kinds": [
+        "NotSemanticContent",
+        "Ambiguous",
+        "EngineRejected",
+        "Unsupported",
+        "ResourceLimit"
+      ],
+      "request": {
+        "fields": [
+          {
+            "default": null,
+            "doc": "Data to operate on: an object {text, dialect?, hint?, base?}; the dialect is sniffed when omitted.",
+            "enum": null,
+            "name": "data",
+            "nullable": false,
+            "order": 1,
+            "required": true,
+            "type": "data_spec"
+          }
+        ]
+      },
+      "responses": [
+        {
+          "fields": [
+            {
+              "default": null,
+              "doc": "Base64 Parquet bytes keyed by table name.",
+              "enum": null,
+              "name": "files",
+              "nullable": false,
+              "order": 1,
+              "required": true,
+              "type": "object"
+            },
+            {
+              "default": null,
+              "doc": "Per-table rows/bytes/BLAKE3, total_bytes, source_manifest_b64, source_manifest_blake3.",
+              "enum": null,
+              "name": "manifest",
+              "nullable": false,
+              "order": 2,
+              "required": true,
+              "type": "object"
+            },
+            {
+              "default": null,
+              "doc": "No losses reported.",
+              "enum": null,
+              "name": "lossless",
+              "nullable": false,
+              "order": 3,
+              "required": true,
+              "type": "boolean"
+            }
+          ],
+          "tag": null,
+          "tag_field": null
+        }
+      ],
+      "summary": "Write a dataset as five in-memory Parquet tables plus a source manifest."
+    },
+    {
+      "name": "columnar_read",
+      "order": 18,
+      "refusal_codes": [
+        "ResourceLimit"
+      ],
+      "refusal_kinds": [
+        "EngineRejected",
+        "Unsupported",
+        "ResourceLimit"
+      ],
+      "request": {
+        "fields": [
+          {
+            "default": null,
+            "doc": "Base64 Parquet text keyed by table name (all five required).",
+            "enum": null,
+            "name": "files",
+            "nullable": false,
+            "order": 1,
+            "required": true,
+            "type": "object"
+          }
+        ]
+      },
+      "responses": [
+        {
+          "fields": [
+            {
+              "default": null,
+              "doc": "Dataset as N-Quads.",
+              "enum": null,
+              "name": "nquads",
+              "nullable": false,
+              "order": 1,
+              "required": true,
+              "type": "string"
+            },
+            {
+              "default": null,
+              "doc": "Quad count.",
+              "enum": null,
+              "name": "quads",
+              "nullable": false,
+              "order": 2,
+              "required": true,
+              "type": "integer"
+            },
+            {
+              "default": null,
+              "doc": "Blob count.",
+              "enum": null,
+              "name": "blobs",
+              "nullable": false,
+              "order": 3,
+              "required": true,
+              "type": "integer"
+            },
+            {
+              "default": null,
+              "doc": "Total blob bytes.",
+              "enum": null,
+              "name": "blob_bytes",
+              "nullable": false,
+              "order": 4,
+              "required": true,
+              "type": "integer"
+            },
+            {
+              "default": null,
+              "doc": "No losses reported.",
+              "enum": null,
+              "name": "lossless",
+              "nullable": false,
+              "order": 5,
+              "required": true,
+              "type": "boolean"
+            }
+          ],
+          "tag": null,
+          "tag_field": null
+        }
+      ],
+      "summary": "Read five base64 Parquet tables back to N-Quads."
+    },
+    {
+      "name": "describe",
+      "order": 19,
+      "refusal_codes": [
+        "ResourceLimit"
+      ],
+      "refusal_kinds": [
+        "NotSemanticContent",
+        "Ambiguous",
+        "EngineRejected",
+        "Unsupported",
+        "ResourceLimit"
+      ],
+      "request": {
+        "fields": [
+          {
+            "default": null,
+            "doc": "Data to operate on: an object {text, dialect?, hint?, base?}; the dialect is sniffed when omitted.",
+            "enum": null,
+            "name": "data",
+            "nullable": false,
+            "order": 1,
+            "required": true,
+            "type": "data_spec"
+          },
+          {
+            "default": null,
+            "doc": "Subject IRI.",
+            "enum": null,
+            "name": "subject",
+            "nullable": false,
+            "order": 2,
+            "required": true,
+            "type": "string"
+          }
+        ]
+      },
+      "responses": [
+        {
+          "fields": [
+            {
+              "default": null,
+              "doc": "Description as N-Quads.",
+              "enum": null,
+              "name": "nquads",
+              "nullable": false,
+              "order": 1,
+              "required": true,
+              "type": "string"
+            },
+            {
+              "default": null,
+              "doc": "Quad count.",
+              "enum": null,
+              "name": "quads",
+              "nullable": false,
+              "order": 2,
+              "required": true,
+              "type": "integer"
+            }
+          ],
+          "tag": null,
+          "tag_field": null
+        }
+      ],
+      "summary": "Symmetric concise bounded description of a subject."
+    },
+    {
+      "name": "dataset_statistics",
+      "order": 20,
+      "refusal_codes": [
+        "ResourceLimit"
+      ],
+      "refusal_kinds": [
+        "NotSemanticContent",
+        "Ambiguous",
+        "EngineRejected",
+        "Unsupported",
+        "ResourceLimit"
+      ],
+      "request": {
+        "fields": [
+          {
+            "default": null,
+            "doc": "Data to operate on: an object {text, dialect?, hint?, base?}; the dialect is sniffed when omitted.",
+            "enum": null,
+            "name": "data",
+            "nullable": false,
+            "order": 1,
+            "required": true,
+            "type": "data_spec"
+          }
+        ]
+      },
+      "responses": [
+        {
+          "fields": [
+            {
+              "default": null,
+              "doc": "Quad count.",
+              "enum": null,
+              "name": "quads",
+              "nullable": false,
+              "order": 1,
+              "required": true,
+              "type": "integer"
+            },
+            {
+              "default": null,
+              "doc": "Term count.",
+              "enum": null,
+              "name": "terms",
+              "nullable": false,
+              "order": 2,
+              "required": true,
+              "type": "integer"
+            },
+            {
+              "default": null,
+              "doc": "Canonical statement lines.",
+              "enum": null,
+              "name": "serialized_statements",
+              "nullable": false,
+              "order": 3,
+              "required": true,
+              "type": "integer"
+            },
+            {
+              "default": null,
+              "doc": "Distinct subjects.",
+              "enum": null,
+              "name": "distinct_subjects",
+              "nullable": false,
+              "order": 4,
+              "required": true,
+              "type": "integer"
+            },
+            {
+              "default": null,
+              "doc": "Distinct predicates.",
+              "enum": null,
+              "name": "distinct_predicates",
+              "nullable": false,
+              "order": 5,
+              "required": true,
+              "type": "integer"
+            },
+            {
+              "default": null,
+              "doc": "Distinct objects.",
+              "enum": null,
+              "name": "distinct_objects",
+              "nullable": false,
+              "order": 6,
+              "required": true,
+              "type": "integer"
+            },
+            {
+              "default": null,
+              "doc": "Named graphs.",
+              "enum": null,
+              "name": "named_graphs",
+              "nullable": false,
+              "order": 7,
+              "required": true,
+              "type": "list<string>"
+            },
+            {
+              "default": null,
+              "doc": "Quads in the default graph.",
+              "enum": null,
+              "name": "default_graph_quads",
+              "nullable": false,
+              "order": 8,
+              "required": true,
+              "type": "integer"
+            },
+            {
+              "default": null,
+              "doc": "Quad count per predicate.",
+              "enum": null,
+              "name": "predicate_counts",
+              "nullable": false,
+              "order": 9,
+              "required": true,
+              "type": "object"
+            }
+          ],
+          "tag": null,
+          "tag_field": null
+        }
+      ],
+      "summary": "Term, subject, predicate, object and graph statistics of a dataset."
+    },
+    {
+      "name": "sssom_parse",
+      "order": 21,
+      "refusal_codes": [
+        "ResourceLimit"
+      ],
+      "refusal_kinds": [
+        "EngineRejected",
+        "Unsupported",
+        "ResourceLimit"
+      ],
+      "request": {
+        "fields": [
+          {
+            "default": null,
+            "doc": "SSSOM TSV.",
+            "enum": null,
+            "name": "text",
+            "nullable": false,
+            "order": 1,
+            "required": true,
+            "type": "string"
+          },
+          {
+            "default": null,
+            "doc": "Also return the mapping set as N-Quads.",
+            "enum": null,
+            "name": "rdf",
+            "nullable": false,
+            "order": 2,
+            "required": false,
+            "type": "boolean"
+          }
+        ]
+      },
+      "responses": [
+        {
+          "fields": [
+            {
+              "default": null,
+              "doc": "Mapping set metadata.",
+              "enum": null,
+              "name": "meta",
+              "nullable": false,
+              "order": 1,
+              "required": true,
+              "type": "object"
+            },
+            {
+              "default": null,
+              "doc": "Mappings.",
+              "enum": null,
+              "name": "mappings",
+              "nullable": false,
+              "order": 2,
+              "required": true,
+              "type": "list<object>"
+            },
+            {
+              "default": null,
+              "doc": "Validation diagnostics: {severity, code, message, instance, check}.",
+              "enum": null,
+              "name": "diagnostics",
+              "nullable": false,
+              "order": 3,
+              "required": true,
+              "type": "list<object>"
+            },
+            {
+              "default": null,
+              "doc": "RDF projection; present when rdf is true.",
+              "enum": null,
+              "name": "nquads",
+              "nullable": false,
+              "order": 4,
+              "required": false,
+              "type": "string"
+            }
+          ],
+          "tag": null,
+          "tag_field": null
+        }
+      ],
+      "summary": "Parse SSSOM TSV into a mapping set with validation diagnostics."
+    },
+    {
+      "name": "sssom_serialize",
+      "order": 22,
+      "refusal_codes": [
+        "ResourceLimit"
+      ],
+      "refusal_kinds": [
+        "EngineRejected",
+        "Unsupported",
+        "ResourceLimit"
+      ],
+      "request": {
+        "fields": [
+          {
+            "default": null,
+            "doc": "Mappings: {subject_id, predicate_id, object_id, mapping_justification, ...}.",
+            "enum": null,
+            "name": "mappings",
+            "nullable": false,
+            "order": 1,
+            "required": true,
+            "type": "list<object>"
+          },
+          {
+            "default": null,
+            "doc": "Mapping set metadata.",
+            "enum": null,
+            "name": "meta",
+            "nullable": false,
+            "order": 2,
+            "required": false,
+            "type": "object"
+          }
+        ]
+      },
+      "responses": [
+        {
+          "fields": [
+            {
+              "default": null,
+              "doc": "SSSOM TSV.",
+              "enum": null,
+              "name": "text",
+              "nullable": false,
+              "order": 1,
+              "required": true,
+              "type": "string"
+            }
+          ],
+          "tag": null,
+          "tag_field": null
+        }
+      ],
+      "summary": "Serialize a mapping set to SSSOM TSV."
+    },
+    {
+      "name": "imports_closure",
+      "order": 23,
+      "refusal_codes": [
+        "ResourceLimit"
+      ],
+      "refusal_kinds": [
+        "NotSemanticContent",
+        "Ambiguous",
+        "EngineRejected",
+        "Unsupported",
+        "ResourceLimit"
+      ],
+      "request": {
+        "fields": [
+          {
+            "default": null,
+            "doc": "Data to operate on: an object {text, dialect?, hint?, base?}; the dialect is sniffed when omitted.",
+            "enum": null,
+            "name": "data",
+            "nullable": false,
+            "order": 1,
+            "required": true,
+            "type": "data_spec"
+          },
+          {
+            "default": null,
+            "doc": "Map of import IRI to data spec.",
+            "enum": null,
+            "name": "documents",
+            "nullable": true,
+            "order": 2,
+            "required": false,
+            "type": "object"
+          },
+          {
+            "default": null,
+            "doc": "Must be absent or false; remote fetch is refused.",
+            "enum": null,
+            "name": "fetch",
+            "nullable": false,
+            "order": 3,
+            "required": false,
+            "type": "boolean"
+          }
+        ]
+      },
+      "responses": [
+        {
+          "fields": [
+            {
+              "default": null,
+              "doc": "Imports resolved from documents, in visit order.",
+              "enum": null,
+              "name": "resolved",
+              "nullable": false,
+              "order": 1,
+              "required": true,
+              "type": "list<string>"
+            },
+            {
+              "default": null,
+              "doc": "Imports with no supplied document.",
+              "enum": null,
+              "name": "unresolved",
+              "nullable": false,
+              "order": 2,
+              "required": true,
+              "type": "list<string>"
+            },
+            {
+              "default": null,
+              "doc": "[from, to] import edges.",
+              "enum": null,
+              "name": "edges",
+              "nullable": false,
+              "order": 3,
+              "required": true,
+              "type": "list<list<string>>"
+            }
+          ],
+          "tag": null,
+          "tag_field": null
+        }
+      ],
+      "summary": "Compute the owl:imports closure over caller-supplied documents (offline only)."
+    },
+    {
+      "name": "iri",
+      "order": 24,
+      "refusal_codes": [
+        "ResourceLimit"
+      ],
+      "refusal_kinds": [
+        "Unsupported",
+        "ResourceLimit"
+      ],
+      "request": {
+        "fields": [
+          {
+            "default": null,
+            "doc": "Action.",
+            "enum": [
+              "parse",
+              "normalize",
+              "resolve",
+              "expand",
+              "compact",
+              "host",
+              "langtag"
+            ],
+            "name": "action",
+            "nullable": false,
+            "order": 1,
+            "required": true,
+            "type": "string"
+          },
+          {
+            "default": null,
+            "doc": "Input strings.",
+            "enum": null,
+            "name": "inputs",
+            "nullable": false,
+            "order": 2,
+            "required": true,
+            "type": "list<string>"
+          },
+          {
+            "default": null,
+            "doc": "Base IRI; required for resolve.",
+            "enum": null,
+            "name": "base",
+            "nullable": false,
+            "order": 3,
+            "required": false,
+            "type": "string"
+          },
+          {
+            "default": null,
+            "doc": "Prefix to namespace map; required for expand and compact.",
+            "enum": null,
+            "name": "prefixes",
+            "nullable": false,
+            "order": 4,
+            "required": false,
+            "type": "object"
+          }
+        ]
+      },
+      "responses": [
+        {
+          "fields": [
+            {
+              "default": null,
+              "doc": "Action performed.",
+              "enum": null,
+              "name": "action",
+              "nullable": false,
+              "order": 1,
+              "required": true,
+              "type": "string"
+            },
+            {
+              "default": null,
+              "doc": "Result count.",
+              "enum": null,
+              "name": "count",
+              "nullable": false,
+              "order": 2,
+              "required": true,
+              "type": "integer"
+            },
+            {
+              "default": null,
+              "doc": "Per-item results; a malformed item is {ok:false, code, message}.",
+              "enum": null,
+              "name": "results",
+              "nullable": false,
+              "order": 3,
+              "required": true,
+              "type": "list<object>"
+            }
+          ],
+          "tag": null,
+          "tag_field": null
+        }
+      ],
+      "summary": "RFC 3986/3987 parse, normalize, resolve, CURIE expand/compact, host and BCP 47 langtag batch actions."
+    },
+    {
+      "name": "datalog_evidence",
+      "order": 25,
+      "refusal_codes": [
+        "ResourceLimit"
+      ],
+      "refusal_kinds": [
+        "EngineRejected",
+        "Unsupported",
+        "ResourceLimit"
+      ],
+      "request": {
+        "fields": [
+          {
+            "default": null,
+            "doc": "Rules: {head, body}; terms starting with ? are variables.",
+            "enum": null,
+            "name": "rules",
+            "nullable": false,
+            "order": 1,
+            "required": true,
+            "type": "list<object>"
+          },
+          {
+            "default": null,
+            "doc": "Ground facts as [subject, predicate, object] strings.",
+            "enum": null,
+            "name": "facts",
+            "nullable": false,
+            "order": 2,
+            "required": true,
+            "type": "list<list<string>>"
+          },
+          {
+            "default": "complete",
+            "doc": "Declared negation-scope completeness.",
+            "enum": [
+              "complete",
+              "undetermined",
+              "not_evaluated"
+            ],
+            "name": "completeness",
+            "nullable": false,
+            "order": 3,
+            "required": false,
+            "type": "string"
+          },
+          {
+            "default": true,
+            "doc": "Whether closure is declared.",
+            "enum": null,
+            "name": "closure_declared",
+            "nullable": false,
+            "order": 4,
+            "required": false,
+            "type": "boolean"
+          }
+        ]
+      },
+      "responses": [
+        {
+          "fields": [
+            {
+              "default": null,
+              "doc": "Facts in the fixpoint.",
+              "enum": null,
+              "name": "count",
+              "nullable": false,
+              "order": 1,
+              "required": true,
+              "type": "integer"
+            },
+            {
+              "default": null,
+              "doc": "Sorted fixpoint facts.",
+              "enum": null,
+              "name": "facts",
+              "nullable": false,
+              "order": 2,
+              "required": true,
+              "type": "list<list<string>>"
+            },
+            {
+              "default": null,
+              "doc": "{rows, complete, undetermined, not_evaluated, scope}.",
+              "enum": null,
+              "name": "evidence",
+              "nullable": false,
+              "order": 3,
+              "required": true,
+              "type": "object"
+            }
+          ],
+          "tag": "complete",
+          "tag_field": "outcome"
+        },
+        {
+          "fields": [
+            {
+              "default": null,
+              "doc": "Rule at which evaluation stayed undetermined.",
+              "enum": null,
+              "name": "rule",
+              "nullable": false,
+              "order": 1,
+              "required": true,
+              "type": "any"
+            },
+            {
+              "default": null,
+              "doc": "Undetermined site.",
+              "enum": null,
+              "name": "site",
+              "nullable": false,
+              "order": 2,
+              "required": true,
+              "type": "string"
+            }
+          ],
+          "tag": "undetermined",
+          "tag_field": "outcome"
+        }
+      ],
+      "summary": "Semi-naive Datalog with per-row search-completeness evidence."
+    },
+    {
+      "name": "datalog_check",
+      "order": 26,
+      "refusal_codes": [
+        "ResourceLimit"
+      ],
+      "refusal_kinds": [
+        "EngineRejected",
+        "Unsupported",
+        "ResourceLimit"
+      ],
+      "request": {
+        "fields": [
+          {
+            "default": null,
+            "doc": "Rules: {head, body}; terms starting with ? are variables.",
+            "enum": null,
+            "name": "rules",
+            "nullable": false,
+            "order": 1,
+            "required": true,
+            "type": "list<object>"
+          },
+          {
+            "default": null,
+            "doc": "Ground facts as [subject, predicate, object] strings.",
+            "enum": null,
+            "name": "facts",
+            "nullable": false,
+            "order": 2,
+            "required": true,
+            "type": "list<list<string>>"
+          },
+          {
+            "default": null,
+            "doc": "Goal triple [s, p, o].",
+            "enum": null,
+            "name": "goal",
+            "nullable": false,
+            "order": 3,
+            "required": true,
+            "type": "list<string>"
+          }
+        ]
+      },
+      "responses": [
+        {
+          "fields": [
+            {
+              "default": null,
+              "doc": "complete or partial.",
+              "enum": [
+                "complete",
+                "partial"
+              ],
+              "name": "status",
+              "nullable": false,
+              "order": 1,
+              "required": true,
+              "type": "string"
+            },
+            {
+              "default": null,
+              "doc": "Answer count.",
+              "enum": null,
+              "name": "count",
+              "nullable": false,
+              "order": 2,
+              "required": true,
+              "type": "integer"
+            },
+            {
+              "default": null,
+              "doc": "Answers: {atom, bindings, derivation_id, checked}.",
+              "enum": null,
+              "name": "answers",
+              "nullable": false,
+              "order": 3,
+              "required": true,
+              "type": "list<object>"
+            }
+          ],
+          "tag": null,
+          "tag_field": null
+        }
+      ],
+      "summary": "SLG-tabled backward resolution of a goal; every answer proof is re-checked."
+    },
+    {
+      "name": "datalog_strata",
+      "order": 27,
+      "refusal_codes": [
+        "ResourceLimit"
+      ],
+      "refusal_kinds": [
+        "EngineRejected",
+        "Unsupported",
+        "ResourceLimit"
+      ],
+      "request": {
+        "fields": [
+          {
+            "default": null,
+            "doc": "Rules: {head, body}; terms starting with ? are variables.",
+            "enum": null,
+            "name": "rules",
+            "nullable": false,
+            "order": 1,
+            "required": true,
+            "type": "list<object>"
+          }
+        ]
+      },
+      "responses": [
+        {
+          "fields": [
+            {
+              "default": null,
+              "doc": "Predicate to stratum level.",
+              "enum": null,
+              "name": "strata",
+              "nullable": false,
+              "order": 1,
+              "required": true,
+              "type": "object"
+            },
+            {
+              "default": null,
+              "doc": "Highest stratum.",
+              "enum": null,
+              "name": "max_stratum",
+              "nullable": false,
+              "order": 2,
+              "required": true,
+              "type": "integer"
+            }
+          ],
+          "tag": null,
+          "tag_field": null
+        }
+      ],
+      "summary": "Predicate stratification of a Datalog rule program."
+    },
+    {
+      "name": "n3_prove",
+      "order": 28,
+      "refusal_codes": [
+        "ResourceLimit",
+        "Fuse"
+      ],
+      "refusal_kinds": [
+        "EngineRejected",
+        "Unsupported",
+        "ResourceLimit",
+        "Fuse"
+      ],
+      "request": {
+        "fields": [
+          {
+            "default": null,
+            "doc": "Notation3 document.",
+            "enum": null,
+            "name": "text",
+            "nullable": false,
+            "order": 1,
+            "required": true,
+            "type": "string"
+          },
+          {
+            "default": "source.n3",
+            "doc": "Source label.",
+            "enum": null,
+            "name": "label",
+            "nullable": false,
+            "order": 2,
+            "required": false,
+            "type": "string"
+          }
+        ]
+      },
+      "responses": [
+        {
+          "fields": [
+            {
+              "default": null,
+              "doc": "Proof as N3.",
+              "enum": null,
+              "name": "proof",
+              "nullable": false,
+              "order": 1,
+              "required": true,
+              "type": "string"
+            },
+            {
+              "default": null,
+              "doc": "Source label.",
+              "enum": null,
+              "name": "label",
+              "nullable": false,
+              "order": 2,
+              "required": true,
+              "type": "string"
+            },
+            {
+              "default": null,
+              "doc": "Derived fact count.",
+              "enum": null,
+              "name": "derived",
+              "nullable": false,
+              "order": 3,
+              "required": true,
+              "type": "integer"
+            },
+            {
+              "default": null,
+              "doc": "Proof step count.",
+              "enum": null,
+              "name": "steps",
+              "nullable": false,
+              "order": 4,
+              "required": true,
+              "type": "integer"
+            }
+          ],
+          "tag": null,
+          "tag_field": null
+        }
+      ],
+      "summary": "Run bounded N3 reasoning and return the proof as N3 text in the pe: vocabulary."
+    },
+    {
+      "name": "n3_check",
+      "order": 29,
+      "refusal_codes": [
+        "ResourceLimit",
+        "N3-PROOF-INVALID"
+      ],
+      "refusal_kinds": [
+        "EngineRejected",
+        "Unsupported",
+        "ResourceLimit"
+      ],
+      "request": {
+        "fields": [
+          {
+            "default": null,
+            "doc": "N3 source program.",
+            "enum": null,
+            "name": "source",
+            "nullable": false,
+            "order": 1,
+            "required": true,
+            "type": "string"
+          },
+          {
+            "default": null,
+            "doc": "Proof document.",
+            "enum": null,
+            "name": "proof",
+            "nullable": false,
+            "order": 2,
+            "required": true,
+            "type": "string"
+          },
+          {
+            "default": "source.n3",
+            "doc": "Source label.",
+            "enum": null,
+            "name": "label",
+            "nullable": false,
+            "order": 3,
+            "required": false,
+            "type": "string"
+          }
+        ]
+      },
+      "responses": [
+        {
+          "fields": [
+            {
+              "default": null,
+              "doc": "Always true on ok; an invalid proof is a refusal.",
+              "enum": null,
+              "name": "valid",
+              "nullable": false,
+              "order": 1,
+              "required": true,
+              "type": "boolean"
+            },
+            {
+              "default": null,
+              "doc": "Steps.",
+              "enum": null,
+              "name": "steps",
+              "nullable": false,
+              "order": 2,
+              "required": true,
+              "type": "integer"
+            },
+            {
+              "default": null,
+              "doc": "Verified steps.",
+              "enum": null,
+              "name": "verified",
+              "nullable": false,
+              "order": 3,
+              "required": true,
+              "type": "integer"
+            },
+            {
+              "default": null,
+              "doc": "{kind, conclusion}.",
+              "enum": null,
+              "name": "obligations",
+              "nullable": false,
+              "order": 4,
+              "required": true,
+              "type": "list<object>"
+            },
+            {
+              "default": null,
+              "doc": "{condition, conclusion, detail}.",
+              "enum": null,
+              "name": "failures",
+              "nullable": false,
+              "order": 5,
+              "required": true,
+              "type": "list<object>"
+            },
+            {
+              "default": null,
+              "doc": "Counts by kind.",
+              "enum": null,
+              "name": "counts",
+              "nullable": false,
+              "order": 6,
+              "required": true,
+              "type": "object"
+            }
+          ],
+          "tag": null,
+          "tag_field": null
+        }
+      ],
+      "summary": "Re-perform every step of an N3 proof against its source under the hardened CheckPolicy."
+    },
+    {
+      "name": "entail_report",
+      "order": 30,
+      "refusal_codes": [
+        "ResourceLimit",
+        "ENTAIL-INCONSISTENT",
+        "REASONER-UNSATISFIABLE",
+        "REASONER-UNDECIDED"
+      ],
+      "refusal_kinds": [
+        "NotSemanticContent",
+        "Ambiguous",
+        "EngineRejected",
+        "Unsupported",
+        "ResourceLimit"
+      ],
+      "request": {
+        "fields": [
+          {
+            "default": null,
+            "doc": "Data to operate on: an object {text, dialect?, hint?, base?}; the dialect is sniffed when omitted.",
+            "enum": null,
+            "name": "data",
+            "nullable": false,
+            "order": 1,
+            "required": true,
+            "type": "data_spec"
+          },
+          {
+            "default": null,
+            "doc": "Entailment regime.",
+            "enum": [
+              "simple",
+              "rdf",
+              "rdfs",
+              "owl-rl",
+              "d",
+              "owl-direct"
+            ],
+            "name": "regime",
+            "nullable": false,
+            "order": 2,
+            "required": true,
+            "type": "string"
+          },
+          {
+            "default": null,
+            "doc": "Narrow the stored-fact cap.",
+            "enum": null,
+            "name": "max_stored_facts",
+            "nullable": false,
+            "order": 3,
+            "required": false,
+            "type": "integer"
+          },
+          {
+            "default": null,
+            "doc": "Narrow the join-step cap.",
+            "enum": null,
+            "name": "max_join_steps",
+            "nullable": false,
+            "order": 4,
+            "required": false,
+            "type": "integer"
+          }
+        ]
+      },
+      "responses": [
+        {
+          "fields": [
+            {
+              "default": null,
+              "doc": "Regime name.",
+              "enum": null,
+              "name": "regime",
+              "nullable": false,
+              "order": 1,
+              "required": true,
+              "type": "string"
+            },
+            {
+              "default": null,
+              "doc": "exact, exact-within-boundaries or sound-incomplete.",
+              "enum": null,
+              "name": "completeness",
+              "nullable": false,
+              "order": 2,
+              "required": true,
+              "type": "string"
+            },
+            {
+              "default": null,
+              "doc": "Rules not applied.",
+              "enum": null,
+              "name": "missing_rules",
+              "nullable": false,
+              "order": 3,
+              "required": true,
+              "type": "list<string>"
+            },
+            {
+              "default": null,
+              "doc": "{rule, count}.",
+              "enum": null,
+              "name": "rules_fired",
+              "nullable": false,
+              "order": 4,
+              "required": true,
+              "type": "list<object>"
+            },
+            {
+              "default": null,
+              "doc": "Boundary constructs.",
+              "enum": null,
+              "name": "boundaries",
+              "nullable": false,
+              "order": 5,
+              "required": true,
+              "type": "list<string>"
+            },
+            {
+              "default": null,
+              "doc": "Extensions.",
+              "enum": null,
+              "name": "extensions",
+              "nullable": false,
+              "order": 6,
+              "required": true,
+              "type": "list<string>"
+            },
+            {
+              "default": null,
+              "doc": "Contract hash.",
+              "enum": null,
+              "name": "contract_hash",
+              "nullable": false,
+              "order": 7,
+              "required": true,
+              "type": "string"
+            },
+            {
+              "default": null,
+              "doc": "Withheld surrogate count.",
+              "enum": null,
+              "name": "withheld_surrogates",
+              "nullable": false,
+              "order": 8,
+              "required": true,
+              "type": "any"
+            },
+            {
+              "default": null,
+              "doc": "{join_steps, stored_facts, term_arena_bytes}.",
+              "enum": null,
+              "name": "budget",
+              "nullable": false,
+              "order": 9,
+              "required": true,
+              "type": "object"
+            },
+            {
+              "default": null,
+              "doc": "Termination cause; null when none.",
+              "enum": null,
+              "name": "termination",
+              "nullable": false,
+              "order": 10,
+              "required": true,
+              "type": "any"
+            },
+            {
+              "default": null,
+              "doc": "Inconsistency rule; null when none.",
+              "enum": null,
+              "name": "inconsistency",
+              "nullable": false,
+              "order": 11,
+              "required": true,
+              "type": "any"
+            },
+            {
+              "default": null,
+              "doc": "Quads added.",
+              "enum": null,
+              "name": "added",
+              "nullable": false,
+              "order": 12,
+              "required": true,
+              "type": "integer"
+            },
+            {
+              "default": null,
+              "doc": "Closure quad count.",
+              "enum": null,
+              "name": "closure_quads",
+              "nullable": false,
+              "order": 13,
+              "required": true,
+              "type": "integer"
+            }
+          ],
+          "tag": null,
+          "tag_field": null
+        }
+      ],
+      "summary": "Materialize an entailment regime and return the full ReasoningReport."
+    },
+    {
+      "name": "reason_check",
+      "order": 31,
+      "refusal_codes": [
+        "ResourceLimit",
+        "ENTAIL-INCONSISTENT",
+        "REASONER-UNSATISFIABLE",
+        "REASONER-UNDECIDED"
+      ],
+      "refusal_kinds": [
+        "NotSemanticContent",
+        "Ambiguous",
+        "EngineRejected",
+        "Unsupported",
+        "ResourceLimit"
+      ],
+      "request": {
+        "fields": [
+          {
+            "default": null,
+            "doc": "Data to operate on: an object {text, dialect?, hint?, base?}; the dialect is sniffed when omitted.",
+            "enum": null,
+            "name": "data",
+            "nullable": false,
+            "order": 1,
+            "required": true,
+            "type": "data_spec"
+          },
+          {
+            "default": null,
+            "doc": "Reasoner service.",
+            "enum": [
+              "consistency",
+              "satisfiability",
+              "classify",
+              "realize",
+              "instances"
+            ],
+            "name": "service",
+            "nullable": false,
+            "order": 2,
+            "required": true,
+            "type": "string"
+          },
+          {
+            "default": null,
+            "doc": "Class IRI; required for satisfiability and instances.",
+            "enum": null,
+            "name": "class",
+            "nullable": false,
+            "order": 3,
+            "required": false,
+            "type": "string"
+          }
+        ]
+      },
+      "responses": [
+        {
+          "fields": [
+            {
+              "default": null,
+              "doc": "Service run.",
+              "enum": null,
+              "name": "service",
+              "nullable": false,
+              "order": 1,
+              "required": true,
+              "type": "string"
+            },
+            {
+              "default": null,
+              "doc": "DlCertificate.",
+              "enum": null,
+              "name": "certificate",
+              "nullable": false,
+              "order": 2,
+              "required": true,
+              "type": "object"
+            },
+            {
+              "default": null,
+              "doc": "true, false or unknown.",
+              "enum": null,
+              "name": "verdict",
+              "nullable": false,
+              "order": 3,
+              "required": false,
+              "type": "string"
+            },
+            {
+              "default": null,
+              "doc": "classify only.",
+              "enum": null,
+              "name": "subsumptions",
+              "nullable": false,
+              "order": 4,
+              "required": false,
+              "type": "list<list<term>>"
+            },
+            {
+              "default": null,
+              "doc": "classify only.",
+              "enum": null,
+              "name": "equivalences",
+              "nullable": false,
+              "order": 5,
+              "required": false,
+              "type": "list<list<term>>"
+            },
+            {
+              "default": null,
+              "doc": "classify only.",
+              "enum": null,
+              "name": "unsatisfiable",
+              "nullable": false,
+              "order": 6,
+              "required": false,
+              "type": "list<term>"
+            },
+            {
+              "default": null,
+              "doc": "realize only.",
+              "enum": null,
+              "name": "types",
+              "nullable": false,
+              "order": 7,
+              "required": false,
+              "type": "list<list<term>>"
+            },
+            {
+              "default": null,
+              "doc": "instances only.",
+              "enum": null,
+              "name": "instances",
+              "nullable": false,
+              "order": 8,
+              "required": false,
+              "type": "list<term>"
+            }
+          ],
+          "tag": null,
+          "tag_field": null
+        }
+      ],
+      "summary": "Description-Logic reasoner services, each with its DlCertificate."
+    },
+    {
+      "name": "entail_explain",
+      "order": 32,
+      "refusal_codes": [
+        "ResourceLimit",
+        "ENTAIL-INCONSISTENT",
+        "REASONER-UNSATISFIABLE",
+        "REASONER-UNDECIDED",
+        "EXPLAIN-NOT-DERIVED",
+        "EXPLAIN-EXISTENTIAL",
+        "EXPLAIN-BACKWARD-DISAGREEMENT",
+        "EXPLAIN-UNCHECKED"
+      ],
+      "refusal_kinds": [
+        "NotSemanticContent",
+        "Ambiguous",
+        "EngineRejected",
+        "Unsupported",
+        "ResourceLimit"
+      ],
+      "request": {
+        "fields": [
+          {
+            "default": null,
+            "doc": "Data to operate on: an object {text, dialect?, hint?, base?}; the dialect is sniffed when omitted.",
+            "enum": null,
+            "name": "data",
+            "nullable": false,
+            "order": 1,
+            "required": true,
+            "type": "data_spec"
+          },
+          {
+            "default": null,
+            "doc": "Entailment regime.",
+            "enum": [
+              "simple",
+              "rdf",
+              "rdfs",
+              "owl-rl",
+              "d"
+            ],
+            "name": "regime",
+            "nullable": false,
+            "order": 2,
+            "required": true,
+            "type": "string"
+          },
+          {
+            "default": null,
+            "doc": "Subject IRI.",
+            "enum": null,
+            "name": "subject",
+            "nullable": false,
+            "order": 3,
+            "required": true,
+            "type": "string"
+          },
+          {
+            "default": null,
+            "doc": "Predicate IRI.",
+            "enum": null,
+            "name": "predicate",
+            "nullable": false,
+            "order": 4,
+            "required": true,
+            "type": "string"
+          },
+          {
+            "default": null,
+            "doc": "Object IRI.",
+            "enum": null,
+            "name": "object",
+            "nullable": false,
+            "order": 5,
+            "required": true,
+            "type": "string"
+          },
+          {
+            "default": null,
+            "doc": "Graph IRI.",
+            "enum": null,
+            "name": "graph",
+            "nullable": false,
+            "order": 6,
+            "required": false,
+            "type": "string"
+          },
+          {
+            "default": null,
+            "doc": "Narrow the stored-fact cap.",
+            "enum": null,
+            "name": "max_stored_facts",
+            "nullable": false,
+            "order": 7,
+            "required": false,
+            "type": "integer"
+          },
+          {
+            "default": null,
+            "doc": "Narrow the join-step cap.",
+            "enum": null,
+            "name": "max_join_steps",
+            "nullable": false,
+            "order": 8,
+            "required": false,
+            "type": "integer"
+          }
+        ]
+      },
+      "responses": [
+        {
+          "fields": [
+            {
+              "default": null,
+              "doc": "Regime token.",
+              "enum": null,
+              "name": "regime",
+              "nullable": false,
+              "order": 1,
+              "required": true,
+              "type": "string"
+            },
+            {
+              "default": null,
+              "doc": "{subject, predicate, object}.",
+              "enum": null,
+              "name": "conclusion",
+              "nullable": false,
+              "order": 2,
+              "required": true,
+              "type": "object"
+            },
+            {
+              "default": null,
+              "doc": "Asserted rather than inferred.",
+              "enum": null,
+              "name": "asserted",
+              "nullable": false,
+              "order": 3,
+              "required": true,
+              "type": "boolean"
+            },
+            {
+              "default": null,
+              "doc": "Proof steps.",
+              "enum": null,
+              "name": "steps",
+              "nullable": false,
+              "order": 4,
+              "required": true,
+              "type": "any"
+            },
+            {
+              "default": null,
+              "doc": "Rules used.",
+              "enum": null,
+              "name": "rules",
+              "nullable": false,
+              "order": 5,
+              "required": true,
+              "type": "list<string>"
+            },
+            {
+              "default": null,
+              "doc": "Backward-resolution status.",
+              "enum": null,
+              "name": "backward",
+              "nullable": false,
+              "order": 6,
+              "required": true,
+              "type": "string"
+            },
+            {
+              "default": null,
+              "doc": "Proof digest (hex).",
+              "enum": null,
+              "name": "digest",
+              "nullable": false,
+              "order": 7,
+              "required": true,
+              "type": "string"
+            },
+            {
+              "default": null,
+              "doc": "Always true.",
+              "enum": null,
+              "name": "checked",
+              "nullable": false,
+              "order": 8,
+              "required": true,
+              "type": "boolean"
+            },
+            {
+              "default": null,
+              "doc": "Fact re-derived by the checker.",
+              "enum": null,
+              "name": "derived",
+              "nullable": false,
+              "order": 9,
+              "required": true,
+              "type": "object"
+            }
+          ],
+          "tag": null,
+          "tag_field": null
+        }
+      ],
+      "summary": "A re-checked ChaseProof for one conclusion triple."
+    },
+    {
+      "name": "shapes_lint",
+      "order": 33,
+      "refusal_codes": [
+        "ResourceLimit"
+      ],
+      "refusal_kinds": [
+        "EngineRejected",
+        "Unsupported",
+        "ResourceLimit"
+      ],
+      "request": {
+        "fields": [
+          {
+            "default": null,
+            "doc": "Shapes graph as Turtle.",
+            "enum": null,
+            "name": "shapes",
+            "nullable": false,
+            "order": 1,
+            "required": true,
+            "type": "string"
+          },
+          {
+            "default": null,
+            "doc": "Base IRI.",
+            "enum": null,
+            "name": "base",
+            "nullable": false,
+            "order": 2,
+            "required": false,
+            "type": "string"
+          }
+        ]
+      },
+      "responses": [
+        {
+          "fields": [
+            {
+              "default": null,
+              "doc": "No findings.",
+              "enum": null,
+              "name": "clean",
+              "nullable": false,
+              "order": 1,
+              "required": true,
+              "type": "boolean"
+            },
+            {
+              "default": null,
+              "doc": "Finding count.",
+              "enum": null,
+              "name": "findings",
+              "nullable": false,
+              "order": 2,
+              "required": true,
+              "type": "any"
+            },
+            {
+              "default": null,
+              "doc": "Load error; null when none.",
+              "enum": null,
+              "name": "load_error",
+              "nullable": false,
+              "order": 3,
+              "required": true,
+              "type": "any"
+            },
+            {
+              "default": null,
+              "doc": "SHACL-SHACL results.",
+              "enum": null,
+              "name": "shacl_shacl",
+              "nullable": false,
+              "order": 4,
+              "required": true,
+              "type": "list<object>"
+            },
+            {
+              "default": null,
+              "doc": "{rule, shape, message}.",
+              "enum": null,
+              "name": "diagnostics",
+              "nullable": false,
+              "order": 5,
+              "required": true,
+              "type": "list<object>"
+            },
+            {
+              "default": null,
+              "doc": "Unexecuted count; null when none.",
+              "enum": null,
+              "name": "unexecuted",
+              "nullable": false,
+              "order": 6,
+              "required": true,
+              "type": "any"
+            },
+            {
+              "default": null,
+              "doc": "Unanchored import count.",
+              "enum": null,
+              "name": "unanchored_imports",
+              "nullable": false,
+              "order": 7,
+              "required": true,
+              "type": "integer"
+            },
+            {
+              "default": null,
+              "doc": "Rendered report.",
+              "enum": null,
+              "name": "report",
+              "nullable": false,
+              "order": 8,
+              "required": true,
+              "type": "string"
+            }
+          ],
+          "tag": null,
+          "tag_field": null
+        }
+      ],
+      "summary": "Cold certify report for a SHACL shapes graph."
+    },
+    {
+      "name": "shapes_profile",
+      "order": 34,
+      "refusal_codes": [
+        "ResourceLimit"
+      ],
+      "refusal_kinds": [
+        "EngineRejected",
+        "Unsupported",
+        "ResourceLimit"
+      ],
+      "request": {
+        "fields": [
+          {
+            "default": null,
+            "doc": "SHACL profile id; defaults to the legacy profile.",
+            "enum": null,
+            "name": "profile",
+            "nullable": false,
+            "order": 1,
+            "required": false,
+            "type": "string"
+          },
+          {
+            "default": null,
+            "doc": "SPARQL query to test for admission.",
+            "enum": null,
+            "name": "query",
+            "nullable": false,
+            "order": 2,
+            "required": false,
+            "type": "string"
+          },
+          {
+            "default": null,
+            "doc": "Query purpose; required with query.",
+            "enum": [
+              "select-constraint",
+              "select-validator",
+              "ask-validator",
+              "construct-rule",
+              "global-construct-rule",
+              "function",
+              "target-type",
+              "select-target",
+              "ask-target",
+              "select-expression",
+              "scalar-expression"
+            ],
+            "name": "purpose",
+            "nullable": false,
+            "order": 3,
+            "required": false,
+            "type": "string"
+          },
+          {
+            "default": null,
+            "doc": "Pre-bound parameter names.",
+            "enum": null,
+            "name": "parameters",
+            "nullable": true,
+            "order": 4,
+            "required": false,
+            "type": "list<string>"
+          }
+        ]
+      },
+      "responses": [
+        {
+          "fields": [
+            {
+              "default": null,
+              "doc": "Selected profile identity.",
+              "enum": null,
+              "name": "profile",
+              "nullable": false,
+              "order": 1,
+              "required": true,
+              "type": "object"
+            },
+            {
+              "default": null,
+              "doc": "All known profiles.",
+              "enum": null,
+              "name": "profiles",
+              "nullable": false,
+              "order": 2,
+              "required": true,
+              "type": "list<object>"
+            },
+            {
+              "default": null,
+              "doc": "true, false, or null when no query was given.",
+              "enum": null,
+              "name": "admitted",
+              "nullable": false,
+              "order": 3,
+              "required": true,
+              "type": "any"
+            },
+            {
+              "default": null,
+              "doc": "{reason, variable, message}, or null.",
+              "enum": null,
+              "name": "refusal",
+              "nullable": false,
+              "order": 4,
+              "required": true,
+              "type": "any"
+            }
+          ],
+          "tag": null,
+          "tag_field": null
+        }
+      ],
+      "summary": "Dated SHACL law identities and optional SPARQL query admission under a law."
+    },
+    {
+      "name": "shapes_rules",
+      "order": 35,
+      "refusal_codes": [
+        "ResourceLimit"
+      ],
+      "refusal_kinds": [
+        "NotSemanticContent",
+        "Ambiguous",
+        "EngineRejected",
+        "Unsupported",
+        "ResourceLimit"
+      ],
+      "request": {
+        "fields": [
+          {
+            "default": null,
+            "doc": "Shapes graph as Turtle.",
+            "enum": null,
+            "name": "shapes",
+            "nullable": false,
+            "order": 1,
+            "required": true,
+            "type": "string"
+          },
+          {
+            "default": null,
+            "doc": "Data to operate on: an object {text, dialect?, hint?, base?}; the dialect is sniffed when omitted.",
+            "enum": null,
+            "name": "data",
+            "nullable": false,
+            "order": 2,
+            "required": true,
+            "type": "data_spec"
+          },
+          {
+            "default": null,
+            "doc": "Base IRI.",
+            "enum": null,
+            "name": "base",
+            "nullable": false,
+            "order": 3,
+            "required": false,
+            "type": "string"
+          },
+          {
+            "default": null,
+            "doc": "Narrowing limits: max_term_generating_rounds, max_generated_terms, max_stored_facts, max_join_steps.",
+            "enum": null,
+            "name": "limits",
+            "nullable": true,
+            "order": 4,
+            "required": false,
+            "type": "object"
+          }
+        ]
+      },
+      "responses": [
+        {
+          "fields": [
+            {
+              "default": null,
+              "doc": "Inferred triple count.",
+              "enum": null,
+              "name": "inferred",
+              "nullable": false,
+              "order": 1,
+              "required": true,
+              "type": "integer"
+            },
+            {
+              "default": null,
+              "doc": "Inferred triples as N-Triples.",
+              "enum": null,
+              "name": "ntriples",
+              "nullable": false,
+              "order": 2,
+              "required": true,
+              "type": "string"
+            },
+            {
+              "default": null,
+              "doc": "Contract hash.",
+              "enum": null,
+              "name": "contract_hash",
+              "nullable": false,
+              "order": 3,
+              "required": true,
+              "type": "string"
+            }
+          ],
+          "tag": null,
+          "tag_field": null
+        }
+      ],
+      "summary": "Run the SHACL-AF rule processor under explicit resource limits."
+    },
+    {
+      "name": "shapes_compile",
+      "order": 36,
+      "refusal_codes": [
+        "ResourceLimit",
+        "SHAPES-SCHEMA-COMPILE-REFUSED",
+        "SHAPES-SCHEMA-NAMESPACE-REFUSED",
+        "SHAPES-SCHEMA-SHAPES-REFUSED",
+        "SHAPES-SCHEMA-EMIT-REFUSED",
+        "SHAPES-SCHEMA-IMPORT-REFUSED"
+      ],
+      "refusal_kinds": [
+        "NotSemanticContent",
+        "Ambiguous",
+        "EngineRejected",
+        "Unsupported",
+        "ResourceLimit"
+      ],
+      "request": {
+        "fields": [
+          {
+            "default": null,
+            "doc": "Shapes graph as Turtle.",
+            "enum": null,
+            "name": "shapes",
+            "nullable": false,
+            "order": 1,
+            "required": true,
+            "type": "string"
+          },
+          {
+            "default": null,
+            "doc": "Primary namespace prefix.",
+            "enum": null,
+            "name": "primary_prefix",
+            "nullable": false,
+            "order": 2,
+            "required": true,
+            "type": "string"
+          },
+          {
+            "default": null,
+            "doc": "Prefix to namespace map.",
+            "enum": null,
+            "name": "prefixes",
+            "nullable": false,
+            "order": 3,
+            "required": false,
+            "type": "object"
+          },
+          {
+            "default": "shaped_only",
+            "doc": "Schema surface mode.",
+            "enum": [
+              "shaped_only",
+              "ontology_complete"
+            ],
+            "name": "mode",
+            "nullable": false,
+            "order": 4,
+            "required": false,
+            "type": "string"
+          },
+          {
+            "default": null,
+            "doc": "Ontology; required for ontology_complete.",
+            "enum": null,
+            "name": "ontology",
+            "nullable": false,
+            "order": 5,
+            "required": false,
+            "type": "data_spec"
+          },
+          {
+            "default": null,
+            "doc": "Base IRI.",
+            "enum": null,
+            "name": "base",
+            "nullable": false,
+            "order": 6,
+            "required": false,
+            "type": "string"
+          }
+        ]
+      },
+      "responses": [
+        {
+          "fields": [
+            {
+              "default": null,
+              "doc": "Compilation cache key.",
+              "enum": null,
+              "name": "key",
+              "nullable": false,
+              "order": 1,
+              "required": true,
+              "type": "string"
+            },
+            {
+              "default": null,
+              "doc": "Mode used.",
+              "enum": null,
+              "name": "mode",
+              "nullable": false,
+              "order": 2,
+              "required": true,
+              "type": "string"
+            },
+            {
+              "default": null,
+              "doc": "Coverage manifest.",
+              "enum": null,
+              "name": "coverage",
+              "nullable": false,
+              "order": 3,
+              "required": true,
+              "type": "any"
+            },
+            {
+              "default": null,
+              "doc": "Class-expression manifest; null when absent.",
+              "enum": null,
+              "name": "class_expressions",
+              "nullable": false,
+              "order": 4,
+              "required": true,
+              "type": "any"
+            },
+            {
+              "default": null,
+              "doc": "JSON Schema text.",
+              "enum": null,
+              "name": "schema_json",
+              "nullable": false,
+              "order": 5,
+              "required": true,
+              "type": "string"
+            },
+            {
+              "default": null,
+              "doc": "OpenAPI text.",
+              "enum": null,
+              "name": "openapi_json",
+              "nullable": false,
+              "order": 6,
+              "required": true,
+              "type": "string"
+            },
+            {
+              "default": null,
+              "doc": "Loss ledger.",
+              "enum": null,
+              "name": "losses",
+              "nullable": false,
+              "order": 7,
+              "required": true,
+              "type": "any"
+            }
+          ],
+          "tag": null,
+          "tag_field": null
+        }
+      ],
+      "summary": "Ontology-aware SHACL to JSON Schema/OpenAPI compilation with coverage manifest."
+    },
+    {
+      "name": "shapes_emit",
+      "order": 37,
+      "refusal_codes": [
+        "ResourceLimit",
+        "SHAPES-SCHEMA-COMPILE-REFUSED",
+        "SHAPES-SCHEMA-NAMESPACE-REFUSED",
+        "SHAPES-SCHEMA-SHAPES-REFUSED",
+        "SHAPES-SCHEMA-EMIT-REFUSED",
+        "SHAPES-SCHEMA-IMPORT-REFUSED"
+      ],
+      "refusal_kinds": [
+        "NotSemanticContent",
+        "Ambiguous",
+        "EngineRejected",
+        "Unsupported",
+        "ResourceLimit"
+      ],
+      "request": {
+        "fields": [
+          {
+            "default": null,
+            "doc": "Emit format.",
+            "enum": [
+              "linkml",
+              "typescript",
+              "graphql",
+              "pydantic"
+            ],
+            "name": "format",
+            "nullable": false,
+            "order": 1,
+            "required": true,
+            "type": "string"
+          },
+          {
+            "default": null,
+            "doc": "Schema name.",
+            "enum": null,
+            "name": "name",
+            "nullable": false,
+            "order": 2,
+            "required": true,
+            "type": "string"
+          },
+          {
+            "default": null,
+            "doc": "Docstring.",
+            "enum": null,
+            "name": "docstring",
+            "nullable": false,
+            "order": 3,
+            "required": true,
+            "type": "string"
+          },
+          {
+            "default": null,
+            "doc": "Module docstring; defaults to docstring.",
+            "enum": null,
+            "name": "module_docstring",
+            "nullable": false,
+            "order": 4,
+            "required": false,
+            "type": "string"
+          },
+          {
+            "default": "JSON",
+            "doc": "GraphQL fallback scalar.",
+            "enum": null,
+            "name": "fallback_scalar",
+            "nullable": false,
+            "order": 5,
+            "required": false,
+            "type": "string"
+          },
+          {
+            "default": null,
+            "doc": "LinkML config {schema_id, default_prefix, prefixes}; required for linkml.",
+            "enum": null,
+            "name": "linkml",
+            "nullable": false,
+            "order": 6,
+            "required": false,
+            "type": "object"
+          },
+          {
+            "default": null,
+            "doc": "Shapes graph as Turtle.",
+            "enum": null,
+            "name": "shapes",
+            "nullable": false,
+            "order": 7,
+            "required": true,
+            "type": "string"
+          },
+          {
+            "default": null,
+            "doc": "Primary namespace prefix.",
+            "enum": null,
+            "name": "primary_prefix",
+            "nullable": false,
+            "order": 8,
+            "required": true,
+            "type": "string"
+          },
+          {
+            "default": null,
+            "doc": "Prefix to namespace map.",
+            "enum": null,
+            "name": "prefixes",
+            "nullable": false,
+            "order": 9,
+            "required": false,
+            "type": "object"
+          },
+          {
+            "default": "shaped_only",
+            "doc": "Schema surface mode.",
+            "enum": [
+              "shaped_only",
+              "ontology_complete"
+            ],
+            "name": "mode",
+            "nullable": false,
+            "order": 10,
+            "required": false,
+            "type": "string"
+          },
+          {
+            "default": null,
+            "doc": "Ontology; required for ontology_complete.",
+            "enum": null,
+            "name": "ontology",
+            "nullable": false,
+            "order": 11,
+            "required": false,
+            "type": "data_spec"
+          },
+          {
+            "default": null,
+            "doc": "Base IRI.",
+            "enum": null,
+            "name": "base",
+            "nullable": false,
+            "order": 12,
+            "required": false,
+            "type": "string"
+          }
+        ]
+      },
+      "responses": [
+        {
+          "fields": [
+            {
+              "default": null,
+              "doc": "Format emitted.",
+              "enum": null,
+              "name": "format",
+              "nullable": false,
+              "order": 1,
+              "required": true,
+              "type": "string"
+            },
+            {
+              "default": null,
+              "doc": "Compilation cache key.",
+              "enum": null,
+              "name": "key",
+              "nullable": false,
+              "order": 2,
+              "required": true,
+              "type": "string"
+            },
+            {
+              "default": null,
+              "doc": "Artifact path to text.",
+              "enum": null,
+              "name": "artifacts",
+              "nullable": false,
+              "order": 3,
+              "required": true,
+              "type": "object"
+            },
+            {
+              "default": null,
+              "doc": "Format-specific details (model_paths, element_names).",
+              "enum": null,
+              "name": "details",
+              "nullable": false,
+              "order": 4,
+              "required": true,
+              "type": "object"
+            },
+            {
+              "default": null,
+              "doc": "Emit loss ledger.",
+              "enum": null,
+              "name": "losses",
+              "nullable": false,
+              "order": 5,
+              "required": true,
+              "type": "any"
+            },
+            {
+              "default": null,
+              "doc": "Compile loss ledger.",
+              "enum": null,
+              "name": "compile_losses",
+              "nullable": false,
+              "order": 6,
+              "required": true,
+              "type": "any"
+            }
+          ],
+          "tag": null,
+          "tag_field": null
+        }
+      ],
+      "summary": "Compile shapes then project to LinkML, TypeScript, GraphQL or Pydantic."
+    },
+    {
+      "name": "shapes_import",
+      "order": 38,
+      "refusal_codes": [
+        "ResourceLimit",
+        "SHAPES-SCHEMA-COMPILE-REFUSED",
+        "SHAPES-SCHEMA-NAMESPACE-REFUSED",
+        "SHAPES-SCHEMA-SHAPES-REFUSED",
+        "SHAPES-SCHEMA-EMIT-REFUSED",
+        "SHAPES-SCHEMA-IMPORT-REFUSED"
+      ],
+      "refusal_kinds": [
+        "EngineRejected",
+        "Unsupported",
+        "ResourceLimit"
+      ],
+      "request": {
+        "fields": [
+          {
+            "default": null,
+            "doc": "Import format.",
+            "enum": [
+              "json_schema",
+              "linkml"
+            ],
+            "name": "format",
+            "nullable": false,
+            "order": 1,
+            "required": true,
+            "type": "string"
+          },
+          {
+            "default": null,
+            "doc": "Schema text.",
+            "enum": null,
+            "name": "schema",
+            "nullable": false,
+            "order": 2,
+            "required": true,
+            "type": "string"
+          },
+          {
+            "default": null,
+            "doc": "Primary namespace prefix.",
+            "enum": null,
+            "name": "primary_prefix",
+            "nullable": false,
+            "order": 3,
+            "required": true,
+            "type": "string"
+          },
+          {
+            "default": null,
+            "doc": "Prefix to namespace map.",
+            "enum": null,
+            "name": "prefixes",
+            "nullable": false,
+            "order": 4,
+            "required": false,
+            "type": "object"
+          },
+          {
+            "default": null,
+            "doc": "Datatype IRI overrides: string, boolean, integer, number, date_time, date, time, uri.",
+            "enum": null,
+            "name": "datatypes",
+            "nullable": false,
+            "order": 5,
+            "required": false,
+            "type": "object"
+          }
+        ]
+      },
+      "responses": [
+        {
+          "fields": [
+            {
+              "default": null,
+              "doc": "Format imported.",
+              "enum": null,
+              "name": "format",
+              "nullable": false,
+              "order": 1,
+              "required": true,
+              "type": "string"
+            },
+            {
+              "default": null,
+              "doc": "Imported node shapes.",
+              "enum": null,
+              "name": "shape_count",
+              "nullable": false,
+              "order": 2,
+              "required": true,
+              "type": "integer"
+            },
+            {
+              "default": null,
+              "doc": "{id, property_shapes, constraints}.",
+              "enum": null,
+              "name": "shapes",
+              "nullable": false,
+              "order": 3,
+              "required": true,
+              "type": "list<object>"
+            },
+            {
+              "default": null,
+              "doc": "Loss ledger.",
+              "enum": null,
+              "name": "losses",
+              "nullable": false,
+              "order": 4,
+              "required": true,
+              "type": "any"
+            }
+          ],
+          "tag": null,
+          "tag_field": null
+        }
+      ],
+      "summary": "Import JSON Schema or LinkML back to SHACL shapes."
+    },
+    {
+      "name": "sparql_update",
+      "order": 39,
+      "refusal_codes": [
+        "ResourceLimit",
+        "SparqlUpdateLoadRefused",
+        "SparqlUpdateServiceRefused"
+      ],
+      "refusal_kinds": [
+        "NotSemanticContent",
+        "Ambiguous",
+        "EngineRejected",
+        "Unsupported",
+        "ResourceLimit"
+      ],
+      "request": {
+        "fields": [
+          {
+            "default": null,
+            "doc": "Data to operate on: an object {text, dialect?, hint?, base?}; the dialect is sniffed when omitted.",
+            "enum": null,
+            "name": "data",
+            "nullable": false,
+            "order": 1,
+            "required": true,
+            "type": "data_spec"
+          },
+          {
+            "default": null,
+            "doc": "SPARQL Update text.",
+            "enum": null,
+            "name": "update",
+            "nullable": false,
+            "order": 2,
+            "required": true,
+            "type": "string"
+          },
+          {
+            "default": null,
+            "doc": "Base IRI.",
+            "enum": null,
+            "name": "base",
+            "nullable": false,
+            "order": 3,
+            "required": false,
+            "type": "string"
+          }
+        ]
+      },
+      "responses": [
+        {
+          "fields": [
+            {
+              "default": null,
+              "doc": "Operation count.",
+              "enum": null,
+              "name": "operations",
+              "nullable": false,
+              "order": 1,
+              "required": true,
+              "type": "integer"
+            },
+            {
+              "default": null,
+              "doc": "Quads before.",
+              "enum": null,
+              "name": "quads_before",
+              "nullable": false,
+              "order": 2,
+              "required": true,
+              "type": "integer"
+            },
+            {
+              "default": null,
+              "doc": "Quads after.",
+              "enum": null,
+              "name": "quads",
+              "nullable": false,
+              "order": 3,
+              "required": true,
+              "type": "integer"
+            },
+            {
+              "default": null,
+              "doc": "Resulting dataset as N-Quads.",
+              "enum": null,
+              "name": "nquads",
+              "nullable": false,
+              "order": 4,
+              "required": true,
+              "type": "string"
+            }
+          ],
+          "tag": null,
+          "tag_field": null
+        }
+      ],
+      "summary": "Atomic SPARQL 1.1 Update over the in-memory dataset; LOAD and SERVICE are refused."
     }
   ],
   "other_dialects": [
@@ -2269,28 +5154,28 @@
   "receipt_surface": {
     "files": [
       {
-        "blake3": "blake3:f799ae55d0c77b572372dcf6943d458e20baedd7a88e5e9bb56d3d3d425a447a",
-        "bytes": 147343,
+        "blake3": "blake3:29ae77ede964fadffb201b10474f3fa959dbfa9ce11d6667f2306a86bb336329",
+        "bytes": 148024,
         "path": "src/duckdb_eval.rs"
       },
       {
-        "blake3": "blake3:ccad86db2428cf4d34ac6c4cc53c5ef7c68c793f243b72b4b134c2a9d3686605",
-        "bytes": 238961,
+        "blake3": "blake3:1baa0fb581ca68665713488052b62a2c9c294df85c7b1fb0c5cd4351ff68615b",
+        "bytes": 239399,
         "path": "src/sql_ast.rs"
       },
       {
-        "blake3": "blake3:415926f621fbafd100b5e77b60b079a2ee2679896f7b352384aefd35f6a47f59",
-        "bytes": 32559,
+        "blake3": "blake3:1c228986d292b0b3564d0a1f809c5decfa83494ce8e503634f93651c307419ac",
+        "bytes": 32482,
         "path": "src/sql_ast/ast.rs"
       },
       {
-        "blake3": "blake3:6f3f4e4136a2d43a604a53e942d24d4737922ba76634ace0bb1f84a9fff5d3be",
-        "bytes": 45097,
+        "blake3": "blake3:c70c4408c8ca7b39d374ae54fb40d89fd78e687342e35ca3e2a530ee84008fb6",
+        "bytes": 45093,
         "path": "src/sql_ast/refusals.rs"
       },
       {
-        "blake3": "blake3:219bdc421f9d5afa25ae599ee1b00888c50f47c410bc347581e542e93504be7e",
-        "bytes": 23372,
+        "blake3": "blake3:055a37f72198a4e263f126e8e58acebd169ad624585c411af5a401b745fa6d22",
+        "bytes": 23424,
         "path": "src/sql_ast/serializer.rs"
       },
       {
@@ -2301,7 +5186,7 @@
     ],
     "schema": "graphlaw.receipt-surface/1"
   },
-  "receipt_surface_blake3": "blake3:59d44534ab9b9f9560e95c0bc4879d7e4b9432f957a83fcda76a9f70c10d5fa8",
+  "receipt_surface_blake3": "blake3:1f79f17fa22846216ec98680a8ceb565599c67cd5fbfa9c4e11fe4dadc4fdde0",
   "refusal_codes": [
     {
       "code": "Refused",
@@ -2578,6 +5463,312 @@
       ],
       "kind": "EngineRejected",
       "order": 10
+    },
+    {
+      "code": "CarrierRefused",
+      "fields": [
+        {
+          "default": null,
+          "doc": "Diagnostic detail.",
+          "enum": null,
+          "name": "detail",
+          "nullable": false,
+          "order": 1,
+          "required": false,
+          "type": "string"
+        }
+      ],
+      "kind": "EngineRejected",
+      "order": 11
+    },
+    {
+      "code": "CarrierUnsupportedCodec",
+      "fields": [
+        {
+          "default": null,
+          "doc": "Diagnostic detail.",
+          "enum": null,
+          "name": "detail",
+          "nullable": false,
+          "order": 1,
+          "required": false,
+          "type": "string"
+        }
+      ],
+      "kind": "Unsupported",
+      "order": 12
+    },
+    {
+      "code": "N3-PROOF-INVALID",
+      "fields": [
+        {
+          "default": null,
+          "doc": "Diagnostic detail.",
+          "enum": null,
+          "name": "detail",
+          "nullable": false,
+          "order": 1,
+          "required": false,
+          "type": "string"
+        }
+      ],
+      "kind": "EngineRejected",
+      "order": 13
+    },
+    {
+      "code": "ENTAIL-INCONSISTENT",
+      "fields": [
+        {
+          "default": null,
+          "doc": "Diagnostic detail.",
+          "enum": null,
+          "name": "detail",
+          "nullable": false,
+          "order": 1,
+          "required": false,
+          "type": "string"
+        }
+      ],
+      "kind": "EngineRejected",
+      "order": 14
+    },
+    {
+      "code": "REASONER-UNSATISFIABLE",
+      "fields": [
+        {
+          "default": null,
+          "doc": "Diagnostic detail.",
+          "enum": null,
+          "name": "detail",
+          "nullable": false,
+          "order": 1,
+          "required": false,
+          "type": "string"
+        }
+      ],
+      "kind": "EngineRejected",
+      "order": 15
+    },
+    {
+      "code": "REASONER-UNDECIDED",
+      "fields": [
+        {
+          "default": null,
+          "doc": "Diagnostic detail.",
+          "enum": null,
+          "name": "detail",
+          "nullable": false,
+          "order": 1,
+          "required": false,
+          "type": "string"
+        }
+      ],
+      "kind": "EngineRejected",
+      "order": 16
+    },
+    {
+      "code": "EXPLAIN-NOT-DERIVED",
+      "fields": [
+        {
+          "default": null,
+          "doc": "Diagnostic detail.",
+          "enum": null,
+          "name": "detail",
+          "nullable": false,
+          "order": 1,
+          "required": false,
+          "type": "string"
+        }
+      ],
+      "kind": "EngineRejected",
+      "order": 17
+    },
+    {
+      "code": "EXPLAIN-EXISTENTIAL",
+      "fields": [
+        {
+          "default": null,
+          "doc": "Diagnostic detail.",
+          "enum": null,
+          "name": "detail",
+          "nullable": false,
+          "order": 1,
+          "required": false,
+          "type": "string"
+        }
+      ],
+      "kind": "EngineRejected",
+      "order": 18
+    },
+    {
+      "code": "EXPLAIN-BACKWARD-DISAGREEMENT",
+      "fields": [
+        {
+          "default": null,
+          "doc": "Diagnostic detail.",
+          "enum": null,
+          "name": "detail",
+          "nullable": false,
+          "order": 1,
+          "required": false,
+          "type": "string"
+        }
+      ],
+      "kind": "EngineRejected",
+      "order": 19
+    },
+    {
+      "code": "EXPLAIN-UNCHECKED",
+      "fields": [
+        {
+          "default": null,
+          "doc": "Diagnostic detail.",
+          "enum": null,
+          "name": "detail",
+          "nullable": false,
+          "order": 1,
+          "required": false,
+          "type": "string"
+        }
+      ],
+      "kind": "EngineRejected",
+      "order": 20
+    },
+    {
+      "code": "SparqlUpdateLoadRefused",
+      "fields": [
+        {
+          "default": null,
+          "doc": "Diagnostic detail.",
+          "enum": null,
+          "name": "detail",
+          "nullable": false,
+          "order": 1,
+          "required": false,
+          "type": "string"
+        }
+      ],
+      "kind": "Unsupported",
+      "order": 21
+    },
+    {
+      "code": "SparqlUpdateServiceRefused",
+      "fields": [
+        {
+          "default": null,
+          "doc": "Diagnostic detail.",
+          "enum": null,
+          "name": "detail",
+          "nullable": false,
+          "order": 1,
+          "required": false,
+          "type": "string"
+        }
+      ],
+      "kind": "Unsupported",
+      "order": 22
+    },
+    {
+      "code": "SHAPES-SCHEMA-COMPILE-REFUSED",
+      "fields": [
+        {
+          "default": null,
+          "doc": "Diagnostic detail.",
+          "enum": null,
+          "name": "detail",
+          "nullable": false,
+          "order": 1,
+          "required": false,
+          "type": "string"
+        }
+      ],
+      "kind": "EngineRejected",
+      "order": 23
+    },
+    {
+      "code": "SHAPES-SCHEMA-NAMESPACE-REFUSED",
+      "fields": [
+        {
+          "default": null,
+          "doc": "Diagnostic detail.",
+          "enum": null,
+          "name": "detail",
+          "nullable": false,
+          "order": 1,
+          "required": false,
+          "type": "string"
+        }
+      ],
+      "kind": "EngineRejected",
+      "order": 24
+    },
+    {
+      "code": "SHAPES-SCHEMA-SHAPES-REFUSED",
+      "fields": [
+        {
+          "default": null,
+          "doc": "Diagnostic detail.",
+          "enum": null,
+          "name": "detail",
+          "nullable": false,
+          "order": 1,
+          "required": false,
+          "type": "string"
+        }
+      ],
+      "kind": "EngineRejected",
+      "order": 25
+    },
+    {
+      "code": "SHAPES-SCHEMA-EMIT-REFUSED",
+      "fields": [
+        {
+          "default": null,
+          "doc": "Diagnostic detail.",
+          "enum": null,
+          "name": "detail",
+          "nullable": false,
+          "order": 1,
+          "required": false,
+          "type": "string"
+        }
+      ],
+      "kind": "EngineRejected",
+      "order": 26
+    },
+    {
+      "code": "SHAPES-SCHEMA-IMPORT-REFUSED",
+      "fields": [
+        {
+          "default": null,
+          "doc": "Diagnostic detail.",
+          "enum": null,
+          "name": "detail",
+          "nullable": false,
+          "order": 1,
+          "required": false,
+          "type": "string"
+        }
+      ],
+      "kind": "EngineRejected",
+      "order": 27
+    },
+    {
+      "code": "Fuse",
+      "fields": [
+        {
+          "default": null,
+          "doc": "Fuse report: the N3 reasoner halted at its bounded closure.",
+          "enum": null,
+          "name": "message",
+          "nullable": false,
+          "order": 1,
+          "required": false,
+          "type": "string"
+        }
+      ],
+      "kind": "Fuse",
+      "order": 28
     }
   ],
   "refusal_kind_classes": {
@@ -2631,7 +5822,7 @@
     "owl-rl",
     "d"
   ],
-  "registry_blake3": "blake3:15e8aacb2ad07185ed5d1808a06dee1a6ab729eedab2ada65c7f91337cf54827",
+  "registry_blake3": "blake3:5419f93e7df6df4ddae66ad3b5585d3bc239a6172e0b6e017f503dc2cacc2055",
   "schema": "graphlaw.capability-registry/1",
-  "surface_blake3": "blake3:da96e1375a76610b5d91aedb9b01d5ac0807b0f850ce4440628c37a3b96b9ee9"
+  "surface_blake3": "blake3:50bded026b7952505b4f4dbd9a937c5f01efcd5a27255bccec911afa5b67be8b"
 }

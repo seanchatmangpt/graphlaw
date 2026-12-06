@@ -8,6 +8,3 @@ updates:
     directory: /
     schedule:
       interval: weekly
-    ignore:
-      # Git rev-pinned to seanchatmangpt/purrdf; bumped deliberately to a new rev.
-      - dependency-name: "purrdf*"

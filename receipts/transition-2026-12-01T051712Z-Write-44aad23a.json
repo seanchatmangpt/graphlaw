@@ -1,0 +1,16 @@
+{
+  "artifact_blake3": "44aad23aa1e20aa9c07536955c5256e6ed4559b5baa9c2fec56e4e800fb3b026",
+  "chain": {
+    "mode": "append-only-fold",
+    "script": "scripts/receipt_chain_sync.sh"
+  },
+  "schema": "v2030-step3",
+  "signature": {
+    "attestation": "/Users/sac/graphlaw/receipts/transition-2026-12-01T051712Z-Write-44aad23a.json.attest.json",
+    "status": "UNSIGNED-NO-KEY"
+  },
+  "target": "/Users/sac/graphlaw/ggen/ddl-planning/templates/storage_postgres.tera",
+  "timestamp_utc": "2026-12-01T051712Z",
+  "tool": "Write",
+  "type": "transition-receipt"
+}

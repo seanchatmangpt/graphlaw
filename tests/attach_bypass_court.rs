@@ -28,7 +28,7 @@
 //! Refusal register: the refusal is a typed `DuckDb` refusal on the op surface
 //! (docs/refusals.md); it is never a generic engine error.
 
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use std::sync::Mutex;
 
 /// Stable, load-bearing refusal text (src/duckdb_op.rs `enforce_attach_policy_with`).
@@ -130,10 +130,7 @@ fn camouflage_corpus(db_path: &str) -> Vec<(&'static str, String)> {
             "bang_comment",
             format!("/*!*/ ATTACH '{db_path}' AS camo_bang"),
         ),
-        (
-            "leading_tab",
-            format!("\tATTACH '{db_path}' AS camo_tab"),
-        ),
+        ("leading_tab", format!("\tATTACH '{db_path}' AS camo_tab")),
         (
             "leading_whitespace",
             format!(" \t \r\n ATTACH '{db_path}' AS camo_ws"),
@@ -206,8 +203,16 @@ ex:C a sql:CreateStatement ;
         "mode": "open",
         "session": pos_session,
     }));
-    assert_eq!(open_res["ok"], serde_json::Value::Bool(true), "open session: {open_res}");
-    let out = exec_attach(Some(&pos_session), db_path.to_str().expect("utf8 temp path"), "att_root");
+    assert_eq!(
+        open_res["ok"],
+        serde_json::Value::Bool(true),
+        "open session: {open_res}"
+    );
+    let out = exec_attach(
+        Some(&pos_session),
+        db_path.to_str().expect("utf8 temp path"),
+        "att_root",
+    );
     assert_eq!(
         out["ok"],
         serde_json::Value::Bool(true),
@@ -217,7 +222,10 @@ ex:C a sql:CreateStatement ;
     // what executed is exactly what the allowlist admitted.
     assert_eq!(
         out["sql"],
-        json!(format!("ATTACH '{}' AS att_root", db_path.to_str().expect("utf8"))),
+        json!(format!(
+            "ATTACH '{}' AS att_root",
+            db_path.to_str().expect("utf8")
+        )),
         "receipt echoes the admitted ATTACH: {out}"
     );
     assert_eq!(out["rows_emitted"], 0, "{out}");
@@ -233,7 +241,11 @@ ex:C a sql:CreateStatement ;
     // the identical attach on the same session now fails inside the ENGINE
     // (duplicate alias named in the error) — it passed the policy, so only the
     // engine can be the refuser.
-    let dup = exec_attach(Some(&pos_session), db_path.to_str().expect("utf8"), "att_root");
+    let dup = exec_attach(
+        Some(&pos_session),
+        db_path.to_str().expect("utf8"),
+        "att_root",
+    );
     assert_eq!(dup["ok"], serde_json::Value::Bool(false), "{dup}");
     assert_eq!(dup["error"]["kind"], "DuckDb", "{dup}");
     let dup_msg = dup["error"]["message"].as_str().unwrap_or("");
@@ -245,19 +257,25 @@ ex:C a sql:CreateStatement ;
 
     // (8) With the env set, the allowlist still gates: a real database file
     // OUTSIDE the root is the typed refusal, raw path carried.
-    let outside = std::env::temp_dir().join(format!("attach-court-outside-{}.duckdb", std::process::id()));
+    let outside = std::env::temp_dir().join(format!(
+        "attach-court-outside-{}.duckdb",
+        std::process::id()
+    ));
     drop(frozen_duckdb::Connection::open(&outside).expect("mint real outside-root duckdb file"));
-    let out = exec_attach(
-        None,
+    let out = exec_attach(None, outside.to_str().expect("utf8"), "att_out");
+    assert_typed_attach_refusal(
+        &out,
         outside.to_str().expect("utf8"),
-        "att_out",
+        "env-set outside-root attach",
     );
-    assert_typed_attach_refusal(&out, outside.to_str().expect("utf8"), "env-set outside-root attach");
 
     // (9) Env restoration + disk cleanup.
     // SAFETY: same ATTACH_WIRE discipline as the set_var above.
     unsafe { std::env::remove_var("GRAPHLAW_ATTACH_ROOTS") };
-    assert!(std::env::var("GRAPHLAW_ATTACH_ROOTS").is_err(), "env restored");
+    assert!(
+        std::env::var("GRAPHLAW_ATTACH_ROOTS").is_err(),
+        "env restored"
+    );
     let _ = std::fs::remove_dir_all(&root);
     let _ = std::fs::remove_file(&outside);
 }
@@ -276,7 +294,11 @@ fn wire_document_member_attach_refuses_typed() {
         "mode": "open",
         "session": session,
     }));
-    assert_eq!(open_res["ok"], serde_json::Value::Bool(true), "open session: {open_res}");
+    assert_eq!(
+        open_res["ok"],
+        serde_json::Value::Bool(true),
+        "open session: {open_res}"
+    );
     let turtle = r#"@prefix sql: <http://graphlaw.org/sql#> .
 @prefix ex: <http://example.org/attach#> .
 ex:doc a sql:StatementSequence ;
@@ -340,7 +362,8 @@ ex:C a sql:CreateStatement ;
 fn camouflage_attack_strings_are_engine_live_attach_statements() {
     // A real DuckDB database file OUTSIDE any allowlisted root (the env is
     // not consulted on this leg: the engine has no allowlist).
-    let db_path = std::env::temp_dir().join(format!("attach-court-camo-{}.duckdb", std::process::id()));
+    let db_path =
+        std::env::temp_dir().join(format!("attach-court-camo-{}.duckdb", std::process::id()));
     drop(frozen_duckdb::Connection::open(&db_path).expect("mint real camo duckdb file"));
     let db_path = db_path.to_str().expect("utf8 temp path");
 

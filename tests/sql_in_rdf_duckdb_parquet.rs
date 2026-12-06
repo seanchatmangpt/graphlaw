@@ -35,7 +35,8 @@ fn test_end_to_end_purrdf_sqlrdf_duckdb_pipeline() {
 
     // 2. Project into PurRDF 5-table Parquet
     let blobs = purrdf::ContentStore::default();
-    let projection = project(dataset.as_ref(), &blobs).expect("project dataset into 5-table schema");
+    let projection =
+        project(dataset.as_ref(), &blobs).expect("project dataset into 5-table schema");
     let columnar_write = projection
         .to_parquet(Compression::Uncompressed)
         .expect("write to parquet");
@@ -92,9 +93,18 @@ fn test_end_to_end_purrdf_sqlrdf_duckdb_pipeline() {
         .expect("eval AST query on Parquet views");
 
     // 6. Verify result & cryptographic receipt
-    assert!(receipt.rows_emitted > 0, "must emit rows from parquet quads");
-    assert!(!receipt.result_triples.is_empty(), "must produce RDF result triples");
-    assert!(!receipt.query_hash.iter().all(|&b| b == 0), "BLAKE3 hash must be non-zero");
+    assert!(
+        receipt.rows_emitted > 0,
+        "must emit rows from parquet quads"
+    );
+    assert!(
+        !receipt.result_triples.is_empty(),
+        "must produce RDF result triples"
+    );
+    assert!(
+        !receipt.query_hash.iter().all(|&b| b == 0),
+        "BLAKE3 hash must be non-zero"
+    );
 
     let _ = fs::remove_dir_all(temp_dir);
 }

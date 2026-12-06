@@ -8,20 +8,20 @@ use super::model::{Lit, Model};
 use super::refusal::DdlRefusal;
 
 fn unsupported(what: String) -> DdlRefusal {
-    DdlRefusal::Unsupported { construct: format!("rddl: {what}") }
+    DdlRefusal::Unsupported {
+        construct: format!("rddl: {what}"),
+    }
 }
 
 fn malformed(what: String) -> DdlRefusal {
-    DdlRefusal::Malformed { detail: format!("rddl: {what}") }
+    DdlRefusal::Malformed {
+        detail: format!("rddl: {what}"),
+    }
 }
 
 /// Render `ppm` (0..=1_000_000) as a decimal with six fractional digits, integer arithmetic only.
 pub fn ppm_decimal(ppm: u32) -> String {
     format!("{}.{:06}", ppm / 1_000_000, ppm % 1_000_000)
-}
-
-fn var(name: &str) -> String {
-    format!("?{}", name.trim_start_matches('?'))
 }
 
 fn call(name: &str, args: &[String]) -> String {
@@ -34,7 +34,12 @@ fn call(name: &str, args: &[String]) -> String {
 
 /// Condition under which action effects of polarity `neg` fire on predicate `pred`
 /// with head variables `?v0..`.
-fn effect_cond(m: &Model, pred: &str, arity: usize, neg: bool) -> Result<Option<String>, DdlRefusal> {
+fn effect_cond(
+    m: &Model,
+    pred: &str,
+    arity: usize,
+    neg: bool,
+) -> Result<Option<String>, DdlRefusal> {
     let mut terms: Vec<String> = Vec::new();
     for a in &m.actions {
         for l in a.eff.iter().filter(|l| l.pred == pred && l.neg == neg) {
@@ -48,11 +53,19 @@ fn effect_cond(m: &Model, pred: &str, arity: usize, neg: bool) -> Result<Option<
                 )));
             }
             let mut conj: Vec<String> = Vec::new();
-            let act_args: Vec<String> = a.params.iter().map(|(p, _)| format!("?q_{}", p.trim_start_matches('?'))).collect();
+            let act_args: Vec<String> = a
+                .params
+                .iter()
+                .map(|(p, _)| format!("?q_{}", p.trim_start_matches('?')))
+                .collect();
             conj.push(call(&a.name, &act_args));
             for (i, arg) in l.args.iter().enumerate() {
                 let key = arg.trim_start_matches('?');
-                if !a.params.iter().any(|(p, _)| p.trim_start_matches('?') == key) {
+                if !a
+                    .params
+                    .iter()
+                    .any(|(p, _)| p.trim_start_matches('?') == key)
+                {
                     return Err(malformed(format!(
                         "effect argument {} of {} in action {} is not an action parameter",
                         arg, pred, a.name
@@ -101,23 +114,38 @@ pub fn emit(m: &Model) -> Result<String, DdlRefusal> {
     }
     for t in &m.types {
         if t.parent.is_some() {
-            return Err(unsupported(format!("type {} has a parent; RDDL object types are flat", t.name)));
+            return Err(unsupported(format!(
+                "type {} has a parent; RDDL object types are flat",
+                t.name
+            )));
         }
         if !m.objects.iter().any(|o| o.ty == t.name) {
-            return Err(malformed(format!("type {} has no objects; RDDL instance needs a non-empty domain", t.name)));
+            return Err(malformed(format!(
+                "type {} has no objects; RDDL instance needs a non-empty domain",
+                t.name
+            )));
         }
     }
     for p in &m.predicates {
         if m.actions.iter().any(|a| a.name == p.name) {
-            return Err(malformed(format!("name {} is both predicate and action", p.name)));
+            return Err(malformed(format!(
+                "name {} is both predicate and action",
+                p.name
+            )));
         }
     }
     for s in &m.shocks {
         if s.ppm > 1_000_000 {
-            return Err(malformed(format!("shock {} ppm {} exceeds 1000000", s.pred, s.ppm)));
+            return Err(malformed(format!(
+                "shock {} ppm {} exceeds 1000000",
+                s.pred, s.ppm
+            )));
         }
         if !m.predicates.iter().any(|p| p.name == s.pred) {
-            return Err(malformed(format!("shock predicate {} is undeclared", s.pred)));
+            return Err(malformed(format!(
+                "shock predicate {} is undeclared",
+                s.pred
+            )));
         }
     }
 
@@ -134,13 +162,27 @@ pub fn emit(m: &Model) -> Result<String, DdlRefusal> {
     o.push_str("    pvariables {\n");
     for p in &m.predicates {
         let tys: Vec<&str> = p.args.iter().map(|(_, t)| t.as_str()).collect();
-        let sig = if tys.is_empty() { p.name.clone() } else { format!("{}({})", p.name, tys.join(", ")) };
-        o.push_str(&format!("        {} : {{ state-fluent, bool, default = false }};\n", sig));
+        let sig = if tys.is_empty() {
+            p.name.clone()
+        } else {
+            format!("{}({})", p.name, tys.join(", "))
+        };
+        o.push_str(&format!(
+            "        {} : {{ state-fluent, bool, default = false }};\n",
+            sig
+        ));
     }
     for a in &m.actions {
         let tys: Vec<&str> = a.params.iter().map(|(_, t)| t.as_str()).collect();
-        let sig = if tys.is_empty() { a.name.clone() } else { format!("{}({})", a.name, tys.join(", ")) };
-        o.push_str(&format!("        {} : {{ action-fluent, bool, default = false }};\n", sig));
+        let sig = if tys.is_empty() {
+            a.name.clone()
+        } else {
+            format!("{}({})", a.name, tys.join(", "))
+        };
+        o.push_str(&format!(
+            "        {} : {{ action-fluent, bool, default = false }};\n",
+            sig
+        ));
     }
     o.push_str("    };\n\n");
 
@@ -177,13 +219,24 @@ pub fn emit(m: &Model) -> Result<String, DdlRefusal> {
         for g in &m.goal {
             ts.push(goal_term(m, g)?);
         }
-        o.push_str(&format!("    reward = if ({}) then 1 else 0;\n", ts.join(" ^ ")));
+        o.push_str(&format!(
+            "    reward = if ({}) then 1 else 0;\n",
+            ts.join(" ^ ")
+        ));
     }
     o.push_str("}\n\n");
 
-    o.push_str(&format!("non-fluents {}_nf {{\n    domain = {};\n    objects {{\n", m.name, m.name));
+    o.push_str(&format!(
+        "non-fluents {}_nf {{\n    domain = {};\n    objects {{\n",
+        m.name, m.name
+    ));
     for t in &m.types {
-        let names: Vec<&str> = m.objects.iter().filter(|x| x.ty == t.name).map(|x| x.name.as_str()).collect();
+        let names: Vec<&str> = m
+            .objects
+            .iter()
+            .filter(|x| x.ty == t.name)
+            .map(|x| x.name.as_str())
+            .collect();
         o.push_str(&format!("        {} : {{{}}};\n", t.name, names.join(", ")));
     }
     o.push_str("    };\n}\n\n");
@@ -195,7 +248,10 @@ pub fn emit(m: &Model) -> Result<String, DdlRefusal> {
     let mut inits: Vec<String> = Vec::new();
     for l in m.init.iter().filter(|l| !l.neg) {
         if !m.predicates.iter().any(|p| p.name == l.pred) {
-            return Err(malformed(format!("init predicate {} is undeclared", l.pred)));
+            return Err(malformed(format!(
+                "init predicate {} is undeclared",
+                l.pred
+            )));
         }
         inits.push(format!("        {};\n", call(&l.pred, &l.args)));
     }

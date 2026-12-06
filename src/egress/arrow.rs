@@ -106,10 +106,7 @@ impl ArrowEgressHeader {
         }
         let payload_byte_len = u64::from_le_bytes(bytes[20..28].try_into().unwrap());
         let total_byte_len = u64::from_le_bytes(bytes[28..36].try_into().unwrap());
-        if payload_byte_len
-            .checked_add(Self::SIZE as u64 + 64)
-            != Some(total_byte_len)
-        {
+        if payload_byte_len.checked_add(Self::SIZE as u64 + 64) != Some(total_byte_len) {
             return Err(ArrowEgressHeaderError::BadTotalLen {
                 payload_byte_len,
                 total_byte_len,
@@ -175,11 +172,6 @@ pub enum ArrowEgressHeaderError {
 pub fn canon_arrow_empty_v1() -> &'static [u8; 32] {
     static DIGEST: std::sync::OnceLock<[u8; 32]> = std::sync::OnceLock::new();
     DIGEST.get_or_init(|| *blake3::hash(b"CANON_ARROW_EMPTY_V1").as_bytes())
-}
-
-/// Convenience alias matching the ADR's `CANON_ARROW_EMPTY_V1` name.
-pub fn CANON_ARROW_EMPTY_V1() -> &'static [u8; 32] {
-    canon_arrow_empty_v1()
 }
 
 #[cfg(test)]

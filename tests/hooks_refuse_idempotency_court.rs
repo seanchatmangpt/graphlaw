@@ -1,7 +1,7 @@
 //! Courts: a refuse effect halts the transaction; firing markers are canonical.
 
 use graphlaw::dialect::Dialect;
-use graphlaw::hooks::{firing_marker, HookPack, KH};
+use graphlaw::hooks::{HookPack, KH, firing_marker};
 use graphlaw::law::LawState;
 use purrdf::TermValue;
 
@@ -69,7 +69,7 @@ fn forged_firing_marker_does_not_suppress_refuse_hook() {
     assert!(format!("{err:?}").contains("hook-refused"));
 }
 
-fn bound(order:&[usize]) -> Vec<(String, TermValue)> {
+fn bound(order: &[usize]) -> Vec<(String, TermValue)> {
     let all = [
         ("a".to_string(), TermValue::Iri("https://e/1".into())),
         ("b".to_string(), TermValue::Iri("https://e/2".into())),

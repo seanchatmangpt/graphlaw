@@ -100,7 +100,10 @@ fn items<'a>(v: &'a Value, key: &str) -> &'a [Value] {
 fn str_item(v: &Value, what: &str) -> String {
     match v.as_str() {
         Some(s) => s.to_owned(),
-        None => panic!("registry json: {what} element is not a string: {}", describe(v)),
+        None => panic!(
+            "registry json: {what} element is not a string: {}",
+            describe(v)
+        ),
     }
 }
 
@@ -181,18 +184,10 @@ fn graph(doc: &Value) -> Graph {
         g.add(&oi, "gac:opOrder", int_of(op, "order"));
         g.add(&oi, "gac:opSummary", lit(&text_of(op, "summary")));
         for k in items(op, "refusal_kinds") {
-            g.add(
-                &oi,
-                "gac:opRefusalKind",
-                lit(&str_item(k, "refusal_kinds")),
-            );
+            g.add(&oi, "gac:opRefusalKind", lit(&str_item(k, "refusal_kinds")));
         }
         for c in items(op, "refusal_codes") {
-            g.add(
-                &oi,
-                "gac:opRefusalCode",
-                lit(&str_item(c, "refusal_codes")),
-            );
+            g.add(&oi, "gac:opRefusalCode", lit(&str_item(c, "refusal_codes")));
         }
         let request = op
             .get("request")
@@ -278,11 +273,7 @@ fn graph(doc: &Value) -> Graph {
             g.typed(&vi, "VocabularyEntry");
             g.add(&vi, "gac:vocabOf", lit(vocab));
             g.add(&vi, "gac:vocabOrder", (i + 1).to_string());
-            g.add(
-                &vi,
-                "gac:vocabValue",
-                lit(&str_item(value, vocab)),
-            );
+            g.add(&vi, "gac:vocabValue", lit(&str_item(value, vocab)));
         }
     }
 
@@ -466,9 +457,14 @@ mod tests {
             }
         }
         got_classes.sort();
-        assert_eq!(got_classes, want_classes, "gle:ecm rows drifted from registry");
-        let mut want_ops: Vec<String> =
-            items(doc, "ops").iter().map(|o| text_of(o, "name")).collect();
+        assert_eq!(
+            got_classes, want_classes,
+            "gle:ecm rows drifted from registry"
+        );
+        let mut want_ops: Vec<String> = items(doc, "ops")
+            .iter()
+            .map(|o| text_of(o, "name"))
+            .collect();
         want_ops.sort();
         got_ops.sort();
         assert_eq!(got_ops, want_ops, "gle:op rows drifted from registry ops");

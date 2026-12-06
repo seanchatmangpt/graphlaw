@@ -46,7 +46,10 @@ fn conforms(r: &Value) -> bool {
 /// Assert node conforms / other node does not, under ShExC.
 fn pair_c(body: &str, data: &str, good: &str, badn: &str) {
     let schema = format!("{PFX}{body}");
-    assert!(conforms(&run(&schema, "shexc", data, good, "urn:P")), "{body}: {good} should conform");
+    assert!(
+        conforms(&run(&schema, "shexc", data, good, "urn:P")),
+        "{body}: {good} should conform"
+    );
     assert!(
         !conforms(&run(&schema, "shexc", data, badn, "urn:P")),
         "{body}: {badn} should not conform"
@@ -64,7 +67,12 @@ fn facet_min_inclusive() {
     let d = format!(
         "<urn:a> <urn:age> \"20\"^^<{XSD}integer> .\n<urn:b> <urn:age> \"10\"^^<{XSD}integer> .\n"
     );
-    pair_c("u:P { u:age xsd:integer MININCLUSIVE 18 }", &d, "urn:a", "urn:b");
+    pair_c(
+        "u:P { u:age xsd:integer MININCLUSIVE 18 }",
+        &d,
+        "urn:a",
+        "urn:b",
+    );
 }
 
 #[test]
@@ -110,7 +118,8 @@ fn cardinality_star_plus_opt() {
 
 #[test]
 fn extra_allows_non_matching_values() {
-    let d = "<urn:a> <urn:p> <urn:ok> .\n<urn:b> <urn:p> <urn:ok> .\n<urn:b> <urn:p> <urn:other> .\n";
+    let d =
+        "<urn:a> <urn:p> <urn:ok> .\n<urn:b> <urn:p> <urn:ok> .\n<urn:b> <urn:p> <urn:other> .\n";
     let strict = format!("{PFX}u:P {{ u:p [u:ok] }}");
     assert!(conforms(&run(&strict, "shexc", d, "urn:a", "urn:P")));
     assert!(!conforms(&run(&strict, "shexc", d, "urn:b", "urn:P")));
@@ -154,7 +163,12 @@ fn inverse_triple_constraint() {
 fn shape_reference() {
     let d = "<urn:a> <urn:friend> <urn:b> .\n<urn:b> <urn:name> \"B\" .\n\
 <urn:c> <urn:friend> <urn:d> .\n<urn:d> <urn:age> \"3\" .\n";
-    pair_c("u:P { u:friend @u:Q }\nu:Q { u:name . }", d, "urn:a", "urn:c");
+    pair_c(
+        "u:P { u:friend @u:Q }\nu:Q { u:name . }",
+        d,
+        "urn:a",
+        "urn:c",
+    );
 }
 
 #[test]
@@ -187,7 +201,11 @@ fn semantic_actions_are_inert() {
         let without = run(&plain, "shexc", d, node, "urn:P");
         assert_eq!(with["ok"], true, "{with}");
         assert_eq!(without["ok"], true, "{without}");
-        assert_eq!(conforms(&with), conforms(&without), "{node}: {with} vs {without}");
+        assert_eq!(
+            conforms(&with),
+            conforms(&without),
+            "{node}: {with} vs {without}"
+        );
     }
 }
 
@@ -212,15 +230,25 @@ fn malformed_schemas_are_typed_refusals() {
     let d = "<urn:a> <urn:name> \"A\" .\n";
     for (s, dial, msg) in [
         ("u:P {{{", "shexc", "undeclared prefix"),
-        ("PREFIX u: <urn:>\nu:P { u:name", "shexc", "expected shape expression"),
+        (
+            "PREFIX u: <urn:>\nu:P { u:name",
+            "shexc",
+            "expected shape expression",
+        ),
         ("{not json", "shexj", "invalid JSON"),
-        (r#"{"type":"Schema","shapes":[{"type":"Bogus"}]}"#, "shexj", "missing string \"id\""),
+        (
+            r#"{"type":"Schema","shapes":[{"type":"Bogus"}]}"#,
+            "shexj",
+            "missing string \"id\"",
+        ),
     ] {
         let r = run(s, dial, d, "urn:a", "urn:P");
         assert_eq!(r["ok"], false, "{dial} {s:?}: {r}");
         assert_eq!(r["error"]["kind"], "EngineRejected", "{dial} {s:?}: {r}");
         assert!(
-            r["error"]["message"].as_str().is_some_and(|m| m.contains(msg)),
+            r["error"]["message"]
+                .as_str()
+                .is_some_and(|m| m.contains(msg)),
             "{dial} {s:?} expected message containing {msg:?}: {r}"
         );
     }
@@ -233,7 +261,9 @@ fn empty_shexj_is_invalid_json_refusal() {
     assert_eq!(r["ok"], false, "{r}");
     assert_eq!(r["error"]["kind"], "EngineRejected", "{r}");
     assert!(
-        r["error"]["message"].as_str().is_some_and(|m| m.contains("invalid JSON")),
+        r["error"]["message"]
+            .as_str()
+            .is_some_and(|m| m.contains("invalid JSON")),
         "{r}"
     );
 }
@@ -257,7 +287,9 @@ fn shexr_parses_as_turtle_but_is_not_a_schema_dialect() {
     assert_eq!(r["ok"], false, "{r}");
     assert_eq!(r["error"]["kind"], "Unsupported", "{r}");
     assert!(
-        r["error"]["message"].as_str().is_some_and(|m| m.contains("shexr")),
+        r["error"]["message"]
+            .as_str()
+            .is_some_and(|m| m.contains("shexr")),
         "{r}"
     );
 }

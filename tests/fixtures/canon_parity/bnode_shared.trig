@@ -1,0 +1,7 @@
+@prefix : <http://example.org/> .
+
+:s :p _:a , _:b .
+_:a :q _:c .
+_:b :q _:c .
+_:c :r _:a , "shared" .
+_:d :q _:d .

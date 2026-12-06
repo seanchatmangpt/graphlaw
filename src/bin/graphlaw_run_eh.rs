@@ -27,12 +27,9 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 
 use serde_json::{Value, json};
-use wasmtime::{
-    Config, Engine, Linker, Module, Store,
-    WasmBacktraceDetails,
-};
-use wasmtime_wasi::p1::{WasiP1Ctx, add_to_linker_sync};
+use wasmtime::{Config, Engine, Linker, Module, Store, WasmBacktraceDetails};
 use wasmtime_wasi::WasiCtxBuilder;
+use wasmtime_wasi::p1::{WasiP1Ctx, add_to_linker_sync};
 
 const WALL_BYTES: u32 = 67_108_864; // `--max-memory 67108864` parity
 
@@ -169,9 +166,7 @@ impl RunError {
                 "graphlaw-run-eh: ARTIFACT DIGEST MISMATCH for {}: expected {expected}, got {got}",
                 path.display()
             ),
-            RunError::Trap => {
-                "graphlaw-run-eh: guest trap (crash mode or memory wall)".into()
-            }
+            RunError::Trap => "graphlaw-run-eh: guest trap (crash mode or memory wall)".into(),
             RunError::FrameEof => "graphlaw-run-eh: EOF mid-frame".into(),
             RunError::FrameOversize { len, cap } => {
                 format!("graphlaw-run-eh: frame length {len} exceeds cap {cap}")
@@ -225,13 +220,15 @@ fn run() -> Result<ExitCode, RunError> {
             },
             "--expect-blake3" => match args.next() {
                 Some(h) => expect_blake3 = Some(h),
-                None => {
-                    return Err(RunError::Usage("--expect-blake3 needs a hex digest".into()))
-                }
+                None => return Err(RunError::Usage("--expect-blake3 needs a hex digest".into())),
             },
             "--epoch-ticks" => match args.next().and_then(|v| v.parse::<u64>().ok()) {
                 Some(t) if t > 0 => epoch_ticks = Some(t),
-                _ => return Err(RunError::Usage("--epoch-ticks needs a tick count > 0".into())),
+                _ => {
+                    return Err(RunError::Usage(
+                        "--epoch-ticks needs a tick count > 0".into(),
+                    ));
+                }
             },
             other => return Err(RunError::Usage(format!("unknown argument `{other}`"))),
         }

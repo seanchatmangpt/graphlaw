@@ -24,7 +24,6 @@ use graphlaw::sql_ast::{CompiledQuery, compile_turtle};
 /// The frozen engine segfaults under concurrent engine-heavy threads
 /// (tests/duckdb_statement_kinds.rs:11); serialize engine-heavy legs.
 /// The lock itself lives in tests/common/mod.rs::engine_court.
-
 const N_QUERIES: usize = 1_000;
 const N_TEMPLATES: usize = 16;
 
@@ -33,7 +32,7 @@ fn table_name(k: usize) -> String {
 }
 
 fn template_shape(tid: usize) -> (usize, &'static str) {
-    (tid / 2, if tid % 2 == 0 { "id" } else { "name" })
+    (tid / 2, if tid.is_multiple_of(2) { "id" } else { "name" })
 }
 
 fn turtle_for(tid: usize, salt: usize) -> String {

@@ -1,0 +1,69 @@
+# DfCM divergence register: one row per EX-nn exclusion in
+# docs/jira/v26.11.30/ops-expansion-exclusions.md (law: docs/dfcm-surface-law.md section 4).
+# Layout contract (read by tests/dfcm_divergence_court.rs): one property per line.
+@prefix dfcm: <https://graphlaw.dev/ontology/dfcm#> .
+
+dfcm:EX-01 a dfcm:Divergence ;
+    dfcm:id "EX-01" ;
+    dfcm:surface "purrdf plumbing crates: hash, zstd, ed25519, iri-internal, xsd, cdt, deflate, stack" ;
+    dfcm:class "plumbing" ;
+    dfcm:reason "Internal building blocks with no standalone law; their effects are already surfaced through admission, receipts and dialect ops." ;
+    dfcm:closeCondition "A court shows a user-visible behaviour reachable only through the raw crate." ;
+    dfcm:blockedOp "hash" ;
+    dfcm:blockedOp "zstd" ;
+    dfcm:blockedOp "ed25519" ;
+    dfcm:blockedOp "xsd" ;
+    dfcm:blockedOp "cdt" ;
+    dfcm:blockedOp "deflate" .
+
+dfcm:EX-02 a dfcm:Divergence ;
+    dfcm:id "EX-02" ;
+    dfcm:surface "SPARQL SERVICE federation" ;
+    dfcm:class "ambient-authority" ;
+    dfcm:reason "Needs outbound network, which the wasm unit lacks; a host-only op would split the ABI by target." ;
+    dfcm:closeCondition "A network-free, receipted fixture resolver exists." ;
+    dfcm:blockedOp "service" ;
+    dfcm:blockedOp "federation" .
+
+dfcm:EX-03 a dfcm:Divergence ;
+    dfcm:id "EX-03" ;
+    dfcm:surface "Remote LOAD and remote imports (owl:imports HTTP dereference)" ;
+    dfcm:class "ambient-authority" ;
+    dfcm:reason "Network dependency plus non-replayable inputs break receipt replay." ;
+    dfcm:closeCondition "Inputs are supplied inline by the caller." ;
+    dfcm:blockedOp "load" ;
+    dfcm:blockedOp "remote_load" .
+
+dfcm:EX-04 a dfcm:Divergence ;
+    dfcm:id "EX-04" ;
+    dfcm:surface "CheckPolicy::legacy" ;
+    dfcm:class "digest-breaking" ;
+    dfcm:reason "Legacy policy relaxes checks the admission law requires; over the ABI it would be an unreceipted bypass." ;
+    dfcm:closeCondition "Never: the strict policy is the only one reachable." ;
+    dfcm:blockedOp "legacy" ;
+    dfcm:blockedOp "check_policy_legacy" .
+
+dfcm:EX-05 a dfcm:Divergence ;
+    dfcm:id "EX-05" ;
+    dfcm:surface "Nested-refinement canonical labelling" ;
+    dfcm:class "digest-breaking" ;
+    dfcm:reason "Changes canonical labels so every recorded digest and receipt would stop verifying." ;
+    dfcm:closeCondition "A versioned digest scheme with a migration receipt exists." ;
+    dfcm:blockedOp "nested_refinement" .
+
+dfcm:EX-06 a dfcm:Divergence ;
+    dfcm:id "EX-06" ;
+    dfcm:surface "fixed::FixedHasher" ;
+    dfcm:class "digest-breaking" ;
+    dfcm:reason "Hash output is not stable across builds or targets and must never be persisted or surfaced in a receipt." ;
+    dfcm:closeCondition "Never: unstable output cannot enter a receipt." ;
+    dfcm:blockedOp "fixed_hasher" .
+
+dfcm:EX-07 a dfcm:Divergence ;
+    dfcm:id "EX-07" ;
+    dfcm:surface "Threads and mmap (purrdf-datalog ThreadPoolBuilder sites)" ;
+    dfcm:class "unverified-target" ;
+    dfcm:reason "wasm32-wasip1 has neither threads nor mmap; options needing them become typed refusals, not cfg gating." ;
+    dfcm:closeCondition "The sites are shown to be test-only under GRAPHLAW_WASM, or upstream falls back on pool failure." ;
+    dfcm:blockedOp "threads" ;
+    dfcm:blockedOp "mmap" .

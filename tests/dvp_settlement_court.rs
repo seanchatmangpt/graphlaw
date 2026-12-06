@@ -171,15 +171,29 @@ ex:{root} a sql:SelectStatement ;
 }
 
 fn readback(h: &mut Host, session: &str) -> (String, String) {
-    let cash = h.exec(&exec_req(session, &select_doc("selc", "dvp_accounts", &["acct", "balance"])));
+    let cash = h.exec(&exec_req(
+        session,
+        &select_doc("selc", "dvp_accounts", &["acct", "balance"]),
+    ));
     let cash_body = h.stream_all(session, cash["cursor"].as_str().expect("cursor id"));
-    let asset = h.exec(&exec_req(session, &select_doc("sela", "dvp_assets", &["asset_id", "owner"])));
+    let asset = h.exec(&exec_req(
+        session,
+        &select_doc("sela", "dvp_assets", &["asset_id", "owner"]),
+    ));
     let asset_body = h.stream_all(session, asset["cursor"].as_str().expect("cursor id"));
     (cash_body, asset_body)
 }
 
 /// One UPDATE sequence member (bounded WHERE).
-fn update_member(idx: usize, node: &str, table: &str, set_col: &str, set_val: &str, where_col: &str, where_val: &str) -> String {
+fn update_member(
+    idx: usize,
+    node: &str,
+    table: &str,
+    set_col: &str,
+    set_val: &str,
+    where_col: &str,
+    where_val: &str,
+) -> String {
     format!(
         r#"ex:{node} a sql:UpdateStatement ;
     sql:statementIndex {idx} ;
@@ -189,7 +203,15 @@ fn update_member(idx: usize, node: &str, table: &str, set_col: &str, set_val: &s
     )
 }
 
-fn update_member_var(idx: usize, node: &str, table: &str, set_col: &str, set_val: &str, where_col: &str, where_val: &str) -> String {
+fn update_member_var(
+    idx: usize,
+    node: &str,
+    table: &str,
+    set_col: &str,
+    set_val: &str,
+    where_col: &str,
+    where_val: &str,
+) -> String {
     // varchar-valued SET (asset ownership transfer)
     format!(
         r#"ex:{node} a sql:UpdateStatement ;
@@ -205,7 +227,11 @@ fn sequence_doc(atomic: bool, members: &[String]) -> String {
     // IRIs in sql:statements ( ... ); member bodies sit at top level.
     let iris: Vec<String> = (0..members.len()).map(|i| format!("ex:m{i}")).collect();
     let iris_list = iris.join(" ");
-    let atomic_triple = if atomic { " ;\n    sql:atomic true" } else { "" };
+    let atomic_triple = if atomic {
+        " ;\n    sql:atomic true"
+    } else {
+        ""
+    };
     format!(
         r#"{PREFIXES}
 ex:dvp1 a sql:StatementSequence{atomic_triple} ;
@@ -232,23 +258,56 @@ fn settlement_conformant(cash_body: &str, asset_body: &str) -> bool {
 #[test]
 fn dvp_01_committed_atomic_settlement() {
     let _guard = engine_lock();
-    let Some(mut h) = host_or_skip("DVP-01", true) else { return };
+    let Some(mut h) = host_or_skip("DVP-01", true) else {
+        return;
+    };
     const SESSION: &str = "dvp-01";
     open_session(&mut h, SESSION);
     setup(&mut h, SESSION);
 
-    let doc = sequence_doc(true, &[
-        update_member(0, "m0", "dvp_accounts", "balance", "900.00", "acct", "PAYER"),
-        update_member(1, "m1", "dvp_accounts", "balance", "1100.00", "acct", "PAYEE"),
-        update_member_var(2, "m2", "dvp_assets", "owner", "PAYEE", "asset_id", "A1"),
-    ]);
+    let doc = sequence_doc(
+        true,
+        &[
+            update_member(
+                0,
+                "m0",
+                "dvp_accounts",
+                "balance",
+                "900.00",
+                "acct",
+                "PAYER",
+            ),
+            update_member(
+                1,
+                "m1",
+                "dvp_accounts",
+                "balance",
+                "1100.00",
+                "acct",
+                "PAYEE",
+            ),
+            update_member_var(2, "m2", "dvp_assets", "owner", "PAYEE", "asset_id", "A1"),
+        ],
+    );
 
     let r = h.exec(&doc_req(SESSION, &doc, true));
     assert!(r["doc_hash"].is_string(), "doc_hash missing: {r}");
-    assert_eq!(r["doc_hash"].as_str().unwrap().len(), 64, "doc_hash is 32-byte hex: {r}");
+    assert_eq!(
+        r["doc_hash"].as_str().unwrap().len(),
+        64,
+        "doc_hash is 32-byte hex: {r}"
+    );
     assert_eq!(r["failed_at"], Value::Null, "no member may fail: {r}");
-    assert_eq!(r["rows_emitted"], json!([1, 1, 1]), "one row per member: {r}");
-    assert_eq!(r["members"].as_array().map(Vec::len), Some(3), "3 members receipted: {r}");
+    assert_eq!(
+        r["rows_emitted"],
+        json!([1, 1, 1]),
+        "one row per member: {r}"
+    );
+    assert_eq!(
+        r["members"].as_array().map(Vec::len),
+        Some(3),
+        "3 members receipted: {r}"
+    );
 
     let (cash_body, asset_body) = readback(&mut h, SESSION);
     assert!(
@@ -268,7 +327,9 @@ fn dvp_01_committed_atomic_settlement() {
 #[test]
 fn dvp_02_aborted_atomic_settlement_zero_net_change() {
     let _guard = engine_lock();
-    let Some(mut h) = host_or_skip("DVP-02", true) else { return };
+    let Some(mut h) = host_or_skip("DVP-02", true) else {
+        return;
+    };
     const SESSION: &str = "dvp-02";
     open_session(&mut h, SESSION);
     setup(&mut h, SESSION);
@@ -277,16 +338,39 @@ fn dvp_02_aborted_atomic_settlement_zero_net_change() {
 
     // Member 0 (payer debit) executes; member 1 fails at the engine — its
     // WHERE names a column that does not exist in dvp_accounts.
-    let doc = sequence_doc(true, &[
-        update_member(0, "m0", "dvp_accounts", "balance", "900.00", "acct", "PAYER"),
-        update_member(1, "m1", "dvp_accounts", "balance", "1100.00", "margin_acct", "PAYEE"),
-        update_member_var(2, "m2", "dvp_assets", "owner", "PAYEE", "asset_id", "A1"),
-    ]);
+    let doc = sequence_doc(
+        true,
+        &[
+            update_member(
+                0,
+                "m0",
+                "dvp_accounts",
+                "balance",
+                "900.00",
+                "acct",
+                "PAYER",
+            ),
+            update_member(
+                1,
+                "m1",
+                "dvp_accounts",
+                "balance",
+                "1100.00",
+                "margin_acct",
+                "PAYEE",
+            ),
+            update_member_var(2, "m2", "dvp_assets", "owner", "PAYEE", "asset_id", "A1"),
+        ],
+    );
 
     let r = h
         .request(&doc_req(SESSION, &doc, true))
         .expect("request transport");
-    assert_eq!(r["ok"], json!(false), "failed member must fail the document: {r}");
+    assert_eq!(
+        r["ok"],
+        json!(false),
+        "failed member must fail the document: {r}"
+    );
     let msg = r["error"]["message"]
         .as_str()
         .unwrap_or_else(|| panic!("error.message missing from failure envelope: {r}"));
@@ -296,21 +380,25 @@ fn dvp_02_aborted_atomic_settlement_zero_net_change() {
     );
     let details = &r["error"]["details"];
     assert_eq!(
-        details["code"], json!("BatchMemberFailed"),
+        details["code"],
+        json!("BatchMemberFailed"),
         "typed member-failure envelope: {r}"
     );
     assert_eq!(details["member"], json!(1), "failed_at member index: {r}");
     let partial = &details["partial_receipt"];
     assert_eq!(
-        partial["failed_at"], json!(1),
+        partial["failed_at"],
+        json!(1),
         "partial receipt pins failed_at: {r}"
     );
     assert_eq!(
-        partial["status"], json!("aborted"),
+        partial["status"],
+        json!("aborted"),
         "atomic abort status: {r}"
     );
     assert_eq!(
-        partial["state_delta"], json!(0),
+        partial["state_delta"],
+        json!(0),
         "atomic abort undoes every member effect: {r}"
     );
     // Partial-receipt doc_hash serializes as the raw 32-byte BLAKE3 digest
@@ -322,7 +410,9 @@ fn dvp_02_aborted_atomic_settlement_zero_net_change() {
         "partial receipt carries the 32-byte document hash: {r}"
     );
     assert!(
-        partial["doc_hash"].as_array().map_or(false, |a| a.iter().all(|b| b.is_u64())),
+        partial["doc_hash"]
+            .as_array()
+            .is_some_and(|a| a.iter().all(|b| b.is_u64())),
         "doc_hash bytes: {r}"
     );
 
@@ -342,17 +432,41 @@ fn dvp_02_aborted_atomic_settlement_zero_net_change() {
     // failure — the engine has no zero-row-mutation refusal, so this
     // document commits with the payer un-debited. One-legged settlement is
     // caught at the conformance layer (DVP-03), not the execution layer.
-    let ghost = sequence_doc(true, &[
-        update_member(0, "m0", "dvp_accounts", "balance", "900.00", "acct", "GHOST-ACCT"),
-        update_member(1, "m1", "dvp_accounts", "balance", "1100.00", "acct", "PAYEE"),
-        update_member_var(2, "m2", "dvp_assets", "owner", "PAYEE", "asset_id", "A1"),
-    ]);
+    let ghost = sequence_doc(
+        true,
+        &[
+            update_member(
+                0,
+                "m0",
+                "dvp_accounts",
+                "balance",
+                "900.00",
+                "acct",
+                "GHOST-ACCT",
+            ),
+            update_member(
+                1,
+                "m1",
+                "dvp_accounts",
+                "balance",
+                "1100.00",
+                "acct",
+                "PAYEE",
+            ),
+            update_member_var(2, "m2", "dvp_assets", "owner", "PAYEE", "asset_id", "A1"),
+        ],
+    );
     let g = h.exec(&doc_req(SESSION, &ghost, true));
-    assert_eq!(g["failed_at"], Value::Null, "empty-WHERE-match commits: {g}");
+    assert_eq!(
+        g["failed_at"],
+        Value::Null,
+        "empty-WHERE-match commits: {g}"
+    );
     // rows_emitted counts observation triples per member (1 each); the
     // zero-row-mutation fact lives in member 0's vocab:Count result triple.
     assert_eq!(
-        g["rows_emitted"], json!([1, 1, 1]),
+        g["rows_emitted"],
+        json!([1, 1, 1]),
         "one observation triple per member: {g}"
     );
     assert_eq!(
@@ -374,7 +488,9 @@ fn dvp_02_aborted_atomic_settlement_zero_net_change() {
 #[test]
 fn dvp_03_one_legged_trace_rejected_by_conformance_check() {
     let _guard = engine_lock();
-    let Some(mut h) = host_or_skip("DVP-03", true) else { return };
+    let Some(mut h) = host_or_skip("DVP-03", true) else {
+        return;
+    };
     const SESSION: &str = "dvp-03";
     open_session(&mut h, SESSION);
     setup(&mut h, SESSION);
@@ -383,11 +499,24 @@ fn dvp_03_one_legged_trace_rejected_by_conformance_check() {
     // It commits cleanly — the execution layer has no cross-table settlement
     // law — so the CONFORMANCE check is the only thing standing between this
     // trace and a passed settlement.
-    let doc = sequence_doc(true, &[update_member_var(
-        0, "m0", "dvp_assets", "owner", "PAYEE", "asset_id", "A1",
-    )]);
+    let doc = sequence_doc(
+        true,
+        &[update_member_var(
+            0,
+            "m0",
+            "dvp_assets",
+            "owner",
+            "PAYEE",
+            "asset_id",
+            "A1",
+        )],
+    );
     let r = h.exec(&doc_req(SESSION, &doc, true));
-    assert_eq!(r["failed_at"], Value::Null, "single-member doc commits: {r}");
+    assert_eq!(
+        r["failed_at"],
+        Value::Null,
+        "single-member doc commits: {r}"
+    );
     assert_eq!(r["rows_emitted"], json!([1]), "asset leg executes: {r}");
     assert!(
         r["doc_hash"].as_str().map(str::len) == Some(64),
@@ -410,10 +539,29 @@ fn dvp_03_one_legged_trace_rejected_by_conformance_check() {
     // named ex:m0/ex:m1 so they fold into the sequence's sql:statements —
     // mismatched node names (c0/c1) would stay bare top-level roots and trip
     // the kernel's one-root conformance check (REFUSAL-01).
-    let full = sequence_doc(true, &[
-        update_member(0, "m0", "dvp_accounts", "balance", "900.00", "acct", "PAYER"),
-        update_member(1, "m1", "dvp_accounts", "balance", "1100.00", "acct", "PAYEE"),
-    ]);
+    let full = sequence_doc(
+        true,
+        &[
+            update_member(
+                0,
+                "m0",
+                "dvp_accounts",
+                "balance",
+                "900.00",
+                "acct",
+                "PAYER",
+            ),
+            update_member(
+                1,
+                "m1",
+                "dvp_accounts",
+                "balance",
+                "1100.00",
+                "acct",
+                "PAYEE",
+            ),
+        ],
+    );
     h.exec(&doc_req(SESSION, &full, true));
     let (cash_full, asset_full) = readback(&mut h, SESSION);
     assert!(
@@ -431,12 +579,24 @@ ex:dvp1 a sql:StatementSequence ;
     sql:atomic true ;
     sql:statements ( ex:m0 ex:m1 ) .
 {}"#,
-        update_member(0, "c0", "dvp_accounts", "balance", "900.00", "acct", "PAYER")
+        update_member(
+            0,
+            "c0",
+            "dvp_accounts",
+            "balance",
+            "900.00",
+            "acct",
+            "PAYER"
+        )
     );
     let mr = h
         .request(&doc_req(SESSION, &multi_root, true))
         .expect("request transport");
-    assert_eq!(mr["ok"], json!(false), "multi-root doc must be refused: {mr}");
+    assert_eq!(
+        mr["ok"],
+        json!(false),
+        "multi-root doc must be refused: {mr}"
+    );
     let mr_msg = mr["error"]["message"]
         .as_str()
         .expect("multi-root refusal envelope must carry a string error.message");
@@ -465,8 +625,7 @@ fn two_pair_asymmetric_string_decimal_insert_pairs_by_index() {
     let d = graphlaw::sql_ast::compile_turtle_document(t).unwrap();
     assert_eq!(d.statements.len(), 1, "exactly one compiled statement");
     assert_eq!(
-        d.statements[0].sql,
-        "INSERT INTO dvp_accounts (acct, balance) VALUES ('PAYER', 1000.00)",
+        d.statements[0].sql, "INSERT INTO dvp_accounts (acct, balance) VALUES ('PAYER', 1000.00)",
         "values must pair with columns by index in document order"
     );
 

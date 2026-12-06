@@ -26,7 +26,6 @@ use graphlaw::sparql::NativeSparqlEngine;
 use graphlaw::tier::validate_n3_rules;
 use std::collections::BTreeSet;
 use std::fmt::Write as _;
-use purrdf::n3;
 
 const DL: &str = "https://graphlaw.dev/dl#";
 
@@ -399,8 +398,8 @@ fn emit_vector(case: &Case, _parsed: &Parsed, verdicts: &[bool]) -> Result<Strin
   "provenance": {{
     "graphlaw_rev": "{rev}",
     "graphlaw_version": "{version}",
-    "purrdf": "3.0.1",
-    "n3_engine": "purrdf-n3/3.0.1",
+    "purrdf": "5.1.0",
+    "n3_engine": "purrdf-n3@2223f89",
     "generator": "graphlaw src/bin/dl_dualroute.rs (dual-route: purrdf::n3 DATALOG CR1-CR4 + purrdf OWL-RL; agreement required before emission)",
     "stratified": false
   }},

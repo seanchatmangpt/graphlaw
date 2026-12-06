@@ -4,8 +4,7 @@ Rust law-admission kernel: RDF/SHACL graphs admit through one executable law
 (`src/law.rs`), project to SQL/DuckDB (`src/sql_ast.rs`, `src/duckdb_eval.rs`),
 sign receipts (Ed25519, `src/attest.rs`), and run the same artifact on host and
 wasm (`wasm/`, `graphlaw-run-eh` wasmtime packet-4 stdio runner). Version 26.11.25,
-Rust 1.98.0 (`rust-toolchain.toml`), frozen-duckdb 2.0.2, purrdf 3.0.1 git-sourced at a
-pinned rev.
+Rust 1.98.0 (`rust-toolchain.toml`), frozen-duckdb 2.0.2, purrdf 5.1.0 from crates.io.
 
 ## Agents
 
@@ -23,6 +22,8 @@ cargo test --test chicago_validation            # Chicago receipt/execution cour
 cargo test --test sql_rdf_dialect               # SQL-in-RDF compile + admission courts
 cargo test --test duckdb_statement_kinds        # 35 PEG statement kinds on real frozen-duckdb
 cargo test --test trust_attest                  # Ed25519 attestation courts
+bash scripts/preflight.sh                       # disk >= 20 GiB + wasi-sdk root check
+bash scripts/regen_pins.sh [--check]            # regenerate source-hash pins in order, then verify
 bash scripts/mutation_court.sh                  # anti-vacuity: gates must flip on mutation
 bash scripts/spc_court.sh                       # SPC gate: Cpk ≥ 1.33 on the receipt fold path (P28-SIL program)
 # WASI_SDK_PATH (/opt/wasi-sdk) is a wasi-sdk root (bin/clang, share/cmake/wasi-sdk-p1.cmake);
@@ -47,6 +48,7 @@ Cheapest rung that answers the question; escalate only on failure. After
 fixing a failure, rerun the boundary rung first, then expand — never rerun an
 unchanged failing command without a new hypothesis.
 
+0. `bash scripts/preflight.sh` — disk/wasi-sdk preconditions; `scripts/regen_pins.sh --check` — pins
 1. `cargo check` — compile gate (~fast)
 2. `cargo test --test <target>` — single court file
 3. `cargo test` — full host suite
@@ -75,9 +77,8 @@ cannot exit 1 is the failure.
   `duckdb_statement_kinds.rs`, `trust_attest.rs` are the sql-rdf acceptance set
 - `wasm/` — `graphlaw-wasm` is the unit. It links this crate, including
   frozen-duckdb. SQL-in-RDF admits and evaluates inside that module.
-- The purrdf family is git-sourced from [seanchatmangpt/purrdf](https://github.com/seanchatmangpt/purrdf)
-  at the rev pinned in root `Cargo.toml` (branch `graphlaw-carried`: WASI clock gate + P01
-  n3 hardening live there); no vendored copies, no crates.io fallback
+- The purrdf family is crates.io 5.1.0 (no git source, no fork branch); the n3 engine is
+  vendored in `src/n3_engine` and canonicalization is pinned in `src/canon.rs`
 - `docs/refusals.md` — the typed refusal register (REFUSAL-01..05),
   every refusal has a stable code + trigger + recovery; flips are receipt-gated
 - `docs/jira/v<version>/` — active milestone window (the newest `docs/jira/v*`

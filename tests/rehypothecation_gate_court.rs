@@ -34,7 +34,6 @@
 
 mod common;
 
-use std::path::PathBuf;
 use std::sync::Mutex;
 
 use serde_json::{Value, json};
@@ -48,30 +47,15 @@ use wasmtime_wasi::p1::{WasiP1Ctx, add_to_linker_sync};
 static ENGINE_LOCK: Mutex<()> = Mutex::new(());
 
 fn engine_lock() -> std::sync::MutexGuard<'static, ()> {
-    ENGINE_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+    ENGINE_LOCK
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
 // --------------------------------------------------------------- harness
 // (verbatim shape of the wasm_fibo_fixtures_eh harness)
 
-fn wasm_path() -> Option<PathBuf> {
-    if let Some(p) = std::env::var_os("GRAPHLAW_WASM") {
-        let path = PathBuf::from(p);
-        if !path.is_file() {
-            panic!(
-                "GRAPHLAW_WASM is set but the artifact is missing: {}",
-                path.display()
-            );
-        }
-        return Some(path);
-    }
-    let artifact = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("target/wasm32-wasip1/wasm/graphlaw_wasm.wasm");
-    if artifact.is_file() {
-        return Some(artifact);
-    }
-    None
-}
+use common::engine_court::wasm_path;
 
 struct Host {
     store: Store<WasiP1Ctx>,
@@ -103,7 +87,8 @@ impl Host {
         let mut cfg = Config::new();
         cfg.wasm_exceptions(true);
         let engine = Engine::new(&cfg).map_err(|e| HostError::Fatal(format!("engine: {e}")))?;
-        let module = Module::new(&engine, bytes).map_err(|e| HostError::Fatal(format!("module: {e}")))?;
+        let module =
+            Module::new(&engine, bytes).map_err(|e| HostError::Fatal(format!("module: {e}")))?;
         for i in module.imports() {
             if i.module() != "wasi_snapshot_preview1" {
                 return Err(HostError::Fatal(format!(
@@ -123,12 +108,14 @@ impl Host {
                 .build_p1(),
         );
         let mut linker = <Linker<WasiP1Ctx>>::new(&engine);
-        add_to_linker_sync(&mut linker, |ctx| ctx).map_err(|e| HostError::Fatal(format!("wasi linker: {e}")))?;
+        add_to_linker_sync(&mut linker, |ctx| ctx)
+            .map_err(|e| HostError::Fatal(format!("wasi linker: {e}")))?;
         let instance: Instance = linker
             .instantiate(&mut store, &module)
             .map_err(|e| fail(e, "instantiate"))?;
         if let Ok(init) = instance.get_typed_func::<(), ()>(&mut store, "_initialize") {
-            init.call(&mut store, ()).map_err(|e| fail(e, "_initialize"))?;
+            init.call(&mut store, ())
+                .map_err(|e| fail(e, "_initialize"))?;
         }
         let memory = instance
             .get_memory(&mut store, "memory")
@@ -158,7 +145,9 @@ impl Host {
             .call(&mut self.store, body.len() as u32)
             .map_err(|e| fail_classify("gl_alloc", e))?;
         if ptr == 0 {
-            return Err(HostError::Fatal("gl_alloc refused a pre-checked request".into()));
+            return Err(HostError::Fatal(
+                "gl_alloc refused a pre-checked request".into(),
+            ));
         }
         self.memory
             .write(&mut self.store, ptr as usize, body)
@@ -313,7 +302,7 @@ ex:stmt1 a sql:SelectStatement ;
         [ sql:columnName "is_rehypothecable" ]
         [ sql:columnName "encumbered" ]
     ) ."#
-    .to_string()
+        .to_string()
 }
 
 /// The bounded pledge UPDATE: SET encumbered = true WHERE id = <id>.
@@ -365,7 +354,8 @@ struct CollateralRow {
 fn parse_readback(body: &str) -> Vec<CollateralRow> {
     use std::collections::BTreeMap;
     let mut order: Vec<String> = Vec::new();
-    let mut rows: BTreeMap<String, (Option<i64>, Option<bool>, Option<bool>)> = BTreeMap::new();
+    type PartialRow = (Option<i64>, Option<bool>, Option<bool>);
+    let mut rows: BTreeMap<String, PartialRow> = BTreeMap::new();
     for line in body.lines() {
         let line = line.trim();
         if !line.contains("/row_") {
@@ -430,7 +420,7 @@ fn inspect(h: &mut Host, session: &str) -> Vec<CollateralRow> {
     rows
 }
 
-fn row_by_id<'a>(rows: &'a [CollateralRow], id: i64) -> &'a CollateralRow {
+fn row_by_id(rows: &[CollateralRow], id: i64) -> &CollateralRow {
     rows.iter()
         .find(|r| r.id == id)
         .unwrap_or_else(|| panic!("row id={id} absent from readback: {rows:?}"))
@@ -525,7 +515,9 @@ fn check_conformance(
 #[test]
 fn rehy_01_permitted_pledge_inspect_then_admit_execute() {
     let _guard = engine_lock();
-    let Some(mut h) = host_or_skip("REHY-01") else { return };
+    let Some(mut h) = host_or_skip("REHY-01") else {
+        return;
+    };
     const SESSION: &str = "rehy-01";
     let mut events: Vec<&str> = Vec::new();
 
@@ -544,8 +536,7 @@ fn rehy_01_permitted_pledge_inspect_then_admit_execute() {
 
     // Gate ADMITS: the bounded pledge UPDATE document is produced and sent.
     events.push("Admitted");
-    let doc = rehypothecation_gate(&mut h, SESSION, 1)
-        .expect("permitted pledge must be admitted");
+    let doc = rehypothecation_gate(&mut h, SESSION, 1).expect("permitted pledge must be admitted");
     assert!(
         doc.contains("sql:UpdateStatement") && doc.contains("sql:whereColumn"),
         "admitted doc must be the bounded pledge document: {doc}"
@@ -566,14 +557,17 @@ fn rehy_01_permitted_pledge_inspect_then_admit_execute() {
         row_by_id(&after, 1).encumbered,
         "row 1 encumbered must flip true after the pledge executes"
     );
-    assert_eq!(
+    assert!(
         row_by_id(&after, 1).is_rehypothecable,
-        true,
         "row 1 rehypothecability is unchanged by the pledge"
     );
     assert_eq!(
         row_by_id(&after, 2),
-        &CollateralRow { id: 2, is_rehypothecable: false, encumbered: true },
+        &CollateralRow {
+            id: 2,
+            is_rehypothecable: false,
+            encumbered: true
+        },
         "row 2 must be untouched by the permitted pledge"
     );
 
@@ -596,7 +590,9 @@ fn rehy_01_permitted_pledge_inspect_then_admit_execute() {
 #[test]
 fn rehy_02_encumbered_pledge_refused_zero_mutations() {
     let _guard = engine_lock();
-    let Some(mut h) = host_or_skip("REHY-02") else { return };
+    let Some(mut h) = host_or_skip("REHY-02") else {
+        return;
+    };
     const SESSION: &str = "rehy-02";
     let mut events: Vec<&str> = Vec::new();
 
@@ -619,8 +615,7 @@ fn rehy_02_encumbered_pledge_refused_zero_mutations() {
         .expect_err("encumbered pledge must be refused at the gate");
     events.push("Refused");
     assert_eq!(
-        refusal.code,
-        "REHY-REFUSED-ENCUMBERED-COLLATERAL",
+        refusal.code, "REHY-REFUSED-ENCUMBERED-COLLATERAL",
         "typed refusal code"
     );
     assert_eq!(refusal.regulation, "Dodd-Frank §732 / CFTC 1.20");
@@ -633,8 +628,14 @@ fn rehy_02_encumbered_pledge_refused_zero_mutations() {
     // Preserved: the table state is bit-identical via readback.
     events.push("Preserved");
     let after = inspect(&mut h, SESSION);
-    assert_eq!(before, after, "book must be bit-identical after the refusal");
-    assert_eq!(h.mutations, 0, "ZERO engine mutation calls on the refused path");
+    assert_eq!(
+        before, after,
+        "book must be bit-identical after the refusal"
+    );
+    assert_eq!(
+        h.mutations, 0,
+        "ZERO engine mutation calls on the refused path"
+    );
 
     events.push("Receipted");
     assert_eq!(
@@ -655,11 +656,13 @@ fn rehy_02_encumbered_pledge_refused_zero_mutations() {
 #[test]
 fn rehy_03_broken_gate_executes_and_detector_flags() {
     let _guard = engine_lock();
-    let Some(mut h) = host_or_skip("REHY-03") else { return };
+    let Some(mut h) = host_or_skip("REHY-03") else {
+        return;
+    };
     const SESSION: &str = "rehy-03";
     // The BROKEN gate's own (dishonest) log: it skipped inspection and went
     // straight to execution.
-    let mut events: Vec<&str> = vec!["Received", "Executed", "Receipted"];
+    let events: Vec<&str> = vec!["Received", "Executed", "Receipted"];
 
     open_session(&mut h, SESSION);
     seed(&mut h, SESSION);

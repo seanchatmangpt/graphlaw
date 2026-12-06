@@ -153,7 +153,10 @@ fn depth_overflow_accessor_refuses_refusal_01_composite_depth() {
 fn malformed_struct_field_key_refuses_refusal_01() {
     // COMPOSITE_MEMBER arm: a field key outside ^[a-zA-Z_][a-zA-Z0-9_]*$
     // refuses typed before any engine call.
-    let doc = STRUCT_DOC.replace("sql:fieldKey \"kind\"", "sql:fieldKey \"kind'; drop table x\"");
+    let doc = STRUCT_DOC.replace(
+        "sql:fieldKey \"kind\"",
+        "sql:fieldKey \"kind'; drop table x\"",
+    );
     let err = compile_turtle(&doc).unwrap_err().to_string();
     assert!(err.contains("REFUSAL-01"), "{err}");
 }

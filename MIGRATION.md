@@ -185,7 +185,7 @@ Source of truth: `CHANGELOG.md` `[26.10.28]` and `docs/jira/v26.10.28/RECEIPTS.m
    `purrdf-columnar`, and all transitives) resolves from
    [seanchatmangpt/purrdf](https://github.com/seanchatmangpt/purrdf) at rev
    `2223f8945e19eb9aed750fe038b0fa833bd17c83` (`Cargo.toml`, `Cargo.lock`:
-   purrdf 3.0.1). It is the sole purrdf source: there is no crates.io fallback.
+   the then-pinned fork version). It was the sole purrdf source: there was no crates.io fallback.
 2. **`vendor/` is gone.** `vendor/` (purrdf, purrdf-n3, purrdf-sparql-eval,
    purrdf-testkit), `[patch.crates-io]`, the `wasi-patched-deps` feature, `build.rs`
    and the patch-guard courts are deleted. The WASI clock gate and the P01
@@ -221,3 +221,16 @@ Source of truth: `CHANGELOG.md` `[26.11.25]`.
 3. **Wasm not in the Hex tarball.** Run `mix graphlaw_ex.fetch`, or set `GRAPHLAW_WASM_PATH`
    for air-gapped hosts; the path stays pinned to the manifest digest.
 4. **op_datalog limits.** Queries exceeding the new derivation/join/output caps now refuse.
+
+## purrdf git fork -> crates.io 5.1.0 (26.11.30)
+
+Source of truth: `CHANGELOG.md` `[v26.11.30]`. Tests not yet run against this move (UNVERIFIED).
+
+1. **Canonicalization.** `graphlaw::rdf::try_canonicalize` now returns `graphlaw::canon::Canon`
+   (canonical N-Quads in field `nquads`; `src/canon.rs`).
+2. **`CanonHash` removed.** `graphlaw::rdf::CanonHash` no longer exists; hash the `Canon`
+   output through `graphlaw::canon` (RDFC-1.0 SHA-256 via `purrdf::rdfc12`).
+3. **N3 re-exports.** `graphlaw::n3` items now come from `crate::n3_engine` (vendored), not
+   `purrdf::n3`, which purrdf 5.x dropped.
+4. **API shape.** shapes `ProcessorFailure` variants carry `Arc` causes; `QueryOptions` is
+   passed by reference.

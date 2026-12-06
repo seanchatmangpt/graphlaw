@@ -25,7 +25,10 @@ fn shacl_guard_threads_base() {
         kids.join(", ")
     );
     let over = graphlaw::shacl_guard::check_shape_limits_with_base(&ttl, Some("http://e.org/"));
-    assert!(over.is_err(), "base-parsed guard must see the degree: {over:?}");
+    assert!(
+        over.is_err(),
+        "base-parsed guard must see the degree: {over:?}"
+    );
     let r = call_json(&json!({
         "op": "shacl", "data": {"text": "", "dialect": "ntriples"},
         "shapes": ttl, "base": "http://e.org/"
@@ -33,7 +36,8 @@ fn shacl_guard_threads_base() {
     assert_eq!(limit_name(&r), "shacl_validation_degree", "{r}");
 }
 
-const PFX: &str = "@prefix sql: <http://graphlaw.org/sql#> .\n@prefix ex: <http://example.org/q#> .\n";
+const PFX: &str =
+    "@prefix sql: <http://graphlaw.org/sql#> .\n@prefix ex: <http://example.org/q#> .\n";
 
 /// The cursor registry is process-global: every duckdb court serializes here.
 static REGISTRY: std::sync::Mutex<()> = std::sync::Mutex::new(());
@@ -51,26 +55,35 @@ fn ast_req(body: &str, session: Option<&str>) -> Value {
 }
 
 fn create_req() -> Value {
-    ast_req("ex:C a sql:CreateStatement ; sql:statementIndex 1 ; sql:targetTable \"t_hc\" ; sql:assignColumn \"a\" .\n", None)
+    ast_req(
+        "ex:C a sql:CreateStatement ; sql:statementIndex 1 ; sql:targetTable \"t_hc\" ; sql:assignColumn \"a\" .\n",
+        None,
+    )
 }
 
 fn create_in(session: &str, table: &str) -> Value {
     ast_req(
-        &format!("ex:C a sql:CreateStatement ; sql:statementIndex 1 ; sql:targetTable \"{table}\" ; sql:assignColumn \"a\" .\n"),
+        &format!(
+            "ex:C a sql:CreateStatement ; sql:statementIndex 1 ; sql:targetTable \"{table}\" ; sql:assignColumn \"a\" .\n"
+        ),
         Some(session),
     )
 }
 
 fn insert_in(session: &str, table: &str) -> Value {
     ast_req(
-        &format!("ex:I a sql:InsertStatement ; sql:statementIndex 1 ; sql:targetTable \"{table}\" ; sql:assignColumn \"a\" ; sql:assignValue 1 .\n"),
+        &format!(
+            "ex:I a sql:InsertStatement ; sql:statementIndex 1 ; sql:targetTable \"{table}\" ; sql:assignColumn \"a\" ; sql:assignValue 1 .\n"
+        ),
         Some(session),
     )
 }
 
 fn select_in(session: &str, table: &str) -> Value {
     ast_req(
-        &format!("ex:S a sql:SelectStatement ; sql:statementIndex 1 ; sql:fromTable [ sql:tableName \"{table}\" ] ; sql:selectList ( [ sql:columnName \"a\" ] ) .\n"),
+        &format!(
+            "ex:S a sql:SelectStatement ; sql:statementIndex 1 ; sql:fromTable [ sql:tableName \"{table}\" ] ; sql:selectList ( [ sql:columnName \"a\" ] ) .\n"
+        ),
         Some(session),
     )
 }
@@ -87,7 +100,10 @@ fn close_session(name: &str) {
 /// Session with table `t` holding one row.
 fn seeded(name: &str) {
     open_session(name);
-    for r in [call_json(&create_in(name, "t")), call_json(&insert_in(name, "t"))] {
+    for r in [
+        call_json(&create_in(name, "t")),
+        call_json(&insert_in(name, "t")),
+    ] {
         assert_eq!(r["ok"], true, "{r}");
         // DML reports its affected-row count as a row, so INSERT mints a cursor.
         if let Some(c) = r["cursor"].as_str() {
@@ -101,7 +117,10 @@ fn fill_cursors(session: &str) -> Vec<String> {
         .map(|i| {
             let r = call_json(&select_in(session, "t"));
             assert_eq!(r["ok"], true, "cursor {i}: {r}");
-            r["cursor"].as_str().unwrap_or_else(|| panic!("SELECT mints a cursor: {r}")).to_string()
+            r["cursor"]
+                .as_str()
+                .unwrap_or_else(|| panic!("SELECT mints a cursor: {r}"))
+                .to_string()
         })
         .collect()
 }
@@ -212,10 +231,19 @@ fn policy_object_form_is_counted() {
 /// (5)+(6) source laws: one clock read in op_law; no registry `.expect`.
 #[test]
 fn source_laws() {
-    let gov = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/src/abi/ops/governance.rs")).unwrap();
-    assert_eq!(gov.matches("SystemClock.now_unix()").count(), 1, "single clock read");
+    let gov = std::fs::read_to_string(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/src/abi/ops/governance.rs"
+    ))
+    .unwrap();
+    assert_eq!(
+        gov.matches("SystemClock.now_unix()").count(),
+        1,
+        "single clock read"
+    );
     assert!(!gov.contains("&SystemClock,"), "no per-call SystemClock");
-    let dd = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/src/duckdb_op.rs")).unwrap();
+    let dd =
+        std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/src/duckdb_op.rs")).unwrap();
     let prod = dd.split("#[cfg(test)]").next().unwrap();
     assert!(!prod.contains("registry lock\")"), "registry mutex expect");
     assert!(prod.contains("lock_configuration=true"));

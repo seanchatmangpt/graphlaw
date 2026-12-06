@@ -5,6 +5,10 @@
 //! triples back into the deductive working memory.
 
 #![allow(missing_docs)]
+// Clippy `result_large_err` residual (scoped to this file only): the error enum carries
+// a ~168-byte `BatchMemberFailed` payload. Refusals are pure typed data (docs/refusals.md,
+// append-only); boxing would change the public error shape. Same stance as `sql_ast.rs`.
+#![allow(clippy::result_large_err)]
 
 use std::fmt;
 

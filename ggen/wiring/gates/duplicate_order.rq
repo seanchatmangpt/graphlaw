@@ -1,0 +1,7 @@
+PREFIX gw: <https://graphlaw.dev/wiring#>
+# Rows are violations: two Capabilities sharing a row order.
+SELECT ?cap ?order WHERE {
+  ?cap a gw:Capability ; gw:order ?order .
+  ?other a gw:Capability ; gw:order ?order .
+  FILTER (?cap != ?other)
+}

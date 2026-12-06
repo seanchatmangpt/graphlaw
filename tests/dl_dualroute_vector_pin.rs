@@ -28,23 +28,25 @@ use std::process::Command;
 /// Re-pin 2026-11-25: the crate version bump 26.10.28 -> 26.11.25 changed the
 /// `graphlaw_version` provenance field inside every vector (by design, see the
 /// module doc); digests recomputed from the re-emitted fixtures.
+/// Re-pin 2026-12-01: purrdf 3.0.1 -> 5.1.0 changed the `purrdf` and `n3_engine` provenance
+/// fields inside every vector (dual-route agreement re-verified on all four).
 /// (Earlier: 2026-10-26 engine fix wave re-emit, P01/P02.)
 const PINS: &[(&str, &str)] = &[
     (
         "a-paper-baader-el",
-        "4454861c6c85e51c9da44cac4229652216791216b6b9202981865f2300685b73",
+        "31a7f69d9329aad2c6ffe4fdab47b99c3bdae783b94324c8b09f2d4a26759493",
     ),
     (
         "b-chain3-conj",
-        "7d8d4b5af979459d1cae6fd3a9cd5dd13c1b17d34b350c3ff3753c7946f895eb",
+        "e583163b1116c72bc8370b8e3a424cd6a61471e02d6f3c6f7716e6bb71ce335a",
     ),
     (
         "c-exists-pair",
-        "623e0d28186162cbfd6fa82cd6f5ca4128bbf0de22b0314322556b28e1fc5c82",
+        "20184db2cf21a083edfb3d79a4dbaa28d6a617f99c281e351ae22fe28e1725ee",
     ),
     (
         "d-exists-conj-interlock",
-        "02cb0d6964866153de396ed53411ddb3f5d009692b8b12094737191c423a1ab2",
+        "cbbe5d2daf3b7b2fcd70ad0c53e60ee44eaddf0f9e86f3fcc1684c56e264c7ad",
     ),
 ];
 

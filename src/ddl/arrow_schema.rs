@@ -7,7 +7,9 @@ use super::refusal::DdlRefusal;
 
 /// Single construction point for the typed refusal of an unmapped XSD datatype.
 fn refuse_type(table: &str, column: &str, xsd: &str) -> DdlRefusal {
-    DdlRefusal::Unsupported { construct: format!("xsd:{xsd} (column {table}.{column})") }
+    DdlRefusal::Unsupported {
+        construct: format!("xsd:{xsd} (column {table}.{column})"),
+    }
 }
 
 fn json_str(s: &str) -> String {

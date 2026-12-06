@@ -4,7 +4,11 @@ use graphlaw::ddl::refusal::DdlRefusal;
 use graphlaw::ddl::{Action, Lit, Model, Obj, Pred, TypeDecl};
 
 fn lit(p: &str, a: &[&str]) -> Lit {
-    Lit { pred: p.into(), args: a.iter().map(|s| s.to_string()).collect(), neg: false }
+    Lit {
+        pred: p.into(),
+        args: a.iter().map(|s| s.to_string()).collect(),
+        neg: false,
+    }
 }
 
 fn names(m: &Model) -> Vec<String> {
@@ -15,13 +19,43 @@ fn names(m: &Model) -> Vec<String> {
 fn chain() -> Model {
     Model {
         name: "closure".into(),
-        types: vec![TypeDecl { name: "thing".into(), parent: None }],
-        objects: ["a", "b", "c", "d"].iter().map(|n| Obj { name: (*n).into(), ty: "thing".into() }).collect(),
-        predicates: vec![Pred { name: "p".into(), args: vec![("x".into(), "thing".into())] }],
+        types: vec![TypeDecl {
+            name: "thing".into(),
+            parent: None,
+        }],
+        objects: ["a", "b", "c", "d"]
+            .iter()
+            .map(|n| Obj {
+                name: (*n).into(),
+                ty: "thing".into(),
+            })
+            .collect(),
+        predicates: vec![Pred {
+            name: "p".into(),
+            args: vec![("x".into(), "thing".into())],
+        }],
         actions: vec![
-            Action { name: "step1".into(), params: vec![], pre: vec![lit("p", &["a"])], eff: vec![lit("p", &["b"])], duration: None },
-            Action { name: "step2".into(), params: vec![], pre: vec![lit("p", &["b"])], eff: vec![lit("p", &["c"])], duration: None },
-            Action { name: "dead".into(), params: vec![], pre: vec![lit("p", &["d"])], eff: vec![lit("p", &["a"])], duration: None },
+            Action {
+                name: "step1".into(),
+                params: vec![],
+                pre: vec![lit("p", &["a"])],
+                eff: vec![lit("p", &["b"])],
+                duration: None,
+            },
+            Action {
+                name: "step2".into(),
+                params: vec![],
+                pre: vec![lit("p", &["b"])],
+                eff: vec![lit("p", &["c"])],
+                duration: None,
+            },
+            Action {
+                name: "dead".into(),
+                params: vec![],
+                pre: vec![lit("p", &["d"])],
+                eff: vec![lit("p", &["a"])],
+                duration: None,
+            },
         ],
         init: vec![lit("p", &["a"])],
         ..Model::default()
@@ -63,8 +97,14 @@ fn mutation_removing_first_step_collapses_chain() {
 #[test]
 fn parameterised_action_binds_typed_objects_only() {
     let mut m = chain();
-    m.types.push(TypeDecl { name: "other".into(), parent: None });
-    m.objects.push(Obj { name: "o1".into(), ty: "other".into() });
+    m.types.push(TypeDecl {
+        name: "other".into(),
+        parent: None,
+    });
+    m.objects.push(Obj {
+        name: "o1".into(),
+        ty: "other".into(),
+    });
     m.actions = vec![Action {
         name: "mark".into(),
         params: vec![("?x".into(), "thing".into())],
@@ -90,7 +130,9 @@ fn tiny_derived_fact_budget_refuses_and_adequate_budget_admits() {
     // chain derives p(b), p(c) on top of init p(a): 3 facts total.
     assert_eq!(
         prune_with_budget(&m, 2),
-        Err(DdlRefusal::ResourceLimit { limit: "MAX_DATALOG_DERIVED_FACTS" })
+        Err(DdlRefusal::ResourceLimit {
+            limit: "MAX_DATALOG_DERIVED_FACTS"
+        })
     );
     assert_eq!(prune_with_budget(&m, 3).unwrap(), prune(&m).unwrap());
 }

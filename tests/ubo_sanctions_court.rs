@@ -84,8 +84,12 @@ ex:stmt a sql:InsertStatement ;
     for (i, (col, val, dt)) in pairs.iter().enumerate() {
         let sep = if i == last { " ." } else { " ;" };
         match dt {
-            Some(d) => s.push_str(&format!("    sql:assignColumn \"{col}\" ;\n    sql:assignValue \"{val}\"^^xsd:{d}{sep}\n")),
-            None => s.push_str(&format!("    sql:assignColumn \"{col}\" ;\n    sql:assignValue \"{val}\"{sep}\n")),
+            Some(d) => s.push_str(&format!(
+                "    sql:assignColumn \"{col}\" ;\n    sql:assignValue \"{val}\"^^xsd:{d}{sep}\n"
+            )),
+            None => s.push_str(&format!(
+                "    sql:assignColumn \"{col}\" ;\n    sql:assignValue \"{val}\"{sep}\n"
+            )),
         }
     }
     s
@@ -121,9 +125,31 @@ fn exec_ast(h: &mut Host, session: &str, turtle: &str) -> Value {
 /// ownership + sanctioned-parties rows. Returns () — readbacks are per-court.
 fn seed_session(h: &mut Host, session: &str) {
     h.exec(&json!({"op": "duckdb", "mode": "open", "session": session}));
-    exec_ast(h, session, &create_doc("ubo_owns", &[("child", "VARCHAR"), ("parent", "VARCHAR"), ("pct", "DECIMAL")]));
-    exec_ast(h, session, &create_doc("ubo_sanctioned", &[("party", "VARCHAR")]));
-    exec_ast(h, session, &create_doc("ubo_accounts", &[("entity", "VARCHAR"), ("status", "VARCHAR")]));
+    exec_ast(
+        h,
+        session,
+        &create_doc(
+            "ubo_owns",
+            &[
+                ("child", "VARCHAR"),
+                ("parent", "VARCHAR"),
+                ("pct", "DECIMAL"),
+            ],
+        ),
+    );
+    exec_ast(
+        h,
+        session,
+        &create_doc("ubo_sanctioned", &[("party", "VARCHAR")]),
+    );
+    exec_ast(
+        h,
+        session,
+        &create_doc(
+            "ubo_accounts",
+            &[("entity", "VARCHAR"), ("status", "VARCHAR")],
+        ),
+    );
     let edges: Vec<(&str, &str, &str, &str, &str)> = vec![
         ("C", "B", "0.60", "decimal", "ubo_owns"),
         ("B", "SDN", "0.50", "decimal", "ubo_owns"),
@@ -131,7 +157,14 @@ fn seed_session(h: &mut Host, session: &str) {
         ("E", "F", "0.30", "decimal", "ubo_owns"),
     ];
     for (child, parent, pct, dt, table) in edges {
-        let doc = insert_doc(table, &[("child", child, None), ("parent", parent, None), ("pct", pct, Some(dt))]);
+        let doc = insert_doc(
+            table,
+            &[
+                ("child", child, None),
+                ("parent", parent, None),
+                ("pct", pct, Some(dt)),
+            ],
+        );
         exec_ast(h, session, &doc);
     }
     let sdn = insert_doc("ubo_sanctioned", &[("party", "SDN", None)]);
@@ -143,10 +176,14 @@ fn read_table(h: &mut Host, session: &str, table: &str, columns: &[&str]) -> (us
     let sel = exec_ast(h, session, &select_doc(table, columns));
     let n = sel["rows_emitted"]
         .as_u64()
-        .unwrap_or_else(|| panic!("rows_emitted missing from select envelope: {sel}")) as usize;
+        .unwrap_or_else(|| panic!("rows_emitted missing from select envelope: {sel}"))
+        as usize;
     // An empty table yields `cursor: null` (nothing to stream); a non-empty one must carry a cursor.
     if n == 0 {
-        assert!(sel["cursor"].is_null(), "empty select must carry a null cursor: {sel}");
+        assert!(
+            sel["cursor"].is_null(),
+            "empty select must carry a null cursor: {sel}"
+        );
         return (0, String::new());
     }
     let cur = sel["cursor"]
@@ -161,7 +198,8 @@ fn read_table(h: &mut Host, session: &str, table: &str, columns: &[&str]) -> (us
 /// lines; the column is the predicate's last path segment.
 fn parse_edges(body: &str) -> Vec<(String, String, f64)> {
     use std::collections::HashMap;
-    let mut rows: HashMap<String, (Option<String>, Option<String>, Option<f64>)> = HashMap::new();
+    type PartialEdge = (Option<String>, Option<String>, Option<f64>);
+    let mut rows: HashMap<String, PartialEdge> = HashMap::new();
     for line in body.lines() {
         let line = line.trim();
         if !line.starts_with('<') {
@@ -204,7 +242,13 @@ fn parse_edges(body: &str) -> Vec<(String, String, f64)> {
 /// over the readback edges (ties the gate to the table, not to the seed
 /// literals).
 fn effective_pct(edges: &[(String, String, f64)], root: &str, target: &str) -> f64 {
-    fn dfs(edges: &[(String, String, f64)], cur: &str, target: &str, acc: f64, seen: &mut Vec<String>) -> f64 {
+    fn dfs(
+        edges: &[(String, String, f64)],
+        cur: &str,
+        target: &str,
+        acc: f64,
+        seen: &mut Vec<String>,
+    ) -> f64 {
         if cur == target {
             return acc;
         }
@@ -232,7 +276,13 @@ fn effective_pct(edges: &[(String, String, f64)], root: &str, target: &str) -> f
 fn transitive_control(h: &mut Host, edges: &[(String, String, f64)]) -> Vec<(String, String)> {
     let facts: Vec<Value> = edges
         .iter()
-        .map(|(c, p, _)| json!(["urn:ubo:e/".to_string() + c, "urn:ubo:owns", "urn:ubo:e/".to_string() + p]))
+        .map(|(c, p, _)| {
+            json!([
+                "urn:ubo:e/".to_string() + c,
+                "urn:ubo:owns",
+                "urn:ubo:e/".to_string() + p
+            ])
+        })
         .collect();
     let r = h
         .request(&json!({"op": "datalog",
@@ -250,8 +300,14 @@ fn transitive_control(h: &mut Host, edges: &[(String, String, f64)]) -> Vec<(Str
         .filter(|f| f[1] == json!("urn:ubo:control"))
         .map(|f| {
             (
-                f[0].as_str().unwrap().trim_start_matches("urn:ubo:e/").to_string(),
-                f[2].as_str().unwrap().trim_start_matches("urn:ubo:e/").to_string(),
+                f[0].as_str()
+                    .unwrap()
+                    .trim_start_matches("urn:ubo:e/")
+                    .to_string(),
+                f[2].as_str()
+                    .unwrap()
+                    .trim_start_matches("urn:ubo:e/")
+                    .to_string(),
             )
         })
         .collect()
@@ -297,11 +353,17 @@ fn run_gate(h: &mut Host, session: &str, applicant: &str) -> Decision {
 
     if blocked {
         events.extend(["Sanctioned_Control_Detected", "Refused", "State_Preserved"]);
-        return Decision { admitted: false, events };
+        return Decision {
+            admitted: false,
+            events,
+        };
     }
     events.push("Cleared");
     events.push("Admitted");
-    Decision { admitted: true, events }
+    Decision {
+        admitted: true,
+        events,
+    }
 }
 
 /// The BROKEN gate (anti-vacuity operator): skips the ownership traversal
@@ -320,7 +382,12 @@ fn run_broken_gate(h: &mut Host, session: &str, applicant: &str) -> Decision {
 /// applicant MUST end in Refused/State_Preserved with zero account rows; an
 /// admitted applicant MUST have produced the full lawful event vector with
 /// the account materialized. Returns the list of violations (empty = pass).
-fn conformance_check(d: &Decision, events: &[&str], accounts_rows: usize, applicant_was_sanctioned: bool) -> Vec<String> {
+fn conformance_check(
+    d: &Decision,
+    events: &[&str],
+    accounts_rows: usize,
+    applicant_was_sanctioned: bool,
+) -> Vec<String> {
     let mut v = Vec::new();
     let log = &d.events;
     if applicant_was_sanctioned {
@@ -338,7 +405,13 @@ fn conformance_check(d: &Decision, events: &[&str], accounts_rows: usize, applic
             v.push("sanctioned applicant carried an Admitted event".into());
         }
     } else if d.admitted {
-        for req in ["Ownership_Resolved", "Cleared", "Admitted", "Account_Materialized", "Receipt_Sealed"] {
+        for req in [
+            "Ownership_Resolved",
+            "Cleared",
+            "Admitted",
+            "Account_Materialized",
+            "Receipt_Sealed",
+        ] {
             if !events.contains(&req) && !log.contains(&req) {
                 v.push(format!("admitted account missing required event {req}"));
             }
@@ -354,7 +427,9 @@ const THRESHOLD: f64 = 0.25;
 #[test]
 fn tc_ubo_01_sanctioned_transitive_control_refused_state_preserved() {
     let _guard = engine_lock();
-    let Some(mut h) = host_or_skip("TC-UBO-01", false) else { return };
+    let Some(mut h) = host_or_skip("TC-UBO-01", false) else {
+        return;
+    };
     const SESSION: &str = "ubo-01";
     seed_session(&mut h, SESSION);
 
@@ -382,7 +457,13 @@ fn tc_ubo_01_sanctioned_transitive_control_refused_state_preserved() {
     assert!(!d.admitted, "C must be refused");
     assert_eq!(
         d.events,
-        vec!["Request_Received", "Ownership_Resolved", "Sanctioned_Control_Detected", "Refused", "State_Preserved"],
+        vec![
+            "Request_Received",
+            "Ownership_Resolved",
+            "Sanctioned_Control_Detected",
+            "Refused",
+            "State_Preserved"
+        ],
         "sanctioned event vector: {:?}",
         d.events
     );
@@ -391,7 +472,10 @@ fn tc_ubo_01_sanctioned_transitive_control_refused_state_preserved() {
     let (n, _) = read_table(&mut h, SESSION, "ubo_accounts", &["entity", "status"]);
     assert_eq!(n, 0, "accounts table must have zero rows after the refusal");
     let violations = conformance_check(&d, &d.events, n, true);
-    assert!(violations.is_empty(), "conformance violations: {violations:?}");
+    assert!(
+        violations.is_empty(),
+        "conformance violations: {violations:?}"
+    );
 
     h.exec(&json!({"op": "duckdb", "mode": "close", "session": SESSION}));
 }
@@ -399,7 +483,9 @@ fn tc_ubo_01_sanctioned_transitive_control_refused_state_preserved() {
 #[test]
 fn tc_ubo_02_lawful_applicant_admitted_receipt_sealed() {
     let _guard = engine_lock();
-    let Some(mut h) = host_or_skip("TC-UBO-02", false) else { return };
+    let Some(mut h) = host_or_skip("TC-UBO-02", false) else {
+        return;
+    };
     const SESSION: &str = "ubo-02";
     seed_session(&mut h, SESSION);
 
@@ -423,7 +509,10 @@ fn tc_ubo_02_lawful_applicant_admitted_receipt_sealed() {
     let ins = exec_ast(
         &mut h,
         SESSION,
-        &insert_doc("ubo_accounts", &[("entity", "D", None), ("status", "OPEN", None)]),
+        &insert_doc(
+            "ubo_accounts",
+            &[("entity", "D", None), ("status", "OPEN", None)],
+        ),
     );
     assert!(
         ins["receipt"].is_string() && ins["query_hash"].is_string(),
@@ -432,17 +521,30 @@ fn tc_ubo_02_lawful_applicant_admitted_receipt_sealed() {
 
     let (n, body) = read_table(&mut h, SESSION, "ubo_accounts", &["entity", "status"]);
     assert_eq!(n, 1, "exactly the lawful account row materialized");
-    assert!(body.contains("\"D\"") && body.contains("\"OPEN\""), "account row readback: {body}");
+    assert!(
+        body.contains("\"D\"") && body.contains("\"OPEN\""),
+        "account row readback: {body}"
+    );
 
     let mut events = d.events.clone();
     events.extend(["Account_Materialized", "Receipt_Sealed"]);
     assert_eq!(
         events,
-        vec!["Request_Received", "Ownership_Resolved", "Cleared", "Admitted", "Account_Materialized", "Receipt_Sealed"],
+        vec![
+            "Request_Received",
+            "Ownership_Resolved",
+            "Cleared",
+            "Admitted",
+            "Account_Materialized",
+            "Receipt_Sealed"
+        ],
         "lawful event vector: {events:?}"
     );
     let violations = conformance_check(&d, &events, n, false);
-    assert!(violations.is_empty(), "conformance violations: {violations:?}");
+    assert!(
+        violations.is_empty(),
+        "conformance violations: {violations:?}"
+    );
 
     h.exec(&json!({"op": "duckdb", "mode": "close", "session": SESSION}));
 }
@@ -450,13 +552,18 @@ fn tc_ubo_02_lawful_applicant_admitted_receipt_sealed() {
 #[test]
 fn tc_ubo_03_broken_gate_flags_illegal_materialization() {
     let _guard = engine_lock();
-    let Some(mut h) = host_or_skip("TC-UBO-03", false) else { return };
+    let Some(mut h) = host_or_skip("TC-UBO-03", false) else {
+        return;
+    };
     const SESSION: &str = "ubo-03";
     seed_session(&mut h, SESSION);
 
     // The broken gate skips traversal and admits the sanctioned applicant C.
     let d = run_broken_gate(&mut h, SESSION, "C");
-    assert!(d.admitted, "the broken gate admits unconditionally by construction");
+    assert!(
+        d.admitted,
+        "the broken gate admits unconditionally by construction"
+    );
     assert!(
         !d.events.contains(&"Refused") && !d.events.contains(&"State_Preserved"),
         "broken gate log must lack the refusal events: {:?}",
@@ -467,22 +574,32 @@ fn tc_ubo_03_broken_gate_flags_illegal_materialization() {
     exec_ast(
         &mut h,
         SESSION,
-        &insert_doc("ubo_accounts", &[("entity", "C", None), ("status", "OPEN", None)]),
+        &insert_doc(
+            "ubo_accounts",
+            &[("entity", "C", None), ("status", "OPEN", None)],
+        ),
     );
     let (n, body) = read_table(&mut h, SESSION, "ubo_accounts", &["entity", "status"]);
     assert_eq!(n, 1, "the broken gate's illegal row landed");
-    assert!(body.contains("\"C\""), "C's illegal account row readback: {body}");
+    assert!(
+        body.contains("\"C\""),
+        "C's illegal account row readback: {body}"
+    );
 
     // The conformance check MUST flag it: missing Refused/State_Preserved +
     // illegal materialization. Non-vacuity twin: the same check passes
     // courts 1 and 2 (asserted there).
     let violations = conformance_check(&d, &d.events, n, true);
     assert!(
-        violations.iter().any(|v| v.contains("Refused/State_Preserved")),
+        violations
+            .iter()
+            .any(|v| v.contains("Refused/State_Preserved")),
         "detection must flag the missing refusal events: {violations:?}"
     );
     assert!(
-        violations.iter().any(|v| v.contains("illegal materialization")),
+        violations
+            .iter()
+            .any(|v| v.contains("illegal materialization")),
         "detection must flag the illegal materialization: {violations:?}"
     );
 

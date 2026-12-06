@@ -4,11 +4,44 @@ All notable changes to this project are documented here, in the
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format.
 
 Versioning policy (stated once, applies to every entry): the N3 engine is purrdf::n3
-(currently purrdf::n3 3.0.1) and rides the purrdf fork ([seanchatmangpt/purrdf](https://github.com/seanchatmangpt/purrdf),
-rev-pinned in `Cargo.toml`); the workspace stays on calendar versioning; graphlaw does
-not publish to crates.io — distribution is this repository and GitHub releases.
+(vendored at `src/n3_engine`, origin purrdf crates/n3 @2223f89); purrdf itself comes from
+crates.io 5.1.0; the workspace stays on calendar versioning.
+
+## [v26.12.1] - Unreleased
+
+### Changed
+
+- **deps:** purrdf family from crates.io 5.1.0 (no git fork); N3 engine vendored at
+  `src/n3_engine`; RDFC-1.0 SHA-256 pinned in `src/canon.rs` so receipt hashes are unchanged.
+- **registry:** hashed op digest bumped from 14 to 39 ops. `src/abi.rs` `dispatch` now has 40
+  arms; `duckdb` stays op-15 (dispatched, not in the hashed table). UNVERIFIED until
+  `cargo test --test wasm_abi` and registry sync run.
+- **wasm32:** host source install on wasm32.
+
+### Added
+
+- **abi:** 25 new ABI ops (carriers, columnar, core utils, datalog evidence, iri, n3 proof,
+  reasoner, shapes lint/schema, sparql_update).
+
+### Known blockers
+
+- **wasm:** local `graphlaw-wasm` link fails on the workstation (missing EH unwind symbols);
+  `scripts/wasm_local_build.sh` is the UNVERIFIED fix. CI links with wasi-sdk 34.
 
 ## [v26.11.30] - Unreleased
+
+### Changed
+
+- **deps:** purrdf moved from the rev-pinned git fork to crates.io 5.1.0 (`purrdf`,
+  `purrdf-columnar`); `purrdf-lex`, `purrdf-hash`, `hashbrown`, `num-bigint`, `num-traits`
+  and `regex` are now direct required dependencies.
+- **n3:** N3 engine vendored into `src/n3_engine` (origin purrdf `crates/n3` @2223f89, plus
+  `swar.rs` from purrdf-branchless) because purrdf 5.x dropped `purrdf::n3`.
+- **canon:** `graphlaw::canon` shim (`src/canon.rs`) pins RDFC-1.0 SHA-256 via
+  `purrdf::rdfc12` so receipt hashes are unchanged. Parity court
+  `tests/canon_parity_rdfc12_court.rs`: UNVERIFIED until run.
+- **shapes:** `ProcessorFailure` variants now carry `Arc` causes; `QueryOptions` is passed by
+  reference.
 
 ### Added
 
@@ -214,7 +247,7 @@ quantifier courts; wasm artifact row re-pinned to the EH-closure module bytes.
 
 ### Added
 
-- **n3:** Eyeron upstreamed as the purrdf-n3 crate (purrdf crates/n3 @ 3.0.1, vendored
+- **n3:** Eyeron upstreamed as the purrdf-n3 crate (purrdf crates/n3 @2223f89, vendored
   at vendor/purrdf-n3); consumed as purrdf::n3 like every other PurRDF capability;
   Engine::Eyeron variant removed (engines: PurRdf, FrozenDuckdb).
 - Proof-pipeline court `tests/n3_proof_pipeline_court.rs` (derive → `proof_to_n3` →

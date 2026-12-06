@@ -11,11 +11,15 @@ use super::refusal::DdlRefusal;
 use std::collections::{BTreeMap, BTreeSet};
 
 fn invalid(detail: String) -> DdlRefusal {
-    DdlRefusal::Validator { detail: format!("cross-identity: {detail}") }
+    DdlRefusal::Validator {
+        detail: format!("cross-identity: {detail}"),
+    }
 }
 
 fn malformed(detail: String) -> DdlRefusal {
-    DdlRefusal::Malformed { detail: format!("cross-identity: {detail}") }
+    DdlRefusal::Malformed {
+        detail: format!("cross-identity: {detail}"),
+    }
 }
 
 // ---------------------------------------------------------------- s-expressions
@@ -93,7 +97,19 @@ struct PlanFacts {
 //    scale-up scale-down`): metric expressions over numeric fluents, not boolean predicates;
 //    the whole form is skipped.
 const SKIP_HEADS: &[&str] = &[
-    "=", "<", ">", "<=", ">=", "+", "-", "*", "/", "increase", "decrease", "assign", "scale-up",
+    "=",
+    "<",
+    ">",
+    "<=",
+    ">=",
+    "+",
+    "-",
+    "*",
+    "/",
+    "increase",
+    "decrease",
+    "assign",
+    "scale-up",
     "scale-down",
 ];
 
@@ -106,7 +122,9 @@ fn walk_formula(file: &str, n: &Node, out: &mut PlanFacts) -> Result<(), DdlRefu
         None => return Ok(()),
         Some(Node::Atom(h)) => h.as_str(),
         Some(Node::List(_)) => {
-            return Err(malformed(format!("{file}: formula list with a non-atom head")))
+            return Err(malformed(format!(
+                "{file}: formula list with a non-atom head"
+            )));
         }
     };
     let second = match items.get(1) {
@@ -152,10 +170,16 @@ fn discover(file: &str, n: &Node, out: &mut PlanFacts) -> Result<(), DdlRefusal>
                                     .count();
                                 out.decls.push((name.clone(), arity));
                             }
-                            _ => return Err(malformed(format!("{file}: predicate declaration without a name"))),
+                            _ => {
+                                return Err(malformed(format!(
+                                    "{file}: predicate declaration without a name"
+                                )));
+                            }
                         },
                         Node::Atom(a) => {
-                            return Err(malformed(format!("{file}: stray atom `{a}` in :predicates")))
+                            return Err(malformed(format!(
+                                "{file}: stray atom `{a}` in :predicates"
+                            )));
                         }
                     }
                 }
@@ -172,14 +196,14 @@ fn discover(file: &str, n: &Node, out: &mut PlanFacts) -> Result<(), DdlRefusal>
     }
     let mut i = 0;
     while i < items.len() {
-        if let Node::Atom(k) = &items[i] {
-            if matches!(k.as_str(), ":precondition" | ":effect" | ":condition") {
-                if let Some(f) = items.get(i + 1) {
-                    walk_formula(file, f, out)?;
-                }
-                i += 2;
-                continue;
+        if let Node::Atom(k) = &items[i]
+            && matches!(k.as_str(), ":precondition" | ":effect" | ":condition")
+        {
+            if let Some(f) = items.get(i + 1) {
+                walk_formula(file, f, out)?;
             }
+            i += 2;
+            continue;
         }
         discover(file, &items[i], out)?;
         i += 1;
@@ -225,7 +249,9 @@ fn sql_tokens(text: &str) -> Result<Vec<Tok>, DdlRefusal> {
             i += 2;
             loop {
                 if i + 1 >= cs.len() {
-                    return Err(malformed("storage sql: unterminated block comment".to_string()));
+                    return Err(malformed(
+                        "storage sql: unterminated block comment".to_string(),
+                    ));
                 }
                 if cs[i] == '*' && cs[i + 1] == '/' {
                     i += 2;
@@ -239,7 +265,11 @@ fn sql_tokens(text: &str) -> Result<Vec<Tok>, DdlRefusal> {
             let mut s = String::new();
             loop {
                 match cs.get(i) {
-                    None => return Err(malformed("storage sql: unterminated quoted token".to_string())),
+                    None => {
+                        return Err(malformed(
+                            "storage sql: unterminated quoted token".to_string(),
+                        ));
+                    }
                     Some(&x) if x == q => {
                         if cs.get(i + 1) == Some(&q) {
                             s.push(q);
@@ -255,7 +285,11 @@ fn sql_tokens(text: &str) -> Result<Vec<Tok>, DdlRefusal> {
                     }
                 }
             }
-            out.push(if q == '\'' { Tok::Str } else { Tok::Ident(s.to_lowercase()) });
+            out.push(if q == '\'' {
+                Tok::Str
+            } else {
+                Tok::Ident(s.to_lowercase())
+            });
         } else if c.is_alphanumeric() || c == '_' || c == '$' {
             let mut s = String::new();
             while i < cs.len() && (cs[i].is_alphanumeric() || cs[i] == '_' || cs[i] == '$') {
@@ -304,13 +338,21 @@ fn sql_table_elems(text: &str) -> Result<BTreeMap<String, Vec<Vec<Tok>>>, DdlRef
         }
         let mut name = match toks.get(j).and_then(name_of) {
             Some(n) => n.to_string(),
-            None => return Err(malformed("storage sql: CREATE TABLE without a name".to_string())),
+            None => {
+                return Err(malformed(
+                    "storage sql: CREATE TABLE without a name".to_string(),
+                ));
+            }
         };
         j += 1;
         while toks.get(j) == Some(&Tok::Punct('.')) {
             name = match toks.get(j + 1).and_then(name_of) {
                 Some(n) => n.to_string(),
-                None => return Err(malformed("storage sql: dangling '.' in table name".to_string())),
+                None => {
+                    return Err(malformed(
+                        "storage sql: dangling '.' in table name".to_string(),
+                    ));
+                }
             };
             j += 2;
         }
@@ -334,10 +376,10 @@ fn sql_table_elems(text: &str) -> Result<BTreeMap<String, Vec<Vec<Tok>>>, DdlRef
                 }
                 Tok::Punct(')') => {
                     depth -= 1;
-                    if depth > 0 {
-                        if let Some(e) = elems.last_mut() {
-                            e.push(t.clone());
-                        }
+                    if depth > 0
+                        && let Some(e) = elems.last_mut()
+                    {
+                        e.push(t.clone());
                     }
                 }
                 Tok::Punct(',') if depth == 1 => elems.push(Vec::new()),
@@ -365,7 +407,9 @@ fn sql_tables(text: &str) -> Result<BTreeMap<String, Vec<String>>, DdlRefusal> {
         for e in &elems {
             if let Some(c) = column_name(&name, e)? {
                 if cols.contains(&c) {
-                    return Err(malformed(format!("storage sql: duplicate column `{name}.{c}`")));
+                    return Err(malformed(format!(
+                        "storage sql: duplicate column `{name}.{c}`"
+                    )));
                 }
                 cols.push(c);
             }
@@ -381,17 +425,19 @@ fn column_name(table: &str, e: &[Tok]) -> Result<Option<String>, DdlRefusal> {
         Some(f) => f,
         None => return Ok(None),
     };
-    if let Tok::Word(w) = first {
-        if matches!(
+    if let Tok::Word(w) = first
+        && matches!(
             w.as_str(),
             "constraint" | "primary" | "foreign" | "unique" | "check" | "exclude" | "like"
-        ) {
-            return Ok(None);
-        }
+        )
+    {
+        return Ok(None);
     }
-    name_of(first)
-        .map(|s| Some(s.to_string()))
-        .ok_or_else(|| malformed(format!("storage sql: table `{table}` has a non-identifier column entry")))
+    name_of(first).map(|s| Some(s.to_string())).ok_or_else(|| {
+        malformed(format!(
+            "storage sql: table `{table}` has a non-identifier column entry"
+        ))
+    })
 }
 
 // ---------------------------------------------------------------- check
@@ -407,7 +453,10 @@ pub fn check(
     let mut preds: BTreeMap<String, usize> = BTreeMap::new();
     for p in &model.predicates {
         if preds.insert(p.name.to_lowercase(), p.args.len()).is_some() {
-            return Err(malformed(format!("model declares predicate `{}` twice", p.name)));
+            return Err(malformed(format!(
+                "model declares predicate `{}` twice",
+                p.name
+            )));
         }
     }
 
@@ -416,11 +465,15 @@ pub fn check(
         let facts = plan_facts(file, text)?;
         for (name, arity) in &facts.decls {
             match preds.get(name) {
-                None => return Err(invalid(format!("{file}: declares predicate `{name}` unknown to the model"))),
+                None => {
+                    return Err(invalid(format!(
+                        "{file}: declares predicate `{name}` unknown to the model"
+                    )));
+                }
                 Some(a) if a != arity => {
                     return Err(invalid(format!(
                         "{file}: predicate `{name}` declared with arity {arity}, model arity {a}"
-                    )))
+                    )));
                 }
                 Some(_) => {
                     declared.insert(name.clone());
@@ -429,11 +482,15 @@ pub fn check(
         }
         for (name, arity) in &facts.uses {
             match preds.get(name) {
-                None => return Err(invalid(format!("{file}: uses undeclared predicate `{name}`"))),
+                None => {
+                    return Err(invalid(format!(
+                        "{file}: uses undeclared predicate `{name}`"
+                    )));
+                }
                 Some(a) if a != arity => {
                     return Err(invalid(format!(
                         "{file}: predicate `{name}` used with arity {arity}, model arity {a}"
-                    )))
+                    )));
                 }
                 Some(_) => {}
             }
@@ -448,7 +505,9 @@ pub fn check(
     {
         for name in preds.keys() {
             if !declared.contains(name) {
-                return Err(invalid(format!("model predicate `{name}` is declared by no planning file")));
+                return Err(invalid(format!(
+                    "model predicate `{name}` is declared by no planning file"
+                )));
             }
         }
     }
@@ -474,7 +533,12 @@ pub fn check(
                 .predicates
                 .iter()
                 .find(|p| p.name.eq_ignore_ascii_case(pn))
-                .ok_or_else(|| invalid(format!("table `{}` maps to unknown predicate `{pn}`", t.name)))?;
+                .ok_or_else(|| {
+                    invalid(format!(
+                        "table `{}` maps to unknown predicate `{pn}`",
+                        t.name
+                    ))
+                })?;
             for (arg, _) in &p.args {
                 let a = arg.trim_start_matches('?').to_lowercase();
                 if !have.contains(&a) {
@@ -488,7 +552,9 @@ pub fn check(
     }
     for t in sql.keys() {
         if !model_tables.contains(t) {
-            return Err(invalid(format!("storage SQL table `{t}` has no model table")));
+            return Err(invalid(format!(
+                "storage SQL table `{t}` has no model table"
+            )));
         }
     }
     Ok(())
@@ -558,7 +624,11 @@ fn pg_lawful() -> Vec<(&'static str, Class, &'static str)> {
         ("unsignedByte", int(16, true), "BETWEEN 0 AND 255"),
         ("unsignedShort", int(32, true), "BETWEEN 0 AND 65535"),
         ("unsignedInt", int(64, true), "BETWEEN 0 AND 4294967295"),
-        ("unsignedLong", Class::Dec { p: 20, s: 0 }, "BETWEEN 0 AND 18446744073709551615"),
+        (
+            "unsignedLong",
+            Class::Dec { p: 20, s: 0 },
+            "BETWEEN 0 AND 18446744073709551615",
+        ),
         ("nonNegativeInteger", int(64, true), ">= 0"),
         ("positiveInteger", int(64, true), "> 0"),
         ("negativeInteger", int(64, true), "< 0"),
@@ -615,8 +685,16 @@ fn sql_columns(
     text: &str,
 ) -> Result<BTreeMap<String, BTreeMap<String, SqlCol>>, DdlRefusal> {
     const STOP: &[&str] = &[
-        "not", "null", "primary", "check", "default", "references", "unique", "constraint",
-        "collate", "generated",
+        "not",
+        "null",
+        "primary",
+        "check",
+        "default",
+        "references",
+        "unique",
+        "constraint",
+        "collate",
+        "generated",
     ];
     let mut out = BTreeMap::new();
     for (tname, elems) in sql_table_elems(text)? {
@@ -656,7 +734,8 @@ fn sql_columns(
             let mut checks: Vec<Vec<Tok>> = Vec::new();
             let mut k = i;
             while k < e.len() {
-                if e[k] == Tok::Word("check".to_string()) && e.get(k + 1) == Some(&Tok::Punct('(')) {
+                if e[k] == Tok::Word("check".to_string()) && e.get(k + 1) == Some(&Tok::Punct('('))
+                {
                     let mut depth = 1;
                     let start = k + 2;
                     k += 2;
@@ -675,7 +754,10 @@ fn sql_columns(
             }
             cols.insert(
                 cname,
-                SqlCol { class: sql_class(dialect, &words.join(" "), &targs), checks },
+                SqlCol {
+                    class: sql_class(dialect, &words.join(" "), &targs),
+                    checks,
+                },
             );
         }
         out.insert(tname, cols);
@@ -688,7 +770,10 @@ fn contains_seq(hay: &[Tok], needle: &[Tok]) -> bool {
 }
 
 fn arrow_class(ty: &serde_json::Value) -> Result<Class, String> {
-    let name = ty.get("name").and_then(|v| v.as_str()).ok_or("arrow type without name")?;
+    let name = ty
+        .get("name")
+        .and_then(|v| v.as_str())
+        .ok_or("arrow type without name")?;
     let s = |k: &str| ty.get(k).and_then(|v| v.as_str());
     let n = |k: &str| ty.get(k).and_then(|v| v.as_u64());
     Ok(match name {
@@ -696,7 +781,10 @@ fn arrow_class(ty: &serde_json::Value) -> Result<Class, String> {
         "bool" => Class::Bool,
         "int" => Class::Int {
             bits: n("bitWidth").ok_or("arrow int without bitWidth")? as u8,
-            signed: ty.get("isSigned").and_then(|v| v.as_bool()).ok_or("arrow int without isSigned")?,
+            signed: ty
+                .get("isSigned")
+                .and_then(|v| v.as_bool())
+                .ok_or("arrow int without isSigned")?,
         },
         "floatingpoint" => Class::Float {
             bits: match s("precision") {
@@ -729,9 +817,10 @@ pub fn check_storage_types(
 ) -> Result<(), DdlRefusal> {
     let pg = sql_columns("postgres", postgres_sql)?;
     let dd = sql_columns("duckdb", duckdb_sql)?;
-    let arrow: serde_json::Value = serde_json::from_str(arrow_json)
-        .map_err(|e| malformed(format!("arrow json: {e}")))?;
-    let mut arrow_tables: BTreeMap<String, BTreeMap<String, Result<Class, String>>> = BTreeMap::new();
+    let arrow: serde_json::Value =
+        serde_json::from_str(arrow_json).map_err(|e| malformed(format!("arrow json: {e}")))?;
+    let mut arrow_tables: BTreeMap<String, BTreeMap<String, Result<Class, String>>> =
+        BTreeMap::new();
     let tabs = arrow
         .get("tables")
         .and_then(|v| v.as_array())
@@ -766,8 +855,9 @@ pub fn check_storage_types(
         let tn = t.name.to_lowercase();
         for c in &t.columns {
             let cn = c.name.to_lowercase();
-            let want = xsd_class(&c.xsd)
-                .ok_or_else(|| invalid(format!("{tn}.{cn}: xsd:{} has no semantic class", c.xsd)))?;
+            let want = xsd_class(&c.xsd).ok_or_else(|| {
+                invalid(format!("{tn}.{cn}: xsd:{} has no semantic class", c.xsd))
+            })?;
             let at = format!("{tn}.{cn} (xsd:{})", c.xsd);
 
             let a = arrow_tables

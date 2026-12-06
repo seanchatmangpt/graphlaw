@@ -42,8 +42,24 @@ pub fn require_or_skip(reason: &str) {
 /// `deps/`) so a reader never observes a partial artifact. No additional lock
 /// file is layered on top.
 pub fn wasm_path() -> PathBuf {
+    try_wasm_path().unwrap_or_else(|e| panic!("{e}"))
+}
+
+/// Memoized wasm artifact resolution: the cargo build runs at most once per
+/// test binary and a failure is cached as its error string (not a panic).
+pub fn try_wasm_path() -> Result<PathBuf, String> {
+    static WASM: OnceLock<Result<PathBuf, String>> = OnceLock::new();
+    WASM.get_or_init(build_wasm_path).clone()
+}
+
+/// True when a wasm artifact is available (env-provided or built).
+pub fn wasm_available() -> bool {
+    try_wasm_path().is_ok()
+}
+
+fn build_wasm_path() -> Result<PathBuf, String> {
     if let Some(p) = std::env::var_os("GRAPHLAW_WASM") {
-        return p.into();
+        return Ok(p.into());
     }
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
     // Honor CARGO_TARGET_DIR so concurrent lanes never share a hardcoded path.
@@ -65,7 +81,7 @@ pub fn wasm_path() -> PathBuf {
         ])
         .arg(&target)
         .output()
-        .unwrap_or_else(|e| panic!("GRAPHLAW-WASM-BUILD-FAILED: cargo did not run: {e}"));
+        .map_err(|e| format!("GRAPHLAW-WASM-BUILD-FAILED: cargo did not run: {e}"))?;
     if !out.status.success() {
         let stderr = String::from_utf8_lossy(&out.stderr);
         let wasi_sdk_refusal = stderr
@@ -94,7 +110,7 @@ pub fn wasm_path() -> PathBuf {
         } else {
             "BLOCKED-LINK"
         };
-        panic!(
+        return Err(format!(
             "GRAPHLAW-WASM-BUILD-FAILED ({}): `cargo build -p graphlaw-wasm \
              --target wasm32-wasip1 --profile wasm` exited with {status}\n\
              {}linker line: {linker_line}\n\
@@ -108,15 +124,16 @@ pub fn wasm_path() -> PathBuf {
                 ""
             },
             status = out.status,
-        );
+        ));
     }
     let artifact = target.join("wasm32-wasip1/wasm/graphlaw_wasm.wasm");
-    assert!(
-        artifact.is_file(),
-        "GRAPHLAW-WASM-BUILD-FAILED: cargo reported success but artifact is missing: {}",
-        artifact.display()
-    );
-    artifact
+    if !artifact.is_file() {
+        return Err(format!(
+            "GRAPHLAW-WASM-BUILD-FAILED: cargo reported success but artifact is missing: {}",
+            artifact.display()
+        ));
+    }
+    Ok(artifact)
 }
 
 struct Host {
@@ -273,6 +290,15 @@ pub fn read(path: &str) -> String {
     std::fs::read_to_string(format!("{}/{path}", env!("CARGO_MANIFEST_DIR")))
         .unwrap_or_else(|e| panic!("read {path}: {e}"))
 }
+
+/// Canonical sql-rdf AST ontology, embedded at compile time.
+#[allow(dead_code)]
+pub const SQL_AST_TTL: &str = include_str!("../../ontologies/sql-ast.ttl");
+
+/// SQL dialect statement-class graph, embedded at compile time.
+#[allow(dead_code)]
+pub const STATEMENT_CLASSES_TTL: &str =
+    include_str!("../../ggen/sql-dialect/statement_classes.ttl");
 
 // ---------------------------------------------------------------------------
 // engine_court: the shared wasm-engine harness for the finance-domain courts

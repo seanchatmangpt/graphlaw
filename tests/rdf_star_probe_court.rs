@@ -16,8 +16,13 @@ fn probe(dialect: &str, text: &str) {
     if r["ok"] == Value::Bool(true) {
         let q = r["quads"].as_u64().expect("quads is a number");
         assert!(q >= 1, "{dialect}: parsed ok but 0 quads: {r}");
-        let c = call_json(&json!({"op": "convert", "dialect": dialect, "to": "nquads", "text": text}));
-        assert_eq!(c["ok"], Value::Bool(true), "{dialect}: convert failed after parse ok: {c}");
+        let c =
+            call_json(&json!({"op": "convert", "dialect": dialect, "to": "nquads", "text": text}));
+        assert_eq!(
+            c["ok"],
+            Value::Bool(true),
+            "{dialect}: convert failed after parse ok: {c}"
+        );
         let nq = c["text"].as_str().expect("convert text");
         let again = call_json(&json!({"op": "parse", "dialect": "nquads", "text": nq}));
         assert_eq!(
@@ -25,12 +30,21 @@ fn probe(dialect: &str, text: &str) {
             Value::Bool(true),
             "{dialect}: N-Quads re-parse refused: {again}\n{nq}"
         );
-        assert_eq!(again["quads"].as_u64(), Some(q), "{dialect}: round-trip quad count drift");
+        assert_eq!(
+            again["quads"].as_u64(),
+            Some(q),
+            "{dialect}: round-trip quad count drift"
+        );
     } else {
         let kind = r["error"]["kind"].as_str().unwrap_or("<missing>");
-        assert!(TYPED.contains(&kind), "{dialect}: untyped refusal kind `{kind}`: {r}");
         assert!(
-            r["error"]["message"].as_str().is_some_and(|m| !m.is_empty()),
+            TYPED.contains(&kind),
+            "{dialect}: untyped refusal kind `{kind}`: {r}"
+        );
+        assert!(
+            r["error"]["message"]
+                .as_str()
+                .is_some_and(|m| !m.is_empty()),
             "{dialect}: refusal without message: {r}"
         );
     }
@@ -43,7 +57,9 @@ fn assert_refused_not_semantic(dialect: &str, text: &str) {
     assert_eq!(r["ok"], Value::Bool(false), "{dialect}: must refuse: {r}");
     assert_eq!(r["error"]["kind"], "NotSemanticContent", "{dialect}: {r}");
     assert!(
-        r["error"]["message"].as_str().is_some_and(|m| m.contains("quoted-triple")),
+        r["error"]["message"]
+            .as_str()
+            .is_some_and(|m| m.contains("quoted-triple")),
         "{dialect}: {r}"
     );
 }
@@ -92,7 +108,10 @@ fn mixed_quads_and_quoted_triple_refused() {
 fn plain_documents_still_parse() {
     for (d, t) in [
         ("turtle", "@prefix : <http://example.org/> .\n:a :p :b .\n"),
-        ("trig", "@prefix : <http://example.org/> .\n:g { :a :p :b . }\n"),
+        (
+            "trig",
+            "@prefix : <http://example.org/> .\n:g { :a :p :b . }\n",
+        ),
     ] {
         let r = call_json(&json!({"op": "parse", "dialect": d, "text": t}));
         assert_eq!(r["ok"], Value::Bool(true), "{d}: {r}");
@@ -105,9 +124,8 @@ const REIFIES: &str = "@prefix : <http://example.org/> .\n\
 
 #[test]
 fn explicit_reifier_with_literal_and_comment_lexemes_parses() {
-    let t = format!(
-        "{REIFIES}# << comment\n:a :p \"x << y\" .\n:r rdf:reifies <<( :a :p :b )>> .\n"
-    );
+    let t =
+        format!("{REIFIES}# << comment\n:a :p \"x << y\" .\n:r rdf:reifies <<( :a :p :b )>> .\n");
     let r = call_json(&json!({"op": "parse", "dialect": "turtle", "text": t}));
     assert_eq!(r["ok"], Value::Bool(true), "{r}");
 }
@@ -192,9 +210,16 @@ fn annotation_and_reifier_shorthand_without_double_angle_never_pass_as_rows_drop
         let r = call_json(&json!({"op": "parse", "dialect": "turtle", "text": t}));
         // Observed: purrdf's Turtle parser reads `{|` as an N3 formula (TierMismatch), `~ :r`
         // is caught by the RDF-star guard (NotSemanticContent) or the parser; either way the shorthand is refused typed, never admitted.
-        assert_eq!(r["ok"], Value::Bool(false), "annotation/reifier shorthand admitted: {r}");
+        assert_eq!(
+            r["ok"],
+            Value::Bool(false),
+            "annotation/reifier shorthand admitted: {r}"
+        );
         let k = r["error"]["kind"].as_str().unwrap_or("<missing>");
-        assert!(["TierMismatch", "EngineRejected", "NotSemanticContent"].contains(&k), "{r}");
+        assert!(
+            ["TierMismatch", "EngineRejected", "NotSemanticContent"].contains(&k),
+            "{r}"
+        );
     }
 }
 

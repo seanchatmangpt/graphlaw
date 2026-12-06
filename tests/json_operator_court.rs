@@ -77,16 +77,16 @@ fn unknown_json_operator_token_refuses_refusal_01() {
     // Anti-vacuity twin: an operator token outside the enum refuses typed
     // before any engine call; the JSON arms are additions to a closed enum,
     // so a near-miss spelling cannot slip through.
-    let doc = BASE.replace("sql:JsonExtractText", "\"JSON-ARROW\"^^<http://www.w3.org/2001/XMLSchema#string>");
+    let doc = BASE.replace(
+        "sql:JsonExtractText",
+        "\"JSON-ARROW\"^^<http://www.w3.org/2001/XMLSchema#string>",
+    );
     let err = compile_turtle(&doc).unwrap_err().to_string();
     assert!(err.contains("REFUSAL-01"), "{err}");
     assert!(err.contains("JSON-ARROW"), "{err}");
 }
 
-fn column_values(
-    receipt: &graphlaw::duckdb_eval::ExecutionReceipt,
-    column: &str,
-) -> Vec<String> {
+fn column_values(receipt: &graphlaw::duckdb_eval::ExecutionReceipt, column: &str) -> Vec<String> {
     let suffix = format!("/{column}");
     let mut values: Vec<String> = receipt
         .result_triples

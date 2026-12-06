@@ -22,19 +22,66 @@ const RDF_TYPE: &str = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type";
 const MAX_QUADS: usize = 1_000_000;
 
 const KNOWN_CLASSES: &[&str] = &[
-    "Model", "Type", "Object", "Predicate", "Parameter", "Literal", "Argument", "Action", "Task",
-    "Method", "Subtask", "Ordering", "Shock", "Table", "Column", "ColumnReference",
+    "Model",
+    "Type",
+    "Object",
+    "Predicate",
+    "Parameter",
+    "Literal",
+    "Argument",
+    "Action",
+    "Task",
+    "Method",
+    "Subtask",
+    "Ordering",
+    "Shock",
+    "Table",
+    "Column",
+    "ColumnReference",
 ];
 const KNOWN_PROPS: &[&str] = &[
-    "name", "ordinal", "value", "ref", "negated", "duration", "ppm", "before", "after", "xsd",
-    "notNull", "primaryKey", "refTable", "refColumn", "parent", "type", "parameter",
-    "precondition", "effect", "argument", "predicate", "task", "subtask", "ordering", "column",
-    "references", "hasType", "hasObject", "hasPredicate", "hasAction", "hasTask", "hasMethod",
-    "hasShock", "hasTable", "init", "goal",
+    "name",
+    "ordinal",
+    "value",
+    "ref",
+    "negated",
+    "duration",
+    "ppm",
+    "before",
+    "after",
+    "xsd",
+    "notNull",
+    "primaryKey",
+    "refTable",
+    "refColumn",
+    "parent",
+    "type",
+    "parameter",
+    "precondition",
+    "effect",
+    "argument",
+    "predicate",
+    "task",
+    "subtask",
+    "ordering",
+    "column",
+    "references",
+    "hasType",
+    "hasObject",
+    "hasPredicate",
+    "hasAction",
+    "hasTask",
+    "hasMethod",
+    "hasShock",
+    "hasTable",
+    "init",
+    "goal",
 ];
 
 fn mal(detail: impl Into<String>) -> DdlRefusal {
-    DdlRefusal::Malformed { detail: detail.into() }
+    DdlRefusal::Malformed {
+        detail: detail.into(),
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
@@ -57,7 +104,9 @@ impl G {
         for q in dataset.quads() {
             n += 1;
             if n > MAX_QUADS {
-                return Err(DdlRefusal::ResourceLimit { limit: "ddl extract quads" });
+                return Err(DdlRefusal::ResourceLimit {
+                    limit: "ddl extract quads",
+                });
             }
             let s = match dataset.term_value(q.s) {
                 purrdf::TermValue::Iri(i) => i,
@@ -164,7 +213,8 @@ impl G {
     }
 
     fn need_node(&self, s: &str, p: &str) -> Result<&str, DdlRefusal> {
-        self.node(s, p)?.ok_or_else(|| mal(format!("{s}: missing ddl:{p}")))
+        self.node(s, p)?
+            .ok_or_else(|| mal(format!("{s}: missing ddl:{p}")))
     }
 
     fn subjects_of(&self, class: &str) -> Vec<&str> {
@@ -200,7 +250,13 @@ impl G {
 fn sanitize(raw: &str) -> Result<String, DdlRefusal> {
     let mut out: String = raw
         .chars()
-        .map(|c| if c.is_ascii_alphanumeric() || c == '_' { c } else { '_' })
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || c == '_' {
+                c
+            } else {
+                '_'
+            }
+        })
         .collect();
     if out.is_empty() {
         return Err(mal("empty identifier"));
@@ -213,26 +269,31 @@ fn sanitize(raw: &str) -> Result<String, DdlRefusal> {
 
 fn is_a(g: &G, node: &str, class: &str) -> bool {
     g.spo
-            .get(node)
-            .and_then(|m| m.get(RDF_TYPE))
-            .is_some_and(|v| v.contains(&O::Node(format!("{DDL}{class}"))))
+        .get(node)
+        .and_then(|m| m.get(RDF_TYPE))
+        .is_some_and(|v| v.contains(&O::Node(format!("{DDL}{class}"))))
 }
 
 fn name(g: &G, node: &str) -> Result<String, DdlRefusal> {
-    let n = g.lit(node, "name")?.ok_or_else(|| mal(format!("{node}: missing ddl:name")))?;
+    let n = g
+        .lit(node, "name")?
+        .ok_or_else(|| mal(format!("{node}: missing ddl:name")))?;
     sanitize(n)
 }
 
 /// Resolve a link to a node that must be typed `class`; returns its sanitised `ddl:name`.
 fn resolve(g: &G, node: &str, class: &str) -> Result<String, DdlRefusal> {
     if !is_a(g, node, class) {
-        return Err(mal(format!("{node}: undeclared reference, expected a ddl:{class}")));
+        return Err(mal(format!(
+            "{node}: undeclared reference, expected a ddl:{class}"
+        )));
     }
     name(g, node)
 }
 
 fn ordinal(g: &G, node: &str) -> Result<u32, DdlRefusal> {
-    g.uint(node, "ordinal")?.ok_or_else(|| mal(format!("{node}: missing ddl:ordinal")))
+    g.uint(node, "ordinal")?
+        .ok_or_else(|| mal(format!("{node}: missing ddl:ordinal")))
 }
 
 /// Ordered collection: nodes under `p`, sorted by ordinal, duplicate ordinals refused.
@@ -244,7 +305,10 @@ fn ordered<'a>(g: &'a G, s: &str, p: &str) -> Result<Vec<(u32, &'a str)>, DdlRef
     v.sort();
     for w in v.windows(2) {
         if w[0].0 == w[1].0 {
-            return Err(mal(format!("{s}: duplicate ddl:ordinal {} under ddl:{p}", w[0].0)));
+            return Err(mal(format!(
+                "{s}: duplicate ddl:ordinal {} under ddl:{p}",
+                w[0].0
+            )));
         }
     }
     Ok(v)
@@ -261,7 +325,9 @@ fn params(g: &G, s: &str) -> Result<Vec<(String, String)>, DdlRefusal> {
 fn arg_values(g: &G, s: &str) -> Result<Vec<String>, DdlRefusal> {
     let mut out = Vec::new();
     for (_, a) in ordered(g, s, "argument")? {
-        let v = g.lit(a, "value")?.ok_or_else(|| mal(format!("{a}: missing ddl:value")))?;
+        let v = g
+            .lit(a, "value")?
+            .ok_or_else(|| mal(format!("{a}: missing ddl:value")))?;
         out.push(sanitize(v)?);
     }
     Ok(out)
@@ -299,11 +365,7 @@ fn members<'a>(g: &'a G, root: &str, p: &str, class: &str) -> Result<Vec<&'a str
     Ok(v)
 }
 
-fn finish<T>(
-    mut v: Vec<T>,
-    key: impl Fn(&T) -> &str,
-    what: &str,
-) -> Result<Vec<T>, DdlRefusal> {
+fn finish<T>(mut v: Vec<T>, key: impl Fn(&T) -> &str, what: &str) -> Result<Vec<T>, DdlRefusal> {
     v.sort_by(|a, b| key(a).cmp(key(b)));
     for w in v.windows(2) {
         if key(&w[0]) == key(&w[1]) {
@@ -325,20 +387,32 @@ pub fn extract(turtle: &str) -> Result<Model, DdlRefusal> {
 
     let mut types = Vec::new();
     for s in members(&g, root, "hasType", "Type")? {
-        let parent = g.node(s, "parent")?.map(|p| resolve(&g, p, "Type")).transpose()?;
-        types.push(TypeDecl { name: name(&g, s)?, parent });
+        let parent = g
+            .node(s, "parent")?
+            .map(|p| resolve(&g, p, "Type"))
+            .transpose()?;
+        types.push(TypeDecl {
+            name: name(&g, s)?,
+            parent,
+        });
     }
     let types = finish(types, |t| &t.name, "type")?;
 
     let mut objects = Vec::new();
     for s in members(&g, root, "hasObject", "Object")? {
-        objects.push(Obj { name: name(&g, s)?, ty: resolve(&g, g.need_node(s, "type")?, "Type")? });
+        objects.push(Obj {
+            name: name(&g, s)?,
+            ty: resolve(&g, g.need_node(s, "type")?, "Type")?,
+        });
     }
     let objects = finish(objects, |o| &o.name, "object")?;
 
     let mut predicates = Vec::new();
     for s in members(&g, root, "hasPredicate", "Predicate")? {
-        predicates.push(Pred { name: name(&g, s)?, args: params(&g, s)? });
+        predicates.push(Pred {
+            name: name(&g, s)?,
+            args: params(&g, s)?,
+        });
     }
     let predicates = finish(predicates, |p| &p.name, "predicate")?;
 
@@ -356,7 +430,10 @@ pub fn extract(turtle: &str) -> Result<Model, DdlRefusal> {
 
     let mut tasks = Vec::new();
     for s in members(&g, root, "hasTask", "Task")? {
-        tasks.push(Task { name: name(&g, s)?, params: params(&g, s)? });
+        tasks.push(Task {
+            name: name(&g, s)?,
+            params: params(&g, s)?,
+        });
     }
     let tasks = finish(tasks, |t| &t.name, "task")?;
 
@@ -370,16 +447,26 @@ pub fn extract(turtle: &str) -> Result<Model, DdlRefusal> {
                 return Err(mal(format!("{n}: expected a ddl:Subtask")));
             }
             pos.insert(*ord, i);
-            let r = g.lit(n, "ref")?.ok_or_else(|| mal(format!("{n}: missing ddl:ref")))?;
+            let r = g
+                .lit(n, "ref")?
+                .ok_or_else(|| mal(format!("{n}: missing ddl:ref")))?;
             subtasks.push((sanitize(r)?, arg_values(&g, n)?));
         }
         let mut order = Vec::new();
         for o in g.nodes(s, "ordering") {
-            let b = g.uint(o, "before")?.ok_or_else(|| mal(format!("{o}: missing ddl:before")))?;
-            let a = g.uint(o, "after")?.ok_or_else(|| mal(format!("{o}: missing ddl:after")))?;
+            let b = g
+                .uint(o, "before")?
+                .ok_or_else(|| mal(format!("{o}: missing ddl:before")))?;
+            let a = g
+                .uint(o, "after")?
+                .ok_or_else(|| mal(format!("{o}: missing ddl:after")))?;
             match (pos.get(&b), pos.get(&a)) {
                 (Some(x), Some(y)) => order.push((*x, *y)),
-                _ => return Err(mal(format!("{o}: ordering names a missing subtask ordinal"))),
+                _ => {
+                    return Err(mal(format!(
+                        "{o}: ordering names a missing subtask ordinal"
+                    )));
+                }
             }
         }
         order.sort();
@@ -400,11 +487,16 @@ pub fn extract(turtle: &str) -> Result<Model, DdlRefusal> {
 
     let mut shocks = Vec::new();
     for s in members(&g, root, "hasShock", "Shock")? {
-        let ppm = g.uint(s, "ppm")?.ok_or_else(|| mal(format!("{s}: missing ddl:ppm")))?;
+        let ppm = g
+            .uint(s, "ppm")?
+            .ok_or_else(|| mal(format!("{s}: missing ddl:ppm")))?;
         if ppm > 1_000_000 {
             return Err(mal(format!("{s}: ddl:ppm {ppm} exceeds 1000000")));
         }
-        shocks.push(Shock { pred: resolve(&g, g.need_node(s, "predicate")?, "Predicate")?, ppm });
+        shocks.push(Shock {
+            pred: resolve(&g, g.need_node(s, "predicate")?, "Predicate")?,
+            ppm,
+        });
     }
     shocks.sort_by(|a, b| (&a.pred, a.ppm).cmp(&(&b.pred, b.ppm)));
 
@@ -415,12 +507,18 @@ pub fn extract(turtle: &str) -> Result<Model, DdlRefusal> {
             if !is_a(&g, c, "Column") {
                 return Err(mal(format!("{c}: expected a ddl:Column")));
             }
-            let xsd = g.lit(c, "xsd")?.ok_or_else(|| mal(format!("{c}: missing ddl:xsd")))?;
+            let xsd = g
+                .lit(c, "xsd")?
+                .ok_or_else(|| mal(format!("{c}: missing ddl:xsd")))?;
             let references = match g.node(c, "references")? {
                 None => None,
                 Some(r) => {
-                    let t = g.lit(r, "refTable")?.ok_or_else(|| mal(format!("{r}: missing ddl:refTable")))?;
-                    let col = g.lit(r, "refColumn")?.ok_or_else(|| mal(format!("{r}: missing ddl:refColumn")))?;
+                    let t = g
+                        .lit(r, "refTable")?
+                        .ok_or_else(|| mal(format!("{r}: missing ddl:refTable")))?;
+                    let col = g
+                        .lit(r, "refColumn")?
+                        .ok_or_else(|| mal(format!("{r}: missing ddl:refColumn")))?;
                     Some((sanitize(t)?, sanitize(col)?))
                 }
             };
@@ -438,11 +536,30 @@ pub fn extract(turtle: &str) -> Result<Model, DdlRefusal> {
                 return Err(mal(format!("duplicate column {:?} in table {s}", c.name)));
             }
         }
-        let pred = g.node(s, "predicate")?.map(|p| resolve(&g, p, "Predicate")).transpose()?;
-        tables.push(Table { name: name(&g, s)?, columns, pred });
+        let pred = g
+            .node(s, "predicate")?
+            .map(|p| resolve(&g, p, "Predicate"))
+            .transpose()?;
+        tables.push(Table {
+            name: name(&g, s)?,
+            columns,
+            pred,
+        });
     }
     let tables = finish(tables, |t| &t.name, "table")?;
 
     let model_name = name(&g, root)?;
-    Ok(Model { name: model_name, types, objects, predicates, actions, tasks, methods, init, goal, shocks, tables })
+    Ok(Model {
+        name: model_name,
+        types,
+        objects,
+        predicates,
+        actions,
+        tasks,
+        methods,
+        init,
+        goal,
+        shocks,
+        tables,
+    })
 }

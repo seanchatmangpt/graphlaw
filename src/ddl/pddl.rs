@@ -30,7 +30,10 @@ fn ident(kind: &str, s: &str) -> Result<(), DdlRefusal> {
     if ok {
         Ok(())
     } else {
-        Err(refuse("pddl-identifier", format!("{kind} `{s}` is not a PDDL name")))
+        Err(refuse(
+            "pddl-identifier",
+            format!("{kind} `{s}` is not a PDDL name"),
+        ))
     }
 }
 
@@ -42,17 +45,16 @@ fn type_known(m: &Model, t: &str) -> bool {
     t == "object" || m.types.iter().any(|d| d.name == t)
 }
 
-fn typed_list(
-    m: &Model,
-    kind: &str,
-    items: &[(String, String)],
-) -> Result<String, DdlRefusal> {
+fn typed_list(m: &Model, kind: &str, items: &[(String, String)]) -> Result<String, DdlRefusal> {
     let mut out = String::new();
     for (i, (n, t)) in items.iter().enumerate() {
         ident(kind, var(n))?;
         ident("type", t).or_else(|e| if t == "object" { Ok(()) } else { Err(e) })?;
         if !type_known(m, t) {
-            return Err(refuse("pddl-type", format!("undeclared type `{t}` in {kind} `{n}`")));
+            return Err(refuse(
+                "pddl-type",
+                format!("undeclared type `{t}` in {kind} `{n}`"),
+            ));
         }
         if i > 0 {
             out.push(' ');
@@ -62,21 +64,26 @@ fn typed_list(
     Ok(out)
 }
 
-fn lit_text(
-    m: &Model,
-    l: &Lit,
-    vars: &[&str],
-    allow_vars: bool,
-) -> Result<String, DdlRefusal> {
+fn lit_text(m: &Model, l: &Lit, vars: &[&str], allow_vars: bool) -> Result<String, DdlRefusal> {
     let p = m
         .predicates
         .iter()
         .find(|p| p.name == l.pred)
-        .ok_or_else(|| refuse("pddl-predicate", format!("undeclared predicate `{}`", l.pred)))?;
+        .ok_or_else(|| {
+            refuse(
+                "pddl-predicate",
+                format!("undeclared predicate `{}`", l.pred),
+            )
+        })?;
     if p.args.len() != l.args.len() {
         return Err(refuse(
             "pddl-arity",
-            format!("predicate `{}` takes {} args, literal has {}", p.name, p.args.len(), l.args.len()),
+            format!(
+                "predicate `{}` takes {} args, literal has {}",
+                p.name,
+                p.args.len(),
+                l.args.len()
+            ),
         ));
     }
     let mut atom = format!("({}", l.pred);
@@ -89,7 +96,10 @@ fn lit_text(
         } else {
             return Err(refuse(
                 "pddl-term",
-                format!("argument `{a}` of `{}` is neither a parameter nor a declared object", l.pred),
+                format!(
+                    "argument `{a}` of `{}` is neither a parameter nor a declared object",
+                    l.pred
+                ),
             ));
         }
     }
@@ -132,7 +142,7 @@ fn emit_action(m: &Model, a: &Action, out: &mut String) -> Result<(), DdlRefusal
             return Err(unsupported(
                 "pddl-duration",
                 format!("durative action `{}` has zero duration", a.name),
-            ))
+            ));
         }
         Some(d) => {
             let cond: Vec<String> = pre.iter().map(|p| format!("(at start {p})")).collect();
@@ -157,10 +167,13 @@ pub fn emit_domain(m: &Model) -> Result<String, DdlRefusal> {
     ident("domain", &m.name)?;
     for t in &m.types {
         ident("type", &t.name)?;
-        if let Some(p) = &t.parent {
-            if !type_known(m, p) {
-                return Err(refuse("pddl-type", format!("type `{}` has undeclared parent `{p}`", t.name)));
-            }
+        if let Some(p) = &t.parent
+            && !type_known(m, p)
+        {
+            return Err(refuse(
+                "pddl-type",
+                format!("type `{}` has undeclared parent `{p}`", t.name),
+            ));
         }
     }
     let mut reqs = vec![":strips"];
@@ -217,7 +230,10 @@ pub fn emit_problem(m: &Model) -> Result<String, DdlRefusal> {
         for o in &m.objects {
             ident("object", &o.name)?;
             if !type_known(m, &o.ty) {
-                return Err(refuse("pddl-type", format!("object `{}` has undeclared type `{}`", o.name, o.ty)));
+                return Err(refuse(
+                    "pddl-type",
+                    format!("object `{}` has undeclared type `{}`", o.name, o.ty),
+                ));
             }
             items.push(format!("{} - {}", o.name, o.ty));
         }
@@ -228,7 +244,10 @@ pub fn emit_problem(m: &Model) -> Result<String, DdlRefusal> {
         if l.neg {
             return Err(unsupported(
                 "pddl-init-negation",
-                format!("negative init literal over `{}` (closed-world init has no negation)", l.pred),
+                format!(
+                    "negative init literal over `{}` (closed-world init has no negation)",
+                    l.pred
+                ),
             ));
         }
         init.push(lit_text(m, l, &[], false)?);

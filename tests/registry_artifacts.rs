@@ -10,7 +10,7 @@ use std::process::Command;
 use graphlaw::abi::call_json;
 use serde_json::{Value, json};
 
-const OPS: [&str; 14] = [
+const OPS: [&str; 39] = [
     "capabilities",
     "sniff",
     "parse",
@@ -25,6 +25,31 @@ const OPS: [&str; 14] = [
     "hooks",
     "law",
     "policy",
+    "carrier_project",
+    "carrier_decode",
+    "columnar_project",
+    "columnar_read",
+    "describe",
+    "dataset_statistics",
+    "sssom_parse",
+    "sssom_serialize",
+    "imports_closure",
+    "iri",
+    "datalog_evidence",
+    "datalog_check",
+    "datalog_strata",
+    "n3_prove",
+    "n3_check",
+    "entail_report",
+    "reason_check",
+    "entail_explain",
+    "shapes_lint",
+    "shapes_profile",
+    "shapes_rules",
+    "shapes_compile",
+    "shapes_emit",
+    "shapes_import",
+    "sparql_update",
 ];
 
 const GAC: &str = "http://seanchatmangpt.github.io/packs/graphlaw-ash-capability#";
@@ -150,12 +175,12 @@ fn a_committed_json_and_ttl_equal_emission() {
     assert_eq!(
         read("capability-registry.json"),
         emit("--print-json"),
-        "json drift"
+        "json drift: regenerate with `graphlaw-registry --write`"
     );
     assert_eq!(
         read("capability-registry.ttl"),
         emit("--print-ttl"),
-        "ttl drift"
+        "ttl drift: regenerate with `graphlaw-registry --write`"
     );
 }
 
@@ -344,9 +369,9 @@ fn f_registry_json_satisfies_schema_rules() {
     }
 
     let ops = doc["ops"].as_array().unwrap();
-    assert!(ops.len() >= 14, "at least 14 ops");
+    assert!(ops.len() >= 39, "at least 39 ops");
     let names: Vec<&str> = ops.iter().map(|o| o["name"].as_str().unwrap()).collect();
-    assert_eq!(&names[..14], &OPS, "first 14 ops in frozen order");
+    assert_eq!(&names[..39], &OPS, "first 39 ops in frozen order");
     for (i, op) in ops.iter().enumerate() {
         let n = names[i];
         require_keys(op, &s["$defs"]["op"], n);
@@ -785,14 +810,26 @@ fn limits_track_source_constants() {
             "max_outstanding_alloc_bytes",
             graphlaw::abi::MAX_OUTSTANDING_ALLOC_BYTES,
         ),
-        ("shacl_validation_depth", graphlaw::shacl_guard::MAX_SHACL_VALIDATION_DEPTH),
-        ("shacl_shapes_bytes", graphlaw::shacl_guard::MAX_SHACL_SHAPES_BYTES),
+        (
+            "shacl_validation_depth",
+            graphlaw::shacl_guard::MAX_SHACL_VALIDATION_DEPTH,
+        ),
+        (
+            "shacl_shapes_bytes",
+            graphlaw::shacl_guard::MAX_SHACL_SHAPES_BYTES,
+        ),
         ("shacl_degree", graphlaw::shacl_guard::MAX_SHACL_DEGREE),
         ("shacl_quads", graphlaw::shacl_guard::MAX_SHACL_QUADS),
         ("duckdb_max_chunk_rows", graphlaw::duckdb_op::MAX_CHUNK_ROWS),
-        ("duckdb_max_chunk_bytes", graphlaw::duckdb_op::MAX_CHUNK_BYTES),
+        (
+            "duckdb_max_chunk_bytes",
+            graphlaw::duckdb_op::MAX_CHUNK_BYTES,
+        ),
         ("duckdb_max_cursors", graphlaw::duckdb_op::MAX_CURSORS),
-        ("duckdb_max_retained_rows", graphlaw::duckdb_op::MAX_RETAINED_ROWS),
+        (
+            "duckdb_max_retained_rows",
+            graphlaw::duckdb_op::MAX_RETAINED_ROWS,
+        ),
         ("duckdb_max_exec_rows", graphlaw::duckdb_op::MAX_EXEC_ROWS),
         ("duckdb_max_sessions", 16),
         ("duckdb_max_views", graphlaw::duckdb_op::MAX_VIEWS),
@@ -800,10 +837,22 @@ fn limits_track_source_constants() {
         ("max_law_steps", graphlaw::abi::MAX_LAW_STEPS),
         ("max_datalog_rules", graphlaw::abi::MAX_DATALOG_RULES),
         ("max_datalog_facts", graphlaw::abi::MAX_DATALOG_FACTS),
-        ("datalog_derived_facts", graphlaw::abi::MAX_DATALOG_DERIVED_FACTS),
-        ("datalog_join_steps", graphlaw::abi::MAX_DATALOG_JOIN_STEPS as usize),
-        ("datalog_output_bytes", graphlaw::abi::MAX_DATALOG_OUTPUT_BYTES),
-        ("default_max_skew_secs", graphlaw::law::DEFAULT_MAX_SKEW_SECS as usize),
+        (
+            "datalog_derived_facts",
+            graphlaw::abi::MAX_DATALOG_DERIVED_FACTS,
+        ),
+        (
+            "datalog_join_steps",
+            graphlaw::abi::MAX_DATALOG_JOIN_STEPS as usize,
+        ),
+        (
+            "datalog_output_bytes",
+            graphlaw::abi::MAX_DATALOG_OUTPUT_BYTES,
+        ),
+        (
+            "default_max_skew_secs",
+            graphlaw::law::DEFAULT_MAX_SKEW_SECS as usize,
+        ),
         ("duckdb_memory_limit_bytes", 32 * 1024 * 1024),
     ];
     assert_eq!(graphlaw::duckdb_op::DUCKDB_MEMORY_LIMIT, "32MiB");

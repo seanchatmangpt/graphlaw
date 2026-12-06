@@ -61,7 +61,11 @@ fn test_eight_capability_combinatorial_revenue_court() {
 "#;
     let dataset = purrdf::parse_dataset(nquads.as_bytes(), "application/n-quads", None)
         .expect("the RDF 1.2 reification fixture parses");
-    assert_eq!(dataset.reifiers().count(), 1, "exactly one reifier registered");
+    assert_eq!(
+        dataset.reifiers().count(),
+        1,
+        "exactly one reifier registered"
+    );
 
     // Produce GTS Event Stream (Capability 6)
     let mut graph = Graph::default();
@@ -93,7 +97,8 @@ fn test_eight_capability_combinatorial_revenue_court() {
     // CAPABILITY 2: purrdf_columnar (5-Table Byte-Deterministic Parquet Codec)
     // -------------------------------------------------------------------------
     let blobs = ContentStore::new();
-    let projection = project(dataset.as_ref(), &blobs).expect("project dataset into 5-table schema");
+    let projection =
+        project(dataset.as_ref(), &blobs).expect("project dataset into 5-table schema");
     let columnar_write = projection
         .to_parquet(Compression::Uncompressed)
         .expect("write to parquet");
@@ -125,7 +130,11 @@ fn test_eight_capability_combinatorial_revenue_court() {
         None,
     )
     .expect("text retrieval ranks");
-    assert_eq!(ranked.len(), 1, "BM25 flags asset memo as top ranking match");
+    assert_eq!(
+        ranked.len(),
+        1,
+        "BM25 flags asset memo as top ranking match"
+    );
     assert_eq!(ranked[0].partition_rank, 1, "document rank is 1");
 
     // -------------------------------------------------------------------------
@@ -175,13 +184,17 @@ fn test_eight_capability_combinatorial_revenue_court() {
                 base_iri: None,
                 substitutions: &[],
             },
-            QueryOptions::new().with_functions(&bound_geo_registry),
+            &QueryOptions::new().with_functions(&bound_geo_registry),
         )
         .expect("geo query evaluates")
     else {
         panic!("expected solutions");
     };
-    assert_eq!(geo_rows.len(), 1, "Geo containment detects the offshore zone violation");
+    assert_eq!(
+        geo_rows.len(),
+        1,
+        "Geo containment detects the offshore zone violation"
+    );
 
     // -------------------------------------------------------------------------
     // CAPABILITY 5: purrdf::validate (W3C SHACL to SARIF 2.1.0 Gate)
@@ -198,19 +211,15 @@ fn test_eight_capability_combinatorial_revenue_court() {
                 sh:message "Prohibited: escrow holding must not carry a reified sanction risk score exceeding threshold." ;
             ] .
     "#;
-    let data_nt = format!(
-        "<https://exchange.org/asset/A99> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://exchange.org/ontology#EscrowHolding> .\n\
-         <https://exchange.org/asset/A99> <https://exchange.org/ontology#sanctionRiskScore> \"98\"^^<http://www.w3.org/2001/XMLSchema#integer> .\n"
+    let data_nt = "<https://exchange.org/asset/A99> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://exchange.org/ontology#EscrowHolding> .\n\
+         <https://exchange.org/asset/A99> <https://exchange.org/ontology#sanctionRiskScore> \"98\"^^<http://www.w3.org/2001/XMLSchema#integer> .\n".to_string();
+    let sarif_log =
+        validate_to_sarif_string(shapes_ttl, None, &data_nt, &SarifOptions::default(), &[])
+            .expect("SARIF output");
+    assert!(
+        sarif_log.contains("2.1.0"),
+        "SARIF 2.1.0 specification enforced"
     );
-    let sarif_log = validate_to_sarif_string(
-        shapes_ttl,
-        None,
-        &data_nt,
-        &SarifOptions::default(),
-        &[],
-    )
-    .expect("SARIF output");
-    assert!(sarif_log.contains("2.1.0"), "SARIF 2.1.0 specification enforced");
     assert!(
         sarif_log.contains("MaxCountConstraintComponent"),
         "Sanction violation detected and recorded into immutable SARIF log"
@@ -239,7 +248,10 @@ fn test_eight_capability_combinatorial_revenue_court() {
     "#;
 
     let compiled_sql = compile_turtle(sql_ast_turtle).expect("Turtle SQL-in-RDF compilation");
-    assert!(compiled_sql.verify_seal(), "SQL AST cryptographic seal validated");
+    assert!(
+        compiled_sql.verify_seal(),
+        "SQL AST cryptographic seal validated"
+    );
 
     let duckdb = GraphLawDuckDB::open_in_memory().expect("open embedded duckdb");
     duckdb
@@ -247,7 +259,7 @@ fn test_eight_capability_combinatorial_revenue_court() {
         .expect("mount purrdf 5-table parquet views");
 
     // Execute vectorized join: discover reified risk scores joined with asset terms
-    let raw_conn = duckdb.raw_connection();
+    let _raw_conn = duckdb.raw_connection();
 
     // Inspect reifiers and quads in DuckDB
     // Execute vectorized join: discover reified risk scores joined with asset terms
@@ -284,12 +296,18 @@ fn test_eight_capability_combinatorial_revenue_court() {
         let amount: i64 = row.get(3).expect("amount");
 
         assert_eq!(asset, "https://exchange.org/asset/A99");
-        assert_eq!(beneficiary, "https://exchange.org/party/Beneficiary_RedFlag");
+        assert_eq!(
+            beneficiary,
+            "https://exchange.org/party/Beneficiary_RedFlag"
+        );
         assert_eq!(risk, 98);
         assert_eq!(amount, 75000000);
         row_count += 1;
     }
-    assert_eq!(row_count, 1, "Exactly one high-risk institutional escrow holding flagged");
+    assert_eq!(
+        row_count, 1,
+        "Exactly one high-risk institutional escrow holding flagged"
+    );
 
     // Clean up temp dir
     let _ = fs::remove_dir_all(temp_dir);

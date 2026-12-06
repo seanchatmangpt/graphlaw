@@ -32,5 +32,11 @@ fn overflowing_mass_refuses_bad_mass() {
 
 #[test]
 fn exact_mass_still_admits() {
-    assert!(admit(&problem().to_string(), &policy(500_000, 500_000).to_string()).is_ok());
+    assert!(
+        admit(
+            &problem().to_string(),
+            &policy(500_000, 500_000).to_string()
+        )
+        .is_ok()
+    );
 }

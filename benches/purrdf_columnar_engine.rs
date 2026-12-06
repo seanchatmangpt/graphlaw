@@ -36,7 +36,6 @@ fn generate_sample_turtle(num_entities: usize) -> String {
     ttl
 }
 
-
 #[divan::bench(args = [100, 1000])]
 fn project_and_encode_parquet(bencher: Bencher, scale: usize) {
     let ttl = generate_sample_turtle(scale);

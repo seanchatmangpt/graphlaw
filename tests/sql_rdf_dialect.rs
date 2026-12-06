@@ -6,6 +6,8 @@ use graphlaw::dialect::{Dialect, RefusalKind, sniff};
 use graphlaw::sql_ast::compile_turtle;
 use graphlaw::tier::{Admitted, admit_bytes_tiered};
 
+mod common;
+
 const SELECT: &str = r#"
 @prefix sql: <http://graphlaw.org/sql#> .
 @prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
@@ -1446,7 +1448,10 @@ fn refusal05_where_less_update_is_verbatim_and_pre_engine() {
         ),
         "suffix: {msg}"
     );
-    assert!(msg.contains("[REFUSAL-05] UnboundedMutationRefusal:"), "{msg}");
+    assert!(
+        msg.contains("[REFUSAL-05] UnboundedMutationRefusal:"),
+        "{msg}"
+    );
     assert!(admit_bytes_tiered(doc.as_bytes(), None, None, None).is_err());
 
     // Anti-vacuity twin: bounding the UPDATE compiles to real SQL and runs on
@@ -1493,7 +1498,10 @@ fn refusal05_where_less_delete_is_verbatim_and_pre_engine() {
         ),
         "suffix: {msg}"
     );
-    assert!(msg.contains("[REFUSAL-05] UnboundedMutationRefusal:"), "{msg}");
+    assert!(
+        msg.contains("[REFUSAL-05] UnboundedMutationRefusal:"),
+        "{msg}"
+    );
     assert!(admit_bytes_tiered(doc.as_bytes(), None, None, None).is_err());
 
     // Anti-vacuity twin: the bounded DELETE compiles and removes exactly one
@@ -1515,11 +1523,9 @@ fn refusal05_where_less_delete_is_verbatim_and_pre_engine() {
     db.raw_connection().execute_batch(&twin.sql).unwrap();
     let rows: i64 = db
         .raw_connection()
-        .query_row(
-            "SELECT count(*)::BIGINT FROM telemetry_events",
-            [],
-            |r| r.get(0),
-        )
+        .query_row("SELECT count(*)::BIGINT FROM telemetry_events", [], |r| {
+            r.get(0)
+        })
         .unwrap();
     assert_eq!(rows, 1, "bounded DELETE removes exactly the id=1 row");
 }
@@ -1551,7 +1557,7 @@ fn sql_rdf_joins_the_rdf_dataset_path() {
     let shacl = graphlaw::abi::call_json(&serde_json::json!({
         "op": "shacl",
         "data": {"text": SELECT, "dialect": "sql"},
-        "shapes": include_str!("../ontologies/sql-ast.ttl"),
+        "shapes": crate::common::SQL_AST_TTL,
     }));
     let shacl_msg = shacl
         .pointer("/error/message")
@@ -1569,7 +1575,7 @@ fn sql_rdf_joins_the_rdf_dataset_path() {
     let law = graphlaw::abi::call_json(&serde_json::json!({
         "op": "law",
         "data": {"text": SELECT, "dialect": "sql"},
-        "steps": [{"step": "shacl", "shapes": include_str!("../ontologies/sql-ast.ttl")}],
+        "steps": [{"step": "shacl", "shapes": crate::common::SQL_AST_TTL}],
     }));
     assert_eq!(law["ok"], true, "{law}");
     let nquads = law["nquads"].as_str().unwrap_or("");

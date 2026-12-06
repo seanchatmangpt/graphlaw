@@ -1,0 +1,16 @@
+{
+  "artifact_blake3": "30f796c1fe01d07cd85a0316da191d074b281aa8071888e9915552fe816f31ca",
+  "chain": {
+    "mode": "append-only-fold",
+    "script": "scripts/receipt_chain_sync.sh"
+  },
+  "schema": "v2030-step3",
+  "signature": {
+    "attestation": "/Users/sac/graphlaw/receipts/transition-2026-12-01T205720Z-Write-30f796c1.json.attest.json",
+    "status": "UNSIGNED-NO-KEY"
+  },
+  "target": "/Users/sac/graphlaw/ggen/wiring/gates/op_backed_by_unprovided_capability.rq",
+  "timestamp_utc": "2026-12-01T205720Z",
+  "tool": "Write",
+  "type": "transition-receipt"
+}

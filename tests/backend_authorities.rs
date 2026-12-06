@@ -5,7 +5,11 @@ const _: () = assert!(!LEGACY_FALLBACK_ENABLED);
 #[test]
 fn authority_manifest_names_external_backends() {
     assert!(BACKEND_AUTHORITIES.iter().any(|a| a.authority == "purrdf"));
-    assert!(BACKEND_AUTHORITIES.iter().any(|a| a.authority == "purrdf::n3"));
+    assert!(
+        BACKEND_AUTHORITIES
+            .iter()
+            .any(|a| a.authority == "purrdf::n3")
+    );
 }
 
 #[test]
@@ -36,10 +40,16 @@ fn purrdf_executes_sparql_without_graphlaw_query_engine() {
     use graphlaw::sparql::NativeSparqlEngine;
 
     let mut builder = RdfDatasetBuilder::new();
-    let cat = builder.intern_iri("https://example.org/cat").expect("intern");
-    let says = builder.intern_iri("https://example.org/says").expect("intern");
-    let meow = builder.intern_literal(RdfLiteral::simple("meow")).expect("intern");
-    builder.push_quad(cat, says, meow, None);
+    let cat = builder
+        .intern_iri("https://example.org/cat")
+        .expect("intern");
+    let says = builder
+        .intern_iri("https://example.org/says")
+        .expect("intern");
+    let meow = builder
+        .intern_literal(RdfLiteral::simple("meow"))
+        .expect("intern");
+    builder.push_quad(cat, says, meow, None).expect("push quad");
     let dataset = builder.freeze().expect("valid dataset");
 
     let engine = NativeSparqlEngine::new();
@@ -83,12 +93,14 @@ fn purrdf_executes_datalog_without_graphlaw_fixpoint_code() {
     let executable = compile(vec![rule]).expect("safe stratified Datalog");
 
     let mut facts = RelationStore::new();
-    facts.insert(
-        "<https://example.org/alice>",
-        "<https://example.org/parent>",
-        "<https://example.org/bob>",
-        RelationStore::DEFAULT_GRAPH,
-    );
+    facts
+        .insert(
+            "<https://example.org/alice>",
+            "<https://example.org/parent>",
+            "<https://example.org/bob>",
+            RelationStore::DEFAULT_GRAPH,
+        )
+        .expect("insert fact");
     let evaluation = evaluate(&executable, facts).expect("least fixpoint");
     assert!(evaluation.facts().contains(
         "<https://example.org/alice>",

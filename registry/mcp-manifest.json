@@ -382,6 +382,720 @@
         "type": "object"
       },
       "name": "policy"
+    },
+    {
+      "description": "Project YAML/JSON/TOML/Markdown source into a lossless RDF byte cover and prove the round trip.",
+      "inputSchema": {
+        "properties": {
+          "codec": {
+            "enum": [
+              "yaml",
+              "json",
+              "toml",
+              "markdown"
+            ],
+            "type": "string"
+          },
+          "max_source_bytes": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "source": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "codec",
+          "text"
+        ],
+        "type": "object"
+      },
+      "name": "carrier_project"
+    },
+    {
+      "description": "Reconstruct source bytes from a carrier cover.",
+      "inputSchema": {
+        "properties": {
+          "codec": {
+            "enum": [
+              "yaml",
+              "json",
+              "toml",
+              "markdown"
+            ],
+            "type": "string"
+          },
+          "data": {
+            "type": "object"
+          },
+          "root": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "codec",
+          "root",
+          "data"
+        ],
+        "type": "object"
+      },
+      "name": "carrier_decode"
+    },
+    {
+      "description": "Write a dataset as five in-memory Parquet tables plus a source manifest.",
+      "inputSchema": {
+        "properties": {
+          "data": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      },
+      "name": "columnar_project"
+    },
+    {
+      "description": "Read five base64 Parquet tables back to N-Quads.",
+      "inputSchema": {
+        "properties": {
+          "files": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "files"
+        ],
+        "type": "object"
+      },
+      "name": "columnar_read"
+    },
+    {
+      "description": "Symmetric concise bounded description of a subject.",
+      "inputSchema": {
+        "properties": {
+          "data": {
+            "type": "object"
+          },
+          "subject": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "data",
+          "subject"
+        ],
+        "type": "object"
+      },
+      "name": "describe"
+    },
+    {
+      "description": "Term, subject, predicate, object and graph statistics of a dataset.",
+      "inputSchema": {
+        "properties": {
+          "data": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      },
+      "name": "dataset_statistics"
+    },
+    {
+      "description": "Parse SSSOM TSV into a mapping set with validation diagnostics.",
+      "inputSchema": {
+        "properties": {
+          "rdf": {
+            "type": "boolean"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "type": "object"
+      },
+      "name": "sssom_parse"
+    },
+    {
+      "description": "Serialize a mapping set to SSSOM TSV.",
+      "inputSchema": {
+        "properties": {
+          "mappings": {
+            "items": {
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "meta": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "mappings"
+        ],
+        "type": "object"
+      },
+      "name": "sssom_serialize"
+    },
+    {
+      "description": "Compute the owl:imports closure over caller-supplied documents (offline only).",
+      "inputSchema": {
+        "properties": {
+          "data": {
+            "type": "object"
+          },
+          "documents": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "fetch": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      },
+      "name": "imports_closure"
+    },
+    {
+      "description": "RFC 3986/3987 parse, normalize, resolve, CURIE expand/compact, host and BCP 47 langtag batch actions.",
+      "inputSchema": {
+        "properties": {
+          "action": {
+            "enum": [
+              "parse",
+              "normalize",
+              "resolve",
+              "expand",
+              "compact",
+              "host",
+              "langtag"
+            ],
+            "type": "string"
+          },
+          "base": {
+            "type": "string"
+          },
+          "inputs": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "prefixes": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "action",
+          "inputs"
+        ],
+        "type": "object"
+      },
+      "name": "iri"
+    },
+    {
+      "description": "Semi-naive Datalog with per-row search-completeness evidence.",
+      "inputSchema": {
+        "properties": {
+          "closure_declared": {
+            "default": true,
+            "type": "boolean"
+          },
+          "completeness": {
+            "default": "complete",
+            "enum": [
+              "complete",
+              "undetermined",
+              "not_evaluated"
+            ],
+            "type": "string"
+          },
+          "facts": {
+            "items": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "type": "array"
+          },
+          "rules": {
+            "items": {
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "rules",
+          "facts"
+        ],
+        "type": "object"
+      },
+      "name": "datalog_evidence"
+    },
+    {
+      "description": "SLG-tabled backward resolution of a goal; every answer proof is re-checked.",
+      "inputSchema": {
+        "properties": {
+          "facts": {
+            "items": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "type": "array"
+          },
+          "goal": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "rules": {
+            "items": {
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "rules",
+          "facts",
+          "goal"
+        ],
+        "type": "object"
+      },
+      "name": "datalog_check"
+    },
+    {
+      "description": "Predicate stratification of a Datalog rule program.",
+      "inputSchema": {
+        "properties": {
+          "rules": {
+            "items": {
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "rules"
+        ],
+        "type": "object"
+      },
+      "name": "datalog_strata"
+    },
+    {
+      "description": "Run bounded N3 reasoning and return the proof as N3 text in the pe: vocabulary.",
+      "inputSchema": {
+        "properties": {
+          "label": {
+            "default": "source.n3",
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "type": "object"
+      },
+      "name": "n3_prove"
+    },
+    {
+      "description": "Re-perform every step of an N3 proof against its source under the hardened CheckPolicy.",
+      "inputSchema": {
+        "properties": {
+          "label": {
+            "default": "source.n3",
+            "type": "string"
+          },
+          "proof": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "proof"
+        ],
+        "type": "object"
+      },
+      "name": "n3_check"
+    },
+    {
+      "description": "Materialize an entailment regime and return the full ReasoningReport.",
+      "inputSchema": {
+        "properties": {
+          "data": {
+            "type": "object"
+          },
+          "max_join_steps": {
+            "type": "integer"
+          },
+          "max_stored_facts": {
+            "type": "integer"
+          },
+          "regime": {
+            "enum": [
+              "simple",
+              "rdf",
+              "rdfs",
+              "owl-rl",
+              "d",
+              "owl-direct"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "data",
+          "regime"
+        ],
+        "type": "object"
+      },
+      "name": "entail_report"
+    },
+    {
+      "description": "Description-Logic reasoner services, each with its DlCertificate.",
+      "inputSchema": {
+        "properties": {
+          "class": {
+            "type": "string"
+          },
+          "data": {
+            "type": "object"
+          },
+          "service": {
+            "enum": [
+              "consistency",
+              "satisfiability",
+              "classify",
+              "realize",
+              "instances"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "data",
+          "service"
+        ],
+        "type": "object"
+      },
+      "name": "reason_check"
+    },
+    {
+      "description": "A re-checked ChaseProof for one conclusion triple.",
+      "inputSchema": {
+        "properties": {
+          "data": {
+            "type": "object"
+          },
+          "graph": {
+            "type": "string"
+          },
+          "max_join_steps": {
+            "type": "integer"
+          },
+          "max_stored_facts": {
+            "type": "integer"
+          },
+          "object": {
+            "type": "string"
+          },
+          "predicate": {
+            "type": "string"
+          },
+          "regime": {
+            "enum": [
+              "simple",
+              "rdf",
+              "rdfs",
+              "owl-rl",
+              "d"
+            ],
+            "type": "string"
+          },
+          "subject": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "data",
+          "regime",
+          "subject",
+          "predicate",
+          "object"
+        ],
+        "type": "object"
+      },
+      "name": "entail_explain"
+    },
+    {
+      "description": "Cold certify report for a SHACL shapes graph.",
+      "inputSchema": {
+        "properties": {
+          "base": {
+            "type": "string"
+          },
+          "shapes": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "shapes"
+        ],
+        "type": "object"
+      },
+      "name": "shapes_lint"
+    },
+    {
+      "description": "Dated SHACL law identities and optional SPARQL query admission under a law.",
+      "inputSchema": {
+        "properties": {
+          "parameters": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "profile": {
+            "type": "string"
+          },
+          "purpose": {
+            "enum": [
+              "select-constraint",
+              "select-validator",
+              "ask-validator",
+              "construct-rule",
+              "global-construct-rule",
+              "function",
+              "target-type",
+              "select-target",
+              "ask-target",
+              "select-expression",
+              "scalar-expression"
+            ],
+            "type": "string"
+          },
+          "query": {
+            "type": "string"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "name": "shapes_profile"
+    },
+    {
+      "description": "Run the SHACL-AF rule processor under explicit resource limits.",
+      "inputSchema": {
+        "properties": {
+          "base": {
+            "type": "string"
+          },
+          "data": {
+            "type": "object"
+          },
+          "limits": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "shapes": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "shapes",
+          "data"
+        ],
+        "type": "object"
+      },
+      "name": "shapes_rules"
+    },
+    {
+      "description": "Ontology-aware SHACL to JSON Schema/OpenAPI compilation with coverage manifest.",
+      "inputSchema": {
+        "properties": {
+          "base": {
+            "type": "string"
+          },
+          "mode": {
+            "default": "shaped_only",
+            "enum": [
+              "shaped_only",
+              "ontology_complete"
+            ],
+            "type": "string"
+          },
+          "ontology": {
+            "type": "object"
+          },
+          "prefixes": {
+            "type": "object"
+          },
+          "primary_prefix": {
+            "type": "string"
+          },
+          "shapes": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "shapes",
+          "primary_prefix"
+        ],
+        "type": "object"
+      },
+      "name": "shapes_compile"
+    },
+    {
+      "description": "Compile shapes then project to LinkML, TypeScript, GraphQL or Pydantic.",
+      "inputSchema": {
+        "properties": {
+          "base": {
+            "type": "string"
+          },
+          "docstring": {
+            "type": "string"
+          },
+          "fallback_scalar": {
+            "default": "JSON",
+            "type": "string"
+          },
+          "format": {
+            "enum": [
+              "linkml",
+              "typescript",
+              "graphql",
+              "pydantic"
+            ],
+            "type": "string"
+          },
+          "linkml": {
+            "type": "object"
+          },
+          "mode": {
+            "default": "shaped_only",
+            "enum": [
+              "shaped_only",
+              "ontology_complete"
+            ],
+            "type": "string"
+          },
+          "module_docstring": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "ontology": {
+            "type": "object"
+          },
+          "prefixes": {
+            "type": "object"
+          },
+          "primary_prefix": {
+            "type": "string"
+          },
+          "shapes": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "format",
+          "name",
+          "docstring",
+          "shapes",
+          "primary_prefix"
+        ],
+        "type": "object"
+      },
+      "name": "shapes_emit"
+    },
+    {
+      "description": "Import JSON Schema or LinkML back to SHACL shapes.",
+      "inputSchema": {
+        "properties": {
+          "datatypes": {
+            "type": "object"
+          },
+          "format": {
+            "enum": [
+              "json_schema",
+              "linkml"
+            ],
+            "type": "string"
+          },
+          "prefixes": {
+            "type": "object"
+          },
+          "primary_prefix": {
+            "type": "string"
+          },
+          "schema": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "format",
+          "schema",
+          "primary_prefix"
+        ],
+        "type": "object"
+      },
+      "name": "shapes_import"
+    },
+    {
+      "description": "Atomic SPARQL 1.1 Update over the in-memory dataset; LOAD and SERVICE are refused.",
+      "inputSchema": {
+        "properties": {
+          "base": {
+            "type": "string"
+          },
+          "data": {
+            "type": "object"
+          },
+          "update": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "data",
+          "update"
+        ],
+        "type": "object"
+      },
+      "name": "sparql_update"
     }
   ]
 }

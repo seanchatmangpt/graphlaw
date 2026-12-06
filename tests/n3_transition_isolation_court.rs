@@ -80,7 +80,11 @@ fn snapshot(state: &LawState) -> Snapshot {
 /// The isolation invariant: refused transitions change NOTHING on the parent.
 fn assert_untouched(parent: &LawState, before: &Snapshot, context: &str) {
     assert_eq!(parent.id(), before.id, "{context}: id changed");
-    assert_eq!(parent.quad_count(), before.quads, "{context}: quad count changed");
+    assert_eq!(
+        parent.quad_count(),
+        before.quads,
+        "{context}: quad count changed"
+    );
     assert_eq!(
         nquads_of(parent),
         before.nquads,
@@ -225,17 +229,16 @@ fn leg1c_named_graph_state_refuses_unsupported_parent_byte_identical() {
 /// byte-identical AND still usable for a subsequent good transition.
 #[test]
 fn leg2_budget_limit_refusal_isolates_parent_keeps_it_usable() {
-    let parent = LawState::parse(
-        b"@prefix : <urn:n:> .\n:a :s :b .\n",
-        Dialect::Turtle,
-        None,
-    )
-    .expect("parent parses");
+    let parent = LawState::parse(b"@prefix : <urn:n:> .\n:a :s :b .\n", Dialect::Turtle, None)
+        .expect("parent parses");
     let before = snapshot(&parent);
     let rules = "@prefix : <urn:n:> .\n{ ?x :s ?y } => { ?y :s _:n } .\n";
     let ruleset = validate_n3_rules(rules.as_bytes(), None).expect("divergent rules validate");
     let refusal = expect_refused(
-        parent.transition(&Step::DeriveN3 { rules, ruleset: &ruleset }),
+        parent.transition(&Step::DeriveN3 {
+            rules,
+            ruleset: &ruleset,
+        }),
         "leg2",
     );
     assert_eq!(refusal.kind, RefusalKind::ResourceLimit, "{refusal:?}");
@@ -257,15 +260,19 @@ fn leg2_budget_limit_refusal_isolates_parent_keeps_it_usable() {
             ruleset: &good_ruleset(),
         })
         .expect("post-refusal good derivation");
-    let reparsed = LawState::parse(before.nquads.as_bytes(), Dialect::NQuads, None)
-        .expect("reparse parent");
+    let reparsed =
+        LawState::parse(before.nquads.as_bytes(), Dialect::NQuads, None).expect("reparse parent");
     let (fresh, _) = reparsed
         .transition(&Step::DeriveN3 {
             rules: GOOD_RULES,
             ruleset: &good_ruleset(),
         })
         .expect("fresh-parse good derivation");
-    assert_eq!(forked.id(), fresh.id(), "leg2: post-refusal fork must equal fresh replay");
+    assert_eq!(
+        forked.id(),
+        fresh.id(),
+        "leg2: post-refusal fork must equal fresh replay"
+    );
 }
 
 // ---------------------------------------------------------------------------
@@ -290,10 +297,8 @@ fn leg3_blank_collision_refusal_reachable_and_isolated() {
         ["_:h".to_string()].into_iter().collect(),
         "probe: parent serialization writes the parsed blank label verbatim"
     );
-    let echo_rules =
-        "@prefix : <urn:n:> .\n{ ?x :s ?y . ?y :stop :yes } => { ?x :u _:h } .\n";
-    let derived =
-        reason_n3_bounded(&format!("{base}\n{echo_rules}")).expect("probe derivation");
+    let echo_rules = "@prefix : <urn:n:> .\n{ ?x :s ?y . ?y :stop :yes } => { ?x :u _:h } .\n";
+    let derived = reason_n3_bounded(&format!("{base}\n{echo_rules}")).expect("probe derivation");
     let derived_labels = blank_labels(&purrdf_serialized(&derived));
     assert!(
         derived_labels.contains("_:h"),
@@ -301,8 +306,7 @@ fn leg3_blank_collision_refusal_reachable_and_isolated() {
     );
     // (ii) rule-head fresh blanks are re-labeled `<written>_<16 hex>` — they
     // never equal the written head label, so blank-free parents stay safe.
-    let head_fresh: Vec<&String> =
-        derived_labels.iter().filter(|l| *l != "_:h").collect();
+    let head_fresh: Vec<&String> = derived_labels.iter().filter(|l| *l != "_:h").collect();
     assert!(
         !head_fresh.is_empty(),
         "probe: the head blank must appear re-labeled, got {derived_labels:?}"
@@ -311,8 +315,7 @@ fn leg3_blank_collision_refusal_reachable_and_isolated() {
         assert_relabeled(label);
     }
     // (iii) the re-label suffix is deterministic in-process.
-    let again =
-        reason_n3_bounded(&format!("{base}\n{echo_rules}")).expect("probe re-derivation");
+    let again = reason_n3_bounded(&format!("{base}\n{echo_rules}")).expect("probe re-derivation");
     assert_eq!(derived, again, "probe: re-labeling must be deterministic");
 
     // The leg itself: parent `_:h` + echo rule -> collision refusal.
@@ -365,7 +368,11 @@ fn leg3_blank_collision_refusal_reachable_and_isolated() {
             ruleset: &ruleset,
         })
         .expect("replay");
-    assert_eq!(child.id(), child_again.id(), "blank-bearing child id deterministic");
+    assert_eq!(
+        child.id(),
+        child_again.id(),
+        "blank-bearing child id deterministic"
+    );
 }
 
 fn purrdf_serialized(derived_turtle: &str) -> String {
@@ -423,8 +430,15 @@ fn leg4_unknown_capability_refusal_isolated_zero_residue() {
     let fresh_parent =
         LawState::parse(before.nquads.as_bytes(), Dialect::NQuads, None).expect("reparse");
     let (fresh, r_fresh) = fresh_parent.transition(&step).expect("fresh fork");
-    assert_eq!(forked.id(), fresh.id(), "leg4: refused-then-fork id must equal fresh");
-    assert_eq!(r_forked, r_fresh, "leg4: refused-then-fork receipt must equal fresh");
+    assert_eq!(
+        forked.id(),
+        fresh.id(),
+        "leg4: refused-then-fork id must equal fresh"
+    );
+    assert_eq!(
+        r_forked, r_fresh,
+        "leg4: refused-then-fork receipt must equal fresh"
+    );
 }
 
 // ---------------------------------------------------------------------------
@@ -447,9 +461,12 @@ fn leg5_fork_exactness_and_receipt_fields() {
     // Independent expectation: the public reasoner over the same doc.
     let derived = reason_n3_bounded(&format!("{base}\n{GOOD_RULES}")).expect("public derivation");
     let derived_nq = purrdf_serialized(&derived);
-    let expected =
-        LawState::parse(format!("{base}{derived_nq}").as_bytes(), Dialect::NQuads, None)
-            .expect("expected union parses");
+    let expected = LawState::parse(
+        format!("{base}{derived_nq}").as_bytes(),
+        Dialect::NQuads,
+        None,
+    )
+    .expect("expected union parses");
 
     let (child, r) = parent
         .transition(&Step::DeriveN3 {
@@ -459,12 +476,19 @@ fn leg5_fork_exactness_and_receipt_fields() {
         .expect("fork succeeds");
 
     // Exactness: same canonical id and same N-Quads line set as the union.
-    assert_eq!(child.id(), expected.id(), "child id must equal the independent union id");
+    assert_eq!(
+        child.id(),
+        expected.id(),
+        "child id must equal the independent union id"
+    );
     let child_nq = nquads_of(&child);
     let expected_nq = nquads_of(&expected);
     let child_lines: std::collections::BTreeSet<&str> = child_nq.lines().collect();
     let expected_lines: std::collections::BTreeSet<&str> = expected_nq.lines().collect();
-    assert_eq!(child_lines, expected_lines, "child quads must equal the union");
+    assert_eq!(
+        child_lines, expected_lines,
+        "child quads must equal the union"
+    );
     assert_eq!(child.quad_count(), expected.quad_count());
     assert_eq!(r.added, expected.quad_count() - parent.quad_count());
 
@@ -508,14 +532,24 @@ fn leg6_replay_determinism_refused_then_fork_equals_fork_alone() {
     let bad_rules = "{ ?x :s ?y } => "; // fails N3 admission
     let empty_ruleset = validate_n3_rules(b"", None).expect("empty rules validate");
     let before = snapshot(&pa);
-    expect_refused(pa.transition(&Step::DeriveN3 {
-        rules: bad_rules,
-        ruleset: &empty_ruleset,
-    }), "leg6 refusal");
+    expect_refused(
+        pa.transition(&Step::DeriveN3 {
+            rules: bad_rules,
+            ruleset: &empty_ruleset,
+        }),
+        "leg6 refusal",
+    );
     assert_untouched(&pa, &before, "leg6 after refusal");
     let (c_after, r_after) = pa.transition(&step).expect("fork after refusal");
-    assert_eq!(c_after.id(), ca.id(), "refused-then-fork must equal fork alone");
-    assert_eq!(r_after, ra, "refused-then-fork receipt must equal fork alone");
+    assert_eq!(
+        c_after.id(),
+        ca.id(),
+        "refused-then-fork must equal fork alone"
+    );
+    assert_eq!(
+        r_after, ra,
+        "refused-then-fork receipt must equal fork alone"
+    );
 }
 
 // ---------------------------------------------------------------------------
@@ -548,12 +582,8 @@ fn audit(root_id: &str, receipts: &[Receipt]) -> Result<String, String> {
 /// refuses (the auditor is not vacuous).
 #[test]
 fn leg7_receipt_chain_offline_auditor_reconstructs_ids() {
-    let root = LawState::parse(
-        b"@prefix : <urn:n:> .\n:a :s :b .\n",
-        Dialect::Turtle,
-        None,
-    )
-    .expect("root parses");
+    let root = LawState::parse(b"@prefix : <urn:n:> .\n:a :s :b .\n", Dialect::Turtle, None)
+        .expect("root parses");
 
     // Step 1: derive the inverse fact (`:b :t :a`).
     let rules_a = "@prefix : <urn:n:> .\n{ ?x :s ?y } => { ?y :t ?x } .\n";
@@ -569,11 +599,17 @@ fn leg7_receipt_chain_offline_auditor_reconstructs_ids() {
                       sh:property [ sh:path :t ; sh:minCount 1 ] .\n";
 
     let (s1, r1) = root
-        .transition(&Step::DeriveN3 { rules: rules_a, ruleset: &ruleset_a })
+        .transition(&Step::DeriveN3 {
+            rules: rules_a,
+            ruleset: &ruleset_a,
+        })
         .expect("step 1");
     assert!(r1.added >= 1, "step 1 must add the inverse fact");
     let (s2, r2) = s1
-        .transition(&Step::DeriveN3 { rules: rules_b, ruleset: &ruleset_b })
+        .transition(&Step::DeriveN3 {
+            rules: rules_b,
+            ruleset: &ruleset_b,
+        })
         .expect("step 2");
     assert!(r2.added >= 1, "step 2 must add the type fact");
     let (s3, r3) = s2
@@ -590,11 +626,18 @@ fn leg7_receipt_chain_offline_auditor_reconstructs_ids() {
 
     // The auditor reconstructs the full chain and every prefix.
     let final_id = audit(root.id(), &receipts).expect("chain must audit clean");
-    assert_eq!(final_id, s5.id(), "auditor final id must equal the terminal child");
+    assert_eq!(
+        final_id,
+        s5.id(),
+        "auditor final id must equal the terminal child"
+    );
     for k in 1..=receipts.len() {
         let prefix = audit(root.id(), &receipts[..k]).expect("prefix must audit clean");
         let expected = [s1.id(), s2.id(), s3.id(), s4.id(), s5.id()][k - 1];
-        assert_eq!(prefix, expected, "auditor prefix {k} must equal the k-th child id");
+        assert_eq!(
+            prefix, expected,
+            "auditor prefix {k} must equal the k-th child id"
+        );
     }
 
     // Non-vacuity: a tampered link refuses with a typed error.

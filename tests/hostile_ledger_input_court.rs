@@ -158,10 +158,14 @@ fn nested(depth: usize) -> TermValue {
 #[test]
 fn deep_rdf_star_term_is_typed_error() {
     // Boundary: exactly 128 nested triples admit, 129 refuse.
-    assert!(try_canonical_term(&nested(128)).is_ok());
-    assert!(try_canonical_term(&nested(129)).is_err());
-    assert!(try_canonical_term(&nested(200)).is_err());
-    assert!(try_canonical_term(&nested(100)).is_ok());
+    let at_128 = try_canonical_term(&nested(128));
+    let at_129 = try_canonical_term(&nested(129));
+    let at_200 = try_canonical_term(&nested(200));
+    let at_100 = try_canonical_term(&nested(100));
+    assert!(at_128.is_ok(), "128 nested triples must admit: {at_128:?}");
+    assert!(at_129.is_err(), "129 nested triples must refuse");
+    assert!(at_200.is_err(), "200 nested triples must refuse");
+    assert!(at_100.is_ok(), "100 nested triples must admit: {at_100:?}");
     // The infallible wrapper terminates and agrees with the typed path when shallow.
     assert_eq!(
         canonical_term(&nested(3)),

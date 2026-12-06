@@ -1,4 +1,4 @@
-//! Chicago capability court for the `graphlaw::purrdf` facade (pinned purrdf 3.0.1).
+//! Chicago capability court for the `graphlaw::purrdf` facade (purrdf 5.1.0, crates.io).
 //!
 //! Chicago (classicist) discipline: every leg below drives REAL collaborators —
 //! the pinned purrdf crates through GraphLaw's unstable re-export
@@ -16,7 +16,7 @@
 //! Per-leg anti-vacuity: each test's doc comment names the operator inversion
 //! that must flip it. A court that cannot flip is not a court.
 //!
-//! Pinned surface: purrdf 3.0.1 (git: seanchatmangpt/purrdf, rev-pinned). Legs that
+//! Pinned surface: purrdf 5.1.0 (crates.io). Legs that
 //! exist only on newer upstream pins are TODO-annotated, not silently absent.
 
 // The whole test file imports the facade ONCE, under the graphlaw path. No
@@ -45,9 +45,7 @@ fn cell(t: &Option<TermValue>) -> String {
 /// A SELECT result's rows as string grids, in engine order.
 fn rows(result: SparqlResult) -> Vec<Vec<String>> {
     let SparqlResult::Solutions {
-        variables,
-        rows,
-        ..
+        variables, rows, ..
     } = result
     else {
         panic!("expected a SELECT result, got {result:?}");
@@ -93,7 +91,11 @@ fn root_codecs_roundtrip_and_relative_no_base_hard_fails() {
 ex:cat ex:says "meow" .
 "#;
     let dataset = parse_dataset(turtle.as_bytes(), "text/turtle", None).expect("valid Turtle");
-    assert_eq!(dataset.quad_count(), 2, "one relative-IRI quad, one literal quad");
+    assert_eq!(
+        dataset.quad_count(),
+        2,
+        "one relative-IRI quad, one literal quad"
+    );
 
     // Egress round trip: the same bytes fold back to the same answer.
     let out = serialize_dataset_to_format(&*dataset, NativeRdfFormat::Turtle, None)
@@ -127,9 +129,13 @@ fn columnar_write_read_roundtrip_pins_five_tables() {
     let s = builder.intern_iri("https://example.org/s").expect("intern");
     let p = builder.intern_iri("https://example.org/p").expect("intern");
     let o = builder.intern_iri("https://example.org/o").expect("intern");
-    let lit = builder.intern_literal(RdfLiteral::simple("payload")).expect("intern");
-    builder.push_quad(s, p, o, None);
-    builder.push_quad(s, p, lit, None);
+    let lit = builder
+        .intern_literal(RdfLiteral::simple("payload"))
+        .expect("intern");
+    builder.push_quad(s, p, o, None).expect("push quad s p o");
+    builder
+        .push_quad(s, p, lit, None)
+        .expect("push quad s p lit");
     let dataset = builder.freeze().expect("fixture validates");
 
     let blobs = ContentStore::new();
@@ -206,15 +212,23 @@ fn gts_writer_to_read_graph_fold() {
 #[test]
 fn sparql_count_group_by_order_exact_rows() {
     let mut builder = RdfDatasetBuilder::new();
-    let dept = builder.intern_iri("https://example.org/dept").expect("intern");
-    let eng = builder.intern_literal(RdfLiteral::simple("eng")).expect("intern");
-    let ops = builder.intern_literal(RdfLiteral::simple("ops")).expect("intern");
+    let dept = builder
+        .intern_iri("https://example.org/dept")
+        .expect("intern");
+    let eng = builder
+        .intern_literal(RdfLiteral::simple("eng"))
+        .expect("intern");
+    let ops = builder
+        .intern_literal(RdfLiteral::simple("ops"))
+        .expect("intern");
     for (id, team) in [("a", "eng"), ("b", "ops"), ("c", "eng")] {
         let (e, d) = (
-            builder.intern_iri(&format!("https://example.org/{id}")).expect("intern"),
+            builder
+                .intern_iri(&format!("https://example.org/{id}"))
+                .expect("intern"),
             if team == "ops" { ops } else { eng },
         );
-        builder.push_quad(e, dept, d, None);
+        builder.push_quad(e, dept, d, None).expect("push quad dept");
     }
     let dataset = builder.freeze().expect("fixture validates");
 
@@ -327,14 +341,21 @@ fn entail_rdfs9_surrogates_and_owl_direct_vs_simple() {
         builder.intern_iri(SUBCLASS).expect("intern"),
         builder.intern_iri(TYPE).expect("intern"),
     );
-    builder.push_quad(cat, sub, animal, None);
-    builder.push_quad(tom, ty, cat, None);
+    builder
+        .push_quad(cat, sub, animal, None)
+        .expect("push quad cat subClassOf animal");
+    builder
+        .push_quad(tom, ty, cat, None)
+        .expect("push quad tom type cat");
     let dataset = builder.freeze().expect("fixture validates");
 
     // rdfs9: the instance is re-typed through the subclass edge.
     let (closure, report) = entail::materialize(&dataset, Materialization::Rdfs).expect("rdfs");
     assert!(
-        report.rules_fired().iter().any(|&(rule, n)| rule == RuleId::Rdfs9 && n >= 1),
+        report
+            .rules_fired()
+            .iter()
+            .any(|&(rule, n)| rule == RuleId::Rdfs9 && n >= 1),
         "rdfs9 is named in the fired-rule table"
     );
     assert!(
@@ -383,9 +404,9 @@ fn entail_rdfs9_surrogates_and_owl_direct_vs_simple() {
 /// answered `false`/`unbound` instead of refusing each flip one assertion.
 #[test]
 fn geo_sfwithin_distance_and_unimplemented_abort_by_name() {
+    use purrdf::geo::Crs;
     use purrdf::geo::functions;
     use purrdf::geo::vocab::{GeoVocab, GeoVocabBuilder};
-    use purrdf::geo::{Crs, GeoTerm};
     use purrdf::sparql::{QueryOptions, UserFunctionRegistry};
 
     const GEO: &str = "http://example.org/geo#";
@@ -420,17 +441,22 @@ fn geo_sfwithin_distance_and_unimplemented_abort_by_name() {
     let mut builder = RdfDatasetBuilder::new();
     let geom = builder.intern_iri(&format!("{GEO}geom")).expect("intern");
     for (id, wkt) in [
-        ("a", "POINT(1 1)"),    // inside the square
-        ("b", "POINT(9 9)"),    // outside it
+        ("a", "POINT(1 1)"),                     // inside the square
+        ("b", "POINT(9 9)"),                     // outside it
         ("c", "POLYGON((0 0,4 0,4 4,0 4,0 0))"), // the square itself
     ] {
         let (s, o) = (
-            builder.intern_iri(&format!("https://example.org/{id}")).expect("intern"),
-            builder.intern_literal(
-                RdfLiteral::typed(format!("<{CRS}> {wkt}"), format!("{GEO}wktLiteral")),
-            ).expect("intern"),
+            builder
+                .intern_iri(&format!("https://example.org/{id}"))
+                .expect("intern"),
+            builder
+                .intern_literal(RdfLiteral::typed(
+                    format!("<{CRS}> {wkt}"),
+                    format!("{GEO}wktLiteral"),
+                ))
+                .expect("intern"),
         );
-        builder.push_quad(s, geom, o, None);
+        builder.push_quad(s, geom, o, None).expect("push quad geom");
     }
     let dataset = builder.freeze().expect("fixture validates");
 
@@ -442,7 +468,7 @@ fn geo_sfwithin_distance_and_unimplemented_abort_by_name() {
                 base_iri: None,
                 substitutions: &[],
             },
-            QueryOptions::new().with_functions(&bound_registry),
+            &QueryOptions::new().with_functions(&bound_registry),
         )
     };
 
@@ -469,8 +495,7 @@ fn geo_sfwithin_distance_and_unimplemented_abort_by_name() {
         "SELECT ?d WHERE {{ BIND(<{GEOF}distance>(\"<{CRS}> POINT(0 0)\"^^<{GEO}wktLiteral>, \
          \"<{CRS}> POINT(3 4)\"^^<{GEO}wktLiteral>, <{METRE}>) AS ?d) }}"
     );
-    let SparqlResult::Solutions { rows: got, .. } =
-        evaluate(&distance).expect("distance answers")
+    let SparqlResult::Solutions { rows: got, .. } = evaluate(&distance).expect("distance answers")
     else {
         panic!("expected SELECT solutions");
     };
@@ -516,10 +541,16 @@ fn text_full_text_search_ranks_the_holding_document() {
     use purrdf::text;
 
     let mut builder = RdfDatasetBuilder::new();
-    let note = builder.intern_iri("https://example.org/note").expect("intern");
+    let note = builder
+        .intern_iri("https://example.org/note")
+        .expect("intern");
     let subject = builder.intern_iri("https://example.org/a").expect("intern");
-    let literal = builder.intern_literal(RdfLiteral::simple("the quick brown fox")).expect("intern");
-    builder.push_quad(subject, note, literal, None);
+    let literal = builder
+        .intern_literal(RdfLiteral::simple("the quick brown fox"))
+        .expect("intern");
+    builder
+        .push_quad(subject, note, literal, None)
+        .expect("push quad note");
     let dataset = builder.freeze().expect("the facade fixture validates");
 
     let config = text::TextIndexConfig::new(
@@ -528,8 +559,7 @@ fn text_full_text_search_ranks_the_holding_document() {
         text::Analyzer::empty_lexicon(),
     )
     .expect("one IRI predicate is a well-formed configuration");
-    let index =
-        text::TextIndex::from_dataset(&*dataset, &config).expect("the facade index builds");
+    let index = text::TextIndex::from_dataset(&*dataset, &config).expect("the facade index builds");
     assert_eq!(index.document_count(), 1);
 
     let needle = vec!["quick".to_owned()];
@@ -604,8 +634,7 @@ fn validate_sarif_version_pin_and_byte_determinism() {
 fn markdown_slicer_slices_and_locates() {
     use purrdf::markdown;
 
-    let vocabulary =
-        markdown::Vocabulary::standard().expect("the designated namespace validates");
+    let vocabulary = markdown::Vocabulary::standard().expect("the designated namespace validates");
     let profile = markdown::Profile::new("facade-fixture", 1, vocabulary);
     let doc = markdown::SourceDocument {
         id: "https://example.org/guide",
@@ -639,15 +668,22 @@ fn datalog_type_surface_contract_budget_and_eval_error() {
 
     let mut builder = RdfDatasetBuilder::new();
     let (cat, animal) = (
-        builder.intern_iri("https://example.org/Cat").expect("intern"),
-        builder.intern_iri("https://example.org/Animal").expect("intern"),
+        builder
+            .intern_iri("https://example.org/Cat")
+            .expect("intern"),
+        builder
+            .intern_iri("https://example.org/Animal")
+            .expect("intern"),
     );
-    let sub = builder.intern_iri("http://www.w3.org/2000/01/rdf-schema#subClassOf").expect("intern");
-    builder.push_quad(cat, sub, animal, None);
+    let sub = builder
+        .intern_iri("http://www.w3.org/2000/01/rdf-schema#subClassOf")
+        .expect("intern");
+    builder
+        .push_quad(cat, sub, animal, None)
+        .expect("push quad cat subClassOf animal");
     let dataset = builder.freeze().expect("fixture validates");
 
-    let (_, report) =
-        purrdf::entail::materialize(&dataset, Materialization::Rdfs).expect("rdfs");
+    let (_, report) = purrdf::entail::materialize(&dataset, Materialization::Rdfs).expect("rdfs");
     // The calculus identity, written through the datalog module's own type.
     let hash: ContractHash = report.contract_hash();
     assert_eq!(hash.to_hex().len(), 64, "a BLAKE3 digest, hex-rendered");
@@ -688,7 +724,7 @@ fn datalog_type_surface_contract_budget_and_eval_error() {
 #[test]
 fn viz_cross_graph_projection_counts() {
     use purrdf::viz::{
-        self, VizGraphId, VizGraphPolicy, VizGraphInput, VizInputQuad, VizInputReifier,
+        self, VizGraphId, VizGraphInput, VizGraphPolicy, VizInputQuad, VizInputReifier,
         VizInputStatement, VizSpec, VizTermValue, VizValueRef,
     };
 
@@ -703,7 +739,11 @@ fn viz_cross_graph_projection_counts() {
 "#;
     let dataset = parse_dataset(nquads.as_bytes(), "application/n-quads", None)
         .expect("the RDF 1.2 fixture parses");
-    assert_eq!(dataset.quad_count(), 2, "the reifies row is a reifier, not a quad");
+    assert_eq!(
+        dataset.quad_count(),
+        2,
+        "the reifies row is a reifier, not a quad"
+    );
     assert_eq!(dataset.reifiers().count(), 1);
 
     let graph_iri = |model: &viz::VizProjection, id: &VizGraphId| -> String {
@@ -931,7 +971,10 @@ fn events_sink_breaks_at_second_quad_and_finish_stays_uncalled() {
     let mut drainer = BreakAtTwo::draining();
     ThreeQuads.drive(&mut drainer).expect("the drive answers");
     assert_eq!(drainer.quads, 3);
-    assert!(drainer.finished, "a non-cancelled drive finishes exactly once");
+    assert!(
+        drainer.finished,
+        "a non-cancelled drive finishes exactly once"
+    );
 }
 
 // ── 16. cdt: FOLD/UNFOLD end to end ────────────────────────────────────────
@@ -961,7 +1004,7 @@ fn cdt_fold_unfold_exact_rows_and_inverse() {
                     base_iri: None,
                     substitutions: &[],
                 },
-                QueryOptions::EMPTY,
+                &QueryOptions::EMPTY,
             )
             .expect("cdt answers")
     };
@@ -988,7 +1031,11 @@ fn cdt_fold_unfold_exact_rows_and_inverse() {
     ));
     assert_eq!(
         via_options,
-        vec![vec!["1".to_owned()], vec!["1".to_owned()], vec!["2".to_owned()]],
+        vec![
+            vec!["1".to_owned()],
+            vec!["1".to_owned()],
+            vec!["2".to_owned()]
+        ],
     );
 
     // FOLD inverts UNFOLD over a list with no nulls.
@@ -1002,9 +1049,9 @@ fn cdt_fold_unfold_exact_rows_and_inverse() {
     assert!(yes, "fold(unfold(l)) = l");
 }
 
-// TODO(P4, purrdf 3.0.1 pin): the retrieval leg (PURREMB nearest-neighbour
+// TODO(P4, purrdf pin): the retrieval leg (PURREMB nearest-neighbour
 // retrieval over the `knn` property-function seam) and the `xsd::temporal`
-// rfc3339 arm are gated on the coordinator's purrdf 3.0.1 bump commit; both
+// rfc3339 arm are gated on the coordinator's purrdf bump commit; both
 // surfaces are absent from the 2.0.2 pin this file pins. They land as legs 17
 // and 18 with that bump — see the P4 plan's 18-row spec table.
 
@@ -1020,7 +1067,7 @@ fn cdt_fold_unfold_exact_rows_and_inverse() {
 /// compile or flips an assertion inside it.
 #[test]
 fn facade_exposes_the_completed_umbrella() {
-    use purrdf::{PackBuilder, PagedQueryLimits, PagedQueryEvidence, RdfDatasetBuilder};
+    use purrdf::{PackBuilder, PagedQueryEvidence, PagedQueryLimits, RdfDatasetBuilder};
     use purrdf::{columnar, entail, events, gts, iri, sparql, validate};
 
     assert_eq!(columnar::Table::ALL.len(), 5);
@@ -1053,7 +1100,11 @@ fn facade_exposes_the_completed_umbrella() {
     // The supported umbrella also exposes the succinct dataset-pack cache
     // boundary; downstreams never need to depend on purrdf-core directly.
     let empty = RdfDatasetBuilder::new().freeze().expect("empty dataset");
-    let pack = PackBuilder::build_bytes(&empty).expect("pack empty dataset");
+    let pack = PackBuilder::build_bytes(
+        &empty,
+        &mut purrdf::CanonicalizationControl::new(purrdf::CANON_CORPUS_POLICY, None),
+    )
+    .expect("pack empty dataset");
     let restored = purrdf::restore_pack(&pack).expect("restore empty dataset");
     assert_eq!(restored.quad_count(), 0);
 
@@ -1084,7 +1135,7 @@ fn facade_exposes_the_completed_umbrella() {
 /// flips the string assertion.
 #[test]
 fn purrdf_exposes_n3_reasoner() {
-    use purrdf::n3;
+    use graphlaw::n3_engine as n3;
 
     let n3_code = r#"
         @prefix : <http://example.org/> .
@@ -1103,6 +1154,9 @@ fn purrdf_exposes_n3_reasoner() {
     let doc = n3::parse_n3(n3_code, None).expect("parse n3 document");
     let options = n3::ReasonerOptions::default();
     let result = n3::reason_document(&doc, &options);
-    assert!(result.is_complete(), "N3 reasoning completed without limits");
+    assert!(
+        result.is_complete(),
+        "N3 reasoning completed without limits"
+    );
     assert!(!result.derived.is_empty(), "Derived triples emitted");
 }

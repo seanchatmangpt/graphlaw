@@ -24,8 +24,8 @@
 
 use graphlaw::attest::receipt_fold::{receipt_v1, receipt_v2};
 use graphlaw::duckdb_eval::{
-    h_columnar_canon, h_triples_serterm, receipt_v2_state_sentinel, ExecutionReceipt,
-    GraphLawDuckDB, RdfTriple,
+    ExecutionReceipt, GraphLawDuckDB, RdfTriple, h_columnar_canon, h_triples_serterm,
+    receipt_v2_state_sentinel,
 };
 use graphlaw::sql_ast::compile_turtle;
 use purrdf::TermValue;
@@ -217,7 +217,10 @@ fn v1_wire_shape_is_byte_preserved() {
         r#"{{"query_iri":"urn:v2e:q","query_hash":[{}],"sql_statement":"SELECT 1","rows_emitted":0,"execution_ms":1.5,"result_triples":[],"cached":false,"consult_ms":0.0}}"#,
         vec!["0"; 32].join(",")
     );
-    assert_eq!(got, expected, "v1 wire shape drifted — pre-Phase-3 consumers would see new keys");
+    assert_eq!(
+        got, expected,
+        "v1 wire shape drifted — pre-Phase-3 consumers would see new keys"
+    );
 
     // The same JSON reads back losslessly, additive fields defaulted.
     let back: ExecutionReceipt = serde_json::from_str(&got).expect("deserialize");
@@ -288,7 +291,11 @@ fn v2_present_on_tabular_results_and_self_verifies() {
 
     // Real readback first (the execution actually happened).
     assert_eq!(receipt.rows_emitted, 3, "3 rows materialized");
-    assert_eq!(receipt.result_triples.len(), 5, "2 columns x 3 rows, one NULL cell skipped");
+    assert_eq!(
+        receipt.result_triples.len(),
+        5,
+        "2 columns x 3 rows, one NULL cell skipped"
+    );
     let v_cell = receipt
         .result_triples
         .iter()
@@ -300,7 +307,10 @@ fn v2_present_on_tabular_results_and_self_verifies() {
     );
 
     // Phase 3 fields present and self-verifying.
-    assert!(receipt.receipt_v2_hex.is_some(), "v2 must be present on tabular results");
+    assert!(
+        receipt.receipt_v2_hex.is_some(),
+        "v2 must be present on tabular results"
+    );
     assert!(receipt.columnar_digest_hex.is_some());
     assert!(!receipt.cached);
     assert_self_verifying(&receipt, epoch_pre);
@@ -335,7 +345,10 @@ fn v2_present_on_tabular_results_and_self_verifies() {
         .eval_ast_query("urn:v2e:tabular", &compiled, "urn:v2e:s", "urn:v2e:p")
         .expect("cache-hit eval");
     assert!(hit.cached, "second eval of a cacheable SELECT must hit");
-    assert_eq!(hit.receipt_v2_hex, receipt.receipt_v2_hex, "cached seal rides");
+    assert_eq!(
+        hit.receipt_v2_hex, receipt.receipt_v2_hex,
+        "cached seal rides"
+    );
     assert_eq!(hit.columnar_digest_hex, receipt.columnar_digest_hex);
     assert_eq!(hit.result_triples, receipt.result_triples);
 }
@@ -415,7 +428,13 @@ fn sentinel_arms_on_non_tabular_results() {
     );
     assert_ne!(
         v2,
-        receipt_v1(&receipt.query_hash, &sentinel, &sentinel, &empty_tri, epoch_pre),
+        receipt_v1(
+            &receipt.query_hash,
+            &sentinel,
+            &sentinel,
+            &empty_tri,
+            epoch_pre
+        ),
         "sentinel-arm v2 must differ from v1"
     );
 }
@@ -429,16 +448,23 @@ fn sentinel_arms_on_non_tabular_results() {
 fn divergent_graph_override_reseals_v2() {
     let db = engine_with_table();
     let compiled = compile_select("revenue");
-    let same_doc = compiled.ast_graph_turtle.clone().expect("graph-backed compile");
+    let same_doc = compiled
+        .ast_graph_turtle
+        .clone()
+        .expect("graph-backed compile");
     // Divergent document: a comment-bearing variant canonicalizes to a
     // DIFFERENT graph (extra triple), so the override arm fires.
-    let divergent = format!(
-        "{same_doc}\nex:q sql:annotationNote \"divergent\" .\n"
-    );
+    let divergent = format!("{same_doc}\nex:q sql:annotationNote \"divergent\" .\n");
     assert_ne!(same_doc, divergent);
     let epoch_pre = db.shared_cache().epoch();
     let receipt = db
-        .eval_admitted_ast(&divergent, "urn:v2e:divergent", &compiled, "urn:v2e:s", "urn:v2e:p")
+        .eval_admitted_ast(
+            &divergent,
+            "urn:v2e:divergent",
+            &compiled,
+            "urn:v2e:s",
+            "urn:v2e:p",
+        )
         .expect("divergent eval");
 
     let baseline = db
@@ -459,7 +485,11 @@ fn divergent_graph_override_reseals_v2() {
 fn sentinel_digest_is_pinned_and_domain_separated() {
     let got = receipt_v2_state_sentinel();
     assert_eq!(hex(got), SENTINEL_PIN, "state sentinel drifted");
-    assert_ne!(got, &d32(EMPTY_COLUMNAR_PIN), "sentinel must not equal the null digest");
+    assert_ne!(
+        got,
+        &d32(EMPTY_COLUMNAR_PIN),
+        "sentinel must not equal the null digest"
+    );
     assert_ne!(got, &[0u8; 32], "sentinel must be non-trivial");
 }
 

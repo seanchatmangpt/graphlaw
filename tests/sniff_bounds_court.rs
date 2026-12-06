@@ -1,5 +1,5 @@
 //! Sniff bounds court: routing must not build a full-document `Vec<char>`.
-use graphlaw::dialect::{sniff, Dialect};
+use graphlaw::dialect::{Dialect, sniff};
 
 const BIG: usize = 16 * 1024 * 1024;
 
@@ -17,7 +17,10 @@ fn big_input_routes_like_small_head() {
     let head = "@prefix ex: <http://e/> .\nex:s ex:p ex:o .\n";
     let big = padded(head, "ex:s ex:p \"caf\u{e9} \u{1f600}\" .\n");
     assert_eq!(sniff(&big, None).map_err(|r| r.kind), Ok(Dialect::Turtle));
-    assert_eq!(sniff(head.as_bytes(), None).map_err(|r| r.kind), Ok(Dialect::Turtle));
+    assert_eq!(
+        sniff(head.as_bytes(), None).map_err(|r| r.kind),
+        Ok(Dialect::Turtle)
+    );
     let sql = "ex:q a sql:SelectStatement .\n";
     let big = padded(sql, "# comment line\n");
     assert_eq!(sniff(&big, None).map_err(|r| r.kind), Ok(Dialect::SqlRdf));

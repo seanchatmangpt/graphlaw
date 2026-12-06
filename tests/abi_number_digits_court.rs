@@ -11,13 +11,19 @@ fn run(raw: &str) -> Value {
 
 #[test]
 fn number_at_max_is_not_refused_for_digits() {
-    let r = run(&format!(r#"{{"op":"capabilities","n":{}}}"#, "1".repeat(MAX_NUMBER_DIGITS)));
+    let r = run(&format!(
+        r#"{{"op":"capabilities","n":{}}}"#,
+        "1".repeat(MAX_NUMBER_DIGITS)
+    ));
     assert_eq!(r["ok"], true, "{r}");
 }
 
 #[test]
 fn number_over_max_is_resource_limit() {
-    let r = run(&format!(r#"{{"op":"capabilities","n":{}}}"#, "1".repeat(MAX_NUMBER_DIGITS + 1)));
+    let r = run(&format!(
+        r#"{{"op":"capabilities","n":{}}}"#,
+        "1".repeat(MAX_NUMBER_DIGITS + 1)
+    ));
     assert_eq!(r["ok"], false, "{r}");
     assert_eq!(r["error"]["kind"], "ResourceLimit", "{r}");
     let d = &r["error"]["details"];
@@ -28,7 +34,10 @@ fn number_over_max_is_resource_limit() {
 
 #[test]
 fn long_digit_run_inside_string_is_not_a_number() {
-    let r = run(&format!(r#"{{"op":"capabilities","s":"{}"}}"#, "1".repeat(MAX_NUMBER_DIGITS * 4)));
+    let r = run(&format!(
+        r#"{{"op":"capabilities","s":"{}"}}"#,
+        "1".repeat(MAX_NUMBER_DIGITS * 4)
+    ));
     assert_eq!(r["ok"], true, "{r}");
 }
 

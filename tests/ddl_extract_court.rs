@@ -10,7 +10,11 @@ fn fixture(name: &str) -> String {
 }
 
 fn lit(pred: &str, args: &[&str], neg: bool) -> Lit {
-    Lit { pred: pred.into(), args: args.iter().map(|s| s.to_string()).collect(), neg }
+    Lit {
+        pred: pred.into(),
+        args: args.iter().map(|s| s.to_string()).collect(),
+        neg,
+    }
 }
 
 fn logistics() -> Model {
@@ -24,18 +28,34 @@ fn logistics_exact_model_fields() {
     let types: Vec<&str> = m.types.iter().map(|t| t.name.as_str()).collect();
     assert_eq!(types, ["location", "package", "truck"]);
     assert!(m.types.iter().all(|t| t.parent.is_none()));
-    let objs: Vec<(&str, &str)> =
-        m.objects.iter().map(|o| (o.name.as_str(), o.ty.as_str())).collect();
+    let objs: Vec<(&str, &str)> = m
+        .objects
+        .iter()
+        .map(|o| (o.name.as_str(), o.ty.as_str()))
+        .collect();
     assert_eq!(
         objs,
-        [("l1", "location"), ("l2", "location"), ("l3", "location"), ("p1", "package"), ("t1", "truck")]
+        [
+            ("l1", "location"),
+            ("l2", "location"),
+            ("l3", "location"),
+            ("p1", "package"),
+            ("t1", "truck")
+        ]
     );
     let preds: Vec<&str> = m.predicates.iter().map(|p| p.name.as_str()).collect();
     assert_eq!(preds, ["in_truck", "pkg_at", "road", "truck_at"]);
-    let road = m.predicates.iter().find(|p| p.name == "road").expect("road");
+    let road = m
+        .predicates
+        .iter()
+        .find(|p| p.name == "road")
+        .expect("road");
     assert_eq!(
         road.args,
-        [("a".to_string(), "location".to_string()), ("b".to_string(), "location".to_string())]
+        [
+            ("a".to_string(), "location".to_string()),
+            ("b".to_string(), "location".to_string())
+        ]
     );
     let acts: Vec<&str> = m.actions.iter().map(|a| a.name.as_str()).collect();
     assert_eq!(acts, ["drive", "load", "unload"]);
@@ -43,11 +63,25 @@ fn logistics_exact_model_fields() {
     assert_eq!(drive.params.len(), 3);
     assert_eq!(drive.params[0], ("t".to_string(), "truck".to_string()));
     assert_eq!(drive.duration, None);
-    assert_eq!(drive.pre, [lit("road", &["a", "b"], false), lit("truck_at", &["t", "a"], false)]);
-    assert_eq!(drive.eff, [lit("truck_at", &["t", "a"], true), lit("truck_at", &["t", "b"], false)]);
+    assert_eq!(
+        drive.pre,
+        [
+            lit("road", &["a", "b"], false),
+            lit("truck_at", &["t", "a"], false)
+        ]
+    );
+    assert_eq!(
+        drive.eff,
+        [
+            lit("truck_at", &["t", "a"], true),
+            lit("truck_at", &["t", "b"], false)
+        ]
+    );
     assert_eq!(m.init.len(), 6);
     assert_eq!(m.goal, [lit("pkg_at", &["p1", "l3"], false)]);
-    assert!(m.tasks.is_empty() && m.methods.is_empty() && m.shocks.is_empty() && m.tables.is_empty());
+    assert!(
+        m.tasks.is_empty() && m.methods.is_empty() && m.shocks.is_empty() && m.tables.is_empty()
+    );
 }
 
 #[test]
@@ -59,27 +93,53 @@ fn extraction_is_deterministic() {
 fn step0_exact_model_fields() {
     let m = extract(&fixture("step0_gate.ttl")).expect("step0 extracts");
     assert_eq!(m.name, "step0_gate");
-    let cp = m.types.iter().find(|t| t.name == "counterparty").expect("counterparty");
+    let cp = m
+        .types
+        .iter()
+        .find(|t| t.name == "counterparty")
+        .expect("counterparty");
     assert_eq!(cp.parent.as_deref(), Some("entity"));
     assert_eq!(m.goal, [lit("admitted", &["acme"], false)]);
     assert_eq!(m.init.len(), 1);
     assert!(m.init[0].neg);
-    let check = m.actions.iter().find(|a| a.name == "check_registry").expect("check_registry");
+    let check = m
+        .actions
+        .iter()
+        .find(|a| a.name == "check_registry")
+        .expect("check_registry");
     assert_eq!(check.duration, Some(2));
     assert_eq!(m.tasks.len(), 1);
     assert_eq!(m.tasks[0].name, "admit_counterparty");
-    let full = m.methods.iter().find(|x| x.name == "m_full_gate").expect("m_full_gate");
+    let full = m
+        .methods
+        .iter()
+        .find(|x| x.name == "m_full_gate")
+        .expect("m_full_gate");
     assert_eq!(full.task, "admit_counterparty");
     assert_eq!(full.subtasks.len(), 4);
-    assert_eq!(full.subtasks[0], ("load_profile".to_string(), vec!["cp".to_string()]));
+    assert_eq!(
+        full.subtasks[0],
+        ("load_profile".to_string(), vec!["cp".to_string()])
+    );
     assert_eq!(full.order, [(0, 1), (0, 2), (1, 3), (2, 3)]);
     let ppm: Vec<u32> = m.shocks.iter().map(|s| s.ppm).collect();
     assert_eq!(ppm.len(), 2);
     assert!(ppm.contains(&20000) && ppm.contains(&5000));
     assert_eq!(m.tables.len(), 2);
-    let chk = m.tables.iter().find(|t| t.name == "counterparty_check").expect("check table");
-    let fk = chk.columns.iter().find(|c| c.name == "cp_id").expect("cp_id");
-    assert_eq!(fk.references, Some(("counterparty".to_string(), "cp_id".to_string())));
+    let chk = m
+        .tables
+        .iter()
+        .find(|t| t.name == "counterparty_check")
+        .expect("check table");
+    let fk = chk
+        .columns
+        .iter()
+        .find(|c| c.name == "cp_id")
+        .expect("cp_id");
+    assert_eq!(
+        fk.references,
+        Some(("counterparty".to_string(), "cp_id".to_string()))
+    );
     assert_eq!(chk.columns[0].name, "check_id");
     assert!(chk.columns[0].primary_key && chk.columns[0].not_null);
     assert_eq!(chk.columns[3].xsd, "dateTime");
@@ -89,12 +149,22 @@ fn step0_exact_model_fields() {
 fn mutation_drop_precondition_changes_model() {
     let src = fixture("logistics_min.ttl");
     let needle = "    ddl:precondition ex:lRoad ;\n";
-    assert!(src.contains(needle), "fixture no longer carries the mutation target");
+    assert!(
+        src.contains(needle),
+        "fixture no longer carries the mutation target"
+    );
     let mutated = src.replacen(needle, "", 1);
     let before = logistics();
     let after = extract(&mutated).expect("mutated graph still extracts");
     assert_ne!(before, after);
-    let pre = |m: &Model| m.actions.iter().find(|a| a.name == "drive").expect("drive").pre.len();
+    let pre = |m: &Model| {
+        m.actions
+            .iter()
+            .find(|a| a.name == "drive")
+            .expect("drive")
+            .pre
+            .len()
+    };
     assert_eq!(pre(&before), 2);
     assert_eq!(pre(&after), 1);
 }
@@ -125,7 +195,10 @@ fn unknown_ddl_class_is_unsupported() {
 
 #[test]
 fn not_turtle_is_malformed_not_panic() {
-    assert!(matches!(extract("this is {{ not turtle"), Err(DdlRefusal::Malformed { .. })));
+    assert!(matches!(
+        extract("this is {{ not turtle"),
+        Err(DdlRefusal::Malformed { .. })
+    ));
 }
 
 #[test]

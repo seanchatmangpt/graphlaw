@@ -368,20 +368,8 @@ const LIMIT_META: &[(&str, &str, &str, &str, Option<&str>)] = &[
         "src/shacl_guard.rs",
         None,
     ),
-    (
-        "shacl_degree",
-        "shacl",
-        "count",
-        "src/shacl_guard.rs",
-        None,
-    ),
-    (
-        "shacl_quads",
-        "shacl",
-        "count",
-        "src/shacl_guard.rs",
-        None,
-    ),
+    ("shacl_degree", "shacl", "count", "src/shacl_guard.rs", None),
+    ("shacl_quads", "shacl", "count", "src/shacl_guard.rs", None),
     (
         "duckdb_memory_limit_bytes",
         "duckdb",
@@ -445,27 +433,9 @@ const LIMIT_META: &[(&str, &str, &str, &str, Option<&str>)] = &[
         "src/sql_ast/ast.rs",
         None,
     ),
-    (
-        "max_law_steps",
-        "law",
-        "count",
-        "src/abi.rs",
-        None,
-    ),
-    (
-        "max_datalog_rules",
-        "law",
-        "count",
-        "src/abi.rs",
-        None,
-    ),
-    (
-        "max_datalog_facts",
-        "law",
-        "count",
-        "src/abi.rs",
-        None,
-    ),
+    ("max_law_steps", "law", "count", "src/abi.rs", None),
+    ("max_datalog_rules", "law", "count", "src/abi.rs", None),
+    ("max_datalog_facts", "law", "count", "src/abi.rs", None),
     (
         "datalog_derived_facts",
         "law",
@@ -487,13 +457,7 @@ const LIMIT_META: &[(&str, &str, &str, &str, Option<&str>)] = &[
         "src/abi.rs",
         Some("datalog_output_bytes"),
     ),
-    (
-        "default_max_skew_secs",
-        "law",
-        "secs",
-        "src/law.rs",
-        None,
-    ),
+    ("default_max_skew_secs", "law", "secs", "src/law.rs", None),
 ];
 
 /// Splode error class per refusal kind (mirrors graphlaw_ex
@@ -882,36 +846,6 @@ pub fn registry_value() -> Value {
     document().clone()
 }
 
-#[cfg(test)]
-mod v2611_3755_limit_tests {
-    use super::registry_value;
-
-    #[test]
-    fn duckdb_and_sql_ast_limits_are_emitted_at_const_values() {
-        let doc = registry_value();
-        let expected: [(&str, usize); 6] = [
-            ("duckdb_max_cursors", crate::duckdb_op::MAX_CURSORS),
-            ("duckdb_max_retained_rows", crate::duckdb_op::MAX_RETAINED_ROWS),
-            ("duckdb_max_exec_rows", crate::duckdb_op::MAX_EXEC_ROWS),
-            ("duckdb_max_sessions", super::REGISTRY_DUCKDB_MAX_SESSIONS as usize),
-            ("duckdb_max_views", crate::duckdb_op::MAX_VIEWS),
-            ("sql_ast_max_depth", crate::sql_ast::SQL_AST_MAX_DEPTH),
-        ];
-        for (key, value) in expected {
-            let emitted = doc["limits"][key]
-                .as_u64()
-                .unwrap_or_else(|| panic!("limits missing `{key}`"));
-            assert_eq!(emitted, value as u64, "`{key}` drifted from its const");
-            assert!(
-                doc["limit_meta"][key]["source"].is_string(),
-                "limit_meta missing `{key}`"
-            );
-        }
-        assert_eq!(crate::duckdb_op::MAX_VIEWS, 64);
-        assert_eq!(crate::sql_ast::SQL_AST_MAX_DEPTH, 64);
-    }
-}
-
 fn escape_json(s: &str, out: &mut String) {
     out.push('"');
     for c in s.chars() {
@@ -1012,3 +946,39 @@ pub fn registry_json_pretty() -> String {
 }
 
 pub(super) type Triple = (String, String, String);
+
+#[cfg(test)]
+mod v2611_3755_limit_tests {
+    use super::registry_value;
+
+    #[test]
+    fn duckdb_and_sql_ast_limits_are_emitted_at_const_values() {
+        let doc = registry_value();
+        let expected: [(&str, usize); 6] = [
+            ("duckdb_max_cursors", crate::duckdb_op::MAX_CURSORS),
+            (
+                "duckdb_max_retained_rows",
+                crate::duckdb_op::MAX_RETAINED_ROWS,
+            ),
+            ("duckdb_max_exec_rows", crate::duckdb_op::MAX_EXEC_ROWS),
+            (
+                "duckdb_max_sessions",
+                super::REGISTRY_DUCKDB_MAX_SESSIONS as usize,
+            ),
+            ("duckdb_max_views", crate::duckdb_op::MAX_VIEWS),
+            ("sql_ast_max_depth", crate::sql_ast::SQL_AST_MAX_DEPTH),
+        ];
+        for (key, value) in expected {
+            let emitted = doc["limits"][key]
+                .as_u64()
+                .unwrap_or_else(|| panic!("limits missing `{key}`"));
+            assert_eq!(emitted, value as u64, "`{key}` drifted from its const");
+            assert!(
+                doc["limit_meta"][key]["source"].is_string(),
+                "limit_meta missing `{key}`"
+            );
+        }
+        assert_eq!(crate::duckdb_op::MAX_VIEWS, 64);
+        assert_eq!(crate::sql_ast::SQL_AST_MAX_DEPTH, 64);
+    }
+}

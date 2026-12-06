@@ -34,14 +34,14 @@
 
 #![cfg(all(feature = "abi", not(target_arch = "wasm32")))]
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use graphlaw::receipt_chain::{
-    ReceiptMeta, ReceiptRecord, RECEIPT_RECORD_VERSION,
+    Andon, RECEIPT_RECORD_VERSION, ReceiptMeta, ReceiptRecord, build_admission_frame,
+    chain_from_frame,
     epoch::SCHEMA_V1,
     store::{GENESIS_CHAIN_HASH, ReceiptStore},
     validator::{Clock, ReceiptValidator, SystemClock, Verdict},
-    Andon, build_admission_frame, chain_from_frame,
 };
 use serde_json::{Value, json};
 
@@ -77,7 +77,7 @@ ex:stmt1 a sql:CreateStatement ;
             [ sql:columnName "amount" ; sql:columnType "DECIMAL" ]
         ) ;
     ] ."#
-    .to_string()
+        .to_string()
 }
 
 /// One subsidiary INSERT document: rows bind to exactly one subsidiary.
@@ -114,10 +114,14 @@ ex:stmt1 a sql:SelectStatement ;
         ; sql:expression [ sql:functionName "sum"
         ; sql:arguments ( [ sql:columnName "amount" ] ) ] ]
     ) ."#
-    .to_string()
+        .to_string()
 }
 
-const SUBSIDIARIES: &[(&str, &str)] = &[("SUB-A", "100.25"), ("SUB-B", "200.50"), ("SUB-C", "300.75")];
+const SUBSIDIARIES: &[(&str, &str)] = &[
+    ("SUB-A", "100.25"),
+    ("SUB-B", "200.50"),
+    ("SUB-C", "300.75"),
+];
 
 // ------------------------------------------------------- receipt machinery
 
@@ -163,8 +167,7 @@ fn seal_child(
 /// commitment.
 fn fold_children(child_chain_hashes: &[[u8; 32]]) -> [u8; 32] {
     let mut acc = GENESIS_CHAIN_HASH;
-    let mut i = 0u64;
-    for child in child_chain_hashes {
+    for (i, child) in (0u64..).zip(child_chain_hashes) {
         let meta = ReceiptMeta {
             instruction_id: i,
             activity_idx: 2,
@@ -174,7 +177,6 @@ fn fold_children(child_chain_hashes: &[[u8; 32]]) -> [u8; 32] {
         };
         let frame = build_admission_frame(child, &acc, &meta, 0);
         acc = chain_from_frame(&acc, &frame);
-        i += 1;
     }
     acc
 }
@@ -243,11 +245,7 @@ impl NanoNow {
 
 /// Run the three subsidiary INSERT documents through a real session, seal one
 /// child receipt per response, and append them to the store.
-fn execute_subsidiaries(
-    h: &mut Host,
-    session: &str,
-    store: &ReceiptStore,
-) -> Vec<ReceiptRecord> {
+fn execute_subsidiaries(h: &mut Host, session: &str, store: &ReceiptStore) -> Vec<ReceiptRecord> {
     open_session(h, session);
     h.exec(&exec_req(session, &create_doc()));
     let mut clock = NanoNow(0);
@@ -282,7 +280,12 @@ fn failing_stage(verdict: &Verdict) -> Option<(String, String)> {
         .stages
         .iter()
         .find(|s| !s.outcome.is_pass())
-        .filter(|s| !matches!(s.outcome, graphlaw::receipt_chain::validator::CheckOutcome::Skip(_)))
+        .filter(|s| {
+            !matches!(
+                s.outcome,
+                graphlaw::receipt_chain::validator::CheckOutcome::Skip(_)
+            )
+        })
         .map(|s| {
             (
                 s.stage.clone(),
@@ -302,7 +305,9 @@ fn failing_stage(verdict: &Verdict) -> Option<(String, String)> {
 #[test]
 fn tc_bcbs_01_valid_fold_binds_child_receipts() {
     let _guard = engine_lock();
-    let Some(mut h) = host_or_skip("TC-BCBS-01", true) else { return };
+    let Some(mut h) = host_or_skip("TC-BCBS-01", true) else {
+        return;
+    };
     let dir = temp_dir("01");
     let store = ReceiptStore::open(&dir).expect("open store");
     const SESSION: &str = "bcbs-01";
@@ -311,7 +316,10 @@ fn tc_bcbs_01_valid_fold_binds_child_receipts() {
     let children = execute_subsidiaries(&mut h, SESSION, &store);
     assert_eq!(children.len(), 3, "one child receipt per subsidiary");
     let child_verdict = ReceiptValidator::validate(&children, &SystemClock);
-    assert!(child_verdict.ok, "child chain must validate: {child_verdict:?}");
+    assert!(
+        child_verdict.ok,
+        "child chain must validate: {child_verdict:?}"
+    );
 
     // Parent aggregate over the union: SELECT SUM(amount) — read back 601.50.
     let sel = h.exec(&exec_req(SESSION, &parent_sum_doc()));
@@ -336,7 +344,10 @@ fn tc_bcbs_01_valid_fold_binds_child_receipts() {
     let loaded = store.load_all().expect("load ledger");
     assert_eq!(loaded.len(), 4, "3 children + 1 parent on disk");
     let full_verdict = ReceiptValidator::validate(&loaded, &SystemClock);
-    assert!(full_verdict.ok, "full ledger must validate: {full_verdict:?}");
+    assert!(
+        full_verdict.ok,
+        "full ledger must validate: {full_verdict:?}"
+    );
     let (loaded_children, loaded_parent) = loaded.split_at(3);
     assert_eq!(
         loaded_parent[0].payload_hash_hex,
@@ -361,9 +372,15 @@ fn tc_bcbs_01_valid_fold_binds_child_receipts() {
         .payload_hash_hex
         .replace_range(3..4, &flipped_byte.to_string());
     let tamper_verdict = ReceiptValidator::validate(&tampered, &SystemClock);
-    assert!(!tamper_verdict.ok, "tampered ledger must FAIL: {tamper_verdict:?}");
+    assert!(
+        !tamper_verdict.ok,
+        "tampered ledger must FAIL: {tamper_verdict:?}"
+    );
     let (stage, msg) = failing_stage(&tamper_verdict).expect("a stage must fail");
-    assert_eq!(stage, "chain_recompute", "tamper detected by chain recompute");
+    assert_eq!(
+        stage, "chain_recompute",
+        "tamper detected by chain recompute"
+    );
     assert!(
         msg.contains("tamper detected"),
         "failure must name tamper detection: {msg}"
@@ -381,7 +398,9 @@ fn tc_bcbs_01_valid_fold_binds_child_receipts() {
 #[test]
 fn tc_bcbs_02_forged_child_refused_before_aggregation() {
     let _guard = engine_lock();
-    let Some(mut h) = host_or_skip("TC-BCBS-02", true) else { return };
+    let Some(mut h) = host_or_skip("TC-BCBS-02", true) else {
+        return;
+    };
     let dir = temp_dir("02");
     let store = ReceiptStore::open(&dir).expect("open store");
     const SESSION: &str = "bcbs-02";
@@ -437,7 +456,9 @@ fn tc_bcbs_02_forged_child_refused_before_aggregation() {
 #[test]
 fn tc_bcbs_03_unverified_fold_is_detectable() {
     let _guard = engine_lock();
-    let Some(mut h) = host_or_skip("TC-BCBS-03", true) else { return };
+    let Some(mut h) = host_or_skip("TC-BCBS-03", true) else {
+        return;
+    };
     let dir = temp_dir("03");
     let store = ReceiptStore::open(&dir).expect("open store");
     const SESSION: &str = "bcbs-03";
@@ -468,9 +489,14 @@ fn tc_bcbs_03_unverified_fold_is_detectable() {
     flipped[1]
         .chain_hash_hex
         .replace_range(5..6, &new_char.to_string());
-    let tampered_fold = hex::encode(fold_children(&[flipped[0].chain_hash().unwrap(),
-        hex::decode(&flipped[1].chain_hash_hex).unwrap().try_into().unwrap(),
-        flipped[2].chain_hash().unwrap()]));
+    let tampered_fold = hex::encode(fold_children(&[
+        flipped[0].chain_hash().unwrap(),
+        hex::decode(&flipped[1].chain_hash_hex)
+            .unwrap()
+            .try_into()
+            .unwrap(),
+        flipped[2].chain_hash().unwrap(),
+    ]));
     assert_ne!(
         verified, tampered_fold,
         "a single tampered child byte must move the fold digest"
@@ -520,9 +546,7 @@ fn write_ocel_trace(dir: &PathBuf, compliant: bool) {
     events.push(("aggregate_parent_sum", 6));
     let mut csv = String::from("case:concept:name,concept:instance,concept:name\n");
     for (i, (activity, eid)) in events.iter().enumerate() {
-        csv.push_str(&format!(
-            "bcbs-fold,e{i},{activity}\n",
-        ));
+        csv.push_str(&format!("bcbs-fold,e{i},{activity}\n",));
         let _ = eid;
     }
     std::fs::write(dir.join("trace.csv"), csv).expect("write trace csv");
@@ -530,7 +554,7 @@ fn write_ocel_trace(dir: &PathBuf, compliant: bool) {
 
 /// Score both traces with pm4py token-based replay over an explicit
 /// sequence Petri net. Returns (compliant_fitness, bypass_fitness).
-fn pm4py_fitness(compliant_dir: &PathBuf, bypass_dir: &PathBuf) -> Result<(f64, f64), String> {
+fn pm4py_fitness(compliant_dir: &Path, bypass_dir: &Path) -> Result<(f64, f64), String> {
     let script = r#"
 import sys, json
 try:
@@ -576,8 +600,12 @@ print(json.dumps({"compliant": fc["log_fitness"], "bypass": fb["log_fitness"]}))
         .map_err(|e| format!("spawn python3: {e}"))?;
     let stdout = String::from_utf8_lossy(&out.stdout).to_string();
     if !out.status.success() {
-        return Err(format!("python exited {:?}: {}{}",
-            out.status.code(), stdout, String::from_utf8_lossy(&out.stderr)));
+        return Err(format!(
+            "python exited {:?}: {}{}",
+            out.status.code(),
+            stdout,
+            String::from_utf8_lossy(&out.stderr)
+        ));
     }
     let v: Value = serde_json::from_str(stdout.trim())
         .map_err(|e| format!("python output not JSON ({stdout}): {e}"))?;

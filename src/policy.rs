@@ -156,7 +156,8 @@ impl PolicyAdmitted {
         use std::fmt::Write as _;
         let mut out = String::new();
         let a = format!("<{NS}admission>");
-        let _ = writeln!(out,
+        let _ = writeln!(
+            out,
             "{a} <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <{NS}AdmittedPolicy> ."
         );
         let _ = writeln!(out, "{a} <{NS}standing> \"STRONG_CYCLIC\" .");

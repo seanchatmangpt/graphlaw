@@ -14,7 +14,7 @@
 #     scripts/mutation_court.sh
 # Fleet driver: scripts/mutation_families.sh (preflight, escalation, verdict).
 
-examine_globs = ["src/registry.rs", "src/abi.rs"]
+examine_globs = ["src/registry.rs", "src/abi.rs", "src/registry/*.rs"]
 
 test_tool = "cargo"
 

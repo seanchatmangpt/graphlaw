@@ -148,7 +148,10 @@ fn graph_court_pure_graph_id_identical_across_dialects() {
     let mut ids: Vec<(&'static str, String)> = Vec::new();
     for (name, text, dialect) in sources {
         let state = LawState::parse(text.as_bytes(), dialect, None).unwrap_or_else(|r| {
-            panic!("{name}: required dialect refused ({:?}): {}", r.kind, r.message)
+            panic!(
+                "{name}: required dialect refused ({:?}): {}",
+                r.kind, r.message
+            )
         });
         assert_eq!(state.quad_count(), 3, "{name}: expected 3 quads");
         ids.push((name, state.id().to_string()));
@@ -192,11 +195,14 @@ fn graph_court_extended_dialects_match_turtle_id() {
         ("trix", PURE_TRIX, Dialect::TriX),
         ("hextuples", PURE_HEXT, Dialect::HexTuples),
     ] {
-        let state = LawState::parse(text.as_bytes(), dialect, None).unwrap_or_else(|r| {
-            panic!("{name}: refused ({:?}): {}", r.kind, r.message)
-        });
+        let state = LawState::parse(text.as_bytes(), dialect, None)
+            .unwrap_or_else(|r| panic!("{name}: refused ({:?}): {}", r.kind, r.message));
         assert_eq!(state.quad_count(), 3, "{name}: expected 3 quads");
-        assert_eq!(state.id().to_string(), want, "{name} id drifted from turtle");
+        assert_eq!(
+            state.id().to_string(),
+            want,
+            "{name} id drifted from turtle"
+        );
     }
 }
 
@@ -221,7 +227,11 @@ fn dataset_court_named_graph_id_matches_across_trig_and_nquads() {
         "dataset-court receipt: passes={:?} skips={:?}",
         ledger.pass, ledger.skip
     );
-    assert!(ledger.skip.is_empty(), "unexpected skips: {:?}", ledger.skip);
+    assert!(
+        ledger.skip.is_empty(),
+        "unexpected skips: {:?}",
+        ledger.skip
+    );
     match (trig, nq) {
         (Some(a), Some(b)) => {
             assert_eq!(a.quad_count(), 3, "trig named-graph quad count");
@@ -287,7 +297,11 @@ fn blank_node_court_relabeling_and_cross_dialect_id() {
         nt.id(),
         "bnode graph identity must not depend on triples-vs-quads surface dialect"
     );
-    assert!(ledger.skip.is_empty(), "unexpected skips: {:?}", ledger.skip);
+    assert!(
+        ledger.skip.is_empty(),
+        "unexpected skips: {:?}",
+        ledger.skip
+    );
 }
 
 const BNODE_TTL: &str = "@prefix ex: <http://example.org/> .\n\
@@ -333,7 +347,11 @@ fn blank_node_court_handwritten_turtle_and_rdfxml_match_nquads() {
         let s = LawState::parse(text.as_bytes(), dialect, None)
             .unwrap_or_else(|r| panic!("{name}: refused ({:?}): {}", r.kind, r.message));
         assert_eq!(s.quad_count(), 3, "{name}: expected 3 quads");
-        assert_eq!(s.id().to_string(), want, "{name} bnode id drifted from nquads");
+        assert_eq!(
+            s.id().to_string(),
+            want,
+            "{name} bnode id drifted from nquads"
+        );
     }
 }
 

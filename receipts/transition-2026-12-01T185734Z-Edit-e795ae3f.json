@@ -1,0 +1,16 @@
+{
+  "artifact_blake3": "e795ae3f6a61a7041b22160fdcb489cce8033adf341eb0c405ac16a1ab77b654",
+  "chain": {
+    "mode": "append-only-fold",
+    "script": "scripts/receipt_chain_sync.sh"
+  },
+  "schema": "v2030-step3",
+  "signature": {
+    "attestation": "/Users/sac/graphlaw/receipts/transition-2026-12-01T185734Z-Edit-e795ae3f.json.attest.json",
+    "status": "UNSIGNED-NO-KEY"
+  },
+  "target": "/Users/sac/graphlaw/tests/rehypothecation_gate_court.rs",
+  "timestamp_utc": "2026-12-01T185734Z",
+  "tool": "Edit",
+  "type": "transition-receipt"
+}

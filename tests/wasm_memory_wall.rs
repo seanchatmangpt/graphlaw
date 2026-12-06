@@ -62,7 +62,7 @@ use wasmtime::ResourceLimiter;
 
 mod common;
 
-use common::enclosure::{EnclosureHost, EPOCH_DISARMED_TICKS, FuelPolicy, WallLimiter};
+use common::enclosure::{EPOCH_DISARMED_TICKS, EnclosureHost, FuelPolicy, WallLimiter};
 
 /// Spec ABI pins (wasm/src/abi_meta.rs, ggen-rendered).
 const MAX_REQUEST_BYTES: u32 = 16_777_216;
@@ -91,7 +91,9 @@ fn host() -> &'static Mutex<EnclosureHost> {
 }
 
 fn lock() -> std::sync::MutexGuard<'static, EnclosureHost> {
-    host().lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+    host()
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
 /// Legal request/response cycle through the enclosure (budgets reset per
@@ -99,12 +101,6 @@ fn lock() -> std::sync::MutexGuard<'static, EnclosureHost> {
 fn call(req: Value) -> Value {
     let out = lock().request_envelope(&req);
     serde_json::from_slice(&out).expect("response is JSON")
-}
-
-fn ok(req: Value) -> Value {
-    let r = call(req.clone());
-    assert_eq!(r["ok"], json!(true), "request {req} failed: {r}");
-    r
 }
 
 fn assert_typed_limit(r: &Value, limit: &str, max: u32) {
@@ -282,7 +278,11 @@ fn compute_explosive_n3_doubling_refuses_typed_before_memory_dies() {
     let mut expl_min = std::time::Duration::MAX;
     for round in 0..2 {
         let (bt, br) = timed(&baseline);
-        assert_eq!(br["ok"], json!(true), "baseline leg round {round} failed: {br}");
+        assert_eq!(
+            br["ok"],
+            json!(true),
+            "baseline leg round {round} failed: {br}"
+        );
         assert_eq!(br["quads"], 1, "baseline leg round {round}: {br}");
         let (et, er) = timed(&explosive);
         assert_eq!(er["ok"], json!(false), "round {round}: {er}");
@@ -318,7 +318,9 @@ fn depth_explosive_json_refuses_with_typed_json_depth_limit() {
     }
     let raw = format!(r#"{{"op":"capabilities","pad":{body}}}"#);
     let mut h = lock();
-    let ptr = h.alloc_raw(raw.len() as u32).expect("depth probe alloc fits");
+    let ptr = h
+        .alloc_raw(raw.len() as u32)
+        .expect("depth probe alloc fits");
     h.write_body(ptr, raw.as_bytes());
     let (op, olen) = h.call_raw(ptr, raw.len() as u32);
     let out = h.read_out(op, olen);
@@ -408,9 +410,11 @@ fn wall_limiter_refuses_growth_past_64mib_and_the_guest_envelope_stays_typed() {
     let cur = h.memory_pages() * 64 * 1024;
     let mut limiter = WallLimiter::new();
     // Under the wall: admitted.
-    assert!(limiter
-        .memory_growing(cur as usize, cur as usize + 1024, None)
-        .is_ok());
+    assert!(
+        limiter
+            .memory_growing(cur as usize, cur as usize + 1024, None)
+            .is_ok()
+    );
     // Over the wall: denied with a typed error naming the wall.
     let err = limiter
         .memory_growing(cur as usize, WALL_BYTES as usize + 1, None)

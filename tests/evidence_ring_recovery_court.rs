@@ -113,11 +113,7 @@ mod recovery_courts {
         let good = seed_ledger(&dir, 5);
         // Fork: a complete, well-formed, newline-terminated record whose parent
         // is not the chain head (line 2 replayed at the tail).
-        let second = good
-            .split(|b| *b == b'\n')
-            .nth(1)
-            .expect("line 2")
-            .to_vec();
+        let second = good.split(|b| *b == b'\n').nth(1).expect("line 2").to_vec();
         let mut forked = good.clone();
         forked.extend_from_slice(&second);
         forked.push(b'\n');
@@ -177,9 +173,14 @@ mod recovery_courts {
         };
         let a = run("replay-a");
         let b = run("replay-b");
-        assert_eq!(a, b, "same inputs + injected clock => byte-identical ledger");
+        assert_eq!(
+            a, b,
+            "same inputs + injected clock => byte-identical ledger"
+        );
         assert!(
-            String::from_utf8(a).expect("utf8").contains("\"refused_at_ms\":7"),
+            String::from_utf8(a)
+                .expect("utf8")
+                .contains("\"refused_at_ms\":7"),
             "drop line carries the injected clock, not wall time"
         );
     }

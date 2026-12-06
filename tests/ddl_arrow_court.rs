@@ -5,7 +5,13 @@ use graphlaw::ddl::arrow_schema::emit;
 use graphlaw::ddl::{Column, Model, Table};
 
 fn col(name: &str, xsd: &str, not_null: bool, pk: bool) -> Column {
-    Column { name: name.into(), xsd: xsd.into(), not_null, primary_key: pk, references: None }
+    Column {
+        name: name.into(),
+        xsd: xsd.into(),
+        not_null,
+        primary_key: pk,
+        references: None,
+    }
 }
 
 fn model() -> Model {
@@ -26,7 +32,11 @@ fn model() -> Model {
                     col("bal", "decimal", false, false),
                 ],
             },
-            Table { name: "empty\"q".into(), pred: None, columns: vec![] },
+            Table {
+                name: "empty\"q".into(),
+                pred: None,
+                columns: vec![],
+            },
         ],
         ..Default::default()
     }
@@ -48,7 +58,10 @@ fn fields_match_model_in_ordinal_order() {
         assert_eq!(fields.len(), mt.columns.len());
         for (jf, mc) in fields.iter().zip(&mt.columns) {
             assert_eq!(jf["name"].as_str(), Some(mc.name.as_str()));
-            assert_eq!(jf["nullable"].as_bool(), Some(!(mc.not_null || mc.primary_key)));
+            assert_eq!(
+                jf["nullable"].as_bool(),
+                Some(!(mc.not_null || mc.primary_key))
+            );
             let tname = jf["type"]["name"].as_str().expect("type name");
             let want = match mc.xsd.as_str() {
                 "integer" => "int",
@@ -79,8 +92,14 @@ fn mutation_flipping_not_null_flips_nullable() {
     let a = emit(&base).expect("base");
     let b = emit(&mutated).expect("mutated");
     assert_ne!(a, b);
-    assert_eq!(parse(&a)["tables"][0]["schema"]["fields"][2]["nullable"], true);
-    assert_eq!(parse(&b)["tables"][0]["schema"]["fields"][2]["nullable"], false);
+    assert_eq!(
+        parse(&a)["tables"][0]["schema"]["fields"][2]["nullable"],
+        true
+    );
+    assert_eq!(
+        parse(&b)["tables"][0]["schema"]["fields"][2]["nullable"],
+        false
+    );
 }
 
 #[test]
@@ -90,20 +109,62 @@ fn unmapped_datatype_is_typed_refusal() {
     assert!(emit(&m).is_err());
 }
 
+type ArrowCase<'a> = (&'a str, &'a str, &'a [(&'a str, serde_json::Value)]);
+
 #[test]
 fn covers_duckdb_xsd_set_with_equivalent_widths() {
     // (xsd, expected type name, expected key/value pairs) mirroring storage_duckdb.rs.
-    let cases: &[(&str, &str, &[(&str, serde_json::Value)])] = &[
-        ("unsignedLong", "int", &[("bitWidth", 64.into()), ("isSigned", false.into())]),
-        ("unsignedInt", "int", &[("bitWidth", 32.into()), ("isSigned", false.into())]),
-        ("unsignedShort", "int", &[("bitWidth", 16.into()), ("isSigned", false.into())]),
-        ("unsignedByte", "int", &[("bitWidth", 8.into()), ("isSigned", false.into())]),
-        ("long", "int", &[("bitWidth", 64.into()), ("isSigned", true.into())]),
-        ("nonNegativeInteger", "int", &[("bitWidth", 64.into()), ("isSigned", true.into())]),
-        ("int", "int", &[("bitWidth", 32.into()), ("isSigned", true.into())]),
-        ("short", "int", &[("bitWidth", 16.into()), ("isSigned", true.into())]),
-        ("byte", "int", &[("bitWidth", 8.into()), ("isSigned", true.into())]),
-        ("decimal", "decimal", &[("precision", 38.into()), ("scale", 9.into())]),
+    let cases: &[ArrowCase] = &[
+        (
+            "unsignedLong",
+            "int",
+            &[("bitWidth", 64.into()), ("isSigned", false.into())],
+        ),
+        (
+            "unsignedInt",
+            "int",
+            &[("bitWidth", 32.into()), ("isSigned", false.into())],
+        ),
+        (
+            "unsignedShort",
+            "int",
+            &[("bitWidth", 16.into()), ("isSigned", false.into())],
+        ),
+        (
+            "unsignedByte",
+            "int",
+            &[("bitWidth", 8.into()), ("isSigned", false.into())],
+        ),
+        (
+            "long",
+            "int",
+            &[("bitWidth", 64.into()), ("isSigned", true.into())],
+        ),
+        (
+            "nonNegativeInteger",
+            "int",
+            &[("bitWidth", 64.into()), ("isSigned", true.into())],
+        ),
+        (
+            "int",
+            "int",
+            &[("bitWidth", 32.into()), ("isSigned", true.into())],
+        ),
+        (
+            "short",
+            "int",
+            &[("bitWidth", 16.into()), ("isSigned", true.into())],
+        ),
+        (
+            "byte",
+            "int",
+            &[("bitWidth", 8.into()), ("isSigned", true.into())],
+        ),
+        (
+            "decimal",
+            "decimal",
+            &[("precision", 38.into()), ("scale", 9.into())],
+        ),
         ("float", "floatingpoint", &[("precision", "SINGLE".into())]),
         ("duration", "interval", &[("unit", "MONTH_DAY_NANO".into())]),
         ("hexBinary", "binary", &[]),
@@ -114,7 +175,11 @@ fn covers_duckdb_xsd_set_with_equivalent_widths() {
     ];
     for (xsd, name, kv) in cases {
         let m = Model {
-            tables: vec![Table { name: "t".into(), pred: None, columns: vec![col("c", xsd, false, false)] }],
+            tables: vec![Table {
+                name: "t".into(),
+                pred: None,
+                columns: vec![col("c", xsd, false, false)],
+            }],
             ..Default::default()
         };
         let v = parse(&emit(&m).unwrap_or_else(|e| panic!("{xsd} refused: {e}")));

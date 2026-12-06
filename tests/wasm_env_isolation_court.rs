@@ -82,7 +82,13 @@ fn ensure_eh_bin() -> PathBuf {
     let cargo = std::env::var("CARGO").unwrap_or_else(|_| "cargo".into());
     let mut child = Command::new(&cargo)
         .current_dir(manifest())
-        .args(["build", "--bin", "graphlaw-run-eh", "--features", "runner-eh"])
+        .args([
+            "build",
+            "--bin",
+            "graphlaw-run-eh",
+            "--features",
+            "runner-eh",
+        ])
         .stdin(Stdio::null())
         .spawn()
         .expect("spawn cargo build for graphlaw-run-eh");
@@ -130,7 +136,11 @@ fn artifact_path() -> Option<PathBuf> {
         let mut globs: Vec<PathBuf> = entries
             .filter_map(|e| e.ok())
             .map(|e| e.path())
-            .filter(|p| p.is_dir() && p.file_name().is_some_and(|n| n.to_string_lossy().starts_with("target")))
+            .filter(|p| {
+                p.is_dir()
+                    && p.file_name()
+                        .is_some_and(|n| n.to_string_lossy().starts_with("target"))
+            })
             .flat_map(|root| {
                 [
                     root.join("wasm32-wasip1/wasm/graphlaw_wasm.wasm"),
@@ -213,7 +223,9 @@ fn run_host_frame(bin: &Path, artifact: &Path, frame_body: &[u8], label: &str) -
     let stdout = stdout_handle.join().expect("stdout reader thread");
     let stderr = stderr_handle.join().expect("stderr reader thread");
     Outcome {
-        code: status.code().unwrap_or_else(|| panic!("{label}: no exit code: {status}")),
+        code: status
+            .code()
+            .unwrap_or_else(|| panic!("{label}: no exit code: {status}")),
         stdout,
         stderr,
     }
@@ -265,10 +277,7 @@ fn assert_real_outcome(out: &Outcome, label: &str) {
                 out.code
             );
         }
-        other => panic!(
-            "{label}: unexpected exit {other} — stderr: {}",
-            out.stderr
-        ),
+        other => panic!("{label}: unexpected exit {other} — stderr: {}", out.stderr),
     }
 }
 
@@ -355,8 +364,7 @@ fn eh_host_eval_envelope_never_surfaces_env() {
 /// Standard-alphabet base64 with padding (encode side of the runner's
 /// hand-rolled decoder).
 fn base64_encode(bytes: &[u8]) -> String {
-    const ALPHABET: &[u8; 64] =
-        b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
     for chunk in bytes.chunks(3) {
         let b = [

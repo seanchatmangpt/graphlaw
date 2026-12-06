@@ -3,6 +3,12 @@
 All notable changes to `graphlaw_ex` are recorded here. Versions are calendar
 versions matching `mix.exs`.
 
+## 26.12.1
+
+- Version moves from `26.11.25` to `26.12.1` (`mix.exs`), aligned with the workspace
+  `Cargo.toml` and the root `CHANGELOG.md` `[v26.12.1]` entry (purrdf 5.1.0 from crates.io).
+  The `priv/graphlaw/MANIFEST.json` pins are regenerated from the 26.12.1 engine build.
+
 ## 26.11.25
 
 - Lease policy: `config :graphlaw_ex, :lease_policy` is `:required` (default; a lease-less

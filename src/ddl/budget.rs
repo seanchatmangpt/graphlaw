@@ -32,7 +32,9 @@ pub fn estimate(m: &Model) -> usize {
 /// Refuse when the estimate exceeds `budget`.
 pub fn charge_with(m: &Model, budget: usize) -> Result<(), DdlRefusal> {
     if estimate(m) > budget {
-        return Err(DdlRefusal::ResourceLimit { limit: "DDL_EMIT_WORK_ITEMS" });
+        return Err(DdlRefusal::ResourceLimit {
+            limit: "DDL_EMIT_WORK_ITEMS",
+        });
     }
     Ok(())
 }

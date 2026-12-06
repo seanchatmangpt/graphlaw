@@ -22,7 +22,9 @@ fn policy() -> Value {
 }
 
 fn run(p: &Value, pol: &Value) -> Result<(), K> {
-    admit(&p.to_string(), &pol.to_string()).map(|_| ()).map_err(|e| e.kind)
+    admit(&p.to_string(), &pol.to_string())
+        .map(|_| ())
+        .map_err(|e| e.kind)
 }
 
 #[test]
@@ -120,7 +122,10 @@ fn over_cap_policy_entries_refuse_only_on_cap() {
             .map(|i| Entry {
                 state: format!("e{i}"),
                 action: "a".into(),
-                outcomes: vec![Outcome { state: "s0".into(), probability_ppm: 1_000_000 }],
+                outcomes: vec![Outcome {
+                    state: "s0".into(),
+                    probability_ppm: 1_000_000,
+                }],
             })
             .collect()
     };
@@ -149,7 +154,8 @@ fn over_cap_transitions_refuse_only_on_cap() {
     let with_transitions = |n: usize| {
         let mut p = goal_problem();
         for i in 0..n {
-            p.transitions.insert(("a".into(), "s0".into(), format!("t{i}")));
+            p.transitions
+                .insert(("a".into(), "s0".into(), format!("t{i}")));
         }
         p
     };

@@ -4,6 +4,10 @@
 //! collects cryptographic execution receipts, and projects tabular results into RDF statements.
 
 #![allow(missing_docs)]
+// Clippy `result_large_err` residual (scoped to this file only): the error enum carries
+// a ~168-byte `BatchMemberFailed` payload. Refusals are pure typed data (docs/refusals.md,
+// append-only); boxing would change the public error shape. Same stance as `sql_ast.rs`.
+#![allow(clippy::result_large_err)]
 
 use std::fmt;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -105,7 +109,10 @@ pub struct RdfTriple {
 #[derive(serde::Serialize, serde::Deserialize)]
 enum SerTerm {
     Iri(String),
-    Blank { label: String, scope: u32 },
+    Blank {
+        label: String,
+        scope: u32,
+    },
     Literal {
         lexical_form: String,
         datatype: String,
@@ -286,7 +293,11 @@ impl fmt::Display for EvaluatorError {
                 f,
                 "statement-sequence member {index} failed (prior members committed, best-effort autocommit): {source}"
             ),
-            Self::RowEnvelopeExceeded { limit, observed, max } => write!(
+            Self::RowEnvelopeExceeded {
+                limit,
+                observed,
+                max,
+            } => write!(
                 f,
                 "result-row envelope exceeded ({limit}): eval materialized row {observed} against an envelope of {max} — reduce the query (GROUP BY / LIMIT / WHERE) or execute with an explicit larger bounded envelope"
             ),
@@ -694,12 +705,12 @@ const PREPARED_STATEMENT_CACHE_CAPACITY: usize = 256;
 
 /// Computes the RDFC-1.0 canonical byte form of an admitted AST graph
 /// (`Canon(G_AST)`). The graph is parsed as Turtle and canonicalized with
-/// `purrdf::try_canonicalize`, the same law the state kernel uses. Failure is
+/// `crate::canon::try_canonicalize`, the same law the state kernel uses. Failure is
 /// a typed [`EvaluatorError::ReceiptError`], never a panic.
 pub fn canonical_ast_graph_bytes(turtle: &str) -> Result<Vec<u8>, EvaluatorError> {
     let dataset = purrdf::parse_dataset(turtle.as_bytes(), "text/turtle", None)
         .map_err(|e| EvaluatorError::ReceiptError(format!("AST graph parse refused: {e:?}")))?;
-    let canon = purrdf::try_canonicalize(&dataset)
+    let canon = crate::canon::try_canonicalize(&dataset)
         .map_err(|e| EvaluatorError::ReceiptError(format!("canonicalization refused: {e:?}")))?;
     Ok(canon.nquads.into_bytes())
 }
@@ -889,8 +900,16 @@ fn mutating_sql(sql: &str) -> bool {
         .collect();
     matches!(
         upper.as_str(),
-        "INSERT" | "UPDATE" | "DELETE" | "ATTACH" | "DETACH" | "CREATE" | "DROP" | "ALTER"
-            | "COPY" | "MERGE"
+        "INSERT"
+            | "UPDATE"
+            | "DELETE"
+            | "ATTACH"
+            | "DETACH"
+            | "CREATE"
+            | "DROP"
+            | "ALTER"
+            | "COPY"
+            | "MERGE"
     )
 }
 
@@ -986,8 +1005,7 @@ fn copy_to_path(sql: &str) -> Option<String> {
 /// [`ExecutionReceipt::artifact_warning`], never a panic.
 fn hash_file_blake3(path: &str) -> Result<(String, u64), String> {
     use std::io::Read;
-    let mut file =
-        std::fs::File::open(path).map_err(|e| format!("artifact open failed: {e}"))?;
+    let mut file = std::fs::File::open(path).map_err(|e| format!("artifact open failed: {e}"))?;
     let mut hasher = blake3::Hasher::new();
     let mut buf = [0u8; 8192];
     let mut total = 0u64;
@@ -1021,7 +1039,10 @@ fn xsd_cell(lexical_form: String, datatype: &str) -> TermValue {
 /// refusal/None semantics as the shared nested-value fallback). Text
 /// values are single-quoted with embedded quotes doubled, matching
 /// DuckDB's struct rendering.
-fn struct_cell_to_string(sa: &frozen_duckdb::arrow::array::StructArray, idx: usize) -> Option<String> {
+fn struct_cell_to_string(
+    sa: &frozen_duckdb::arrow::array::StructArray,
+    idx: usize,
+) -> Option<String> {
     use frozen_duckdb::arrow::util::display::{ArrayFormatter, FormatOptions};
 
     let mut out = String::from("{");
@@ -1034,7 +1055,8 @@ fn struct_cell_to_string(sa: &frozen_duckdb::arrow::array::StructArray, idx: usi
         let cell = formatter.value(idx).to_string();
         let is_text = matches!(
             sa.column(i).data_type(),
-            frozen_duckdb::arrow::datatypes::DataType::Utf8 | frozen_duckdb::arrow::datatypes::DataType::LargeUtf8
+            frozen_duckdb::arrow::datatypes::DataType::Utf8
+                | frozen_duckdb::arrow::datatypes::DataType::LargeUtf8
         );
         let rendered = if is_null {
             "NULL".to_string()
@@ -1142,15 +1164,14 @@ fn iso_datetime_from_time_unit(unit: frozen_duckdb::duckdb::types::TimeUnit, tic
 fn base64_encode(input: &[u8]) -> String {
     const TABLE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     let mut out = String::with_capacity(input.len().div_ceil(3) * 4);
-    let mut chunks = input.chunks_exact(3);
-    for chunk in chunks.by_ref() {
+    let (chunks, rest) = input.as_chunks::<3>();
+    for chunk in chunks {
         let n = ((chunk[0] as u32) << 16) | ((chunk[1] as u32) << 8) | (chunk[2] as u32);
         out.push(TABLE[((n >> 18) & 0x3f) as usize] as char);
         out.push(TABLE[((n >> 12) & 0x3f) as usize] as char);
         out.push(TABLE[((n >> 6) & 0x3f) as usize] as char);
         out.push(TABLE[(n & 0x3f) as usize] as char);
     }
-    let rest = chunks.remainder();
     if rest.len() == 1 {
         let n = (rest[0] as u32) << 16;
         out.push(TABLE[((n >> 18) & 0x3f) as usize] as char);
@@ -1448,6 +1469,7 @@ impl GraphLawDuckDB {
     /// seams; `max_rows` is the WP P08 result-row envelope (the sieve);
     /// every other step — seal verify, receipt hash, prepare/bind, execute,
     /// epoch bump on mutating members — is byte-identical.
+    #[allow(clippy::too_many_arguments)]
     fn eval_member(
         &self,
         query_iri: &str,
@@ -1750,9 +1772,8 @@ impl GraphLawDuckDB {
                     // STRUCT cells stringify field-by-field to DuckDB struct
                     // text (`{'k': v, ...}`); see `struct_cell_to_string`.
                     Ok(frozen_duckdb::duckdb::types::ValueRef::Struct(sa, idx)) => {
-                        struct_cell_to_string(sa, idx).map(|val| {
-                            xsd_cell(val, "http://www.w3.org/2001/XMLSchema#string")
-                        })
+                        struct_cell_to_string(sa, idx)
+                            .map(|val| xsd_cell(val, "http://www.w3.org/2001/XMLSchema#string"))
                     }
                     // Nested values have no XSD datatype in this projection.
                     // Naming each variant keeps a new `ValueRef` arm a compile
@@ -1851,8 +1872,7 @@ impl GraphLawDuckDB {
                     "COPY TO statement with no single-quoted destination path".to_string()
                 })
                 .and_then(|path| {
-                    hash_file_blake3(&path)
-                        .map(|(digest, bytes)| (Some(digest), Some(bytes)))
+                    hash_file_blake3(&path).map(|(digest, bytes)| (Some(digest), Some(bytes)))
                 }) {
                 Ok((digest, bytes)) => {
                     artifact_digest_hex = digest;
@@ -2736,9 +2756,7 @@ _:mergeStatement a sql:MergeIntoStatement ;
         // Serialize engine-heavy tests: the frozen engine has segfaulted
         // under concurrent engine-heavy tests (see tests/duckdb_statement_kinds.rs).
         static MERGE_ENGINE_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
-        let _engine = MERGE_ENGINE_LOCK
-            .lock()
-            .unwrap_or_else(|e| e.into_inner());
+        let _engine = MERGE_ENGINE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
 
         let select = crate::sql_ast::compile_turtle(A04_TURTLE).expect("compile select");
         let merge = crate::sql_ast::compile_turtle(MERGE_TTL).expect("compile merge");
@@ -2785,11 +2803,7 @@ _:mergeStatement a sql:MergeIntoStatement ;
             epoch_before + 1,
             "MERGE must bump the C1 epoch"
         );
-        assert_eq!(
-            cache.len(),
-            0,
-            "epoch bump must drop every cached entry"
-        );
+        assert_eq!(cache.len(), 0, "epoch bump must drop every cached entry");
         assert_eq!(
             db.prepared_statements(),
             0,
@@ -2799,7 +2813,10 @@ _:mergeStatement a sql:MergeIntoStatement ;
         // (c) The subsequent cached SELECT is a miss and re-executes fresh:
         // rows written after the flush are visible in the table readback.
         let s3 = eval(&select);
-        assert!(!s3.cached, "post-MERGE SELECT must be a fresh miss, not a stale hit");
+        assert!(
+            !s3.cached,
+            "post-MERGE SELECT must be a fresh miss, not a stale hit"
+        );
         db.raw_connection()
             .execute_batch("INSERT INTO telemetry VALUES ('gamma', 700);")
             .expect("post-merge insert");
@@ -2859,7 +2876,10 @@ _:mergeStatement a sql:MergeIntoStatement ;
         // Independent readback: raw bytes via std::fs, hashed separately.
         let raw = std::fs::read(&path).expect("independent file read");
         let expected = blake3::hash(&raw).to_hex().to_string();
-        assert_eq!(digest, expected, "receipt digest matches independent BLAKE3");
+        assert_eq!(
+            digest, expected,
+            "receipt digest matches independent BLAKE3"
+        );
         assert_eq!(bytes, raw.len() as u64, "byte count matches file size");
         // Table readback: the receipt carries the SQL that produced it.
         assert!(
@@ -2926,7 +2946,7 @@ _:mergeStatement a sql:MergeIntoStatement ;
 #[cfg(test)]
 mod document_eval_courts {
     use super::*;
-    use crate::duckdb_eval::tests::{a04_seed, A04_TURTLE};
+    use crate::duckdb_eval::tests::{A04_TURTLE, a04_seed};
 
     static ENGINE_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
@@ -2967,7 +2987,10 @@ sql:doc a sql:StatementSequence ;
         let doc = crate::sql_ast::compile_turtle_document(&doc_create_insert_select(TABLE, 42))
             .expect("sequence document compiles");
         assert_eq!(doc.statements.len(), 3, "three members compiled");
-        assert!(!doc.statements.iter().all(|m| m.cacheable), "sequence members compile non-cacheable per compile_turtle_document");
+        assert!(
+            !doc.statements.iter().all(|m| m.cacheable),
+            "sequence members compile non-cacheable per compile_turtle_document"
+        );
 
         let db = GraphLawDuckDB::open_in_memory().expect("DuckDB");
         let receipt = db
@@ -2980,9 +3003,16 @@ sql:doc a sql:StatementSequence ;
             )
             .expect("3-member batch executes");
         assert_eq!(receipt.query_iri, "http://example.org/docs#batch-a");
-        assert_eq!(receipt.doc_hash, doc.doc_hash, "receipt carries the document hash");
+        assert_eq!(
+            receipt.doc_hash, doc.doc_hash,
+            "receipt carries the document hash"
+        );
         assert_eq!(receipt.members.len(), 3, "one receipt per member");
-        assert_eq!(receipt.rows_emitted, vec![0, 1, 1], "CREATE=0, INSERT=1, SELECT=1 row");
+        assert_eq!(
+            receipt.rows_emitted,
+            vec![0, 1, 1],
+            "CREATE=0, INSERT=1, SELECT=1 row"
+        );
         assert_eq!(receipt.failed_at, None);
         // Exact rows readback: the SELECT member's receipt carries the row it
         // projected, and the table reads back the inserted value.
@@ -2999,7 +3029,11 @@ sql:doc a sql:StatementSequence ;
             .unwrap()
             .map(|r| r.unwrap())
             .collect();
-        assert_eq!(rows, vec![42_i64], "table readback: the INSERT member's row");
+        assert_eq!(
+            rows,
+            vec![42_i64],
+            "table readback: the INSERT member's row"
+        );
         // Real CREATE member ran: member 0 is the CREATE (rows 0).
         assert_eq!(receipt.members[0].rows_emitted, 0, "CREATE emits no rows");
     }
@@ -3090,11 +3124,8 @@ sql:doc a sql:StatementSequence ;
         // Warm the caches with a bare SELECT first (eval_ast_query consults
         // and stores), then run a batch whose INSERT member mutates.
         let select = crate::sql_ast::compile_turtle(A04_TURTLE).expect("compile select");
-        let doc = crate::sql_ast::compile_turtle_document(&doc_create_insert(
-            "seq_court_epoch",
-            5,
-        ))
-        .expect("sequence compiles");
+        let doc = crate::sql_ast::compile_turtle_document(&doc_create_insert("seq_court_epoch", 5))
+            .expect("sequence compiles");
         assert!(
             mutating_sql(&doc.statements[1].sql),
             "INSERT member is lexically mutating: {}",
@@ -3190,11 +3221,13 @@ sql:doc a sql:StatementSequence ;
     fn atomic_three_member_batch_commits() {
         let _engine = lock();
         const TABLE: &str = "seq_atomic_ok";
-        let doc = crate::sql_ast::compile_turtle_document(&doc_atomic_create_insert_select(
-            TABLE, 42,
-        ))
-        .expect("atomic sequence compiles");
-        assert!(doc.atomic, "compile threads sql:atomic true into the document");
+        let doc =
+            crate::sql_ast::compile_turtle_document(&doc_atomic_create_insert_select(TABLE, 42))
+                .expect("atomic sequence compiles");
+        assert!(
+            doc.atomic,
+            "compile threads sql:atomic true into the document"
+        );
 
         let db = GraphLawDuckDB::open_in_memory().expect("DuckDB");
         let receipt = db
@@ -3254,7 +3287,9 @@ sql:doc a sql:StatementSequence ;
             other => panic!("unexpected typed error: {other}"),
         }
         // ROLLBACK witness: the member-0 CREATE did not survive.
-        let rolled = db.raw_connection().prepare(&format!("SELECT count(*) FROM {TABLE}"));
+        let rolled = db
+            .raw_connection()
+            .prepare(&format!("SELECT count(*) FROM {TABLE}"));
         assert!(
             rolled.is_err(),
             "member 0's CREATE must be rolled back (pipeline twin keeps it committed)"
@@ -3289,8 +3324,8 @@ sql:doc a sql:StatementSequence ;
     sql:assignColumn "v" .
 "#
         );
-        let doc = crate::sql_ast::compile_turtle_document(&ttl)
-            .expect("inverted sequence compiles");
+        let doc =
+            crate::sql_ast::compile_turtle_document(&ttl).expect("inverted sequence compiles");
         let db = GraphLawDuckDB::open_in_memory().expect("DuckDB");
         let err = db
             .eval_ast_document(
@@ -3314,7 +3349,10 @@ sql:doc a sql:StatementSequence ;
         let created = db
             .raw_connection()
             .prepare(&format!("SELECT count(*) FROM {TABLE}"));
-        assert!(created.is_err(), "member 1 (CREATE) must never execute after a member-0 failure");
+        assert!(
+            created.is_err(),
+            "member 1 (CREATE) must never execute after a member-0 failure"
+        );
         // Reactor alive on the same connection.
         db.raw_connection()
             .execute_batch("CREATE TABLE seq_inverted_reactor (v INTEGER)")

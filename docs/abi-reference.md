@@ -86,12 +86,18 @@ An unbound SPARQL cell is JSON `null`. SHACL result fields are different: `focus
 
 ## Ops
 
-Fifteen ops (`src/abi.rs` dispatch). Ops 1-14 are the registry table, in
-registry order. The fifteenth, `duckdb` (frozen-duckdb analytical eval,
+Forty ops are dispatched (`src/abi.rs`). Ops 1-39 are the advertised registry table
+(`OPS`, `src/registry/definitions.rs:349`), in registry order: the 14 original ops, then the 25
+purrdf 5.1.0 expansion ops (15-39). The hidden op, `duckdb` (frozen-duckdb analytical eval,
 `src/duckdb_op.rs`), is dispatched by the module on every target but is
-unadvertised: it is absent from `capabilities.ops` and off the hashed 14-op
+unadvertised: it is absent from `capabilities.ops` and off the hashed 39-op
 table in `contracts/abi-manifest.json` by digest-stability choice. Absence
 from `capabilities` is not a refusal; the op still dispatches.
+
+Refusal sets used below (`src/registry/definitions.rs:273-320`). Kinds: ROUTED =
+`NotSemanticContent`, `Ambiguous`, `EngineRejected`, `Unsupported`, `ResourceLimit`; ENGINE =
+`EngineRejected`, `Unsupported`, `ResourceLimit`; CAPABILITIES = `Unsupported`, `ResourceLimit`;
+N3_PROOF = ENGINE + `Fuse`. Every op also lists `ResourceLimit` as a `details.code`.
 
 ### 1. `capabilities`
 
@@ -215,7 +221,167 @@ Request: `problem`*, `policy`* (each a JSON object/array or a JSON string). Stro
 admission of a FOND policy. Response: `initial_states`, `reachable`, `goal_states`, `entries`
 (list of `[state, action]`), `ntriples`. Refusals: `PolicyRefused`.
 
-### 15. `duckdb`
+### 15. `carrier_project`
+
+Request: `codec`* (`yaml`, `json`, `toml`, `markdown`), `text`*, `source`, `max_source_bytes`
+(nullable). Response: `codec`, `root`, `nquads`, `quads`, `source_bytes`, `roundtrip`. Kinds: ENGINE.
+Codes: `ResourceLimit`, `CarrierRefused`, `CarrierUnsupportedCodec`.
+
+### 16. `carrier_decode`
+
+Request: `codec`*, `root`* (cover root IRI), `data`* (data spec). Response: `codec`, `text`, `bytes`.
+Kinds: ROUTED. Codes: as `carrier_project`.
+
+### 17. `columnar_project`
+
+Request: `data`*. Response: `files` (base64 Parquet keyed by table, five tables), `manifest`
+(per-table rows/bytes/BLAKE3, `total_bytes`, `source_manifest_b64`, `source_manifest_blake3`),
+`lossless`. Kinds: ROUTED. Codes: `ResourceLimit`.
+
+### 18. `columnar_read`
+
+Request: `files`* (object of base64 Parquet, all five tables). Response: `nquads`, `quads`,
+`blobs`, `blob_bytes`, `lossless`. Kinds: ENGINE. Codes: `ResourceLimit`.
+
+### 19. `describe`
+
+Request: `data`*, `subject`* (IRI). Symmetric concise bounded description. Response: `nquads`,
+`quads`. Kinds: ROUTED. Codes: `ResourceLimit`.
+
+### 20. `dataset_statistics`
+
+Request: `data`*. Response: `quads`, `terms`, `serialized_statements`, `distinct_subjects`,
+`distinct_predicates`, `distinct_objects`, `named_graphs`, `default_graph_quads`,
+`predicate_counts`. Kinds: ROUTED. Codes: `ResourceLimit`.
+
+### 21. `sssom_parse`
+
+Request: `text`* (SSSOM TSV), `rdf` (boolean). Response: `meta`, `mappings`, `diagnostics`
+(`severity`, `code`, `message`, `instance`, `check`), and `nquads` when `rdf` is true. Kinds: ENGINE.
+Codes: `ResourceLimit`.
+
+### 22. `sssom_serialize`
+
+Request: `mappings`* (`subject_id`, `predicate_id`, `object_id`, `mapping_justification`, ...),
+`meta`. Response: `text` (SSSOM TSV). Kinds: ENGINE. Codes: `ResourceLimit`.
+
+### 23. `imports_closure`
+
+Request: `data`*, `documents` (nullable map of import IRI to data spec), `fetch` (must be absent or
+false; remote fetch is refused). Offline only. Response: `resolved`, `unresolved`, `edges`.
+Kinds: ROUTED. Codes: `ResourceLimit`.
+
+### 24. `iri`
+
+Request: `action`* (`parse`, `normalize`, `resolve`, `expand`, `compact`, `host`, `langtag`),
+`inputs`* (list of strings), `base` (required for `resolve`), `prefixes` (required for `expand` and
+`compact`). Response: `action`, `count`, `results` (a malformed item is `{ok: false, code,
+message}`, not a refusal). Kinds: CAPABILITIES. Codes: `ResourceLimit`.
+
+### 25. `datalog_evidence`
+
+Request: `rules`*, `facts`*, `completeness` (`complete` default, `undetermined`, `not_evaluated`),
+`closure_declared` (default true). Response is tagged on `outcome`: `complete` carries `count`,
+`facts`, `evidence` (`rows`, `complete`, `undetermined`, `not_evaluated`, `scope`);
+`undetermined` carries `rule`, `site`. Kinds: ENGINE. Codes: `ResourceLimit`.
+
+### 26. `datalog_check`
+
+Request: `rules`*, `facts`*, `goal`* (`[s, p, o]`). SLG-tabled backward resolution; each answer
+proof is re-checked. Response: `status` (`complete` or `partial`), `count`, `answers` (`atom`,
+`bindings`, `derivation_id`, `checked`). Kinds: ENGINE. Codes: `ResourceLimit`.
+
+### 27. `datalog_strata`
+
+Request: `rules`*. Response: `strata` (predicate to level), `max_stratum`. Kinds: ENGINE.
+Codes: `ResourceLimit`.
+
+### 28. `n3_prove`
+
+Request: `text`*, `label` (default `source.n3`). Response: `proof` (N3 in the `pe:` vocabulary),
+`label`, `derived`, `steps`. Kinds: N3_PROOF (includes `Fuse`). Codes: `ResourceLimit`.
+
+### 29. `n3_check`
+
+Request: `source`*, `proof`*, `label`. Re-performs every proof step under the hardened
+`CheckPolicy`. Response: `valid` (always true on ok), `steps`, `verified`, `obligations`,
+`failures`, `counts`. An invalid proof is a refusal. Kinds: ENGINE. Codes: `ResourceLimit`,
+`N3-PROOF-INVALID`.
+
+### 30. `entail_report`
+
+Request: `data`*, `regime`* (`simple`, `rdf`, `rdfs`, `owl-rl`, `d`, `owl-direct`),
+`max_stored_facts`, `max_join_steps`. Response: `regime`, `completeness` (`exact`,
+`exact-within-boundaries`, `sound-incomplete`), `missing_rules`, `rules_fired`, `boundaries`,
+`extensions`, `contract_hash`, `withheld_surrogates`, `budget`, `termination`, `inconsistency`,
+`added`, `closure_quads`. Kinds: ROUTED. Codes: `ResourceLimit`, `ENTAIL-INCONSISTENT`,
+`REASONER-UNSATISFIABLE`, `REASONER-UNDECIDED`.
+
+### 31. `reason_check`
+
+Request: `data`*, `service`* (`consistency`, `satisfiability`, `classify`, `realize`, `instances`),
+`class` (required for `satisfiability` and `instances`). Response: `service`, `certificate`
+(DlCertificate), and per service `verdict`, `subsumptions`, `equivalences`, `unsatisfiable`,
+`types`, `instances`. Kinds: ROUTED. Codes: as `entail_report`.
+
+### 32. `entail_explain`
+
+Request: `data`*, `regime`* (`simple`, `rdf`, `rdfs`, `owl-rl`, `d`), `subject`*, `predicate`*,
+`object`*, `graph`, `max_stored_facts`, `max_join_steps`. Response: `regime`, `conclusion`,
+`asserted`, `steps`, `rules`, `backward`, `digest`, `checked` (always true), `derived`. Kinds:
+ROUTED. Codes: `ResourceLimit`, `ENTAIL-INCONSISTENT`, `REASONER-UNSATISFIABLE`,
+`REASONER-UNDECIDED`, `EXPLAIN-NOT-DERIVED`, `EXPLAIN-EXISTENTIAL`,
+`EXPLAIN-BACKWARD-DISAGREEMENT`, `EXPLAIN-UNCHECKED`.
+
+### 33. `shapes_lint`
+
+Request: `shapes`* (Turtle), `base`. Response: `clean`, `findings`, `load_error`, `shacl_shacl`,
+`diagnostics` (`rule`, `shape`, `message`), `unexecuted`, `unanchored_imports`, `report`.
+Kinds: ENGINE. Codes: `ResourceLimit`.
+
+### 34. `shapes_profile`
+
+Request: `profile`, `query`, `purpose` (required with `query`; eleven values from
+`select-constraint` to `scalar-expression`, see registry enum), `parameters` (nullable).
+Response: `profile`, `profiles`, `admitted` (true, false, or null without a query), `refusal`
+(`reason`, `variable`, `message`, or null). Kinds: ENGINE. Codes: `ResourceLimit`.
+
+### 35. `shapes_rules`
+
+Request: `shapes`*, `data`*, `base`, `limits` (nullable; `max_term_generating_rounds`,
+`max_generated_terms`, `max_stored_facts`, `max_join_steps`). SHACL-AF rule processor. Response:
+`inferred`, `ntriples`, `contract_hash`. Kinds: ROUTED. Codes: `ResourceLimit`.
+
+### 36. `shapes_compile`
+
+Request: `shapes`*, `primary_prefix`*, `prefixes`, `mode` (`shaped_only` default,
+`ontology_complete`), `ontology` (data spec, required for `ontology_complete`), `base`. Response:
+`key`, `mode`, `coverage`, `class_expressions`, `schema_json`, `openapi_json`, `losses`. Kinds:
+ROUTED. Codes: `ResourceLimit`, `SHAPES-SCHEMA-COMPILE-REFUSED`,
+`SHAPES-SCHEMA-NAMESPACE-REFUSED`, `SHAPES-SCHEMA-SHAPES-REFUSED`, `SHAPES-SCHEMA-EMIT-REFUSED`,
+`SHAPES-SCHEMA-IMPORT-REFUSED`.
+
+### 37. `shapes_emit`
+
+Request: `format`* (`linkml`, `typescript`, `graphql`, `pydantic`), `name`*, `docstring`*,
+`shapes`*, `primary_prefix`*, `module_docstring`, `fallback_scalar` (default `JSON`), `linkml`
+(`schema_id`, `default_prefix`, `prefixes`; required for `linkml`), plus the `shapes_compile`
+optional fields. Response: `format`, `key`, `artifacts`, `details`, `losses`, `compile_losses`.
+Kinds: ROUTED. Codes: as `shapes_compile`.
+
+### 38. `shapes_import`
+
+Request: `format`* (`json_schema`, `linkml`), `schema`*, `primary_prefix`*, `prefixes`,
+`datatypes` (IRI overrides). Response: `format`, `shape_count`, `shapes` (`id`,
+`property_shapes`, `constraints`), `losses`. Kinds: ENGINE. Codes: as `shapes_compile`.
+
+### 39. `sparql_update`
+
+Request: `data`*, `update`*, `base`. Atomic SPARQL 1.1 Update on the in-memory dataset. Response:
+`operations`, `quads_before`, `quads`, `nquads`. Kinds: ROUTED. Codes: `ResourceLimit`,
+`SparqlUpdateLoadRefused`, `SparqlUpdateServiceRefused` (`LOAD` and `SERVICE` are refused).
+
+### Hidden op: `duckdb`
 
 Module-owned, unadvertised op (`"duckdb" => crate::duckdb_op::dispatch(v)`,
 `src/abi.rs`). Cursor-streamed analytical eval over frozen-duckdb; `exec`

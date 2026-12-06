@@ -528,13 +528,15 @@ ex:agg a sql:SelectStatement ;
         .iter()
         .filter(|t| t.predicate.ends_with("/total_cost"))
         .filter_map(|t| match &t.object {
-            graphlaw::purrdf::TermValue::Literal { lexical_form, .. } => {
-                Some(lexical_form.clone())
-            }
+            graphlaw::purrdf::TermValue::Literal { lexical_form, .. } => Some(lexical_form.clone()),
             _ => None,
         })
         .collect();
-    assert_eq!(totals, vec!["450".to_string()], "SUM over the admitted row set");
+    assert_eq!(
+        totals,
+        vec!["450".to_string()],
+        "SUM over the admitted row set"
+    );
 }
 
 // ------------------------------------------------- (f1) ABI session lifecycle
@@ -700,9 +702,9 @@ fn raw_sql_text_is_refused_not_executed() {
         Value::Bool(false),
         "raw SQL must not execute: {ex}"
     );
-    let msg = ex["error"]["details"]["message"].as_str().unwrap_or_else(|| {
-        panic!("refusal envelope missing error.details.message: {ex}")
-    });
+    let msg = ex["error"]["details"]["message"]
+        .as_str()
+        .unwrap_or_else(|| panic!("refusal envelope missing error.details.message: {ex}"));
     assert!(msg.contains("SQLRDF-17"), "{ex}");
     assert!(msg.contains("ast.turtle"), "{ex}");
 }
@@ -741,9 +743,9 @@ ex:q3 a sql:InsertStatement ;
     // SQLRDF-17/compile refusal. The SELECT-only lift is exactly this flip.
     assert_eq!(ex["ok"], Value::Bool(false), "{ex}");
     assert_eq!(ex["error"]["kind"], "DuckDb", "{ex}");
-    let msg = ex["error"]["details"]["message"].as_str().unwrap_or_else(|| {
-        panic!("refusal envelope missing error.details.message: {ex}")
-    });
+    let msg = ex["error"]["details"]["message"]
+        .as_str()
+        .unwrap_or_else(|| panic!("refusal envelope missing error.details.message: {ex}"));
     assert!(
         msg.contains("Catalog Error"),
         "expected engine-level catalog error past admission: {ex}"

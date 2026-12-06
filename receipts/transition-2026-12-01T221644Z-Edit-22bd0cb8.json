@@ -1,0 +1,16 @@
+{
+  "artifact_blake3": "22bd0cb8f1108466cde4416d40b1ed9ac824a547ae960c50a812440384edbd1a",
+  "chain": {
+    "mode": "append-only-fold",
+    "script": "scripts/receipt_chain_sync.sh"
+  },
+  "schema": "v2030-step3",
+  "signature": {
+    "attestation": "/Users/sac/graphlaw/receipts/transition-2026-12-01T221644Z-Edit-22bd0cb8.json.attest.json",
+    "status": "UNSIGNED-NO-KEY"
+  },
+  "target": "/Users/sac/graphlaw/tests/graphlaw_run_eh_court.rs",
+  "timestamp_utc": "2026-12-01T221644Z",
+  "tool": "Edit",
+  "type": "transition-receipt"
+}

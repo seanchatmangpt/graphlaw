@@ -124,17 +124,17 @@ impl ReceiptStore {
         build: impl FnOnce([u8; 32]) -> Result<ReceiptRecord, CoreError>,
     ) -> Result<(), CoreError> {
         let io = |e: std::io::Error| CoreError::Io(e.to_string());
-        if created || file.metadata().map_err(io)?.len() == 0 {
-            if let Some(parent) = self.path.parent() {
-                let parent = if parent.as_os_str().is_empty() {
-                    Path::new(".")
-                } else {
-                    parent
-                };
-                std::fs::File::open(parent)
-                    .and_then(|d| d.sync_all())
-                    .map_err(io)?;
-            }
+        if (created || file.metadata().map_err(io)?.len() == 0)
+            && let Some(parent) = self.path.parent()
+        {
+            let parent = if parent.as_os_str().is_empty() {
+                Path::new(".")
+            } else {
+                parent
+            };
+            std::fs::File::open(parent)
+                .and_then(|d| d.sync_all())
+                .map_err(io)?;
         }
         self.append_locked(file, build)
     }
@@ -171,7 +171,8 @@ impl ReceiptStore {
         let line = serde_json::to_string(&record)
             .map_err(|e| CoreError::SerializationFailed(e.to_string()))?;
         if prefix.is_empty() {
-            file.seek(SeekFrom::Start(complete_len as u64)).map_err(io)?;
+            file.seek(SeekFrom::Start(complete_len as u64))
+                .map_err(io)?;
         } else {
             file.seek(SeekFrom::End(0)).map_err(io)?;
         }
@@ -257,8 +258,8 @@ fn scan_ledger(bytes: &[u8]) -> Result<Scan, String> {
         if line.iter().all(u8::is_ascii_whitespace) {
             continue;
         }
-        let rec: ReceiptRecord = serde_json::from_slice(line)
-            .map_err(|e| format!("line {} unparsable: {e}", n + 1))?;
+        let rec: ReceiptRecord =
+            serde_json::from_slice(line).map_err(|e| format!("line {} unparsable: {e}", n + 1))?;
         records.push(rec);
     }
     let tail_bytes = &bytes[complete_len..];

@@ -22,8 +22,12 @@ fn trigger_solutions_returns_variables_and_rows_together() {
 
 #[test]
 fn non_select_trigger_is_refused() {
-    let state = LawState::parse(b"@prefix : <https://e/> .\n:a :p :b .\n", Dialect::Turtle, None)
-        .expect("parses");
+    let state = LawState::parse(
+        b"@prefix : <https://e/> .\n:a :p :b .\n",
+        Dialect::Turtle,
+        None,
+    )
+    .expect("parses");
     assert!(trigger_solutions(&state, "ASK { ?s ?p ?o }").is_err());
 }
 
@@ -31,6 +35,9 @@ fn non_select_trigger_is_refused() {
 fn materialize_calls_the_single_helper_only() {
     let src = std::fs::read_to_string(format!("{}/src/hooks.rs", env!("CARGO_MANIFEST_DIR")))
         .expect("read hooks.rs");
-    assert!(!src.contains("trigger_vars("), "double-select helper must be gone");
+    assert!(
+        !src.contains("trigger_vars("),
+        "double-select helper must be gone"
+    );
     assert_eq!(src.matches("trigger_solutions_ds(&current").count(), 1);
 }

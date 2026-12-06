@@ -10,9 +10,7 @@
 //! incomplete fixpoints (no partial output on incomplete: a partial answer is
 //! not the answer).
 
-use graphlaw::n3::{
-    Document, EyeronError, ReasonerOptions, reason_document, triples_to_n3,
-};
+use graphlaw::n3::{Document, EyeronError, ReasonerOptions, reason_document, triples_to_n3};
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();

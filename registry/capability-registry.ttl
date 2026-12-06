@@ -1320,6 +1320,420 @@
     gac:opRefusalKind "Unsupported" ;
     gac:opSummary "Report ABI version, crate version, semantic authorities, dialects, ops and registry digests." .
 
+<https://graphlaw.dev/registry#op/carrier_decode/request/codec/enum/1>
+    a gac:EnumValue ;
+    gac:enumOf <https://graphlaw.dev/registry#op/carrier_decode/request/codec> ;
+    gac:enumOrder 1 ;
+    gac:enumValue "yaml" .
+
+<https://graphlaw.dev/registry#op/carrier_decode/request/codec/enum/2>
+    a gac:EnumValue ;
+    gac:enumOf <https://graphlaw.dev/registry#op/carrier_decode/request/codec> ;
+    gac:enumOrder 2 ;
+    gac:enumValue "json" .
+
+<https://graphlaw.dev/registry#op/carrier_decode/request/codec/enum/3>
+    a gac:EnumValue ;
+    gac:enumOf <https://graphlaw.dev/registry#op/carrier_decode/request/codec> ;
+    gac:enumOrder 3 ;
+    gac:enumValue "toml" .
+
+<https://graphlaw.dev/registry#op/carrier_decode/request/codec/enum/4>
+    a gac:EnumValue ;
+    gac:enumOf <https://graphlaw.dev/registry#op/carrier_decode/request/codec> ;
+    gac:enumOrder 4 ;
+    gac:enumValue "markdown" .
+
+<https://graphlaw.dev/registry#op/carrier_decode/request/codec>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Carrier codec." ;
+    gac:fieldName "codec" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 1 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/carrier_decode> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "request" ;
+    gac:fieldType "string" .
+
+<https://graphlaw.dev/registry#op/carrier_decode/request/data>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Data to operate on: an object {text, dialect?, hint?, base?}; the dialect is sniffed when omitted." ;
+    gac:fieldName "data" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 3 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/carrier_decode> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "request" ;
+    gac:fieldType "data_spec" .
+
+<https://graphlaw.dev/registry#op/carrier_decode/request/root>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Cover root IRI." ;
+    gac:fieldName "root" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 2 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/carrier_decode> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "request" ;
+    gac:fieldType "string" .
+
+<https://graphlaw.dev/registry#op/carrier_decode/response/default/bytes>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Decoded byte length." ;
+    gac:fieldName "bytes" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 3 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/carrier_decode/response/default> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "response" ;
+    gac:fieldType "integer" .
+
+<https://graphlaw.dev/registry#op/carrier_decode/response/default/codec>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Canonical codec name." ;
+    gac:fieldName "codec" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 1 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/carrier_decode/response/default> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "response" ;
+    gac:fieldType "string" .
+
+<https://graphlaw.dev/registry#op/carrier_decode/response/default/text>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Decoded source text." ;
+    gac:fieldName "text" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 2 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/carrier_decode/response/default> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "response" ;
+    gac:fieldType "string" .
+
+<https://graphlaw.dev/registry#op/carrier_decode/response/default>
+    a gac:ResponseVariant ;
+    gac:variantOf <https://graphlaw.dev/registry#op/carrier_decode> ;
+    gac:variantOrder 1 ;
+    gac:variantTag "" ;
+    gac:variantTagField "" .
+
+<https://graphlaw.dev/registry#op/carrier_decode>
+    a gac:Capability ;
+    gac:capabilityOf <https://graphlaw.dev/registry#registry> ;
+    gac:opName "carrier_decode" ;
+    gac:opOrder 16 ;
+    gac:opRefusalCode "CarrierRefused" ;
+    gac:opRefusalCode "CarrierUnsupportedCodec" ;
+    gac:opRefusalCode "ResourceLimit" ;
+    gac:opRefusalKind "Ambiguous" ;
+    gac:opRefusalKind "EngineRejected" ;
+    gac:opRefusalKind "NotSemanticContent" ;
+    gac:opRefusalKind "ResourceLimit" ;
+    gac:opRefusalKind "Unsupported" ;
+    gac:opSummary "Reconstruct source bytes from a carrier cover." .
+
+<https://graphlaw.dev/registry#op/carrier_project/request/codec/enum/1>
+    a gac:EnumValue ;
+    gac:enumOf <https://graphlaw.dev/registry#op/carrier_project/request/codec> ;
+    gac:enumOrder 1 ;
+    gac:enumValue "yaml" .
+
+<https://graphlaw.dev/registry#op/carrier_project/request/codec/enum/2>
+    a gac:EnumValue ;
+    gac:enumOf <https://graphlaw.dev/registry#op/carrier_project/request/codec> ;
+    gac:enumOrder 2 ;
+    gac:enumValue "json" .
+
+<https://graphlaw.dev/registry#op/carrier_project/request/codec/enum/3>
+    a gac:EnumValue ;
+    gac:enumOf <https://graphlaw.dev/registry#op/carrier_project/request/codec> ;
+    gac:enumOrder 3 ;
+    gac:enumValue "toml" .
+
+<https://graphlaw.dev/registry#op/carrier_project/request/codec/enum/4>
+    a gac:EnumValue ;
+    gac:enumOf <https://graphlaw.dev/registry#op/carrier_project/request/codec> ;
+    gac:enumOrder 4 ;
+    gac:enumValue "markdown" .
+
+<https://graphlaw.dev/registry#op/carrier_project/request/codec>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Carrier codec." ;
+    gac:fieldName "codec" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 1 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/carrier_project> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "request" ;
+    gac:fieldType "string" .
+
+<https://graphlaw.dev/registry#op/carrier_project/request/max_source_bytes>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Tighten the source-byte cap." ;
+    gac:fieldName "max_source_bytes" ;
+    gac:fieldNullable true ;
+    gac:fieldOrder 4 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/carrier_project> ;
+    gac:fieldRequired false ;
+    gac:fieldSide "request" ;
+    gac:fieldType "integer" .
+
+<https://graphlaw.dev/registry#op/carrier_project/request/source>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Source label." ;
+    gac:fieldName "source" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 3 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/carrier_project> ;
+    gac:fieldRequired false ;
+    gac:fieldSide "request" ;
+    gac:fieldType "string" .
+
+<https://graphlaw.dev/registry#op/carrier_project/request/text>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Source text." ;
+    gac:fieldName "text" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 2 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/carrier_project> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "request" ;
+    gac:fieldType "string" .
+
+<https://graphlaw.dev/registry#op/carrier_project/response/default/codec>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Canonical codec name." ;
+    gac:fieldName "codec" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 1 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/carrier_project/response/default> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "response" ;
+    gac:fieldType "string" .
+
+<https://graphlaw.dev/registry#op/carrier_project/response/default/nquads>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Cover as N-Quads." ;
+    gac:fieldName "nquads" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 3 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/carrier_project/response/default> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "response" ;
+    gac:fieldType "string" .
+
+<https://graphlaw.dev/registry#op/carrier_project/response/default/quads>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Quad count." ;
+    gac:fieldName "quads" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 4 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/carrier_project/response/default> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "response" ;
+    gac:fieldType "integer" .
+
+<https://graphlaw.dev/registry#op/carrier_project/response/default/root>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Cover root IRI." ;
+    gac:fieldName "root" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 2 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/carrier_project/response/default> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "response" ;
+    gac:fieldType "string" .
+
+<https://graphlaw.dev/registry#op/carrier_project/response/default/roundtrip>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Cover decoded back to the exact source bytes." ;
+    gac:fieldName "roundtrip" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 6 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/carrier_project/response/default> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "response" ;
+    gac:fieldType "boolean" .
+
+<https://graphlaw.dev/registry#op/carrier_project/response/default/source_bytes>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Source byte length." ;
+    gac:fieldName "source_bytes" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 5 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/carrier_project/response/default> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "response" ;
+    gac:fieldType "integer" .
+
+<https://graphlaw.dev/registry#op/carrier_project/response/default>
+    a gac:ResponseVariant ;
+    gac:variantOf <https://graphlaw.dev/registry#op/carrier_project> ;
+    gac:variantOrder 1 ;
+    gac:variantTag "" ;
+    gac:variantTagField "" .
+
+<https://graphlaw.dev/registry#op/carrier_project>
+    a gac:Capability ;
+    gac:capabilityOf <https://graphlaw.dev/registry#registry> ;
+    gac:opName "carrier_project" ;
+    gac:opOrder 15 ;
+    gac:opRefusalCode "CarrierRefused" ;
+    gac:opRefusalCode "CarrierUnsupportedCodec" ;
+    gac:opRefusalCode "ResourceLimit" ;
+    gac:opRefusalKind "EngineRejected" ;
+    gac:opRefusalKind "ResourceLimit" ;
+    gac:opRefusalKind "Unsupported" ;
+    gac:opSummary "Project YAML/JSON/TOML/Markdown source into a lossless RDF byte cover and prove the round trip." .
+
+<https://graphlaw.dev/registry#op/columnar_project/request/data>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Data to operate on: an object {text, dialect?, hint?, base?}; the dialect is sniffed when omitted." ;
+    gac:fieldName "data" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 1 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/columnar_project> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "request" ;
+    gac:fieldType "data_spec" .
+
+<https://graphlaw.dev/registry#op/columnar_project/response/default/files>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Base64 Parquet bytes keyed by table name." ;
+    gac:fieldName "files" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 1 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/columnar_project/response/default> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "response" ;
+    gac:fieldType "object" .
+
+<https://graphlaw.dev/registry#op/columnar_project/response/default/lossless>
+    a gac:CapabilityField ;
+    gac:fieldDoc "No losses reported." ;
+    gac:fieldName "lossless" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 3 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/columnar_project/response/default> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "response" ;
+    gac:fieldType "boolean" .
+
+<https://graphlaw.dev/registry#op/columnar_project/response/default/manifest>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Per-table rows/bytes/BLAKE3, total_bytes, source_manifest_b64, source_manifest_blake3." ;
+    gac:fieldName "manifest" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 2 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/columnar_project/response/default> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "response" ;
+    gac:fieldType "object" .
+
+<https://graphlaw.dev/registry#op/columnar_project/response/default>
+    a gac:ResponseVariant ;
+    gac:variantOf <https://graphlaw.dev/registry#op/columnar_project> ;
+    gac:variantOrder 1 ;
+    gac:variantTag "" ;
+    gac:variantTagField "" .
+
+<https://graphlaw.dev/registry#op/columnar_project>
+    a gac:Capability ;
+    gac:capabilityOf <https://graphlaw.dev/registry#registry> ;
+    gac:opName "columnar_project" ;
+    gac:opOrder 17 ;
+    gac:opRefusalCode "ResourceLimit" ;
+    gac:opRefusalKind "Ambiguous" ;
+    gac:opRefusalKind "EngineRejected" ;
+    gac:opRefusalKind "NotSemanticContent" ;
+    gac:opRefusalKind "ResourceLimit" ;
+    gac:opRefusalKind "Unsupported" ;
+    gac:opSummary "Write a dataset as five in-memory Parquet tables plus a source manifest." .
+
+<https://graphlaw.dev/registry#op/columnar_read/request/files>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Base64 Parquet text keyed by table name (all five required)." ;
+    gac:fieldName "files" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 1 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/columnar_read> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "request" ;
+    gac:fieldType "object" .
+
+<https://graphlaw.dev/registry#op/columnar_read/response/default/blob_bytes>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Total blob bytes." ;
+    gac:fieldName "blob_bytes" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 4 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/columnar_read/response/default> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "response" ;
+    gac:fieldType "integer" .
+
+<https://graphlaw.dev/registry#op/columnar_read/response/default/blobs>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Blob count." ;
+    gac:fieldName "blobs" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 3 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/columnar_read/response/default> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "response" ;
+    gac:fieldType "integer" .
+
+<https://graphlaw.dev/registry#op/columnar_read/response/default/lossless>
+    a gac:CapabilityField ;
+    gac:fieldDoc "No losses reported." ;
+    gac:fieldName "lossless" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 5 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/columnar_read/response/default> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "response" ;
+    gac:fieldType "boolean" .
+
+<https://graphlaw.dev/registry#op/columnar_read/response/default/nquads>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Dataset as N-Quads." ;
+    gac:fieldName "nquads" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 1 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/columnar_read/response/default> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "response" ;
+    gac:fieldType "string" .
+
+<https://graphlaw.dev/registry#op/columnar_read/response/default/quads>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Quad count." ;
+    gac:fieldName "quads" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 2 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/columnar_read/response/default> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "response" ;
+    gac:fieldType "integer" .
+
+<https://graphlaw.dev/registry#op/columnar_read/response/default>
+    a gac:ResponseVariant ;
+    gac:variantOf <https://graphlaw.dev/registry#op/columnar_read> ;
+    gac:variantOrder 1 ;
+    gac:variantTag "" ;
+    gac:variantTagField "" .
+
+<https://graphlaw.dev/registry#op/columnar_read>
+    a gac:Capability ;
+    gac:capabilityOf <https://graphlaw.dev/registry#registry> ;
+    gac:opName "columnar_read" ;
+    gac:opOrder 18 ;
+    gac:opRefusalCode "ResourceLimit" ;
+    gac:opRefusalKind "EngineRejected" ;
+    gac:opRefusalKind "ResourceLimit" ;
+    gac:opRefusalKind "Unsupported" ;
+    gac:opSummary "Read five base64 Parquet tables back to N-Quads." .
+
 <https://graphlaw.dev/registry#op/convert/request/base>
     a gac:CapabilityField ;
     gac:fieldDoc "Base IRI." ;
@@ -1479,6 +1893,491 @@
     gac:opRefusalKind "Unsupported" ;
     gac:opSummary "Evaluate Datalog rules over triple facts to a fixpoint." .
 
+<https://graphlaw.dev/registry#op/datalog_check/request/facts>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Ground facts as [subject, predicate, object] strings." ;
+    gac:fieldName "facts" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 2 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/datalog_check> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "request" ;
+    gac:fieldType "list<list<string>>" .
+
+<https://graphlaw.dev/registry#op/datalog_check/request/goal>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Goal triple [s, p, o]." ;
+    gac:fieldName "goal" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 3 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/datalog_check> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "request" ;
+    gac:fieldType "list<string>" .
+
+<https://graphlaw.dev/registry#op/datalog_check/request/rules>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Rules: {head, body}; terms starting with ? are variables." ;
+    gac:fieldName "rules" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 1 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/datalog_check> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "request" ;
+    gac:fieldType "list<object>" .
+
+<https://graphlaw.dev/registry#op/datalog_check/response/default/answers>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Answers: {atom, bindings, derivation_id, checked}." ;
+    gac:fieldName "answers" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 3 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/datalog_check/response/default> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "response" ;
+    gac:fieldType "list<object>" .
+
+<https://graphlaw.dev/registry#op/datalog_check/response/default/count>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Answer count." ;
+    gac:fieldName "count" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 2 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/datalog_check/response/default> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "response" ;
+    gac:fieldType "integer" .
+
+<https://graphlaw.dev/registry#op/datalog_check/response/default/status/enum/1>
+    a gac:EnumValue ;
+    gac:enumOf <https://graphlaw.dev/registry#op/datalog_check/response/default/status> ;
+    gac:enumOrder 1 ;
+    gac:enumValue "complete" .
+
+<https://graphlaw.dev/registry#op/datalog_check/response/default/status/enum/2>
+    a gac:EnumValue ;
+    gac:enumOf <https://graphlaw.dev/registry#op/datalog_check/response/default/status> ;
+    gac:enumOrder 2 ;
+    gac:enumValue "partial" .
+
+<https://graphlaw.dev/registry#op/datalog_check/response/default/status>
+    a gac:CapabilityField ;
+    gac:fieldDoc "complete or partial." ;
+    gac:fieldName "status" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 1 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/datalog_check/response/default> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "response" ;
+    gac:fieldType "string" .
+
+<https://graphlaw.dev/registry#op/datalog_check/response/default>
+    a gac:ResponseVariant ;
+    gac:variantOf <https://graphlaw.dev/registry#op/datalog_check> ;
+    gac:variantOrder 1 ;
+    gac:variantTag "" ;
+    gac:variantTagField "" .
+
+<https://graphlaw.dev/registry#op/datalog_check>
+    a gac:Capability ;
+    gac:capabilityOf <https://graphlaw.dev/registry#registry> ;
+    gac:opName "datalog_check" ;
+    gac:opOrder 26 ;
+    gac:opRefusalCode "ResourceLimit" ;
+    gac:opRefusalKind "EngineRejected" ;
+    gac:opRefusalKind "ResourceLimit" ;
+    gac:opRefusalKind "Unsupported" ;
+    gac:opSummary "SLG-tabled backward resolution of a goal; every answer proof is re-checked." .
+
+<https://graphlaw.dev/registry#op/datalog_evidence/request/closure_declared>
+    a gac:CapabilityField ;
+    gac:fieldDefault "true" ;
+    gac:fieldDoc "Whether closure is declared." ;
+    gac:fieldName "closure_declared" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 4 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/datalog_evidence> ;
+    gac:fieldRequired false ;
+    gac:fieldSide "request" ;
+    gac:fieldType "boolean" .
+
+<https://graphlaw.dev/registry#op/datalog_evidence/request/completeness/enum/1>
+    a gac:EnumValue ;
+    gac:enumOf <https://graphlaw.dev/registry#op/datalog_evidence/request/completeness> ;
+    gac:enumOrder 1 ;
+    gac:enumValue "complete" .
+
+<https://graphlaw.dev/registry#op/datalog_evidence/request/completeness/enum/2>
+    a gac:EnumValue ;
+    gac:enumOf <https://graphlaw.dev/registry#op/datalog_evidence/request/completeness> ;
+    gac:enumOrder 2 ;
+    gac:enumValue "undetermined" .
+
+<https://graphlaw.dev/registry#op/datalog_evidence/request/completeness/enum/3>
+    a gac:EnumValue ;
+    gac:enumOf <https://graphlaw.dev/registry#op/datalog_evidence/request/completeness> ;
+    gac:enumOrder 3 ;
+    gac:enumValue "not_evaluated" .
+
+<https://graphlaw.dev/registry#op/datalog_evidence/request/completeness>
+    a gac:CapabilityField ;
+    gac:fieldDefault "\"complete\"" ;
+    gac:fieldDoc "Declared negation-scope completeness." ;
+    gac:fieldName "completeness" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 3 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/datalog_evidence> ;
+    gac:fieldRequired false ;
+    gac:fieldSide "request" ;
+    gac:fieldType "string" .
+
+<https://graphlaw.dev/registry#op/datalog_evidence/request/facts>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Ground facts as [subject, predicate, object] strings." ;
+    gac:fieldName "facts" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 2 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/datalog_evidence> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "request" ;
+    gac:fieldType "list<list<string>>" .
+
+<https://graphlaw.dev/registry#op/datalog_evidence/request/rules>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Rules: {head, body}; terms starting with ? are variables." ;
+    gac:fieldName "rules" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 1 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/datalog_evidence> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "request" ;
+    gac:fieldType "list<object>" .
+
+<https://graphlaw.dev/registry#op/datalog_evidence/response/complete/count>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Facts in the fixpoint." ;
+    gac:fieldName "count" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 1 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/datalog_evidence/response/complete> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "response" ;
+    gac:fieldType "integer" .
+
+<https://graphlaw.dev/registry#op/datalog_evidence/response/complete/evidence>
+    a gac:CapabilityField ;
+    gac:fieldDoc "{rows, complete, undetermined, not_evaluated, scope}." ;
+    gac:fieldName "evidence" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 3 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/datalog_evidence/response/complete> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "response" ;
+    gac:fieldType "object" .
+
+<https://graphlaw.dev/registry#op/datalog_evidence/response/complete/facts>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Sorted fixpoint facts." ;
+    gac:fieldName "facts" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 2 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/datalog_evidence/response/complete> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "response" ;
+    gac:fieldType "list<list<string>>" .
+
+<https://graphlaw.dev/registry#op/datalog_evidence/response/complete>
+    a gac:ResponseVariant ;
+    gac:variantOf <https://graphlaw.dev/registry#op/datalog_evidence> ;
+    gac:variantOrder 1 ;
+    gac:variantTag "complete" ;
+    gac:variantTagField "outcome" .
+
+<https://graphlaw.dev/registry#op/datalog_evidence/response/undetermined/rule>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Rule at which evaluation stayed undetermined." ;
+    gac:fieldName "rule" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 1 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/datalog_evidence/response/undetermined> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "response" ;
+    gac:fieldType "any" .
+
+<https://graphlaw.dev/registry#op/datalog_evidence/response/undetermined/site>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Undetermined site." ;
+    gac:fieldName "site" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 2 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/datalog_evidence/response/undetermined> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "response" ;
+    gac:fieldType "string" .
+
+<https://graphlaw.dev/registry#op/datalog_evidence/response/undetermined>
+    a gac:ResponseVariant ;
+    gac:variantOf <https://graphlaw.dev/registry#op/datalog_evidence> ;
+    gac:variantOrder 2 ;
+    gac:variantTag "undetermined" ;
+    gac:variantTagField "outcome" .
+
+<https://graphlaw.dev/registry#op/datalog_evidence>
+    a gac:Capability ;
+    gac:capabilityOf <https://graphlaw.dev/registry#registry> ;
+    gac:opName "datalog_evidence" ;
+    gac:opOrder 25 ;
+    gac:opRefusalCode "ResourceLimit" ;
+    gac:opRefusalKind "EngineRejected" ;
+    gac:opRefusalKind "ResourceLimit" ;
+    gac:opRefusalKind "Unsupported" ;
+    gac:opSummary "Semi-naive Datalog with per-row search-completeness evidence." .
+
+<https://graphlaw.dev/registry#op/datalog_strata/request/rules>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Rules: {head, body}; terms starting with ? are variables." ;
+    gac:fieldName "rules" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 1 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/datalog_strata> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "request" ;
+    gac:fieldType "list<object>" .
+
+<https://graphlaw.dev/registry#op/datalog_strata/response/default/max_stratum>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Highest stratum." ;
+    gac:fieldName "max_stratum" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 2 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/datalog_strata/response/default> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "response" ;
+    gac:fieldType "integer" .
+
+<https://graphlaw.dev/registry#op/datalog_strata/response/default/strata>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Predicate to stratum level." ;
+    gac:fieldName "strata" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 1 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/datalog_strata/response/default> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "response" ;
+    gac:fieldType "object" .
+
+<https://graphlaw.dev/registry#op/datalog_strata/response/default>
+    a gac:ResponseVariant ;
+    gac:variantOf <https://graphlaw.dev/registry#op/datalog_strata> ;
+    gac:variantOrder 1 ;
+    gac:variantTag "" ;
+    gac:variantTagField "" .
+
+<https://graphlaw.dev/registry#op/datalog_strata>
+    a gac:Capability ;
+    gac:capabilityOf <https://graphlaw.dev/registry#registry> ;
+    gac:opName "datalog_strata" ;
+    gac:opOrder 27 ;
+    gac:opRefusalCode "ResourceLimit" ;
+    gac:opRefusalKind "EngineRejected" ;
+    gac:opRefusalKind "ResourceLimit" ;
+    gac:opRefusalKind "Unsupported" ;
+    gac:opSummary "Predicate stratification of a Datalog rule program." .
+
+<https://graphlaw.dev/registry#op/dataset_statistics/request/data>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Data to operate on: an object {text, dialect?, hint?, base?}; the dialect is sniffed when omitted." ;
+    gac:fieldName "data" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 1 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/dataset_statistics> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "request" ;
+    gac:fieldType "data_spec" .
+
+<https://graphlaw.dev/registry#op/dataset_statistics/response/default/default_graph_quads>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Quads in the default graph." ;
+    gac:fieldName "default_graph_quads" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 8 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/dataset_statistics/response/default> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "response" ;
+    gac:fieldType "integer" .
+
+<https://graphlaw.dev/registry#op/dataset_statistics/response/default/distinct_objects>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Distinct objects." ;
+    gac:fieldName "distinct_objects" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 6 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/dataset_statistics/response/default> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "response" ;
+    gac:fieldType "integer" .
+
+<https://graphlaw.dev/registry#op/dataset_statistics/response/default/distinct_predicates>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Distinct predicates." ;
+    gac:fieldName "distinct_predicates" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 5 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/dataset_statistics/response/default> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "response" ;
+    gac:fieldType "integer" .
+
+<https://graphlaw.dev/registry#op/dataset_statistics/response/default/distinct_subjects>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Distinct subjects." ;
+    gac:fieldName "distinct_subjects" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 4 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/dataset_statistics/response/default> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "response" ;
+    gac:fieldType "integer" .
+
+<https://graphlaw.dev/registry#op/dataset_statistics/response/default/named_graphs>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Named graphs." ;
+    gac:fieldName "named_graphs" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 7 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/dataset_statistics/response/default> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "response" ;
+    gac:fieldType "list<string>" .
+
+<https://graphlaw.dev/registry#op/dataset_statistics/response/default/predicate_counts>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Quad count per predicate." ;
+    gac:fieldName "predicate_counts" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 9 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/dataset_statistics/response/default> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "response" ;
+    gac:fieldType "object" .
+
+<https://graphlaw.dev/registry#op/dataset_statistics/response/default/quads>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Quad count." ;
+    gac:fieldName "quads" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 1 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/dataset_statistics/response/default> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "response" ;
+    gac:fieldType "integer" .
+
+<https://graphlaw.dev/registry#op/dataset_statistics/response/default/serialized_statements>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Canonical statement lines." ;
+    gac:fieldName "serialized_statements" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 3 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/dataset_statistics/response/default> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "response" ;
+    gac:fieldType "integer" .
+
+<https://graphlaw.dev/registry#op/dataset_statistics/response/default/terms>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Term count." ;
+    gac:fieldName "terms" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 2 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/dataset_statistics/response/default> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "response" ;
+    gac:fieldType "integer" .
+
+<https://graphlaw.dev/registry#op/dataset_statistics/response/default>
+    a gac:ResponseVariant ;
+    gac:variantOf <https://graphlaw.dev/registry#op/dataset_statistics> ;
+    gac:variantOrder 1 ;
+    gac:variantTag "" ;
+    gac:variantTagField "" .
+
+<https://graphlaw.dev/registry#op/dataset_statistics>
+    a gac:Capability ;
+    gac:capabilityOf <https://graphlaw.dev/registry#registry> ;
+    gac:opName "dataset_statistics" ;
+    gac:opOrder 20 ;
+    gac:opRefusalCode "ResourceLimit" ;
+    gac:opRefusalKind "Ambiguous" ;
+    gac:opRefusalKind "EngineRejected" ;
+    gac:opRefusalKind "NotSemanticContent" ;
+    gac:opRefusalKind "ResourceLimit" ;
+    gac:opRefusalKind "Unsupported" ;
+    gac:opSummary "Term, subject, predicate, object and graph statistics of a dataset." .
+
+<https://graphlaw.dev/registry#op/describe/request/data>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Data to operate on: an object {text, dialect?, hint?, base?}; the dialect is sniffed when omitted." ;
+    gac:fieldName "data" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 1 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/describe> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "request" ;
+    gac:fieldType "data_spec" .
+
+<https://graphlaw.dev/registry#op/describe/request/subject>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Subject IRI." ;
+    gac:fieldName "subject" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 2 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/describe> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "request" ;
+    gac:fieldType "string" .
+
+<https://graphlaw.dev/registry#op/describe/response/default/nquads>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Description as N-Quads." ;
+    gac:fieldName "nquads" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 1 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/describe/response/default> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "response" ;
+    gac:fieldType "string" .
+
+<https://graphlaw.dev/registry#op/describe/response/default/quads>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Quad count." ;
+    gac:fieldName "quads" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 2 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/describe/response/default> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "response" ;
+    gac:fieldType "integer" .
+
+<https://graphlaw.dev/registry#op/describe/response/default>
+    a gac:ResponseVariant ;
+    gac:variantOf <https://graphlaw.dev/registry#op/describe> ;
+    gac:variantOrder 1 ;
+    gac:variantTag "" ;
+    gac:variantTagField "" .
+
+<https://graphlaw.dev/registry#op/describe>
+    a gac:Capability ;
+    gac:capabilityOf <https://graphlaw.dev/registry#registry> ;
+    gac:opName "describe" ;
+    gac:opOrder 19 ;
+    gac:opRefusalCode "ResourceLimit" ;
+    gac:opRefusalKind "Ambiguous" ;
+    gac:opRefusalKind "EngineRejected" ;
+    gac:opRefusalKind "NotSemanticContent" ;
+    gac:opRefusalKind "ResourceLimit" ;
+    gac:opRefusalKind "Unsupported" ;
+    gac:opSummary "Symmetric concise bounded description of a subject." .
+
 <https://graphlaw.dev/registry#op/entail/request/data>
     a gac:CapabilityField ;
     gac:fieldDoc "Data to operate on: an object {text, dialect?, hint?, base?}; the dialect is sniffed when omitted." ;
@@ -1572,6 +2471,496 @@
     gac:opRefusalKind "ResourceLimit" ;
     gac:opRefusalKind "Unsupported" ;
     gac:opSummary "Materialize an entailment regime over a dataset." .
+
+<https://graphlaw.dev/registry#op/entail_explain/request/data>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Data to operate on: an object {text, dialect?, hint?, base?}; the dialect is sniffed when omitted." ;
+    gac:fieldName "data" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 1 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/entail_explain> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "request" ;
+    gac:fieldType "data_spec" .
+
+<https://graphlaw.dev/registry#op/entail_explain/request/graph>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Graph IRI." ;
+    gac:fieldName "graph" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 6 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/entail_explain> ;
+    gac:fieldRequired false ;
+    gac:fieldSide "request" ;
+    gac:fieldType "string" .
+
+<https://graphlaw.dev/registry#op/entail_explain/request/max_join_steps>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Narrow the join-step cap." ;
+    gac:fieldName "max_join_steps" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 8 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/entail_explain> ;
+    gac:fieldRequired false ;
+    gac:fieldSide "request" ;
+    gac:fieldType "integer" .
+
+<https://graphlaw.dev/registry#op/entail_explain/request/max_stored_facts>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Narrow the stored-fact cap." ;
+    gac:fieldName "max_stored_facts" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 7 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/entail_explain> ;
+    gac:fieldRequired false ;
+    gac:fieldSide "request" ;
+    gac:fieldType "integer" .
+
+<https://graphlaw.dev/registry#op/entail_explain/request/object>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Object IRI." ;
+    gac:fieldName "object" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 5 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/entail_explain> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "request" ;
+    gac:fieldType "string" .
+
+<https://graphlaw.dev/registry#op/entail_explain/request/predicate>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Predicate IRI." ;
+    gac:fieldName "predicate" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 4 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/entail_explain> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "request" ;
+    gac:fieldType "string" .
+
+<https://graphlaw.dev/registry#op/entail_explain/request/regime/enum/1>
+    a gac:EnumValue ;
+    gac:enumOf <https://graphlaw.dev/registry#op/entail_explain/request/regime> ;
+    gac:enumOrder 1 ;
+    gac:enumValue "simple" .
+
+<https://graphlaw.dev/registry#op/entail_explain/request/regime/enum/2>
+    a gac:EnumValue ;
+    gac:enumOf <https://graphlaw.dev/registry#op/entail_explain/request/regime> ;
+    gac:enumOrder 2 ;
+    gac:enumValue "rdf" .
+
+<https://graphlaw.dev/registry#op/entail_explain/request/regime/enum/3>
+    a gac:EnumValue ;
+    gac:enumOf <https://graphlaw.dev/registry#op/entail_explain/request/regime> ;
+    gac:enumOrder 3 ;
+    gac:enumValue "rdfs" .
+
+<https://graphlaw.dev/registry#op/entail_explain/request/regime/enum/4>
+    a gac:EnumValue ;
+    gac:enumOf <https://graphlaw.dev/registry#op/entail_explain/request/regime> ;
+    gac:enumOrder 4 ;
+    gac:enumValue "owl-rl" .
+
+<https://graphlaw.dev/registry#op/entail_explain/request/regime/enum/5>
+    a gac:EnumValue ;
+    gac:enumOf <https://graphlaw.dev/registry#op/entail_explain/request/regime> ;
+    gac:enumOrder 5 ;
+    gac:enumValue "d" .
+
+<https://graphlaw.dev/registry#op/entail_explain/request/regime>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Entailment regime." ;
+    gac:fieldName "regime" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 2 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/entail_explain> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "request" ;
+    gac:fieldType "string" .
+
+<https://graphlaw.dev/registry#op/entail_explain/request/subject>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Subject IRI." ;
+    gac:fieldName "subject" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 3 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/entail_explain> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "request" ;
+    gac:fieldType "string" .
+
+<https://graphlaw.dev/registry#op/entail_explain/response/default/asserted>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Asserted rather than inferred." ;
+    gac:fieldName "asserted" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 3 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/entail_explain/response/default> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "response" ;
+    gac:fieldType "boolean" .
+
+<https://graphlaw.dev/registry#op/entail_explain/response/default/backward>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Backward-resolution status." ;
+    gac:fieldName "backward" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 6 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/entail_explain/response/default> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "response" ;
+    gac:fieldType "string" .
+
+<https://graphlaw.dev/registry#op/entail_explain/response/default/checked>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Always true." ;
+    gac:fieldName "checked" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 8 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/entail_explain/response/default> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "response" ;
+    gac:fieldType "boolean" .
+
+<https://graphlaw.dev/registry#op/entail_explain/response/default/conclusion>
+    a gac:CapabilityField ;
+    gac:fieldDoc "{subject, predicate, object}." ;
+    gac:fieldName "conclusion" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 2 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/entail_explain/response/default> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "response" ;
+    gac:fieldType "object" .
+
+<https://graphlaw.dev/registry#op/entail_explain/response/default/derived>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Fact re-derived by the checker." ;
+    gac:fieldName "derived" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 9 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/entail_explain/response/default> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "response" ;
+    gac:fieldType "object" .
+
+<https://graphlaw.dev/registry#op/entail_explain/response/default/digest>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Proof digest (hex)." ;
+    gac:fieldName "digest" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 7 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/entail_explain/response/default> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "response" ;
+    gac:fieldType "string" .
+
+<https://graphlaw.dev/registry#op/entail_explain/response/default/regime>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Regime token." ;
+    gac:fieldName "regime" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 1 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/entail_explain/response/default> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "response" ;
+    gac:fieldType "string" .
+
+<https://graphlaw.dev/registry#op/entail_explain/response/default/rules>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Rules used." ;
+    gac:fieldName "rules" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 5 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/entail_explain/response/default> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "response" ;
+    gac:fieldType "list<string>" .
+
+<https://graphlaw.dev/registry#op/entail_explain/response/default/steps>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Proof steps." ;
+    gac:fieldName "steps" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 4 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/entail_explain/response/default> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "response" ;
+    gac:fieldType "any" .
+
+<https://graphlaw.dev/registry#op/entail_explain/response/default>
+    a gac:ResponseVariant ;
+    gac:variantOf <https://graphlaw.dev/registry#op/entail_explain> ;
+    gac:variantOrder 1 ;
+    gac:variantTag "" ;
+    gac:variantTagField "" .
+
+<https://graphlaw.dev/registry#op/entail_explain>
+    a gac:Capability ;
+    gac:capabilityOf <https://graphlaw.dev/registry#registry> ;
+    gac:opName "entail_explain" ;
+    gac:opOrder 32 ;
+    gac:opRefusalCode "ENTAIL-INCONSISTENT" ;
+    gac:opRefusalCode "EXPLAIN-BACKWARD-DISAGREEMENT" ;
+    gac:opRefusalCode "EXPLAIN-EXISTENTIAL" ;
+    gac:opRefusalCode "EXPLAIN-NOT-DERIVED" ;
+    gac:opRefusalCode "EXPLAIN-UNCHECKED" ;
+    gac:opRefusalCode "REASONER-UNDECIDED" ;
+    gac:opRefusalCode "REASONER-UNSATISFIABLE" ;
+    gac:opRefusalCode "ResourceLimit" ;
+    gac:opRefusalKind "Ambiguous" ;
+    gac:opRefusalKind "EngineRejected" ;
+    gac:opRefusalKind "NotSemanticContent" ;
+    gac:opRefusalKind "ResourceLimit" ;
+    gac:opRefusalKind "Unsupported" ;
+    gac:opSummary "A re-checked ChaseProof for one conclusion triple." .
+
+<https://graphlaw.dev/registry#op/entail_report/request/data>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Data to operate on: an object {text, dialect?, hint?, base?}; the dialect is sniffed when omitted." ;
+    gac:fieldName "data" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 1 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/entail_report> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "request" ;
+    gac:fieldType "data_spec" .
+
+<https://graphlaw.dev/registry#op/entail_report/request/max_join_steps>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Narrow the join-step cap." ;
+    gac:fieldName "max_join_steps" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 4 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/entail_report> ;
+    gac:fieldRequired false ;
+    gac:fieldSide "request" ;
+    gac:fieldType "integer" .
+
+<https://graphlaw.dev/registry#op/entail_report/request/max_stored_facts>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Narrow the stored-fact cap." ;
+    gac:fieldName "max_stored_facts" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 3 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/entail_report> ;
+    gac:fieldRequired false ;
+    gac:fieldSide "request" ;
+    gac:fieldType "integer" .
+
+<https://graphlaw.dev/registry#op/entail_report/request/regime/enum/1>
+    a gac:EnumValue ;
+    gac:enumOf <https://graphlaw.dev/registry#op/entail_report/request/regime> ;
+    gac:enumOrder 1 ;
+    gac:enumValue "simple" .
+
+<https://graphlaw.dev/registry#op/entail_report/request/regime/enum/2>
+    a gac:EnumValue ;
+    gac:enumOf <https://graphlaw.dev/registry#op/entail_report/request/regime> ;
+    gac:enumOrder 2 ;
+    gac:enumValue "rdf" .
+
+<https://graphlaw.dev/registry#op/entail_report/request/regime/enum/3>
+    a gac:EnumValue ;
+    gac:enumOf <https://graphlaw.dev/registry#op/entail_report/request/regime> ;
+    gac:enumOrder 3 ;
+    gac:enumValue "rdfs" .
+
+<https://graphlaw.dev/registry#op/entail_report/request/regime/enum/4>
+    a gac:EnumValue ;
+    gac:enumOf <https://graphlaw.dev/registry#op/entail_report/request/regime> ;
+    gac:enumOrder 4 ;
+    gac:enumValue "owl-rl" .
+
+<https://graphlaw.dev/registry#op/entail_report/request/regime/enum/5>
+    a gac:EnumValue ;
+    gac:enumOf <https://graphlaw.dev/registry#op/entail_report/request/regime> ;
+    gac:enumOrder 5 ;
+    gac:enumValue "d" .
+
+<https://graphlaw.dev/registry#op/entail_report/request/regime/enum/6>
+    a gac:EnumValue ;
+    gac:enumOf <https://graphlaw.dev/registry#op/entail_report/request/regime> ;
+    gac:enumOrder 6 ;
+    gac:enumValue "owl-direct" .
+
+<https://graphlaw.dev/registry#op/entail_report/request/regime>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Entailment regime." ;
+    gac:fieldName "regime" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 2 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/entail_report> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "request" ;
+    gac:fieldType "string" .
+
+<https://graphlaw.dev/registry#op/entail_report/response/default/added>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Quads added." ;
+    gac:fieldName "added" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 12 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/entail_report/response/default> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "response" ;
+    gac:fieldType "integer" .
+
+<https://graphlaw.dev/registry#op/entail_report/response/default/boundaries>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Boundary constructs." ;
+    gac:fieldName "boundaries" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 5 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/entail_report/response/default> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "response" ;
+    gac:fieldType "list<string>" .
+
+<https://graphlaw.dev/registry#op/entail_report/response/default/budget>
+    a gac:CapabilityField ;
+    gac:fieldDoc "{join_steps, stored_facts, term_arena_bytes}." ;
+    gac:fieldName "budget" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 9 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/entail_report/response/default> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "response" ;
+    gac:fieldType "object" .
+
+<https://graphlaw.dev/registry#op/entail_report/response/default/closure_quads>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Closure quad count." ;
+    gac:fieldName "closure_quads" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 13 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/entail_report/response/default> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "response" ;
+    gac:fieldType "integer" .
+
+<https://graphlaw.dev/registry#op/entail_report/response/default/completeness>
+    a gac:CapabilityField ;
+    gac:fieldDoc "exact, exact-within-boundaries or sound-incomplete." ;
+    gac:fieldName "completeness" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 2 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/entail_report/response/default> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "response" ;
+    gac:fieldType "string" .
+
+<https://graphlaw.dev/registry#op/entail_report/response/default/contract_hash>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Contract hash." ;
+    gac:fieldName "contract_hash" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 7 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/entail_report/response/default> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "response" ;
+    gac:fieldType "string" .
+
+<https://graphlaw.dev/registry#op/entail_report/response/default/extensions>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Extensions." ;
+    gac:fieldName "extensions" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 6 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/entail_report/response/default> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "response" ;
+    gac:fieldType "list<string>" .
+
+<https://graphlaw.dev/registry#op/entail_report/response/default/inconsistency>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Inconsistency rule; null when none." ;
+    gac:fieldName "inconsistency" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 11 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/entail_report/response/default> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "response" ;
+    gac:fieldType "any" .
+
+<https://graphlaw.dev/registry#op/entail_report/response/default/missing_rules>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Rules not applied." ;
+    gac:fieldName "missing_rules" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 3 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/entail_report/response/default> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "response" ;
+    gac:fieldType "list<string>" .
+
+<https://graphlaw.dev/registry#op/entail_report/response/default/regime>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Regime name." ;
+    gac:fieldName "regime" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 1 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/entail_report/response/default> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "response" ;
+    gac:fieldType "string" .
+
+<https://graphlaw.dev/registry#op/entail_report/response/default/rules_fired>
+    a gac:CapabilityField ;
+    gac:fieldDoc "{rule, count}." ;
+    gac:fieldName "rules_fired" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 4 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/entail_report/response/default> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "response" ;
+    gac:fieldType "list<object>" .
+
+<https://graphlaw.dev/registry#op/entail_report/response/default/termination>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Termination cause; null when none." ;
+    gac:fieldName "termination" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 10 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/entail_report/response/default> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "response" ;
+    gac:fieldType "any" .
+
+<https://graphlaw.dev/registry#op/entail_report/response/default/withheld_surrogates>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Withheld surrogate count." ;
+    gac:fieldName "withheld_surrogates" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 8 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/entail_report/response/default> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "response" ;
+    gac:fieldType "any" .
+
+<https://graphlaw.dev/registry#op/entail_report/response/default>
+    a gac:ResponseVariant ;
+    gac:variantOf <https://graphlaw.dev/registry#op/entail_report> ;
+    gac:variantOrder 1 ;
+    gac:variantTag "" ;
+    gac:variantTagField "" .
+
+<https://graphlaw.dev/registry#op/entail_report>
+    a gac:Capability ;
+    gac:capabilityOf <https://graphlaw.dev/registry#registry> ;
+    gac:opName "entail_report" ;
+    gac:opOrder 30 ;
+    gac:opRefusalCode "ENTAIL-INCONSISTENT" ;
+    gac:opRefusalCode "REASONER-UNDECIDED" ;
+    gac:opRefusalCode "REASONER-UNSATISFIABLE" ;
+    gac:opRefusalCode "ResourceLimit" ;
+    gac:opRefusalKind "Ambiguous" ;
+    gac:opRefusalKind "EngineRejected" ;
+    gac:opRefusalKind "NotSemanticContent" ;
+    gac:opRefusalKind "ResourceLimit" ;
+    gac:opRefusalKind "Unsupported" ;
+    gac:opSummary "Materialize an entailment regime and return the full ReasoningReport." .
 
 <https://graphlaw.dev/registry#op/hooks/request/data>
     a gac:CapabilityField ;
@@ -1669,6 +3058,228 @@
     gac:opRefusalKind "ResourceLimit" ;
     gac:opRefusalKind "Unsupported" ;
     gac:opSummary "Materialize a knowledge-hook pack over a dataset." .
+
+<https://graphlaw.dev/registry#op/imports_closure/request/data>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Data to operate on: an object {text, dialect?, hint?, base?}; the dialect is sniffed when omitted." ;
+    gac:fieldName "data" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 1 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/imports_closure> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "request" ;
+    gac:fieldType "data_spec" .
+
+<https://graphlaw.dev/registry#op/imports_closure/request/documents>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Map of import IRI to data spec." ;
+    gac:fieldName "documents" ;
+    gac:fieldNullable true ;
+    gac:fieldOrder 2 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/imports_closure> ;
+    gac:fieldRequired false ;
+    gac:fieldSide "request" ;
+    gac:fieldType "object" .
+
+<https://graphlaw.dev/registry#op/imports_closure/request/fetch>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Must be absent or false; remote fetch is refused." ;
+    gac:fieldName "fetch" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 3 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/imports_closure> ;
+    gac:fieldRequired false ;
+    gac:fieldSide "request" ;
+    gac:fieldType "boolean" .
+
+<https://graphlaw.dev/registry#op/imports_closure/response/default/edges>
+    a gac:CapabilityField ;
+    gac:fieldDoc "[from, to] import edges." ;
+    gac:fieldName "edges" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 3 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/imports_closure/response/default> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "response" ;
+    gac:fieldType "list<list<string>>" .
+
+<https://graphlaw.dev/registry#op/imports_closure/response/default/resolved>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Imports resolved from documents, in visit order." ;
+    gac:fieldName "resolved" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 1 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/imports_closure/response/default> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "response" ;
+    gac:fieldType "list<string>" .
+
+<https://graphlaw.dev/registry#op/imports_closure/response/default/unresolved>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Imports with no supplied document." ;
+    gac:fieldName "unresolved" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 2 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/imports_closure/response/default> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "response" ;
+    gac:fieldType "list<string>" .
+
+<https://graphlaw.dev/registry#op/imports_closure/response/default>
+    a gac:ResponseVariant ;
+    gac:variantOf <https://graphlaw.dev/registry#op/imports_closure> ;
+    gac:variantOrder 1 ;
+    gac:variantTag "" ;
+    gac:variantTagField "" .
+
+<https://graphlaw.dev/registry#op/imports_closure>
+    a gac:Capability ;
+    gac:capabilityOf <https://graphlaw.dev/registry#registry> ;
+    gac:opName "imports_closure" ;
+    gac:opOrder 23 ;
+    gac:opRefusalCode "ResourceLimit" ;
+    gac:opRefusalKind "Ambiguous" ;
+    gac:opRefusalKind "EngineRejected" ;
+    gac:opRefusalKind "NotSemanticContent" ;
+    gac:opRefusalKind "ResourceLimit" ;
+    gac:opRefusalKind "Unsupported" ;
+    gac:opSummary "Compute the owl:imports closure over caller-supplied documents (offline only)." .
+
+<https://graphlaw.dev/registry#op/iri/request/action/enum/1>
+    a gac:EnumValue ;
+    gac:enumOf <https://graphlaw.dev/registry#op/iri/request/action> ;
+    gac:enumOrder 1 ;
+    gac:enumValue "parse" .
+
+<https://graphlaw.dev/registry#op/iri/request/action/enum/2>
+    a gac:EnumValue ;
+    gac:enumOf <https://graphlaw.dev/registry#op/iri/request/action> ;
+    gac:enumOrder 2 ;
+    gac:enumValue "normalize" .
+
+<https://graphlaw.dev/registry#op/iri/request/action/enum/3>
+    a gac:EnumValue ;
+    gac:enumOf <https://graphlaw.dev/registry#op/iri/request/action> ;
+    gac:enumOrder 3 ;
+    gac:enumValue "resolve" .
+
+<https://graphlaw.dev/registry#op/iri/request/action/enum/4>
+    a gac:EnumValue ;
+    gac:enumOf <https://graphlaw.dev/registry#op/iri/request/action> ;
+    gac:enumOrder 4 ;
+    gac:enumValue "expand" .
+
+<https://graphlaw.dev/registry#op/iri/request/action/enum/5>
+    a gac:EnumValue ;
+    gac:enumOf <https://graphlaw.dev/registry#op/iri/request/action> ;
+    gac:enumOrder 5 ;
+    gac:enumValue "compact" .
+
+<https://graphlaw.dev/registry#op/iri/request/action/enum/6>
+    a gac:EnumValue ;
+    gac:enumOf <https://graphlaw.dev/registry#op/iri/request/action> ;
+    gac:enumOrder 6 ;
+    gac:enumValue "host" .
+
+<https://graphlaw.dev/registry#op/iri/request/action/enum/7>
+    a gac:EnumValue ;
+    gac:enumOf <https://graphlaw.dev/registry#op/iri/request/action> ;
+    gac:enumOrder 7 ;
+    gac:enumValue "langtag" .
+
+<https://graphlaw.dev/registry#op/iri/request/action>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Action." ;
+    gac:fieldName "action" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 1 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/iri> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "request" ;
+    gac:fieldType "string" .
+
+<https://graphlaw.dev/registry#op/iri/request/base>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Base IRI; required for resolve." ;
+    gac:fieldName "base" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 3 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/iri> ;
+    gac:fieldRequired false ;
+    gac:fieldSide "request" ;
+    gac:fieldType "string" .
+
+<https://graphlaw.dev/registry#op/iri/request/inputs>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Input strings." ;
+    gac:fieldName "inputs" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 2 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/iri> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "request" ;
+    gac:fieldType "list<string>" .
+
+<https://graphlaw.dev/registry#op/iri/request/prefixes>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Prefix to namespace map; required for expand and compact." ;
+    gac:fieldName "prefixes" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 4 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/iri> ;
+    gac:fieldRequired false ;
+    gac:fieldSide "request" ;
+    gac:fieldType "object" .
+
+<https://graphlaw.dev/registry#op/iri/response/default/action>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Action performed." ;
+    gac:fieldName "action" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 1 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/iri/response/default> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "response" ;
+    gac:fieldType "string" .
+
+<https://graphlaw.dev/registry#op/iri/response/default/count>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Result count." ;
+    gac:fieldName "count" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 2 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/iri/response/default> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "response" ;
+    gac:fieldType "integer" .
+
+<https://graphlaw.dev/registry#op/iri/response/default/results>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Per-item results; a malformed item is {ok:false, code, message}." ;
+    gac:fieldName "results" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 3 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/iri/response/default> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "response" ;
+    gac:fieldType "list<object>" .
+
+<https://graphlaw.dev/registry#op/iri/response/default>
+    a gac:ResponseVariant ;
+    gac:variantOf <https://graphlaw.dev/registry#op/iri> ;
+    gac:variantOrder 1 ;
+    gac:variantTag "" ;
+    gac:variantTagField "" .
+
+<https://graphlaw.dev/registry#op/iri>
+    a gac:Capability ;
+    gac:capabilityOf <https://graphlaw.dev/registry#registry> ;
+    gac:opName "iri" ;
+    gac:opOrder 24 ;
+    gac:opRefusalCode "ResourceLimit" ;
+    gac:opRefusalKind "ResourceLimit" ;
+    gac:opRefusalKind "Unsupported" ;
+    gac:opSummary "RFC 3986/3987 parse, normalize, resolve, CURIE expand/compact, host and BCP 47 langtag batch actions." .
 
 <https://graphlaw.dev/registry#op/law/request/data>
     a gac:CapabilityField ;
@@ -1857,6 +3468,212 @@
     gac:opRefusalKind "ResourceLimit" ;
     gac:opRefusalKind "Unsupported" ;
     gac:opSummary "Run bounded Notation3 forward reasoning over a document." .
+
+<https://graphlaw.dev/registry#op/n3_check/request/label>
+    a gac:CapabilityField ;
+    gac:fieldDefault "\"source.n3\"" ;
+    gac:fieldDoc "Source label." ;
+    gac:fieldName "label" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 3 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/n3_check> ;
+    gac:fieldRequired false ;
+    gac:fieldSide "request" ;
+    gac:fieldType "string" .
+
+<https://graphlaw.dev/registry#op/n3_check/request/proof>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Proof document." ;
+    gac:fieldName "proof" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 2 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/n3_check> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "request" ;
+    gac:fieldType "string" .
+
+<https://graphlaw.dev/registry#op/n3_check/request/source>
+    a gac:CapabilityField ;
+    gac:fieldDoc "N3 source program." ;
+    gac:fieldName "source" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 1 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/n3_check> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "request" ;
+    gac:fieldType "string" .
+
+<https://graphlaw.dev/registry#op/n3_check/response/default/counts>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Counts by kind." ;
+    gac:fieldName "counts" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 6 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/n3_check/response/default> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "response" ;
+    gac:fieldType "object" .
+
+<https://graphlaw.dev/registry#op/n3_check/response/default/failures>
+    a gac:CapabilityField ;
+    gac:fieldDoc "{condition, conclusion, detail}." ;
+    gac:fieldName "failures" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 5 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/n3_check/response/default> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "response" ;
+    gac:fieldType "list<object>" .
+
+<https://graphlaw.dev/registry#op/n3_check/response/default/obligations>
+    a gac:CapabilityField ;
+    gac:fieldDoc "{kind, conclusion}." ;
+    gac:fieldName "obligations" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 4 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/n3_check/response/default> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "response" ;
+    gac:fieldType "list<object>" .
+
+<https://graphlaw.dev/registry#op/n3_check/response/default/steps>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Steps." ;
+    gac:fieldName "steps" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 2 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/n3_check/response/default> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "response" ;
+    gac:fieldType "integer" .
+
+<https://graphlaw.dev/registry#op/n3_check/response/default/valid>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Always true on ok; an invalid proof is a refusal." ;
+    gac:fieldName "valid" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 1 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/n3_check/response/default> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "response" ;
+    gac:fieldType "boolean" .
+
+<https://graphlaw.dev/registry#op/n3_check/response/default/verified>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Verified steps." ;
+    gac:fieldName "verified" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 3 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/n3_check/response/default> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "response" ;
+    gac:fieldType "integer" .
+
+<https://graphlaw.dev/registry#op/n3_check/response/default>
+    a gac:ResponseVariant ;
+    gac:variantOf <https://graphlaw.dev/registry#op/n3_check> ;
+    gac:variantOrder 1 ;
+    gac:variantTag "" ;
+    gac:variantTagField "" .
+
+<https://graphlaw.dev/registry#op/n3_check>
+    a gac:Capability ;
+    gac:capabilityOf <https://graphlaw.dev/registry#registry> ;
+    gac:opName "n3_check" ;
+    gac:opOrder 29 ;
+    gac:opRefusalCode "N3-PROOF-INVALID" ;
+    gac:opRefusalCode "ResourceLimit" ;
+    gac:opRefusalKind "EngineRejected" ;
+    gac:opRefusalKind "ResourceLimit" ;
+    gac:opRefusalKind "Unsupported" ;
+    gac:opSummary "Re-perform every step of an N3 proof against its source under the hardened CheckPolicy." .
+
+<https://graphlaw.dev/registry#op/n3_prove/request/label>
+    a gac:CapabilityField ;
+    gac:fieldDefault "\"source.n3\"" ;
+    gac:fieldDoc "Source label." ;
+    gac:fieldName "label" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 2 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/n3_prove> ;
+    gac:fieldRequired false ;
+    gac:fieldSide "request" ;
+    gac:fieldType "string" .
+
+<https://graphlaw.dev/registry#op/n3_prove/request/text>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Notation3 document." ;
+    gac:fieldName "text" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 1 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/n3_prove> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "request" ;
+    gac:fieldType "string" .
+
+<https://graphlaw.dev/registry#op/n3_prove/response/default/derived>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Derived fact count." ;
+    gac:fieldName "derived" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 3 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/n3_prove/response/default> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "response" ;
+    gac:fieldType "integer" .
+
+<https://graphlaw.dev/registry#op/n3_prove/response/default/label>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Source label." ;
+    gac:fieldName "label" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 2 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/n3_prove/response/default> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "response" ;
+    gac:fieldType "string" .
+
+<https://graphlaw.dev/registry#op/n3_prove/response/default/proof>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Proof as N3." ;
+    gac:fieldName "proof" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 1 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/n3_prove/response/default> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "response" ;
+    gac:fieldType "string" .
+
+<https://graphlaw.dev/registry#op/n3_prove/response/default/steps>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Proof step count." ;
+    gac:fieldName "steps" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 4 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/n3_prove/response/default> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "response" ;
+    gac:fieldType "integer" .
+
+<https://graphlaw.dev/registry#op/n3_prove/response/default>
+    a gac:ResponseVariant ;
+    gac:variantOf <https://graphlaw.dev/registry#op/n3_prove> ;
+    gac:variantOrder 1 ;
+    gac:variantTag "" ;
+    gac:variantTagField "" .
+
+<https://graphlaw.dev/registry#op/n3_prove>
+    a gac:Capability ;
+    gac:capabilityOf <https://graphlaw.dev/registry#registry> ;
+    gac:opName "n3_prove" ;
+    gac:opOrder 28 ;
+    gac:opRefusalCode "Fuse" ;
+    gac:opRefusalCode "ResourceLimit" ;
+    gac:opRefusalKind "EngineRejected" ;
+    gac:opRefusalKind "Fuse" ;
+    gac:opRefusalKind "ResourceLimit" ;
+    gac:opRefusalKind "Unsupported" ;
+    gac:opSummary "Run bounded N3 reasoning and return the proof as N3 text in the pe: vocabulary." .
 
 <https://graphlaw.dev/registry#op/parse/request/base>
     a gac:CapabilityField ;
@@ -2062,6 +3879,180 @@
     gac:opRefusalKind "Unsupported" ;
     gac:opSummary "Admit a FOND policy as strong-cyclic against a planning problem." .
 
+<https://graphlaw.dev/registry#op/reason_check/request/class>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Class IRI; required for satisfiability and instances." ;
+    gac:fieldName "class" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 3 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/reason_check> ;
+    gac:fieldRequired false ;
+    gac:fieldSide "request" ;
+    gac:fieldType "string" .
+
+<https://graphlaw.dev/registry#op/reason_check/request/data>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Data to operate on: an object {text, dialect?, hint?, base?}; the dialect is sniffed when omitted." ;
+    gac:fieldName "data" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 1 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/reason_check> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "request" ;
+    gac:fieldType "data_spec" .
+
+<https://graphlaw.dev/registry#op/reason_check/request/service/enum/1>
+    a gac:EnumValue ;
+    gac:enumOf <https://graphlaw.dev/registry#op/reason_check/request/service> ;
+    gac:enumOrder 1 ;
+    gac:enumValue "consistency" .
+
+<https://graphlaw.dev/registry#op/reason_check/request/service/enum/2>
+    a gac:EnumValue ;
+    gac:enumOf <https://graphlaw.dev/registry#op/reason_check/request/service> ;
+    gac:enumOrder 2 ;
+    gac:enumValue "satisfiability" .
+
+<https://graphlaw.dev/registry#op/reason_check/request/service/enum/3>
+    a gac:EnumValue ;
+    gac:enumOf <https://graphlaw.dev/registry#op/reason_check/request/service> ;
+    gac:enumOrder 3 ;
+    gac:enumValue "classify" .
+
+<https://graphlaw.dev/registry#op/reason_check/request/service/enum/4>
+    a gac:EnumValue ;
+    gac:enumOf <https://graphlaw.dev/registry#op/reason_check/request/service> ;
+    gac:enumOrder 4 ;
+    gac:enumValue "realize" .
+
+<https://graphlaw.dev/registry#op/reason_check/request/service/enum/5>
+    a gac:EnumValue ;
+    gac:enumOf <https://graphlaw.dev/registry#op/reason_check/request/service> ;
+    gac:enumOrder 5 ;
+    gac:enumValue "instances" .
+
+<https://graphlaw.dev/registry#op/reason_check/request/service>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Reasoner service." ;
+    gac:fieldName "service" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 2 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/reason_check> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "request" ;
+    gac:fieldType "string" .
+
+<https://graphlaw.dev/registry#op/reason_check/response/default/certificate>
+    a gac:CapabilityField ;
+    gac:fieldDoc "DlCertificate." ;
+    gac:fieldName "certificate" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 2 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/reason_check/response/default> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "response" ;
+    gac:fieldType "object" .
+
+<https://graphlaw.dev/registry#op/reason_check/response/default/equivalences>
+    a gac:CapabilityField ;
+    gac:fieldDoc "classify only." ;
+    gac:fieldName "equivalences" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 5 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/reason_check/response/default> ;
+    gac:fieldRequired false ;
+    gac:fieldSide "response" ;
+    gac:fieldType "list<list<term>>" .
+
+<https://graphlaw.dev/registry#op/reason_check/response/default/instances>
+    a gac:CapabilityField ;
+    gac:fieldDoc "instances only." ;
+    gac:fieldName "instances" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 8 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/reason_check/response/default> ;
+    gac:fieldRequired false ;
+    gac:fieldSide "response" ;
+    gac:fieldType "list<term>" .
+
+<https://graphlaw.dev/registry#op/reason_check/response/default/service>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Service run." ;
+    gac:fieldName "service" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 1 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/reason_check/response/default> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "response" ;
+    gac:fieldType "string" .
+
+<https://graphlaw.dev/registry#op/reason_check/response/default/subsumptions>
+    a gac:CapabilityField ;
+    gac:fieldDoc "classify only." ;
+    gac:fieldName "subsumptions" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 4 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/reason_check/response/default> ;
+    gac:fieldRequired false ;
+    gac:fieldSide "response" ;
+    gac:fieldType "list<list<term>>" .
+
+<https://graphlaw.dev/registry#op/reason_check/response/default/types>
+    a gac:CapabilityField ;
+    gac:fieldDoc "realize only." ;
+    gac:fieldName "types" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 7 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/reason_check/response/default> ;
+    gac:fieldRequired false ;
+    gac:fieldSide "response" ;
+    gac:fieldType "list<list<term>>" .
+
+<https://graphlaw.dev/registry#op/reason_check/response/default/unsatisfiable>
+    a gac:CapabilityField ;
+    gac:fieldDoc "classify only." ;
+    gac:fieldName "unsatisfiable" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 6 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/reason_check/response/default> ;
+    gac:fieldRequired false ;
+    gac:fieldSide "response" ;
+    gac:fieldType "list<term>" .
+
+<https://graphlaw.dev/registry#op/reason_check/response/default/verdict>
+    a gac:CapabilityField ;
+    gac:fieldDoc "true, false or unknown." ;
+    gac:fieldName "verdict" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 3 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/reason_check/response/default> ;
+    gac:fieldRequired false ;
+    gac:fieldSide "response" ;
+    gac:fieldType "string" .
+
+<https://graphlaw.dev/registry#op/reason_check/response/default>
+    a gac:ResponseVariant ;
+    gac:variantOf <https://graphlaw.dev/registry#op/reason_check> ;
+    gac:variantOrder 1 ;
+    gac:variantTag "" ;
+    gac:variantTagField "" .
+
+<https://graphlaw.dev/registry#op/reason_check>
+    a gac:Capability ;
+    gac:capabilityOf <https://graphlaw.dev/registry#registry> ;
+    gac:opName "reason_check" ;
+    gac:opOrder 31 ;
+    gac:opRefusalCode "ENTAIL-INCONSISTENT" ;
+    gac:opRefusalCode "REASONER-UNDECIDED" ;
+    gac:opRefusalCode "REASONER-UNSATISFIABLE" ;
+    gac:opRefusalCode "ResourceLimit" ;
+    gac:opRefusalKind "Ambiguous" ;
+    gac:opRefusalKind "EngineRejected" ;
+    gac:opRefusalKind "NotSemanticContent" ;
+    gac:opRefusalKind "ResourceLimit" ;
+    gac:opRefusalKind "Unsupported" ;
+    gac:opSummary "Description-Logic reasoner services, each with its DlCertificate." .
+
 <https://graphlaw.dev/registry#op/shacl/request/base>
     a gac:CapabilityField ;
     gac:fieldDoc "Base IRI." ;
@@ -2136,6 +4127,979 @@
     gac:opRefusalKind "ResourceLimit" ;
     gac:opRefusalKind "Unsupported" ;
     gac:opSummary "Validate a dataset against SHACL shapes." .
+
+<https://graphlaw.dev/registry#op/shapes_compile/request/base>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Base IRI." ;
+    gac:fieldName "base" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 6 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/shapes_compile> ;
+    gac:fieldRequired false ;
+    gac:fieldSide "request" ;
+    gac:fieldType "string" .
+
+<https://graphlaw.dev/registry#op/shapes_compile/request/mode/enum/1>
+    a gac:EnumValue ;
+    gac:enumOf <https://graphlaw.dev/registry#op/shapes_compile/request/mode> ;
+    gac:enumOrder 1 ;
+    gac:enumValue "shaped_only" .
+
+<https://graphlaw.dev/registry#op/shapes_compile/request/mode/enum/2>
+    a gac:EnumValue ;
+    gac:enumOf <https://graphlaw.dev/registry#op/shapes_compile/request/mode> ;
+    gac:enumOrder 2 ;
+    gac:enumValue "ontology_complete" .
+
+<https://graphlaw.dev/registry#op/shapes_compile/request/mode>
+    a gac:CapabilityField ;
+    gac:fieldDefault "\"shaped_only\"" ;
+    gac:fieldDoc "Schema surface mode." ;
+    gac:fieldName "mode" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 4 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/shapes_compile> ;
+    gac:fieldRequired false ;
+    gac:fieldSide "request" ;
+    gac:fieldType "string" .
+
+<https://graphlaw.dev/registry#op/shapes_compile/request/ontology>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Ontology; required for ontology_complete." ;
+    gac:fieldName "ontology" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 5 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/shapes_compile> ;
+    gac:fieldRequired false ;
+    gac:fieldSide "request" ;
+    gac:fieldType "data_spec" .
+
+<https://graphlaw.dev/registry#op/shapes_compile/request/prefixes>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Prefix to namespace map." ;
+    gac:fieldName "prefixes" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 3 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/shapes_compile> ;
+    gac:fieldRequired false ;
+    gac:fieldSide "request" ;
+    gac:fieldType "object" .
+
+<https://graphlaw.dev/registry#op/shapes_compile/request/primary_prefix>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Primary namespace prefix." ;
+    gac:fieldName "primary_prefix" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 2 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/shapes_compile> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "request" ;
+    gac:fieldType "string" .
+
+<https://graphlaw.dev/registry#op/shapes_compile/request/shapes>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Shapes graph as Turtle." ;
+    gac:fieldName "shapes" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 1 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/shapes_compile> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "request" ;
+    gac:fieldType "string" .
+
+<https://graphlaw.dev/registry#op/shapes_compile/response/default/class_expressions>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Class-expression manifest; null when absent." ;
+    gac:fieldName "class_expressions" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 4 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/shapes_compile/response/default> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "response" ;
+    gac:fieldType "any" .
+
+<https://graphlaw.dev/registry#op/shapes_compile/response/default/coverage>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Coverage manifest." ;
+    gac:fieldName "coverage" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 3 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/shapes_compile/response/default> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "response" ;
+    gac:fieldType "any" .
+
+<https://graphlaw.dev/registry#op/shapes_compile/response/default/key>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Compilation cache key." ;
+    gac:fieldName "key" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 1 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/shapes_compile/response/default> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "response" ;
+    gac:fieldType "string" .
+
+<https://graphlaw.dev/registry#op/shapes_compile/response/default/losses>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Loss ledger." ;
+    gac:fieldName "losses" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 7 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/shapes_compile/response/default> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "response" ;
+    gac:fieldType "any" .
+
+<https://graphlaw.dev/registry#op/shapes_compile/response/default/mode>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Mode used." ;
+    gac:fieldName "mode" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 2 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/shapes_compile/response/default> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "response" ;
+    gac:fieldType "string" .
+
+<https://graphlaw.dev/registry#op/shapes_compile/response/default/openapi_json>
+    a gac:CapabilityField ;
+    gac:fieldDoc "OpenAPI text." ;
+    gac:fieldName "openapi_json" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 6 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/shapes_compile/response/default> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "response" ;
+    gac:fieldType "string" .
+
+<https://graphlaw.dev/registry#op/shapes_compile/response/default/schema_json>
+    a gac:CapabilityField ;
+    gac:fieldDoc "JSON Schema text." ;
+    gac:fieldName "schema_json" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 5 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/shapes_compile/response/default> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "response" ;
+    gac:fieldType "string" .
+
+<https://graphlaw.dev/registry#op/shapes_compile/response/default>
+    a gac:ResponseVariant ;
+    gac:variantOf <https://graphlaw.dev/registry#op/shapes_compile> ;
+    gac:variantOrder 1 ;
+    gac:variantTag "" ;
+    gac:variantTagField "" .
+
+<https://graphlaw.dev/registry#op/shapes_compile>
+    a gac:Capability ;
+    gac:capabilityOf <https://graphlaw.dev/registry#registry> ;
+    gac:opName "shapes_compile" ;
+    gac:opOrder 36 ;
+    gac:opRefusalCode "ResourceLimit" ;
+    gac:opRefusalCode "SHAPES-SCHEMA-COMPILE-REFUSED" ;
+    gac:opRefusalCode "SHAPES-SCHEMA-EMIT-REFUSED" ;
+    gac:opRefusalCode "SHAPES-SCHEMA-IMPORT-REFUSED" ;
+    gac:opRefusalCode "SHAPES-SCHEMA-NAMESPACE-REFUSED" ;
+    gac:opRefusalCode "SHAPES-SCHEMA-SHAPES-REFUSED" ;
+    gac:opRefusalKind "Ambiguous" ;
+    gac:opRefusalKind "EngineRejected" ;
+    gac:opRefusalKind "NotSemanticContent" ;
+    gac:opRefusalKind "ResourceLimit" ;
+    gac:opRefusalKind "Unsupported" ;
+    gac:opSummary "Ontology-aware SHACL to JSON Schema/OpenAPI compilation with coverage manifest." .
+
+<https://graphlaw.dev/registry#op/shapes_emit/request/base>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Base IRI." ;
+    gac:fieldName "base" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 12 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/shapes_emit> ;
+    gac:fieldRequired false ;
+    gac:fieldSide "request" ;
+    gac:fieldType "string" .
+
+<https://graphlaw.dev/registry#op/shapes_emit/request/docstring>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Docstring." ;
+    gac:fieldName "docstring" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 3 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/shapes_emit> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "request" ;
+    gac:fieldType "string" .
+
+<https://graphlaw.dev/registry#op/shapes_emit/request/fallback_scalar>
+    a gac:CapabilityField ;
+    gac:fieldDefault "\"JSON\"" ;
+    gac:fieldDoc "GraphQL fallback scalar." ;
+    gac:fieldName "fallback_scalar" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 5 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/shapes_emit> ;
+    gac:fieldRequired false ;
+    gac:fieldSide "request" ;
+    gac:fieldType "string" .
+
+<https://graphlaw.dev/registry#op/shapes_emit/request/format/enum/1>
+    a gac:EnumValue ;
+    gac:enumOf <https://graphlaw.dev/registry#op/shapes_emit/request/format> ;
+    gac:enumOrder 1 ;
+    gac:enumValue "linkml" .
+
+<https://graphlaw.dev/registry#op/shapes_emit/request/format/enum/2>
+    a gac:EnumValue ;
+    gac:enumOf <https://graphlaw.dev/registry#op/shapes_emit/request/format> ;
+    gac:enumOrder 2 ;
+    gac:enumValue "typescript" .
+
+<https://graphlaw.dev/registry#op/shapes_emit/request/format/enum/3>
+    a gac:EnumValue ;
+    gac:enumOf <https://graphlaw.dev/registry#op/shapes_emit/request/format> ;
+    gac:enumOrder 3 ;
+    gac:enumValue "graphql" .
+
+<https://graphlaw.dev/registry#op/shapes_emit/request/format/enum/4>
+    a gac:EnumValue ;
+    gac:enumOf <https://graphlaw.dev/registry#op/shapes_emit/request/format> ;
+    gac:enumOrder 4 ;
+    gac:enumValue "pydantic" .
+
+<https://graphlaw.dev/registry#op/shapes_emit/request/format>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Emit format." ;
+    gac:fieldName "format" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 1 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/shapes_emit> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "request" ;
+    gac:fieldType "string" .
+
+<https://graphlaw.dev/registry#op/shapes_emit/request/linkml>
+    a gac:CapabilityField ;
+    gac:fieldDoc "LinkML config {schema_id, default_prefix, prefixes}; required for linkml." ;
+    gac:fieldName "linkml" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 6 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/shapes_emit> ;
+    gac:fieldRequired false ;
+    gac:fieldSide "request" ;
+    gac:fieldType "object" .
+
+<https://graphlaw.dev/registry#op/shapes_emit/request/mode/enum/1>
+    a gac:EnumValue ;
+    gac:enumOf <https://graphlaw.dev/registry#op/shapes_emit/request/mode> ;
+    gac:enumOrder 1 ;
+    gac:enumValue "shaped_only" .
+
+<https://graphlaw.dev/registry#op/shapes_emit/request/mode/enum/2>
+    a gac:EnumValue ;
+    gac:enumOf <https://graphlaw.dev/registry#op/shapes_emit/request/mode> ;
+    gac:enumOrder 2 ;
+    gac:enumValue "ontology_complete" .
+
+<https://graphlaw.dev/registry#op/shapes_emit/request/mode>
+    a gac:CapabilityField ;
+    gac:fieldDefault "\"shaped_only\"" ;
+    gac:fieldDoc "Schema surface mode." ;
+    gac:fieldName "mode" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 10 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/shapes_emit> ;
+    gac:fieldRequired false ;
+    gac:fieldSide "request" ;
+    gac:fieldType "string" .
+
+<https://graphlaw.dev/registry#op/shapes_emit/request/module_docstring>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Module docstring; defaults to docstring." ;
+    gac:fieldName "module_docstring" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 4 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/shapes_emit> ;
+    gac:fieldRequired false ;
+    gac:fieldSide "request" ;
+    gac:fieldType "string" .
+
+<https://graphlaw.dev/registry#op/shapes_emit/request/name>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Schema name." ;
+    gac:fieldName "name" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 2 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/shapes_emit> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "request" ;
+    gac:fieldType "string" .
+
+<https://graphlaw.dev/registry#op/shapes_emit/request/ontology>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Ontology; required for ontology_complete." ;
+    gac:fieldName "ontology" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 11 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/shapes_emit> ;
+    gac:fieldRequired false ;
+    gac:fieldSide "request" ;
+    gac:fieldType "data_spec" .
+
+<https://graphlaw.dev/registry#op/shapes_emit/request/prefixes>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Prefix to namespace map." ;
+    gac:fieldName "prefixes" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 9 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/shapes_emit> ;
+    gac:fieldRequired false ;
+    gac:fieldSide "request" ;
+    gac:fieldType "object" .
+
+<https://graphlaw.dev/registry#op/shapes_emit/request/primary_prefix>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Primary namespace prefix." ;
+    gac:fieldName "primary_prefix" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 8 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/shapes_emit> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "request" ;
+    gac:fieldType "string" .
+
+<https://graphlaw.dev/registry#op/shapes_emit/request/shapes>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Shapes graph as Turtle." ;
+    gac:fieldName "shapes" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 7 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/shapes_emit> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "request" ;
+    gac:fieldType "string" .
+
+<https://graphlaw.dev/registry#op/shapes_emit/response/default/artifacts>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Artifact path to text." ;
+    gac:fieldName "artifacts" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 3 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/shapes_emit/response/default> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "response" ;
+    gac:fieldType "object" .
+
+<https://graphlaw.dev/registry#op/shapes_emit/response/default/compile_losses>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Compile loss ledger." ;
+    gac:fieldName "compile_losses" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 6 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/shapes_emit/response/default> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "response" ;
+    gac:fieldType "any" .
+
+<https://graphlaw.dev/registry#op/shapes_emit/response/default/details>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Format-specific details (model_paths, element_names)." ;
+    gac:fieldName "details" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 4 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/shapes_emit/response/default> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "response" ;
+    gac:fieldType "object" .
+
+<https://graphlaw.dev/registry#op/shapes_emit/response/default/format>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Format emitted." ;
+    gac:fieldName "format" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 1 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/shapes_emit/response/default> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "response" ;
+    gac:fieldType "string" .
+
+<https://graphlaw.dev/registry#op/shapes_emit/response/default/key>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Compilation cache key." ;
+    gac:fieldName "key" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 2 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/shapes_emit/response/default> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "response" ;
+    gac:fieldType "string" .
+
+<https://graphlaw.dev/registry#op/shapes_emit/response/default/losses>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Emit loss ledger." ;
+    gac:fieldName "losses" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 5 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/shapes_emit/response/default> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "response" ;
+    gac:fieldType "any" .
+
+<https://graphlaw.dev/registry#op/shapes_emit/response/default>
+    a gac:ResponseVariant ;
+    gac:variantOf <https://graphlaw.dev/registry#op/shapes_emit> ;
+    gac:variantOrder 1 ;
+    gac:variantTag "" ;
+    gac:variantTagField "" .
+
+<https://graphlaw.dev/registry#op/shapes_emit>
+    a gac:Capability ;
+    gac:capabilityOf <https://graphlaw.dev/registry#registry> ;
+    gac:opName "shapes_emit" ;
+    gac:opOrder 37 ;
+    gac:opRefusalCode "ResourceLimit" ;
+    gac:opRefusalCode "SHAPES-SCHEMA-COMPILE-REFUSED" ;
+    gac:opRefusalCode "SHAPES-SCHEMA-EMIT-REFUSED" ;
+    gac:opRefusalCode "SHAPES-SCHEMA-IMPORT-REFUSED" ;
+    gac:opRefusalCode "SHAPES-SCHEMA-NAMESPACE-REFUSED" ;
+    gac:opRefusalCode "SHAPES-SCHEMA-SHAPES-REFUSED" ;
+    gac:opRefusalKind "Ambiguous" ;
+    gac:opRefusalKind "EngineRejected" ;
+    gac:opRefusalKind "NotSemanticContent" ;
+    gac:opRefusalKind "ResourceLimit" ;
+    gac:opRefusalKind "Unsupported" ;
+    gac:opSummary "Compile shapes then project to LinkML, TypeScript, GraphQL or Pydantic." .
+
+<https://graphlaw.dev/registry#op/shapes_import/request/datatypes>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Datatype IRI overrides: string, boolean, integer, number, date_time, date, time, uri." ;
+    gac:fieldName "datatypes" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 5 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/shapes_import> ;
+    gac:fieldRequired false ;
+    gac:fieldSide "request" ;
+    gac:fieldType "object" .
+
+<https://graphlaw.dev/registry#op/shapes_import/request/format/enum/1>
+    a gac:EnumValue ;
+    gac:enumOf <https://graphlaw.dev/registry#op/shapes_import/request/format> ;
+    gac:enumOrder 1 ;
+    gac:enumValue "json_schema" .
+
+<https://graphlaw.dev/registry#op/shapes_import/request/format/enum/2>
+    a gac:EnumValue ;
+    gac:enumOf <https://graphlaw.dev/registry#op/shapes_import/request/format> ;
+    gac:enumOrder 2 ;
+    gac:enumValue "linkml" .
+
+<https://graphlaw.dev/registry#op/shapes_import/request/format>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Import format." ;
+    gac:fieldName "format" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 1 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/shapes_import> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "request" ;
+    gac:fieldType "string" .
+
+<https://graphlaw.dev/registry#op/shapes_import/request/prefixes>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Prefix to namespace map." ;
+    gac:fieldName "prefixes" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 4 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/shapes_import> ;
+    gac:fieldRequired false ;
+    gac:fieldSide "request" ;
+    gac:fieldType "object" .
+
+<https://graphlaw.dev/registry#op/shapes_import/request/primary_prefix>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Primary namespace prefix." ;
+    gac:fieldName "primary_prefix" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 3 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/shapes_import> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "request" ;
+    gac:fieldType "string" .
+
+<https://graphlaw.dev/registry#op/shapes_import/request/schema>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Schema text." ;
+    gac:fieldName "schema" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 2 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/shapes_import> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "request" ;
+    gac:fieldType "string" .
+
+<https://graphlaw.dev/registry#op/shapes_import/response/default/format>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Format imported." ;
+    gac:fieldName "format" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 1 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/shapes_import/response/default> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "response" ;
+    gac:fieldType "string" .
+
+<https://graphlaw.dev/registry#op/shapes_import/response/default/losses>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Loss ledger." ;
+    gac:fieldName "losses" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 4 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/shapes_import/response/default> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "response" ;
+    gac:fieldType "any" .
+
+<https://graphlaw.dev/registry#op/shapes_import/response/default/shape_count>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Imported node shapes." ;
+    gac:fieldName "shape_count" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 2 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/shapes_import/response/default> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "response" ;
+    gac:fieldType "integer" .
+
+<https://graphlaw.dev/registry#op/shapes_import/response/default/shapes>
+    a gac:CapabilityField ;
+    gac:fieldDoc "{id, property_shapes, constraints}." ;
+    gac:fieldName "shapes" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 3 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/shapes_import/response/default> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "response" ;
+    gac:fieldType "list<object>" .
+
+<https://graphlaw.dev/registry#op/shapes_import/response/default>
+    a gac:ResponseVariant ;
+    gac:variantOf <https://graphlaw.dev/registry#op/shapes_import> ;
+    gac:variantOrder 1 ;
+    gac:variantTag "" ;
+    gac:variantTagField "" .
+
+<https://graphlaw.dev/registry#op/shapes_import>
+    a gac:Capability ;
+    gac:capabilityOf <https://graphlaw.dev/registry#registry> ;
+    gac:opName "shapes_import" ;
+    gac:opOrder 38 ;
+    gac:opRefusalCode "ResourceLimit" ;
+    gac:opRefusalCode "SHAPES-SCHEMA-COMPILE-REFUSED" ;
+    gac:opRefusalCode "SHAPES-SCHEMA-EMIT-REFUSED" ;
+    gac:opRefusalCode "SHAPES-SCHEMA-IMPORT-REFUSED" ;
+    gac:opRefusalCode "SHAPES-SCHEMA-NAMESPACE-REFUSED" ;
+    gac:opRefusalCode "SHAPES-SCHEMA-SHAPES-REFUSED" ;
+    gac:opRefusalKind "EngineRejected" ;
+    gac:opRefusalKind "ResourceLimit" ;
+    gac:opRefusalKind "Unsupported" ;
+    gac:opSummary "Import JSON Schema or LinkML back to SHACL shapes." .
+
+<https://graphlaw.dev/registry#op/shapes_lint/request/base>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Base IRI." ;
+    gac:fieldName "base" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 2 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/shapes_lint> ;
+    gac:fieldRequired false ;
+    gac:fieldSide "request" ;
+    gac:fieldType "string" .
+
+<https://graphlaw.dev/registry#op/shapes_lint/request/shapes>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Shapes graph as Turtle." ;
+    gac:fieldName "shapes" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 1 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/shapes_lint> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "request" ;
+    gac:fieldType "string" .
+
+<https://graphlaw.dev/registry#op/shapes_lint/response/default/clean>
+    a gac:CapabilityField ;
+    gac:fieldDoc "No findings." ;
+    gac:fieldName "clean" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 1 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/shapes_lint/response/default> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "response" ;
+    gac:fieldType "boolean" .
+
+<https://graphlaw.dev/registry#op/shapes_lint/response/default/diagnostics>
+    a gac:CapabilityField ;
+    gac:fieldDoc "{rule, shape, message}." ;
+    gac:fieldName "diagnostics" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 5 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/shapes_lint/response/default> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "response" ;
+    gac:fieldType "list<object>" .
+
+<https://graphlaw.dev/registry#op/shapes_lint/response/default/findings>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Finding count." ;
+    gac:fieldName "findings" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 2 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/shapes_lint/response/default> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "response" ;
+    gac:fieldType "any" .
+
+<https://graphlaw.dev/registry#op/shapes_lint/response/default/load_error>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Load error; null when none." ;
+    gac:fieldName "load_error" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 3 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/shapes_lint/response/default> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "response" ;
+    gac:fieldType "any" .
+
+<https://graphlaw.dev/registry#op/shapes_lint/response/default/report>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Rendered report." ;
+    gac:fieldName "report" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 8 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/shapes_lint/response/default> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "response" ;
+    gac:fieldType "string" .
+
+<https://graphlaw.dev/registry#op/shapes_lint/response/default/shacl_shacl>
+    a gac:CapabilityField ;
+    gac:fieldDoc "SHACL-SHACL results." ;
+    gac:fieldName "shacl_shacl" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 4 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/shapes_lint/response/default> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "response" ;
+    gac:fieldType "list<object>" .
+
+<https://graphlaw.dev/registry#op/shapes_lint/response/default/unanchored_imports>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Unanchored import count." ;
+    gac:fieldName "unanchored_imports" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 7 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/shapes_lint/response/default> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "response" ;
+    gac:fieldType "integer" .
+
+<https://graphlaw.dev/registry#op/shapes_lint/response/default/unexecuted>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Unexecuted count; null when none." ;
+    gac:fieldName "unexecuted" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 6 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/shapes_lint/response/default> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "response" ;
+    gac:fieldType "any" .
+
+<https://graphlaw.dev/registry#op/shapes_lint/response/default>
+    a gac:ResponseVariant ;
+    gac:variantOf <https://graphlaw.dev/registry#op/shapes_lint> ;
+    gac:variantOrder 1 ;
+    gac:variantTag "" ;
+    gac:variantTagField "" .
+
+<https://graphlaw.dev/registry#op/shapes_lint>
+    a gac:Capability ;
+    gac:capabilityOf <https://graphlaw.dev/registry#registry> ;
+    gac:opName "shapes_lint" ;
+    gac:opOrder 33 ;
+    gac:opRefusalCode "ResourceLimit" ;
+    gac:opRefusalKind "EngineRejected" ;
+    gac:opRefusalKind "ResourceLimit" ;
+    gac:opRefusalKind "Unsupported" ;
+    gac:opSummary "Cold certify report for a SHACL shapes graph." .
+
+<https://graphlaw.dev/registry#op/shapes_profile/request/parameters>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Pre-bound parameter names." ;
+    gac:fieldName "parameters" ;
+    gac:fieldNullable true ;
+    gac:fieldOrder 4 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/shapes_profile> ;
+    gac:fieldRequired false ;
+    gac:fieldSide "request" ;
+    gac:fieldType "list<string>" .
+
+<https://graphlaw.dev/registry#op/shapes_profile/request/profile>
+    a gac:CapabilityField ;
+    gac:fieldDoc "SHACL profile id; defaults to the legacy profile." ;
+    gac:fieldName "profile" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 1 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/shapes_profile> ;
+    gac:fieldRequired false ;
+    gac:fieldSide "request" ;
+    gac:fieldType "string" .
+
+<https://graphlaw.dev/registry#op/shapes_profile/request/purpose/enum/10>
+    a gac:EnumValue ;
+    gac:enumOf <https://graphlaw.dev/registry#op/shapes_profile/request/purpose> ;
+    gac:enumOrder 10 ;
+    gac:enumValue "select-expression" .
+
+<https://graphlaw.dev/registry#op/shapes_profile/request/purpose/enum/11>
+    a gac:EnumValue ;
+    gac:enumOf <https://graphlaw.dev/registry#op/shapes_profile/request/purpose> ;
+    gac:enumOrder 11 ;
+    gac:enumValue "scalar-expression" .
+
+<https://graphlaw.dev/registry#op/shapes_profile/request/purpose/enum/1>
+    a gac:EnumValue ;
+    gac:enumOf <https://graphlaw.dev/registry#op/shapes_profile/request/purpose> ;
+    gac:enumOrder 1 ;
+    gac:enumValue "select-constraint" .
+
+<https://graphlaw.dev/registry#op/shapes_profile/request/purpose/enum/2>
+    a gac:EnumValue ;
+    gac:enumOf <https://graphlaw.dev/registry#op/shapes_profile/request/purpose> ;
+    gac:enumOrder 2 ;
+    gac:enumValue "select-validator" .
+
+<https://graphlaw.dev/registry#op/shapes_profile/request/purpose/enum/3>
+    a gac:EnumValue ;
+    gac:enumOf <https://graphlaw.dev/registry#op/shapes_profile/request/purpose> ;
+    gac:enumOrder 3 ;
+    gac:enumValue "ask-validator" .
+
+<https://graphlaw.dev/registry#op/shapes_profile/request/purpose/enum/4>
+    a gac:EnumValue ;
+    gac:enumOf <https://graphlaw.dev/registry#op/shapes_profile/request/purpose> ;
+    gac:enumOrder 4 ;
+    gac:enumValue "construct-rule" .
+
+<https://graphlaw.dev/registry#op/shapes_profile/request/purpose/enum/5>
+    a gac:EnumValue ;
+    gac:enumOf <https://graphlaw.dev/registry#op/shapes_profile/request/purpose> ;
+    gac:enumOrder 5 ;
+    gac:enumValue "global-construct-rule" .
+
+<https://graphlaw.dev/registry#op/shapes_profile/request/purpose/enum/6>
+    a gac:EnumValue ;
+    gac:enumOf <https://graphlaw.dev/registry#op/shapes_profile/request/purpose> ;
+    gac:enumOrder 6 ;
+    gac:enumValue "function" .
+
+<https://graphlaw.dev/registry#op/shapes_profile/request/purpose/enum/7>
+    a gac:EnumValue ;
+    gac:enumOf <https://graphlaw.dev/registry#op/shapes_profile/request/purpose> ;
+    gac:enumOrder 7 ;
+    gac:enumValue "target-type" .
+
+<https://graphlaw.dev/registry#op/shapes_profile/request/purpose/enum/8>
+    a gac:EnumValue ;
+    gac:enumOf <https://graphlaw.dev/registry#op/shapes_profile/request/purpose> ;
+    gac:enumOrder 8 ;
+    gac:enumValue "select-target" .
+
+<https://graphlaw.dev/registry#op/shapes_profile/request/purpose/enum/9>
+    a gac:EnumValue ;
+    gac:enumOf <https://graphlaw.dev/registry#op/shapes_profile/request/purpose> ;
+    gac:enumOrder 9 ;
+    gac:enumValue "ask-target" .
+
+<https://graphlaw.dev/registry#op/shapes_profile/request/purpose>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Query purpose; required with query." ;
+    gac:fieldName "purpose" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 3 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/shapes_profile> ;
+    gac:fieldRequired false ;
+    gac:fieldSide "request" ;
+    gac:fieldType "string" .
+
+<https://graphlaw.dev/registry#op/shapes_profile/request/query>
+    a gac:CapabilityField ;
+    gac:fieldDoc "SPARQL query to test for admission." ;
+    gac:fieldName "query" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 2 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/shapes_profile> ;
+    gac:fieldRequired false ;
+    gac:fieldSide "request" ;
+    gac:fieldType "string" .
+
+<https://graphlaw.dev/registry#op/shapes_profile/response/default/admitted>
+    a gac:CapabilityField ;
+    gac:fieldDoc "true, false, or null when no query was given." ;
+    gac:fieldName "admitted" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 3 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/shapes_profile/response/default> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "response" ;
+    gac:fieldType "any" .
+
+<https://graphlaw.dev/registry#op/shapes_profile/response/default/profile>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Selected profile identity." ;
+    gac:fieldName "profile" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 1 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/shapes_profile/response/default> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "response" ;
+    gac:fieldType "object" .
+
+<https://graphlaw.dev/registry#op/shapes_profile/response/default/profiles>
+    a gac:CapabilityField ;
+    gac:fieldDoc "All known profiles." ;
+    gac:fieldName "profiles" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 2 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/shapes_profile/response/default> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "response" ;
+    gac:fieldType "list<object>" .
+
+<https://graphlaw.dev/registry#op/shapes_profile/response/default/refusal>
+    a gac:CapabilityField ;
+    gac:fieldDoc "{reason, variable, message}, or null." ;
+    gac:fieldName "refusal" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 4 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/shapes_profile/response/default> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "response" ;
+    gac:fieldType "any" .
+
+<https://graphlaw.dev/registry#op/shapes_profile/response/default>
+    a gac:ResponseVariant ;
+    gac:variantOf <https://graphlaw.dev/registry#op/shapes_profile> ;
+    gac:variantOrder 1 ;
+    gac:variantTag "" ;
+    gac:variantTagField "" .
+
+<https://graphlaw.dev/registry#op/shapes_profile>
+    a gac:Capability ;
+    gac:capabilityOf <https://graphlaw.dev/registry#registry> ;
+    gac:opName "shapes_profile" ;
+    gac:opOrder 34 ;
+    gac:opRefusalCode "ResourceLimit" ;
+    gac:opRefusalKind "EngineRejected" ;
+    gac:opRefusalKind "ResourceLimit" ;
+    gac:opRefusalKind "Unsupported" ;
+    gac:opSummary "Dated SHACL law identities and optional SPARQL query admission under a law." .
+
+<https://graphlaw.dev/registry#op/shapes_rules/request/base>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Base IRI." ;
+    gac:fieldName "base" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 3 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/shapes_rules> ;
+    gac:fieldRequired false ;
+    gac:fieldSide "request" ;
+    gac:fieldType "string" .
+
+<https://graphlaw.dev/registry#op/shapes_rules/request/data>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Data to operate on: an object {text, dialect?, hint?, base?}; the dialect is sniffed when omitted." ;
+    gac:fieldName "data" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 2 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/shapes_rules> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "request" ;
+    gac:fieldType "data_spec" .
+
+<https://graphlaw.dev/registry#op/shapes_rules/request/limits>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Narrowing limits: max_term_generating_rounds, max_generated_terms, max_stored_facts, max_join_steps." ;
+    gac:fieldName "limits" ;
+    gac:fieldNullable true ;
+    gac:fieldOrder 4 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/shapes_rules> ;
+    gac:fieldRequired false ;
+    gac:fieldSide "request" ;
+    gac:fieldType "object" .
+
+<https://graphlaw.dev/registry#op/shapes_rules/request/shapes>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Shapes graph as Turtle." ;
+    gac:fieldName "shapes" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 1 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/shapes_rules> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "request" ;
+    gac:fieldType "string" .
+
+<https://graphlaw.dev/registry#op/shapes_rules/response/default/contract_hash>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Contract hash." ;
+    gac:fieldName "contract_hash" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 3 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/shapes_rules/response/default> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "response" ;
+    gac:fieldType "string" .
+
+<https://graphlaw.dev/registry#op/shapes_rules/response/default/inferred>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Inferred triple count." ;
+    gac:fieldName "inferred" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 1 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/shapes_rules/response/default> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "response" ;
+    gac:fieldType "integer" .
+
+<https://graphlaw.dev/registry#op/shapes_rules/response/default/ntriples>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Inferred triples as N-Triples." ;
+    gac:fieldName "ntriples" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 2 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/shapes_rules/response/default> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "response" ;
+    gac:fieldType "string" .
+
+<https://graphlaw.dev/registry#op/shapes_rules/response/default>
+    a gac:ResponseVariant ;
+    gac:variantOf <https://graphlaw.dev/registry#op/shapes_rules> ;
+    gac:variantOrder 1 ;
+    gac:variantTag "" ;
+    gac:variantTagField "" .
+
+<https://graphlaw.dev/registry#op/shapes_rules>
+    a gac:Capability ;
+    gac:capabilityOf <https://graphlaw.dev/registry#registry> ;
+    gac:opName "shapes_rules" ;
+    gac:opOrder 35 ;
+    gac:opRefusalCode "ResourceLimit" ;
+    gac:opRefusalKind "Ambiguous" ;
+    gac:opRefusalKind "EngineRejected" ;
+    gac:opRefusalKind "NotSemanticContent" ;
+    gac:opRefusalKind "ResourceLimit" ;
+    gac:opRefusalKind "Unsupported" ;
+    gac:opSummary "Run the SHACL-AF rule processor under explicit resource limits." .
 
 <https://graphlaw.dev/registry#op/shex/request/base>
     a gac:CapabilityField ;
@@ -2432,6 +5396,274 @@
     gac:opRefusalKind "Unsupported" ;
     gac:opSummary "Evaluate a SPARQL query over a dataset." .
 
+<https://graphlaw.dev/registry#op/sparql_update/request/base>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Base IRI." ;
+    gac:fieldName "base" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 3 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/sparql_update> ;
+    gac:fieldRequired false ;
+    gac:fieldSide "request" ;
+    gac:fieldType "string" .
+
+<https://graphlaw.dev/registry#op/sparql_update/request/data>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Data to operate on: an object {text, dialect?, hint?, base?}; the dialect is sniffed when omitted." ;
+    gac:fieldName "data" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 1 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/sparql_update> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "request" ;
+    gac:fieldType "data_spec" .
+
+<https://graphlaw.dev/registry#op/sparql_update/request/update>
+    a gac:CapabilityField ;
+    gac:fieldDoc "SPARQL Update text." ;
+    gac:fieldName "update" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 2 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/sparql_update> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "request" ;
+    gac:fieldType "string" .
+
+<https://graphlaw.dev/registry#op/sparql_update/response/default/nquads>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Resulting dataset as N-Quads." ;
+    gac:fieldName "nquads" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 4 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/sparql_update/response/default> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "response" ;
+    gac:fieldType "string" .
+
+<https://graphlaw.dev/registry#op/sparql_update/response/default/operations>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Operation count." ;
+    gac:fieldName "operations" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 1 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/sparql_update/response/default> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "response" ;
+    gac:fieldType "integer" .
+
+<https://graphlaw.dev/registry#op/sparql_update/response/default/quads>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Quads after." ;
+    gac:fieldName "quads" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 3 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/sparql_update/response/default> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "response" ;
+    gac:fieldType "integer" .
+
+<https://graphlaw.dev/registry#op/sparql_update/response/default/quads_before>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Quads before." ;
+    gac:fieldName "quads_before" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 2 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/sparql_update/response/default> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "response" ;
+    gac:fieldType "integer" .
+
+<https://graphlaw.dev/registry#op/sparql_update/response/default>
+    a gac:ResponseVariant ;
+    gac:variantOf <https://graphlaw.dev/registry#op/sparql_update> ;
+    gac:variantOrder 1 ;
+    gac:variantTag "" ;
+    gac:variantTagField "" .
+
+<https://graphlaw.dev/registry#op/sparql_update>
+    a gac:Capability ;
+    gac:capabilityOf <https://graphlaw.dev/registry#registry> ;
+    gac:opName "sparql_update" ;
+    gac:opOrder 39 ;
+    gac:opRefusalCode "ResourceLimit" ;
+    gac:opRefusalCode "SparqlUpdateLoadRefused" ;
+    gac:opRefusalCode "SparqlUpdateServiceRefused" ;
+    gac:opRefusalKind "Ambiguous" ;
+    gac:opRefusalKind "EngineRejected" ;
+    gac:opRefusalKind "NotSemanticContent" ;
+    gac:opRefusalKind "ResourceLimit" ;
+    gac:opRefusalKind "Unsupported" ;
+    gac:opSummary "Atomic SPARQL 1.1 Update over the in-memory dataset; LOAD and SERVICE are refused." .
+
+<https://graphlaw.dev/registry#op/sssom_parse/request/rdf>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Also return the mapping set as N-Quads." ;
+    gac:fieldName "rdf" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 2 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/sssom_parse> ;
+    gac:fieldRequired false ;
+    gac:fieldSide "request" ;
+    gac:fieldType "boolean" .
+
+<https://graphlaw.dev/registry#op/sssom_parse/request/text>
+    a gac:CapabilityField ;
+    gac:fieldDoc "SSSOM TSV." ;
+    gac:fieldName "text" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 1 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/sssom_parse> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "request" ;
+    gac:fieldType "string" .
+
+<https://graphlaw.dev/registry#op/sssom_parse/response/default/diagnostics>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Validation diagnostics: {severity, code, message, instance, check}." ;
+    gac:fieldName "diagnostics" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 3 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/sssom_parse/response/default> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "response" ;
+    gac:fieldType "list<object>" .
+
+<https://graphlaw.dev/registry#op/sssom_parse/response/default/mappings>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Mappings." ;
+    gac:fieldName "mappings" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 2 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/sssom_parse/response/default> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "response" ;
+    gac:fieldType "list<object>" .
+
+<https://graphlaw.dev/registry#op/sssom_parse/response/default/meta>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Mapping set metadata." ;
+    gac:fieldName "meta" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 1 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/sssom_parse/response/default> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "response" ;
+    gac:fieldType "object" .
+
+<https://graphlaw.dev/registry#op/sssom_parse/response/default/nquads>
+    a gac:CapabilityField ;
+    gac:fieldDoc "RDF projection; present when rdf is true." ;
+    gac:fieldName "nquads" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 4 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/sssom_parse/response/default> ;
+    gac:fieldRequired false ;
+    gac:fieldSide "response" ;
+    gac:fieldType "string" .
+
+<https://graphlaw.dev/registry#op/sssom_parse/response/default>
+    a gac:ResponseVariant ;
+    gac:variantOf <https://graphlaw.dev/registry#op/sssom_parse> ;
+    gac:variantOrder 1 ;
+    gac:variantTag "" ;
+    gac:variantTagField "" .
+
+<https://graphlaw.dev/registry#op/sssom_parse>
+    a gac:Capability ;
+    gac:capabilityOf <https://graphlaw.dev/registry#registry> ;
+    gac:opName "sssom_parse" ;
+    gac:opOrder 21 ;
+    gac:opRefusalCode "ResourceLimit" ;
+    gac:opRefusalKind "EngineRejected" ;
+    gac:opRefusalKind "ResourceLimit" ;
+    gac:opRefusalKind "Unsupported" ;
+    gac:opSummary "Parse SSSOM TSV into a mapping set with validation diagnostics." .
+
+<https://graphlaw.dev/registry#op/sssom_serialize/request/mappings>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Mappings: {subject_id, predicate_id, object_id, mapping_justification, ...}." ;
+    gac:fieldName "mappings" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 1 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/sssom_serialize> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "request" ;
+    gac:fieldType "list<object>" .
+
+<https://graphlaw.dev/registry#op/sssom_serialize/request/meta>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Mapping set metadata." ;
+    gac:fieldName "meta" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 2 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/sssom_serialize> ;
+    gac:fieldRequired false ;
+    gac:fieldSide "request" ;
+    gac:fieldType "object" .
+
+<https://graphlaw.dev/registry#op/sssom_serialize/response/default/text>
+    a gac:CapabilityField ;
+    gac:fieldDoc "SSSOM TSV." ;
+    gac:fieldName "text" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 1 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/sssom_serialize/response/default> ;
+    gac:fieldRequired true ;
+    gac:fieldSide "response" ;
+    gac:fieldType "string" .
+
+<https://graphlaw.dev/registry#op/sssom_serialize/response/default>
+    a gac:ResponseVariant ;
+    gac:variantOf <https://graphlaw.dev/registry#op/sssom_serialize> ;
+    gac:variantOrder 1 ;
+    gac:variantTag "" ;
+    gac:variantTagField "" .
+
+<https://graphlaw.dev/registry#op/sssom_serialize>
+    a gac:Capability ;
+    gac:capabilityOf <https://graphlaw.dev/registry#registry> ;
+    gac:opName "sssom_serialize" ;
+    gac:opOrder 22 ;
+    gac:opRefusalCode "ResourceLimit" ;
+    gac:opRefusalKind "EngineRejected" ;
+    gac:opRefusalKind "ResourceLimit" ;
+    gac:opRefusalKind "Unsupported" ;
+    gac:opSummary "Serialize a mapping set to SSSOM TSV." .
+
+<https://graphlaw.dev/registry#refusal-code/CarrierRefused/detail>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Diagnostic detail." ;
+    gac:fieldName "detail" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 1 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#refusal-code/CarrierRefused> ;
+    gac:fieldRequired false ;
+    gac:fieldSide "detail" ;
+    gac:fieldType "string" .
+
+<https://graphlaw.dev/registry#refusal-code/CarrierRefused>
+    a gac:RefusalCode ;
+    gac:refusalCodeKind "EngineRejected" ;
+    gac:refusalCodeName "CarrierRefused" ;
+    gac:refusalCodeOrder 11 .
+
+<https://graphlaw.dev/registry#refusal-code/CarrierUnsupportedCodec/detail>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Diagnostic detail." ;
+    gac:fieldName "detail" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 1 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#refusal-code/CarrierUnsupportedCodec> ;
+    gac:fieldRequired false ;
+    gac:fieldSide "detail" ;
+    gac:fieldType "string" .
+
+<https://graphlaw.dev/registry#refusal-code/CarrierUnsupportedCodec>
+    a gac:RefusalCode ;
+    gac:refusalCodeKind "Unsupported" ;
+    gac:refusalCodeName "CarrierUnsupportedCodec" ;
+    gac:refusalCodeOrder 12 .
+
 <https://graphlaw.dev/registry#refusal-code/DuckDb/message>
     a gac:CapabilityField ;
     gac:fieldDoc "Diagnostic text from the DuckDB substrate (ABI op `duckdb`; dispatches inside the graphlaw-wasm unit on every target (in-module, not host-only) but stays off the hashed 14-op table for digest stability)." ;
@@ -2448,6 +5680,108 @@
     gac:refusalCodeKind "DuckDb" ;
     gac:refusalCodeName "DuckDb" ;
     gac:refusalCodeOrder 8 .
+
+<https://graphlaw.dev/registry#refusal-code/ENTAIL-INCONSISTENT/detail>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Diagnostic detail." ;
+    gac:fieldName "detail" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 1 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#refusal-code/ENTAIL-INCONSISTENT> ;
+    gac:fieldRequired false ;
+    gac:fieldSide "detail" ;
+    gac:fieldType "string" .
+
+<https://graphlaw.dev/registry#refusal-code/ENTAIL-INCONSISTENT>
+    a gac:RefusalCode ;
+    gac:refusalCodeKind "EngineRejected" ;
+    gac:refusalCodeName "ENTAIL-INCONSISTENT" ;
+    gac:refusalCodeOrder 14 .
+
+<https://graphlaw.dev/registry#refusal-code/EXPLAIN-BACKWARD-DISAGREEMENT/detail>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Diagnostic detail." ;
+    gac:fieldName "detail" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 1 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#refusal-code/EXPLAIN-BACKWARD-DISAGREEMENT> ;
+    gac:fieldRequired false ;
+    gac:fieldSide "detail" ;
+    gac:fieldType "string" .
+
+<https://graphlaw.dev/registry#refusal-code/EXPLAIN-BACKWARD-DISAGREEMENT>
+    a gac:RefusalCode ;
+    gac:refusalCodeKind "EngineRejected" ;
+    gac:refusalCodeName "EXPLAIN-BACKWARD-DISAGREEMENT" ;
+    gac:refusalCodeOrder 19 .
+
+<https://graphlaw.dev/registry#refusal-code/EXPLAIN-EXISTENTIAL/detail>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Diagnostic detail." ;
+    gac:fieldName "detail" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 1 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#refusal-code/EXPLAIN-EXISTENTIAL> ;
+    gac:fieldRequired false ;
+    gac:fieldSide "detail" ;
+    gac:fieldType "string" .
+
+<https://graphlaw.dev/registry#refusal-code/EXPLAIN-EXISTENTIAL>
+    a gac:RefusalCode ;
+    gac:refusalCodeKind "EngineRejected" ;
+    gac:refusalCodeName "EXPLAIN-EXISTENTIAL" ;
+    gac:refusalCodeOrder 18 .
+
+<https://graphlaw.dev/registry#refusal-code/EXPLAIN-NOT-DERIVED/detail>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Diagnostic detail." ;
+    gac:fieldName "detail" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 1 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#refusal-code/EXPLAIN-NOT-DERIVED> ;
+    gac:fieldRequired false ;
+    gac:fieldSide "detail" ;
+    gac:fieldType "string" .
+
+<https://graphlaw.dev/registry#refusal-code/EXPLAIN-NOT-DERIVED>
+    a gac:RefusalCode ;
+    gac:refusalCodeKind "EngineRejected" ;
+    gac:refusalCodeName "EXPLAIN-NOT-DERIVED" ;
+    gac:refusalCodeOrder 17 .
+
+<https://graphlaw.dev/registry#refusal-code/EXPLAIN-UNCHECKED/detail>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Diagnostic detail." ;
+    gac:fieldName "detail" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 1 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#refusal-code/EXPLAIN-UNCHECKED> ;
+    gac:fieldRequired false ;
+    gac:fieldSide "detail" ;
+    gac:fieldType "string" .
+
+<https://graphlaw.dev/registry#refusal-code/EXPLAIN-UNCHECKED>
+    a gac:RefusalCode ;
+    gac:refusalCodeKind "EngineRejected" ;
+    gac:refusalCodeName "EXPLAIN-UNCHECKED" ;
+    gac:refusalCodeOrder 20 .
+
+<https://graphlaw.dev/registry#refusal-code/Fuse/message>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Fuse report: the N3 reasoner halted at its bounded closure." ;
+    gac:fieldName "message" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 1 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#refusal-code/Fuse> ;
+    gac:fieldRequired false ;
+    gac:fieldSide "detail" ;
+    gac:fieldType "string" .
+
+<https://graphlaw.dev/registry#refusal-code/Fuse>
+    a gac:RefusalCode ;
+    gac:refusalCodeKind "Fuse" ;
+    gac:refusalCodeName "Fuse" ;
+    gac:refusalCodeOrder 28 .
 
 <https://graphlaw.dev/registry#refusal-code/LeaseRefused/lease_id>
     a gac:CapabilityField ;
@@ -2523,6 +5857,23 @@
     gac:refusalCodeKind "EngineRejected" ;
     gac:refusalCodeName "LeaseRefused" ;
     gac:refusalCodeOrder 6 .
+
+<https://graphlaw.dev/registry#refusal-code/N3-PROOF-INVALID/detail>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Diagnostic detail." ;
+    gac:fieldName "detail" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 1 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#refusal-code/N3-PROOF-INVALID> ;
+    gac:fieldRequired false ;
+    gac:fieldSide "detail" ;
+    gac:fieldType "string" .
+
+<https://graphlaw.dev/registry#refusal-code/N3-PROOF-INVALID>
+    a gac:RefusalCode ;
+    gac:refusalCodeKind "EngineRejected" ;
+    gac:refusalCodeName "N3-PROOF-INVALID" ;
+    gac:refusalCodeOrder 13 .
 
 <https://graphlaw.dev/registry#refusal-code/NotAdmitted/violations>
     a gac:CapabilityField ;
@@ -2660,6 +6011,40 @@
     gac:refusalCodeName "PolicyRefused" ;
     gac:refusalCodeOrder 10 .
 
+<https://graphlaw.dev/registry#refusal-code/REASONER-UNDECIDED/detail>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Diagnostic detail." ;
+    gac:fieldName "detail" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 1 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#refusal-code/REASONER-UNDECIDED> ;
+    gac:fieldRequired false ;
+    gac:fieldSide "detail" ;
+    gac:fieldType "string" .
+
+<https://graphlaw.dev/registry#refusal-code/REASONER-UNDECIDED>
+    a gac:RefusalCode ;
+    gac:refusalCodeKind "EngineRejected" ;
+    gac:refusalCodeName "REASONER-UNDECIDED" ;
+    gac:refusalCodeOrder 16 .
+
+<https://graphlaw.dev/registry#refusal-code/REASONER-UNSATISFIABLE/detail>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Diagnostic detail." ;
+    gac:fieldName "detail" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 1 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#refusal-code/REASONER-UNSATISFIABLE> ;
+    gac:fieldRequired false ;
+    gac:fieldSide "detail" ;
+    gac:fieldType "string" .
+
+<https://graphlaw.dev/registry#refusal-code/REASONER-UNSATISFIABLE>
+    a gac:RefusalCode ;
+    gac:refusalCodeKind "EngineRejected" ;
+    gac:refusalCodeName "REASONER-UNSATISFIABLE" ;
+    gac:refusalCodeOrder 15 .
+
 <https://graphlaw.dev/registry#refusal-code/ReceiptRefused/reason/enum/1>
     a gac:EnumValue ;
     gac:enumOf <https://graphlaw.dev/registry#refusal-code/ReceiptRefused/reason> ;
@@ -2778,6 +6163,125 @@
     gac:refusalCodeName "ResourceLimit" ;
     gac:refusalCodeOrder 2 .
 
+<https://graphlaw.dev/registry#refusal-code/SHAPES-SCHEMA-COMPILE-REFUSED/detail>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Diagnostic detail." ;
+    gac:fieldName "detail" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 1 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#refusal-code/SHAPES-SCHEMA-COMPILE-REFUSED> ;
+    gac:fieldRequired false ;
+    gac:fieldSide "detail" ;
+    gac:fieldType "string" .
+
+<https://graphlaw.dev/registry#refusal-code/SHAPES-SCHEMA-COMPILE-REFUSED>
+    a gac:RefusalCode ;
+    gac:refusalCodeKind "EngineRejected" ;
+    gac:refusalCodeName "SHAPES-SCHEMA-COMPILE-REFUSED" ;
+    gac:refusalCodeOrder 23 .
+
+<https://graphlaw.dev/registry#refusal-code/SHAPES-SCHEMA-EMIT-REFUSED/detail>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Diagnostic detail." ;
+    gac:fieldName "detail" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 1 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#refusal-code/SHAPES-SCHEMA-EMIT-REFUSED> ;
+    gac:fieldRequired false ;
+    gac:fieldSide "detail" ;
+    gac:fieldType "string" .
+
+<https://graphlaw.dev/registry#refusal-code/SHAPES-SCHEMA-EMIT-REFUSED>
+    a gac:RefusalCode ;
+    gac:refusalCodeKind "EngineRejected" ;
+    gac:refusalCodeName "SHAPES-SCHEMA-EMIT-REFUSED" ;
+    gac:refusalCodeOrder 26 .
+
+<https://graphlaw.dev/registry#refusal-code/SHAPES-SCHEMA-IMPORT-REFUSED/detail>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Diagnostic detail." ;
+    gac:fieldName "detail" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 1 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#refusal-code/SHAPES-SCHEMA-IMPORT-REFUSED> ;
+    gac:fieldRequired false ;
+    gac:fieldSide "detail" ;
+    gac:fieldType "string" .
+
+<https://graphlaw.dev/registry#refusal-code/SHAPES-SCHEMA-IMPORT-REFUSED>
+    a gac:RefusalCode ;
+    gac:refusalCodeKind "EngineRejected" ;
+    gac:refusalCodeName "SHAPES-SCHEMA-IMPORT-REFUSED" ;
+    gac:refusalCodeOrder 27 .
+
+<https://graphlaw.dev/registry#refusal-code/SHAPES-SCHEMA-NAMESPACE-REFUSED/detail>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Diagnostic detail." ;
+    gac:fieldName "detail" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 1 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#refusal-code/SHAPES-SCHEMA-NAMESPACE-REFUSED> ;
+    gac:fieldRequired false ;
+    gac:fieldSide "detail" ;
+    gac:fieldType "string" .
+
+<https://graphlaw.dev/registry#refusal-code/SHAPES-SCHEMA-NAMESPACE-REFUSED>
+    a gac:RefusalCode ;
+    gac:refusalCodeKind "EngineRejected" ;
+    gac:refusalCodeName "SHAPES-SCHEMA-NAMESPACE-REFUSED" ;
+    gac:refusalCodeOrder 24 .
+
+<https://graphlaw.dev/registry#refusal-code/SHAPES-SCHEMA-SHAPES-REFUSED/detail>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Diagnostic detail." ;
+    gac:fieldName "detail" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 1 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#refusal-code/SHAPES-SCHEMA-SHAPES-REFUSED> ;
+    gac:fieldRequired false ;
+    gac:fieldSide "detail" ;
+    gac:fieldType "string" .
+
+<https://graphlaw.dev/registry#refusal-code/SHAPES-SCHEMA-SHAPES-REFUSED>
+    a gac:RefusalCode ;
+    gac:refusalCodeKind "EngineRejected" ;
+    gac:refusalCodeName "SHAPES-SCHEMA-SHAPES-REFUSED" ;
+    gac:refusalCodeOrder 25 .
+
+<https://graphlaw.dev/registry#refusal-code/SparqlUpdateLoadRefused/detail>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Diagnostic detail." ;
+    gac:fieldName "detail" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 1 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#refusal-code/SparqlUpdateLoadRefused> ;
+    gac:fieldRequired false ;
+    gac:fieldSide "detail" ;
+    gac:fieldType "string" .
+
+<https://graphlaw.dev/registry#refusal-code/SparqlUpdateLoadRefused>
+    a gac:RefusalCode ;
+    gac:refusalCodeKind "Unsupported" ;
+    gac:refusalCodeName "SparqlUpdateLoadRefused" ;
+    gac:refusalCodeOrder 21 .
+
+<https://graphlaw.dev/registry#refusal-code/SparqlUpdateServiceRefused/detail>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Diagnostic detail." ;
+    gac:fieldName "detail" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 1 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#refusal-code/SparqlUpdateServiceRefused> ;
+    gac:fieldRequired false ;
+    gac:fieldSide "detail" ;
+    gac:fieldType "string" .
+
+<https://graphlaw.dev/registry#refusal-code/SparqlUpdateServiceRefused>
+    a gac:RefusalCode ;
+    gac:refusalCodeKind "Unsupported" ;
+    gac:refusalCodeName "SparqlUpdateServiceRefused" ;
+    gac:refusalCodeOrder 22 .
+
 <https://graphlaw.dev/registry#refusal-code/UnverifiedLeaseRefused>
     a gac:RefusalCode ;
     gac:refusalCodeKind "Unsupported" ;
@@ -2839,11 +6343,11 @@
     gac:abiVersion 1 ;
     gac:dialectCount 14 ;
     gac:graphlawVersion "26.11.25" ;
-    gac:opCount 14 ;
-    gac:receiptSurfaceBlake3 "blake3:59d44534ab9b9f9560e95c0bc4879d7e4b9432f957a83fcda76a9f70c10d5fa8" ;
-    gac:registryBlake3 "blake3:15e8aacb2ad07185ed5d1808a06dee1a6ab729eedab2ada65c7f91337cf54827" ;
+    gac:opCount 39 ;
+    gac:receiptSurfaceBlake3 "blake3:1f79f17fa22846216ec98680a8ceb565599c67cd5fbfa9c4e11fe4dadc4fdde0" ;
+    gac:registryBlake3 "blake3:5419f93e7df6df4ddae66ad3b5585d3bc239a6172e0b6e017f503dc2cacc2055" ;
     gac:schemaId "graphlaw.capability-registry/1" ;
-    gac:surfaceBlake3 "blake3:da96e1375a76610b5d91aedb9b01d5ac0807b0f850ce4440628c37a3b96b9ee9" .
+    gac:surfaceBlake3 "blake3:50bded026b7952505b4f4dbd9a937c5f01efcd5a27255bccec911afa5b67be8b" .
 
 <https://graphlaw.dev/registry#vocab/engines/1>
     a gac:VocabularyEntry ;

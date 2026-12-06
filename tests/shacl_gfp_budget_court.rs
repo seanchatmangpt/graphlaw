@@ -3,9 +3,10 @@
 //! pinned by value and cyclic admission is exercised end to end.
 
 use graphlaw::law::{SHACL_GFP_MAX_ITERATIONS, SHACL_GFP_MAX_PAIRS};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
-const PFX: &str = "@prefix sh: <http://www.w3.org/ns/shacl#> .\n@prefix ex: <http://example.org/> .\n";
+const PFX: &str =
+    "@prefix sh: <http://www.w3.org/ns/shacl#> .\n@prefix ex: <http://example.org/> .\n";
 
 const CYCLIC: &str = "ex:A a sh:NodeShape ; sh:targetClass ex:T ;\n\
   sh:property [ sh:path ex:next ; sh:node ex:B ] .\n\
@@ -29,7 +30,11 @@ fn caps_are_pinned() {
 #[test]
 fn cyclic_shapes_are_admitted_and_validate() {
     let ok = shacl(CYCLIC, "ex:x a ex:T ; ex:next ex:y . ex:y ex:next ex:x .\n");
-    assert_eq!(ok["ok"], json!(true), "cyclic shapes must admit under the Gfp retry: {ok}");
+    assert_eq!(
+        ok["ok"],
+        json!(true),
+        "cyclic shapes must admit under the Gfp retry: {ok}"
+    );
     assert_eq!(ok["conforms"], json!(true), "{ok}");
 }
 

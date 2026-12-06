@@ -403,7 +403,8 @@ fn main() {
 
     // ---- 3. Reparse with graphlaw::n3 and rebuild the table FROM the parsed facts
     let text = fs::read_to_string("examples/allen_comp_table.n3").expect("read facts file");
-    let doc: Document = graphlaw::n3::parse_n3(&text, None).expect("emitted facts must be valid N3");
+    let doc: Document =
+        graphlaw::n3::parse_n3(&text, None).expect("emitted facts must be valid N3");
     let mut loaded: [[u16; 13]; 13] = [[0u16; 13]; 13];
     let mut count = 0usize;
     for t in &doc.facts {

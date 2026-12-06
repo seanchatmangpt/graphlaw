@@ -30,7 +30,7 @@
 use std::fmt;
 
 use super::arrow::{
-    CANON_ARROW_EMPTY_V1, ArrowEgressHeader, FLAG_HAS_NULLS, FLAG_STRICT_PROJECTION_ORDER,
+    ArrowEgressHeader, FLAG_HAS_NULLS, FLAG_STRICT_PROJECTION_ORDER,
 };
 
 // ---------------------------------------------------------------------------

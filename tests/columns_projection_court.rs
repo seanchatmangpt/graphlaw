@@ -130,5 +130,8 @@ fn empty_projection_still_refuses_for_columns_surface() {
     );
     let err = compile_turtle(&doc).unwrap_err().to_string();
     assert!(err.contains("REFUSAL-01"), "{err}");
-    assert!(err.to_lowercase().contains("empty projection list"), "{err}");
+    assert!(
+        err.to_lowercase().contains("empty projection list"),
+        "{err}"
+    );
 }

@@ -31,7 +31,13 @@ fn expected() -> Vec<Table> {
             name: "orders".into(),
             pred: None,
             columns: vec![
-                col("customer_id", "integer", true, false, Some(("customer", "id"))),
+                col(
+                    "customer_id",
+                    "integer",
+                    true,
+                    false,
+                    Some(("customer", "id")),
+                ),
                 col("note", "string", false, false, None),
                 col("order_id", "integer", true, true, None),
                 col("placed", "date", false, false, None),
@@ -60,7 +66,9 @@ fn direct_mapping_roundtrip_matches_expected_tables() {
     let ttl = from_sql_ddl(SCHEMA).expect("lift");
     assert!(ttl.contains("ddl:Table") && ttl.contains("ddl:Column"));
     assert!(ttl.contains("rdfs:Class") && ttl.contains("owl:ObjectProperty"));
-    assert_eq!(tables_of(&ttl), normalized(expected()));
+    let got = tables_of(&ttl);
+    let want = normalized(expected());
+    assert_eq!(got, want);
 }
 
 #[test]
@@ -76,7 +84,12 @@ fn mutation_dropping_fk_removes_reference() {
     assert!(!ttl.contains("ddl:references"));
     assert!(!ttl.contains("owl:ObjectProperty"));
     let tables = tables_of(&ttl);
-    assert!(tables.iter().flat_map(|t| &t.columns).all(|c| c.references.is_none()));
+    assert!(
+        tables
+            .iter()
+            .flat_map(|t| &t.columns)
+            .all(|c| c.references.is_none())
+    );
     assert_ne!(tables, normalized(expected()));
 }
 
@@ -95,7 +108,11 @@ fn lifted_graph_admits_under_ddl_shapes_and_mutation_is_refused() {
     let ttl = from_sql_ddl(SCHEMA).expect("lift");
     graphlaw::sql_ast::validate_ast_shacl(&ttl, DDL_SHAPES).expect("admits under ddl shapes");
     // Anti-vacuity: break the closed ColumnReference shape (drop refColumn).
-    let broken: String = ttl.lines().filter(|l| !l.contains("ddl:refColumn")).collect::<Vec<_>>().join("\n");
+    let broken: String = ttl
+        .lines()
+        .filter(|l| !l.contains("ddl:refColumn"))
+        .collect::<Vec<_>>()
+        .join("\n");
     let broken = broken.replace("ddl:refTable \"customer\" ;", "ddl:refTable \"customer\" .");
     assert_ne!(broken, ttl);
     assert!(graphlaw::sql_ast::validate_ast_shacl(&broken, DDL_SHAPES).is_err());

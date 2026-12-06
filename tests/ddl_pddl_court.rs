@@ -133,7 +133,10 @@ fn check_atoms(
         // user predicate that happens to be named `at` (e.g. `(at ?t ?l)`) is not a wrapper.
         Some("at") if matches!(items(s).get(2), Some(S::List(_))) => {
             let v = items(s);
-            let when = v.get(1).and_then(atom).unwrap_or("");
+            let when = v
+                .get(1)
+                .and_then(atom)
+                .ok_or(format!("{ctx}: malformed timed condition"))?;
             if v.len() != 3 || (when != "start" && when != "end") {
                 return Err(format!("{ctx}: malformed timed condition"));
             }
@@ -179,7 +182,11 @@ fn validate_domain(text: &str, objects: &[String]) -> Result<Dom, String> {
     let mut seen_reqs: Vec<String> = Vec::new();
     for sec in &v[2..] {
         if head(sec) == Some(":requirements") {
-            seen_reqs = items(sec)[1..].iter().filter_map(atom).map(str::to_string).collect();
+            seen_reqs = items(sec)[1..]
+                .iter()
+                .filter_map(atom)
+                .map(str::to_string)
+                .collect();
         }
         if head(sec) == Some(":types") {
             for (n, p) in typed(&items(sec)[1..])? {
@@ -208,7 +215,9 @@ fn validate_domain(text: &str, objects: &[String]) -> Result<Dom, String> {
     }
     let (mut durative, mut plain) = (0, 0);
     for sec in &v[2..] {
-        let h = head(sec).unwrap_or("");
+        let Some(h) = head(sec) else {
+            continue; // non-list section carries no action
+        };
         if h != ":action" && h != ":durative-action" {
             continue;
         }
@@ -219,11 +228,15 @@ fn validate_domain(text: &str, objects: &[String]) -> Result<Dom, String> {
         let mut k = 2;
         while k < sv.len() {
             let key = atom(&sv[k]).ok_or(format!("{an}: expected keyword"))?;
-            let val = sv.get(k + 1).ok_or(format!("{an}: keyword {key} lacks value"))?;
+            let val = sv
+                .get(k + 1)
+                .ok_or(format!("{an}: keyword {key} lacks value"))?;
             match key {
                 ":parameters" => {
                     for (n, t) in typed(items(val))? {
-                        let bare = n.strip_prefix('?').ok_or(format!("{an}: param {n} lacks '?'"))?;
+                        let bare = n
+                            .strip_prefix('?')
+                            .ok_or(format!("{an}: param {n} lacks '?'"))?;
                         if !types.contains(&t) {
                             return Err(format!("{an}: param type {t} undeclared"));
                         }
@@ -236,7 +249,9 @@ fn validate_domain(text: &str, objects: &[String]) -> Result<Dom, String> {
                     if d.len() != 3 || atom(&d[1]) != Some("?duration") {
                         return Err(format!("{an}: malformed :duration"));
                     }
-                    atom(&d[2]).and_then(|x| x.parse::<u32>().ok()).ok_or(format!("{an}: duration"))?;
+                    atom(&d[2])
+                        .and_then(|x| x.parse::<u32>().ok())
+                        .ok_or(format!("{an}: duration"))?;
                 }
                 ":precondition" | ":condition" => {
                     has_pre = true;
@@ -265,7 +280,13 @@ fn validate_domain(text: &str, objects: &[String]) -> Result<Dom, String> {
             plain += 1;
         }
     }
-    Ok(Dom { name, types, preds, durative, plain })
+    Ok(Dom {
+        name,
+        types,
+        preds,
+        durative,
+        plain,
+    })
 }
 
 fn validate_problem(text: &str, dom: &Dom) -> Result<Vec<String>, String> {
@@ -322,7 +343,11 @@ fn p(n: &str, ty: &str) -> (String, String) {
 }
 
 fn lit(pred: &str, args: &[&str], neg: bool) -> Lit {
-    Lit { pred: pred.into(), args: args.iter().map(|s| s.to_string()).collect(), neg }
+    Lit {
+        pred: pred.into(),
+        args: args.iter().map(|s| s.to_string()).collect(),
+        neg,
+    }
 }
 
 /// Logistics-flavoured fixture: typing, negation, two-level type hierarchy, one durative action.
@@ -330,25 +355,55 @@ fn fixture() -> Model {
     Model {
         name: "logistics".into(),
         types: vec![
-            TypeDecl { name: "place".into(), parent: None },
-            TypeDecl { name: "city".into(), parent: Some("place".into()) },
-            TypeDecl { name: "truck".into(), parent: None },
+            TypeDecl {
+                name: "place".into(),
+                parent: None,
+            },
+            TypeDecl {
+                name: "city".into(),
+                parent: Some("place".into()),
+            },
+            TypeDecl {
+                name: "truck".into(),
+                parent: None,
+            },
         ],
         objects: vec![
-            Obj { name: "t1".into(), ty: "truck".into() },
-            Obj { name: "a".into(), ty: "city".into() },
-            Obj { name: "b".into(), ty: "city".into() },
+            Obj {
+                name: "t1".into(),
+                ty: "truck".into(),
+            },
+            Obj {
+                name: "a".into(),
+                ty: "city".into(),
+            },
+            Obj {
+                name: "b".into(),
+                ty: "city".into(),
+            },
         ],
         predicates: vec![
-            Pred { name: "at".into(), args: vec![p("?t", "truck"), p("?l", "place")] },
-            Pred { name: "blocked".into(), args: vec![p("?l", "place")] },
-            Pred { name: "visited".into(), args: vec![p("?l", "place")] },
+            Pred {
+                name: "at".into(),
+                args: vec![p("?t", "truck"), p("?l", "place")],
+            },
+            Pred {
+                name: "blocked".into(),
+                args: vec![p("?l", "place")],
+            },
+            Pred {
+                name: "visited".into(),
+                args: vec![p("?l", "place")],
+            },
         ],
         actions: vec![
             Action {
                 name: "drive".into(),
                 params: vec![p("t", "truck"), p("from", "place"), p("to", "place")],
-                pre: vec![lit("at", &["t", "from"], false), lit("blocked", &["to"], true)],
+                pre: vec![
+                    lit("at", &["t", "from"], false),
+                    lit("blocked", &["to"], true),
+                ],
                 eff: vec![
                     lit("at", &["t", "from"], true),
                     lit("at", &["t", "to"], false),
@@ -360,12 +415,18 @@ fn fixture() -> Model {
                 name: "fly".into(),
                 params: vec![p("t", "truck"), p("from", "place"), p("to", "place")],
                 pre: vec![lit("at", &["t", "from"], false)],
-                eff: vec![lit("at", &["t", "to"], false), lit("at", &["t", "from"], true)],
+                eff: vec![
+                    lit("at", &["t", "to"], false),
+                    lit("at", &["t", "from"], true),
+                ],
                 duration: Some(7),
             },
         ],
         init: vec![lit("at", &["t1", "a"], false)],
-        goal: vec![lit("visited", &["b"], false), lit("at", &["t1", "b"], false)],
+        goal: vec![
+            lit("visited", &["b"], false),
+            lit("at", &["t1", "b"], false),
+        ],
         ..Model::default()
     }
 }
@@ -424,7 +485,9 @@ fn validator_is_not_vacuous() {
     assert!(validate_domain(&bad, &objects).is_err());
     // problem naming another domain
     let dom = validate_domain(&d, &objects).unwrap();
-    let pr = emit_problem(&m).unwrap().replace("(:domain logistics)", "(:domain other)");
+    let pr = emit_problem(&m)
+        .unwrap()
+        .replace("(:domain logistics)", "(:domain other)");
     assert!(validate_problem(&pr, &dom).is_err());
 }
 
@@ -440,7 +503,10 @@ fn unprojectable_input_is_a_typed_refusal() {
 
     let mut m = fixture();
     m.actions[1].duration = Some(0);
-    assert!(matches!(emit_domain(&m), Err(DdlRefusal::Unsupported { .. })));
+    assert!(matches!(
+        emit_domain(&m),
+        Err(DdlRefusal::Unsupported { .. })
+    ));
 
     let mut m = fixture();
     m.name = "bad name!".into();
@@ -448,11 +514,20 @@ fn unprojectable_input_is_a_typed_refusal() {
 
     let mut m = fixture();
     m.init.push(lit("at", &["t1", "a"], true));
-    assert!(matches!(emit_problem(&m), Err(DdlRefusal::Unsupported { .. })));
+    assert!(matches!(
+        emit_problem(&m),
+        Err(DdlRefusal::Unsupported { .. })
+    ));
 
     let mut m = fixture();
-    m.objects.push(Obj { name: "x".into(), ty: "ghost".into() });
-    assert!(matches!(emit_problem(&m), Err(DdlRefusal::Malformed { .. })));
+    m.objects.push(Obj {
+        name: "x".into(),
+        ty: "ghost".into(),
+    });
+    assert!(matches!(
+        emit_problem(&m),
+        Err(DdlRefusal::Malformed { .. })
+    ));
 }
 
 /// Real ferroplan PDDL parser (`ferroplan` crate, `examples/parse.rs`) run via cargo in the
@@ -476,13 +551,21 @@ fn ferroplan_parser_accepts_emitted_files_and_rejects_corruption() {
     let dir = std::env::var("GRAPHLAW_FERROPLAN_DIR")
         .map(std::path::PathBuf::from)
         .ok()
-        .or_else(|| std::env::var("HOME").ok().map(|h| std::path::PathBuf::from(h).join("ferroplan")));
+        .or_else(|| {
+            std::env::var("HOME")
+                .ok()
+                .map(|h| std::path::PathBuf::from(h).join("ferroplan"))
+        });
     let Some(dir) = dir.filter(|d| d.join("crates/ferroplan/examples/parse.rs").exists()) else {
         if std::env::var("GRAPHLAW_ALLOW_BLOCKED").as_deref() == Ok("1") {
-            eprintln!("[SKIP] BLOCKED(validator): ferroplan checkout with examples/parse.rs not found");
+            eprintln!(
+                "[SKIP] BLOCKED(validator): ferroplan checkout with examples/parse.rs not found"
+            );
             return;
         }
-        panic!("ferroplan checkout with crates/ferroplan/examples/parse.rs not found; set GRAPHLAW_FERROPLAN_DIR or GRAPHLAW_ALLOW_BLOCKED=1");
+        panic!(
+            "ferroplan checkout with crates/ferroplan/examples/parse.rs not found; set GRAPHLAW_FERROPLAN_DIR or GRAPHLAW_ALLOW_BLOCKED=1"
+        );
     };
     let m = fixture();
     let tmp = std::env::temp_dir().join(format!("ddl_pddl_court_{}", std::process::id()));
@@ -500,12 +583,40 @@ fn ferroplan_parser_accepts_emitted_files_and_rejects_corruption() {
     let _ = std::fs::remove_dir_all(&tmp);
 
     assert_eq!(rd.0, Some(0), "ferroplan rejected emitted domain: {}", rd.2);
-    assert!(rd.1.contains("\u{2713} valid") && rd.1.contains("logistics"), "no parser success line for domain: {:?}", rd.1);
-    assert!(rd.1.contains("1 durative"), "parser did not see the durative action: {:?}", rd.1);
-    assert_eq!(rp.0, Some(0), "ferroplan rejected emitted problem: {}", rp.2);
-    assert!(rp.1.contains("\u{2713} valid") && rp.1.contains("logistics-problem"), "no parser success line for problem: {:?}", rp.1);
-    assert!(rp.1.contains("3 objects"), "parser did not see 3 objects: {:?}", rp.1);
+    assert!(
+        rd.1.contains("\u{2713} valid") && rd.1.contains("logistics"),
+        "no parser success line for domain: {:?}",
+        rd.1
+    );
+    assert!(
+        rd.1.contains("1 durative"),
+        "parser did not see the durative action: {:?}",
+        rd.1
+    );
+    assert_eq!(
+        rp.0,
+        Some(0),
+        "ferroplan rejected emitted problem: {}",
+        rp.2
+    );
+    assert!(
+        rp.1.contains("\u{2713} valid") && rp.1.contains("logistics-problem"),
+        "no parser success line for problem: {:?}",
+        rp.1
+    );
+    assert!(
+        rp.1.contains("3 objects"),
+        "parser did not see 3 objects: {:?}",
+        rp.1
+    );
     let code = rb.0.expect("parser terminated by signal");
-    assert_ne!(code, 0, "ferroplan accepted a truncated domain (parser gate vacuous)");
-    assert!(rb.1.contains("\u{2713} valid") == false, "truncated domain printed a success line: {:?}", rb.1);
+    assert_ne!(
+        code, 0,
+        "ferroplan accepted a truncated domain (parser gate vacuous)"
+    );
+    assert!(
+        !rb.1.contains("\u{2713} valid"),
+        "truncated domain printed a success line: {:?}",
+        rb.1
+    );
 }

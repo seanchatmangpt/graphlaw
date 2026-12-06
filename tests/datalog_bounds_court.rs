@@ -28,7 +28,9 @@ fn exploding_closure_refuses_typed() {
     let r = call_json(&closure_req(99_000));
     assert_eq!(r["ok"], false);
     assert_eq!(r["error"]["kind"], "ResourceLimit");
-    let limit = r["error"]["details"]["limit"].as_str().expect("ResourceLimit details.limit is a string");
+    let limit = r["error"]["details"]["limit"]
+        .as_str()
+        .expect("ResourceLimit details.limit is a string");
     assert!(
         limit == "datalog_derived_facts" || limit == "datalog_join_steps",
         "unexpected limit {limit}"

@@ -806,6 +806,7 @@ fn copy_path_literals(sql: &str, copy: bool) -> Result<Vec<(String, bool)>, Fail
         func: None,
     }];
     let mut last = Tok::Other;
+    let install = leading_sql_token(sql).as_deref() == Some("INSTALL");
     while i < cs.len() {
         let c = cs[i];
         let depth = frames.len() - 1;
@@ -887,7 +888,8 @@ fn copy_path_literals(sql: &str, copy: bool) -> Result<Vec<(String, bool)>, Fail
             } else {
                 if w == "FROM" || w == "JOIN" {
                     let exempt = w == "FROM"
-                        && (matches!(&last, Tok::Word(p) if p == "DISTINCT")
+                        && ((install && depth == 0)
+                            || matches!(&last, Tok::Word(p) if p == "DISTINCT")
                             || frames
                                 .last()
                                 .and_then(|f| f.func.as_deref())
@@ -924,10 +926,7 @@ fn copy_path_literals(sql: &str, copy: bool) -> Result<Vec<(String, bool)>, Fail
 /// A `LOAD` / `INSTALL` literal that names an extension, not a path: non-empty,
 /// no `/`, `\`, `..` or `:`, and no leading `.`.
 fn is_bare_extension_name(s: &str) -> bool {
-    !s.is_empty()
-        && !s.starts_with('.')
-        && !s.contains(['/', '\\', ':'])
-        && !s.contains("..")
+    !s.is_empty() && !s.starts_with('.') && !s.contains(['/', '\\', ':']) && !s.contains("..")
 }
 
 /// The repository names `INSTALL .. FROM '<repo>'` accepts without a path check.
@@ -2548,12 +2547,11 @@ ex:s a sql:SelectStatement ;
             Some(2),
             "members [0..2] executed: {out}"
         );
-        assert_eq!(
+        assert!(
             partial["members"][0]["sql_statement"]
                 .as_str()
                 .unwrap_or("")
                 .starts_with("CREATE TABLE doc_events"),
-            true,
             "{out}"
         );
     }

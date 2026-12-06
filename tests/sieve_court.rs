@@ -139,7 +139,9 @@ fn compile(turtle: &str) -> CompiledQuery {
 fn assert_sieve_refusal(err: EvaluatorError, want_observed: usize, want_max: usize) {
     match err {
         EvaluatorError::RowEnvelopeExceeded {
-            limit, observed, max,
+            limit,
+            observed,
+            max,
         } => {
             assert_eq!(limit, ROW_ENVELOPE_LIMIT, "wire limit name");
             assert_eq!(observed, want_observed, "exact observed rows");
@@ -156,10 +158,15 @@ fn raw_pull_all(db: &GraphLawDuckDB, view: &str) -> usize {
         .raw_connection()
         .prepare(&format!("SELECT g FROM {view}"))
         .expect("raw prepare");
-    stmt.query_map([], |r| r.get::<_, i64>(0))
+    let mut n = 0;
+    for row in stmt
+        .query_map([], |r| r.get::<_, i64>(0))
         .expect("raw query")
-        .map(|r| r.expect("raw row"))
-        .count()
+    {
+        row.expect("raw row");
+        n += 1;
+    }
+    n
 }
 
 // ---------------------------------------------------------------------------
@@ -349,7 +356,10 @@ fn wire_exec_absent_max_rows_uses_default_envelope_reduction_passes() {
     let (parquet, glob) = wire_fixture("w1");
     let out = wire_exec(&glob, &reduce_turtle("sieve_w80"), json!({}));
     assert_eq!(out["ok"], serde_json::Value::Bool(true), "{out}");
-    assert_eq!(out["rows_emitted"], 16, "16 groups inside the default 64: {out}");
+    assert_eq!(
+        out["rows_emitted"], 16,
+        "16 groups inside the default 64: {out}"
+    );
 
     drop(parquet);
 }
@@ -369,7 +379,10 @@ fn wire_exec_unbounded_refuses_resource_limit_duckdb_result_rows() {
     let details = &out["error"]["details"];
     assert_eq!(details["code"], "ResourceLimit", "{out}");
     assert_eq!(details["limit"], ROW_ENVELOPE_LIMIT, "{out}");
-    assert_eq!(details["observed"], 65, "exact mid-materialization stop: {out}");
+    assert_eq!(
+        details["observed"], 65,
+        "exact mid-materialization stop: {out}"
+    );
     assert_eq!(details["max"], 64, "default envelope on the wire: {out}");
 
     drop(parquet);
@@ -388,7 +401,10 @@ fn wire_exec_raised_envelope_passes_and_stream_max_rows_is_a_page_size() {
         json!({"max_rows": 200}),
     );
     assert_eq!(out["ok"], serde_json::Value::Bool(true), "{out}");
-    assert_eq!(out["rows_emitted"], 80, "raised envelope admits all 80: {out}");
+    assert_eq!(
+        out["rows_emitted"], 80,
+        "raised envelope admits all 80: {out}"
+    );
     assert_eq!(out["more"], serde_json::Value::Bool(true), "{out}");
     let cursor = out["cursor"]
         .as_str()
@@ -468,8 +484,7 @@ ex:m0 a sql:SelectStatement ;
 #[test]
 fn wire_document_member_over_envelope_is_batch_member_failed_with_limit_fields() {
     let (parquet, glob) = wire_fixture("w5");
-    let tail =
-        unbounded_turtle("sieve_w80").replace("ex:unbounded", "ex:m1");
+    let tail = unbounded_turtle("sieve_w80").replace("ex:unbounded", "ex:m1");
     let turtle = wire_doc_turtle(&tail);
     let out = call_json(&json!({
         "op": "duckdb",
@@ -486,7 +501,10 @@ fn wire_document_member_over_envelope_is_batch_member_failed_with_limit_fields()
     let details = &out["error"]["details"];
     assert_eq!(details["code"], "BatchMemberFailed", "{out}");
     assert_eq!(details["member"], 1, "the over-envelope member: {out}");
-    assert_eq!(details["limit"], ROW_ENVELOPE_LIMIT, "sieve limit field: {out}");
+    assert_eq!(
+        details["limit"], ROW_ENVELOPE_LIMIT,
+        "sieve limit field: {out}"
+    );
     assert_eq!(details["observed"], 65, "{out}");
     assert_eq!(details["max"], 64, "{out}");
     let partial = &details["partial_receipt"];
@@ -496,7 +514,11 @@ fn wire_document_member_over_envelope_is_batch_member_failed_with_limit_fields()
         serde_json::json!([16]),
         "member 0 executed and committed: {out}"
     );
-    assert_eq!(partial["members"].as_array().map(Vec::len), Some(1), "{out}");
+    assert_eq!(
+        partial["members"].as_array().map(Vec::len),
+        Some(1),
+        "{out}"
+    );
 
     drop(parquet);
 }
@@ -507,8 +529,7 @@ fn wire_document_member_over_envelope_is_batch_member_failed_with_limit_fields()
 #[test]
 fn wire_document_within_envelope_answers_ok_with_per_member_rows() {
     let (parquet, glob) = wire_fixture("w6");
-    let tail = format!(
-        r#"ex:m1 a sql:SelectStatement ;
+    let tail = r#"ex:m1 a sql:SelectStatement ;
     sql:statementIndex 1 ;
     sql:fromTable [ sql:tableName "sieve_w80" ] ;
     sql:selectList (
@@ -524,7 +545,7 @@ fn wire_document_within_envelope_answers_ok_with_per_member_rows() {
     ] ;
     sql:groupBy ( [ sql:columnName "g" ] ) .
 "#
-    );
+    .to_string();
     let turtle = wire_doc_turtle(&tail);
     let out = call_json(&json!({
         "op": "duckdb",
@@ -546,4 +567,3 @@ fn wire_document_within_envelope_answers_ok_with_per_member_rows() {
 
     drop(parquet);
 }
-

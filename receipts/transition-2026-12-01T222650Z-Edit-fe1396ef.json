@@ -1,0 +1,16 @@
+{
+  "artifact_blake3": "fe1396ef9270db9289c517740804f518f1fdbc763c161e7971b02dc2616d6b89",
+  "chain": {
+    "mode": "append-only-fold",
+    "script": "scripts/receipt_chain_sync.sh"
+  },
+  "schema": "v2030-step3",
+  "signature": {
+    "attestation": "/Users/sac/graphlaw/receipts/transition-2026-12-01T222650Z-Edit-fe1396ef.json.attest.json",
+    "status": "UNSIGNED-NO-KEY"
+  },
+  "target": "/Users/sac/graphlaw/.cargo/mutants-court-builders.toml",
+  "timestamp_utc": "2026-12-01T222650Z",
+  "tool": "Edit",
+  "type": "transition-receipt"
+}

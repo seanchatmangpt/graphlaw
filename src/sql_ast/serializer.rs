@@ -2,7 +2,7 @@
 
 use super::ast::{
     AggregateFunction, CompiledQuery, Cte, FrameSpec, JoinClause, OrderTerm, QualifiedIdent,
-    ScopePos, SQL_AST_MAX_DEPTH, SqlExpr, SqlIdent, SqlLiteral, TableRef,
+    SQL_AST_MAX_DEPTH, ScopePos, SqlExpr, SqlIdent, SqlLiteral, TableRef,
 };
 use super::refusals::{AstError, RefusalCode, refusal_arm};
 
@@ -221,18 +221,12 @@ impl SelectStatement {
                 push_ident(sql, alias);
             }
             sql.push_str(" ON ");
-            Self::serialize_expr(
-                &join.condition,
-                sql,
-                params,
-                0,
-                ScopePos::Predicate,
-            )?;
+            Self::serialize_expr(&join.condition, sql, params, 0, ScopePos::Predicate)?;
         }
 
         if let Some(where_clause) = &self.where_clause {
             sql.push_str(" WHERE ");
-             Self::serialize_expr(where_clause, sql, params, 0, ScopePos::Predicate)?;
+            Self::serialize_expr(where_clause, sql, params, 0, ScopePos::Predicate)?;
         }
 
         if !self.group_by.is_empty() {
@@ -241,18 +235,18 @@ impl SelectStatement {
                 if idx > 0 {
                     sql.push_str(", ");
                 }
-                 Self::serialize_expr(item, sql, params, 0, ScopePos::GroupBy)?;
+                Self::serialize_expr(item, sql, params, 0, ScopePos::GroupBy)?;
             }
         }
 
         if let Some(having) = &self.having {
             sql.push_str(" HAVING ");
-             Self::serialize_expr(having, sql, params, 0, ScopePos::Having)?;
+            Self::serialize_expr(having, sql, params, 0, ScopePos::Having)?;
         }
 
         if let Some(qualify) = &self.qualify {
             sql.push_str(" QUALIFY ");
-             Self::serialize_expr(qualify, sql, params, 0, ScopePos::Qualify)?;
+            Self::serialize_expr(qualify, sql, params, 0, ScopePos::Qualify)?;
         }
 
         if !self.order_by.is_empty() {
@@ -261,7 +255,7 @@ impl SelectStatement {
                 if idx > 0 {
                     sql.push_str(", ");
                 }
-                 Self::serialize_expr(&term.expr, sql, params, 0, ScopePos::OrderBy)?;
+                Self::serialize_expr(&term.expr, sql, params, 0, ScopePos::OrderBy)?;
                 if term.descending {
                     sql.push_str(" DESC");
                 }
@@ -398,7 +392,13 @@ impl SelectStatement {
                         if idx > 0 {
                             sql.push_str(", ");
                         }
-                        Self::serialize_expr(&term.expr, sql, params, depth + 1, ScopePos::OrderBy)?;
+                        Self::serialize_expr(
+                            &term.expr,
+                            sql,
+                            params,
+                            depth + 1,
+                            ScopePos::OrderBy,
+                        )?;
                         if term.descending {
                             sql.push_str(" DESC");
                         }
@@ -573,11 +573,7 @@ impl SetOperationStatement {
 
 /// Serializes a window frame spec (SQLRDF-25): `ROWS BETWEEN a AND b` in the
 /// two-bound form, `ROWS a` in the single-bound form.
-fn serialize_frame(
-    frame: &FrameSpec,
-    sql: &mut String,
-    depth: usize,
-) -> Result<(), AstError> {
+fn serialize_frame(frame: &FrameSpec, sql: &mut String, depth: usize) -> Result<(), AstError> {
     let _ = depth;
     sql.push_str(frame.unit.as_sql());
     match &frame.end {

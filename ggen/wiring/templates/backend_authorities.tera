@@ -1,0 +1,27 @@
+---
+to: host/backend_authorities.rs
+force: true
+sparql:
+  authorities: |
+    PREFIX gw: <https://graphlaw.dev/wiring#>
+    SELECT ?capability ?authority ?revision ?doc ?order WHERE {
+      ?a a gw:Authority ; gw:label ?authority ; gw:revision ?revision ; gw:provides ?c .
+      ?c a gw:Capability ; gw:label ?capability ; gw:order ?order .
+      OPTIONAL { ?c gw:docComment ?doc }
+    } ORDER BY ?order
+---
+// GGEN-INJECT-BEGIN backend_authorities (src/lib.rs BACKEND_AUTHORITIES)
+/// Executable semantic authority map for this GraphLaw release.
+pub const BACKEND_AUTHORITIES: &[BackendAuthority] = &[
+{%- for row in authorities %}
+    BackendAuthority {
+{%- if row.doc | default(value="") != "" %}
+        /// {{ row.doc | safe }}
+{%- endif %}
+        capability: "{{ row.capability | safe }}",
+        authority: "{{ row.authority | safe }}",
+        revision: "{{ row.revision | safe }}",
+    },
+{%- endfor %}
+];
+// GGEN-INJECT-END backend_authorities

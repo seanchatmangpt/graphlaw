@@ -2,7 +2,9 @@
 //! Tooling for reconciling the `ggen/ddl-planning` pack against the Rust emitters byte-for-byte.
 //! A file whose emitter refuses is not written; the refusal goes to stderr.
 
-use graphlaw::ddl::{arrow_schema, extract::extract, hddl, pddl, powl, rddl, storage_duckdb, storage_sql};
+use graphlaw::ddl::{
+    arrow_schema, extract::extract, hddl, pddl, powl, rddl, storage_duckdb, storage_sql,
+};
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();

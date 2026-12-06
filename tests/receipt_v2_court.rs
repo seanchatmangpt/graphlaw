@@ -13,7 +13,7 @@
 //! 3. Assert `canon_arrow_empty_v1() == BLAKE3(b"CANON_ARROW_EMPTY_V1")`.
 
 use graphlaw::attest::receipt_fold::{
-    canon_arrow_empty_v1, receipt_v1, receipt_v2, GLAW_RECEIPT_V2,
+    GLAW_RECEIPT_V2, canon_arrow_empty_v1, receipt_v1, receipt_v2,
 };
 
 /// Independent hex helper (the `hex` crate is not a dev-dependency).
@@ -56,12 +56,7 @@ const EMPTY_GOLDEN: &str = "db2da6fc6ec068a661a7028f220524ea6fad4b3cbf7f72df336d
 
 /// The four v1-era inputs, in fold order.
 fn v1_inputs() -> ([u8; 32], [u8; 32], [u8; 32], [u8; 32]) {
-    (
-        d32(H_QUERY),
-        d32(H_PRE),
-        d32(H_POST),
-        d32(H_TRIPLES),
-    )
+    (d32(H_QUERY), d32(H_PRE), d32(H_POST), d32(H_TRIPLES))
 }
 
 /// The settled v1 pin (2026-10-23): receipt_v1 over BLAKE3(0x01) || BLAKE3(0x02)
@@ -69,13 +64,16 @@ fn v1_inputs() -> ([u8; 32], [u8; 32], [u8; 32], [u8; 32]) {
 /// over the exact fold input (same settled pin as src/attest.rs receipt_fold
 /// tests), verified here at integration level against the public API.
 const SETTLED_V1_INPUTS: [(&str, &str); 2] = [
-    ("48fc721fbbc172e0925fa27af1671de225ba927134802998b10a1568a188652b",
-     "ab13bedf42e84bae0f7c62c7dd6a8ada571e8829bed6ea558217f0361b5e25d0"),
-    ("e1e0e81d6ea39b0cf8b86ffd440921011f57400cbc3f76a8a171906a9b8d7505",
-     "0c389a743e34fda435fbd575bb889dbc0d3e66b9f9d81e00be33b7188509e7eb"),
+    (
+        "48fc721fbbc172e0925fa27af1671de225ba927134802998b10a1568a188652b",
+        "ab13bedf42e84bae0f7c62c7dd6a8ada571e8829bed6ea558217f0361b5e25d0",
+    ),
+    (
+        "e1e0e81d6ea39b0cf8b86ffd440921011f57400cbc3f76a8a171906a9b8d7505",
+        "0c389a743e34fda435fbd575bb889dbc0d3e66b9f9d81e00be33b7188509e7eb",
+    ),
 ];
-const SETTLED_V1_GOLDEN: &str =
-    "63bff90dee1c16beb2881e11664a1e8c0b6942abe39ba5726d9ce1f9708a8ffe";
+const SETTLED_V1_GOLDEN: &str = "63bff90dee1c16beb2881e11664a1e8c0b6942abe39ba5726d9ce1f9708a8ffe";
 
 /// v1 fold over the settled b3sum-minted input set equals the settled pin.
 #[test]
@@ -85,7 +83,11 @@ fn v1_fold_matches_settled_b3sum_pin() {
     let post = d32(SETTLED_V1_INPUTS[1].0);
     let t = d32(SETTLED_V1_INPUTS[1].1);
     let d = receipt_v1(&q, &pre, &post, &t, 7);
-    assert_eq!(hex(&d), SETTLED_V1_GOLDEN, "receipt_v1 does not reproduce the settled b3sum pin");
+    assert_eq!(
+        hex(&d),
+        SETTLED_V1_GOLDEN,
+        "receipt_v1 does not reproduce the settled b3sum pin"
+    );
 }
 
 // --- (1) v1 pin ------------------------------------------------------------
@@ -121,7 +123,11 @@ fn v2_differs_from_v1_on_pinned_inputs_and_is_pinned() {
     let v1 = receipt_v1(&q, &pre, &post, &t, EPOCH);
     let v2 = receipt_v2(&q, &pre, &post, &t, &d32(H_COLUMNAR), EPOCH);
     assert_ne!(v1, v2, "domain separation failed on pinned inputs");
-    assert_eq!(hex(&v2), V2_GOLDEN, "receipt_v2 drifted from its golden vector");
+    assert_eq!(
+        hex(&v2),
+        V2_GOLDEN,
+        "receipt_v2 drifted from its golden vector"
+    );
 }
 
 /// v2 != v1 across several input permutations (independent witness sets, not
@@ -130,9 +136,24 @@ fn v2_differs_from_v1_on_pinned_inputs_and_is_pinned() {
 fn v2_differs_from_v1_under_permutations() {
     // Five permutation sets: varying epoch, varying inputs, and the empty-
     // columnar arm (H_columnar = CANON_ARROW_EMPTY_V1).
-    let sets: [(u64, [u8; 32], [u8; 32], [u8; 32], [u8; 32], [u8; 32]); 5] = [
-        (0, d32(H_QUERY), d32(H_PRE), d32(H_POST), d32(H_TRIPLES), d32(H_COLUMNAR)),
-        (u64::MAX, d32(H_TRIPLES), d32(H_POST), d32(H_PRE), d32(H_QUERY), d32(H_COLUMNAR)),
+    type WitnessSet = (u64, [u8; 32], [u8; 32], [u8; 32], [u8; 32], [u8; 32]);
+    let sets: [WitnessSet; 5] = [
+        (
+            0,
+            d32(H_QUERY),
+            d32(H_PRE),
+            d32(H_POST),
+            d32(H_TRIPLES),
+            d32(H_COLUMNAR),
+        ),
+        (
+            u64::MAX,
+            d32(H_TRIPLES),
+            d32(H_POST),
+            d32(H_PRE),
+            d32(H_QUERY),
+            d32(H_COLUMNAR),
+        ),
         (42, [7u8; 32], [9u8; 32], [1u8; 32], [3u8; 32], [5u8; 32]),
         (1, [0u8; 32], [0u8; 32], [0u8; 32], [0u8; 32], [0u8; 32]),
         (

@@ -39,8 +39,8 @@ use std::collections::BTreeSet;
 use graphlaw::abi::call;
 use graphlaw::dialect::{Dialect, RefusalKind};
 use graphlaw::law::{LawState, N3Error, Step, reason_n3_bounded};
+use graphlaw::n3_engine as n3;
 use graphlaw::tier::validate_n3_rules;
-use purrdf::n3;
 use serde_json::{Value, json};
 
 const NS: &str = "http://example.org/q/";
@@ -176,7 +176,11 @@ fn assert_refused_with(text: &str, phrase: &str) {
         Err(N3Error::Refused(refusal)) => {
             assert_eq!(refusal.kind, RefusalKind::EngineRejected, "got {refusal:?}");
             assert_eq!(refusal.dialect, Some(Dialect::N3), "got {refusal:?}");
-            assert_eq!(refusal.engine, Some(Dialect::N3.engine()), "got {refusal:?}");
+            assert_eq!(
+                refusal.engine,
+                Some(Dialect::N3.engine()),
+                "got {refusal:?}"
+            );
             let message = refusal.message.as_str();
             assert!(
                 message.contains(phrase),
@@ -205,8 +209,18 @@ fn blank(value: &str) -> String {
 #[test]
 fn forall_universals_drive_a_real_derivation() {
     let expected: BTreeSet<String> = [
-        format!("{} {} {}", iri(&format!("{NS}bob")), iri(&format!("{NS}knownBy")), iri(&format!("{NS}alice"))),
-        format!("{} {} {}", iri(&format!("{NS}carol")), iri(&format!("{NS}knownBy")), iri(&format!("{NS}alice"))),
+        format!(
+            "{} {} {}",
+            iri(&format!("{NS}bob")),
+            iri(&format!("{NS}knownBy")),
+            iri(&format!("{NS}alice"))
+        ),
+        format!(
+            "{} {} {}",
+            iri(&format!("{NS}carol")),
+            iri(&format!("{NS}knownBy")),
+            iri(&format!("{NS}alice"))
+        ),
     ]
     .into_iter()
     .collect();
@@ -223,8 +237,18 @@ fn forsome_existentials_bind_through_a_rule() {
     // The declared existential materializes as a blank node (`__q1`) in the
     // derived closure for every rule firing.
     let expected: BTreeSet<String> = [
-        format!("{} {} {}", iri(&format!("{NS}alice")), iri(&format!("{NS}hasWitness")), blank("__q1")),
-        format!("{} {} {}", iri(&format!("{NS}carol")), iri(&format!("{NS}hasWitness")), blank("__q1")),
+        format!(
+            "{} {} {}",
+            iri(&format!("{NS}alice")),
+            iri(&format!("{NS}hasWitness")),
+            blank("__q1")
+        ),
+        format!(
+            "{} {} {}",
+            iri(&format!("{NS}carol")),
+            iri(&format!("{NS}hasWitness")),
+            blank("__q1")
+        ),
     ]
     .into_iter()
     .collect();
@@ -298,7 +322,11 @@ fn distinct_existentials_skolemize_to_distinct_iris() {
             .strip_prefix(GENID)
             .unwrap_or_else(|| panic!("skolem IRI carries the genid namespace, got {line}"))
             .to_string();
-        assert_eq!(tail.len(), 16, "skolem tail is the 16-hex term hash, got {line}");
+        assert_eq!(
+            tail.len(),
+            16,
+            "skolem tail is the 16-hex term hash, got {line}"
+        );
         tail
     };
     assert_ne!(
@@ -329,7 +357,11 @@ fn forall_flip_empty_universe_derives_nothing() {
     // ABI rung: ok:true with an empty derived text (never a fabricated fact).
     let out = ok(json!({"op": "n3", "text": universal_program_no_data()}));
     assert!(
-        out["derived"].as_str().expect("derived text").trim().is_empty(),
+        out["derived"]
+            .as_str()
+            .expect("derived text")
+            .trim()
+            .is_empty(),
         "ABI empty universe derives nothing, got {out}"
     );
 }
@@ -341,13 +373,26 @@ fn forsome_scope_flip_premise_scope_does_not_bind_the_conclusion() {
     // scope does not leak, so the conclusion's `:w` is a plain ground IRI in
     // the derived facts — not the `_:__q1` blank of the document-scoped twin.
     let expected: BTreeSet<String> = [
-        format!("{} {} {}", iri(&format!("{NS}alice")), iri(&format!("{NS}hasWitness")), iri(&format!("{NS}w"))),
-        format!("{} {} {}", iri(&format!("{NS}carol")), iri(&format!("{NS}hasWitness")), iri(&format!("{NS}w"))),
+        format!(
+            "{} {} {}",
+            iri(&format!("{NS}alice")),
+            iri(&format!("{NS}hasWitness")),
+            iri(&format!("{NS}w"))
+        ),
+        format!(
+            "{} {} {}",
+            iri(&format!("{NS}carol")),
+            iri(&format!("{NS}hasWitness")),
+            iri(&format!("{NS}w"))
+        ),
     ]
     .into_iter()
     .collect();
     let set = derived_set(&existential_scoped_premise_program());
-    assert_eq!(set, expected, "conclusion :w is ground when the existential is premise-scoped");
+    assert_eq!(
+        set, expected,
+        "conclusion :w is ground when the existential is premise-scoped"
+    );
     assert!(
         !set.iter().any(|line| line.contains("__q")),
         "no quantifier-minted blank may reach the conclusion, got {set:?}"
@@ -466,7 +511,9 @@ fn derive_n3_refuses_quantifier_rules_over_a_non_empty_data_universe() {
             assert_eq!(refusal.kind, RefusalKind::EngineRejected, "got {refusal:?}");
             assert_eq!(refusal.dialect, Some(Dialect::N3), "got {refusal:?}");
             assert!(
-                refusal.message.contains("quantifiers must precede the first triple of their graph"),
+                refusal
+                    .message
+                    .contains("quantifiers must precede the first triple of their graph"),
                 "merge-order violation carries the quantifier refusal, got: {refusal:?}"
             );
         }
@@ -489,7 +536,11 @@ fn derive_n3_wraps_a_quantifier_admission_refusal_as_tier_mismatch() {
     );
     let ruleset = validate_n3_rules(b"@prefix : <http://example.org/q/> .\n", None)
         .expect("a bare-prefix document admits");
-    assert_eq!(ruleset.rule_count(), 0, "same rule count as the misusing text");
+    assert_eq!(
+        ruleset.rule_count(),
+        0,
+        "same rule count as the misusing text"
+    );
     let state = LawState::parse(b"", Dialect::Turtle, None).expect("empty state admits");
 
     match state.transition(&Step::DeriveN3 {

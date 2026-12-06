@@ -56,7 +56,9 @@ fn effective_policy(v: &Value) -> Res<LeasePolicy> {
         None | Some(Value::Null) => Ok(host),
         Some(Value::String(s)) if s == "none-allowed" => Ok(host),
         Some(Value::String(s)) if s == "required" => Ok(LeasePolicy::Required),
-        Some(_) => Err(bad("`lease_policy` must be \"none-allowed\" or \"required\"")),
+        Some(_) => Err(bad(
+            "`lease_policy` must be \"none-allowed\" or \"required\"",
+        )),
     }
 }
 

@@ -153,7 +153,12 @@ fn case(
     if let (Some(c), Some(b)) = (compare, b.as_ref()) {
         assert_compare(&a, b, c);
     }
-    if byte_identity {
+    if byte_identity && !common::wasm_available() {
+        eprintln!(
+            "[SKIP] {label}: byte-identity leg needs a wasm artifact \
+             (set GRAPHLAW_WASM or fix the local wasm build); native legs ran"
+        );
+    } else if byte_identity {
         let parsed: Value = serde_json::from_str(req).expect("case request is JSON");
         assert!(parsed.is_object(), "byteIdentity needs a single request");
         let r = substitute(&parsed, None);

@@ -71,7 +71,10 @@ fn run_eval(dialect: Dialect) -> EvalReceipt {
         let registered = KNOWN_EVAL_DIVERGENCES
             .iter()
             .any(|(d, p, _)| *d == dialect && p == action);
-        let outcome = match (canon_of(action, dialect), canon_of(result, result_dialect(result))) {
+        let outcome = match (
+            canon_of(action, dialect),
+            canon_of(result, result_dialect(result)),
+        ) {
             (Ok(a), Ok(b)) if a == b => Ok(()),
             (Ok(_), Ok(_)) => Err("canonical graph NOT isomorphic to expected result".to_string()),
             (Err(e), _) | (_, Err(e)) => Err(e),
@@ -97,8 +100,14 @@ fn run_eval(dialect: Dialect) -> EvalReceipt {
             }
         }
     }
-    assert!(r.total > 0, "eval court for {dialect:?} enumerated zero entries (vacuous)");
-    assert!(r.eval_passed > 0, "eval court for {dialect:?} passed zero entries (vacuous)");
+    assert!(
+        r.total > 0,
+        "eval court for {dialect:?} enumerated zero entries (vacuous)"
+    );
+    assert!(
+        r.eval_passed > 0,
+        "eval court for {dialect:?} passed zero entries (vacuous)"
+    );
     assert!(
         failures.is_empty(),
         "eval failures for {dialect:?} (rerun with W3C_EVAL_PRINT=1 for candidates):\n{}",
@@ -196,7 +205,7 @@ const KNOWN_DIVERGENCES: &[(Dialect, &str, &str)] = &[
         "long-string accepted in N-Quads",
     ),
     // Turtle: relative base abuse, N3 extras not rejected. (The langtag row
-    // was removed 2026-10-26: purrdf 3.0.1 now validates the LANGTAG terminal
+    // was removed 2026-10-26: purrdf now validates the LANGTAG terminal
     // (first subtag must be alpha), so turtle-syntax-bad-lang-01.ttl is refused
     // and the divergence is closed in the engine, per the register protocol.)
     (
@@ -497,6 +506,30 @@ const KNOWN_POSITIVE_DIVERGENCES: &[(Dialect, &str, &str)] = &[
         "rdf-trig/trig-syntax-number-11.trig",
         "DOUBLE with empty fraction digits refused",
     ),
+    // purrdf 5.1.0 releases the unadmitted caller base when a document `@base`/`BASE`
+    // directive rebinds it (purrdf-iri base.rs rebind_with_memory -> release_string), which
+    // underflows the allocation accounting and surfaces as `rdf-storage-refused`. Fires only
+    // with a caller base plus a base directive. Remove when purrdf admits the caller base.
+    (
+        Dialect::Turtle,
+        "rdf-turtle/turtle-syntax-base-01.ttl",
+        "caller base released on @base rebind: spurious storage refusal",
+    ),
+    (
+        Dialect::Turtle,
+        "rdf-turtle/turtle-syntax-base-02.ttl",
+        "caller base released on BASE rebind: spurious storage refusal",
+    ),
+    (
+        Dialect::Trig,
+        "rdf-trig/trig-syntax-base-01.trig",
+        "caller base released on @base rebind: spurious storage refusal",
+    ),
+    (
+        Dialect::Trig,
+        "rdf-trig/trig-syntax-base-02.trig",
+        "caller base released on BASE rebind: spurious storage refusal",
+    ),
     // `rdf:ID="xmlnewthing"`-style qualified-name IRIs resolved relative to a
     // base are refused by PurRdf's XML-qname IRI grammar.
     (
@@ -585,10 +618,10 @@ fn entries_for(dialect: Dialect) -> Vec<&'static (Dialect, &'static str, Kind)> 
 #[test]
 fn w3c_turtle_conformance() {
     let receipt = run_dialect(Dialect::Turtle, entries_for(Dialect::Turtle));
-    assert_eq!(receipt.passed, 73, "turtle positive count drifted");
+    assert_eq!(receipt.passed, 71, "turtle positive count drifted");
     assert_eq!(receipt.refused, 91, "turtle negative count drifted");
     assert_eq!(
-        receipt.known_diverged, 4,
+        receipt.known_diverged, 6,
         "turtle known-diverged count drifted — update KNOWN_DIVERGENCES"
     );
     assert_eq!(receipt.total, 168);
@@ -621,10 +654,10 @@ fn w3c_nquads_conformance() {
 #[test]
 fn w3c_trig_conformance() {
     let receipt = run_dialect(Dialect::Trig, entries_for(Dialect::Trig));
-    assert_eq!(receipt.passed, 98, "trig positive count drifted");
+    assert_eq!(receipt.passed, 96, "trig positive count drifted");
     assert_eq!(receipt.refused, 102, "trig negative count drifted");
     assert_eq!(
-        receipt.known_diverged, 14,
+        receipt.known_diverged, 16,
         "trig known-diverged count drifted — update KNOWN_DIVERGENCES"
     );
     assert_eq!(receipt.total, 214);
@@ -687,9 +720,9 @@ fn w3c_conformance_receipt_summary() {
         vec![
             ConformanceReceipt {
                 dialect: Dialect::Turtle,
-                passed: 73,
+                passed: 71,
                 refused: 91,
-                known_diverged: 4,
+                known_diverged: 6,
                 total: 168
             },
             ConformanceReceipt {
@@ -708,9 +741,9 @@ fn w3c_conformance_receipt_summary() {
             },
             ConformanceReceipt {
                 dialect: Dialect::Trig,
-                passed: 98,
+                passed: 96,
                 refused: 102,
-                known_diverged: 14,
+                known_diverged: 16,
                 total: 214
             },
             ConformanceReceipt {

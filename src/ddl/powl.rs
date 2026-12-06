@@ -77,8 +77,10 @@ fn has_cycle(n: usize, edges: &[(usize, usize)]) -> bool {
 fn emit_method(m: &Method) -> Result<String, DdlRefusal> {
     if m.subtasks.is_empty() {
         if !m.order.is_empty() {
-            return Err(malformed(format!("method `{}` has ordering over no subtasks", m.name),
-            ));
+            return Err(malformed(format!(
+                "method `{}` has ordering over no subtasks",
+                m.name
+            )));
         }
         return Ok("tau".to_string());
     }
@@ -88,13 +90,14 @@ fn emit_method(m: &Method) -> Result<String, DdlRefusal> {
     }
     for &(a, b) in &m.order {
         if a >= n || b >= n || a == b {
-            return Err(malformed(format!("method `{}` edge {a}->{b} invalid over {n} subtasks", m.name),
-            ));
+            return Err(malformed(format!(
+                "method `{}` edge {a}->{b} invalid over {n} subtasks",
+                m.name
+            )));
         }
     }
     if has_cycle(n, &m.order) {
-        return Err(malformed(format!("method `{}` ordering is cyclic", m.name),
-        ));
+        return Err(malformed(format!("method `{}` ordering is cyclic", m.name)));
     }
     let names: Vec<&str> = m.subtasks.iter().map(|(s, _)| s.as_str()).collect();
     let labels = unique_labels(&names);
@@ -134,12 +137,15 @@ pub fn emit(m: &Model) -> Result<String, DdlRefusal> {
     crate::ddl::budget::charge(m)?;
     for me in &m.methods {
         if !m.tasks.iter().any(|t| t.name == me.task) {
-            return Err(malformed(format!("method `{}` refines undeclared task `{}`", me.name, me.task),
-            ));
+            return Err(malformed(format!(
+                "method `{}` refines undeclared task `{}`",
+                me.name, me.task
+            )));
         }
     }
     if m.tasks.is_empty() {
-        return Err(malformed("model declares no tasks; nothing to project".to_string(),
+        return Err(malformed(
+            "model declares no tasks; nothing to project".to_string(),
         ));
     }
     let mut roots: Vec<String> = Vec::with_capacity(m.tasks.len());

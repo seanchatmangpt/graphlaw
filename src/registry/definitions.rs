@@ -286,6 +286,49 @@ const KINDS_SNIFF: &[&str] = &[
 ];
 const KINDS_CAPABILITIES: &[&str] = &["Unsupported", "ResourceLimit"];
 const CODES_LIMIT: &[&str] = &["ResourceLimit"];
+const KINDS_N3_PROOF: &[&str] = &["EngineRejected", "Unsupported", "ResourceLimit", "Fuse"];
+const CODES_N3_PROVE: &[&str] = &["ResourceLimit", "Fuse"];
+const CODES_CARRIER: &[&str] = &["ResourceLimit", "CarrierRefused", "CarrierUnsupportedCodec"];
+const CODES_N3_CHECK: &[&str] = &["ResourceLimit", "N3-PROOF-INVALID"];
+const CODES_REASONER: &[&str] = &[
+    "ResourceLimit",
+    "ENTAIL-INCONSISTENT",
+    "REASONER-UNSATISFIABLE",
+    "REASONER-UNDECIDED",
+];
+const CODES_EXPLAIN: &[&str] = &[
+    "ResourceLimit",
+    "ENTAIL-INCONSISTENT",
+    "REASONER-UNSATISFIABLE",
+    "REASONER-UNDECIDED",
+    "EXPLAIN-NOT-DERIVED",
+    "EXPLAIN-EXISTENTIAL",
+    "EXPLAIN-BACKWARD-DISAGREEMENT",
+    "EXPLAIN-UNCHECKED",
+];
+const CODES_SPARQL_UPDATE: &[&str] = &[
+    "ResourceLimit",
+    "SparqlUpdateLoadRefused",
+    "SparqlUpdateServiceRefused",
+];
+const CODES_SCHEMA: &[&str] = &[
+    "ResourceLimit",
+    "SHAPES-SCHEMA-COMPILE-REFUSED",
+    "SHAPES-SCHEMA-NAMESPACE-REFUSED",
+    "SHAPES-SCHEMA-SHAPES-REFUSED",
+    "SHAPES-SCHEMA-EMIT-REFUSED",
+    "SHAPES-SCHEMA-IMPORT-REFUSED",
+];
+const RULES_ARR: Field = req(
+    "rules",
+    "list<object>",
+    "Rules: {head, body}; terms starting with ? are variables.",
+);
+const FACTS_ARR: Field = req(
+    "facts",
+    "list<list<string>>",
+    "Ground facts as [subject, predicate, object] strings.",
+);
 
 const DATA: Field = req(
     "data",
@@ -303,7 +346,7 @@ const fn one(fields: &'static [Field]) -> Variant {
     }
 }
 
-/// The 14 ABI ops in wire order.
+/// The 39 advertised ABI ops in wire order (the 14 original ops, then the purrdf 5.1.0 expansion).
 pub const OPS: &[Op] = &[
     Op {
         name: "capabilities",
@@ -357,7 +400,11 @@ pub const OPS: &[Op] = &[
         ],
         responses: &[one(&[
             req("dialect", "string", "Sniffed dialect (Rust variant name)."),
-            req("engine", "string", "Owning engine (PurRdf or FrozenDuckdb)."),
+            req(
+                "engine",
+                "string",
+                "Owning engine (PurRdf or FrozenDuckdb).",
+            ),
         ])],
         refusal_kinds: KINDS_SNIFF,
         refusal_codes: CODES_LIMIT,
@@ -698,6 +745,360 @@ pub const OPS: &[Op] = &[
         refusal_kinds: KINDS_ENGINE,
         refusal_codes: &["ResourceLimit", "PolicyRefused"],
     },
+    Op { name: "carrier_project", summary: "Project YAML/JSON/TOML/Markdown source into a lossless RDF byte cover and prove the round trip.",
+        request: &[
+            req("codec", "string", "Carrier codec.").with_enum(&["yaml", "json", "toml", "markdown"]),
+            req("text", "string", "Source text."),
+            opt("source", "string", "Source label."),
+            opt("max_source_bytes", "integer", "Tighten the source-byte cap.").nullable(),
+        ],
+        responses: &[one(&[
+            req("codec", "string", "Canonical codec name."),
+            req("root", "string", "Cover root IRI."),
+            req("nquads", "string", "Cover as N-Quads."),
+            req("quads", "integer", "Quad count."),
+            req("source_bytes", "integer", "Source byte length."),
+            req("roundtrip", "boolean", "Cover decoded back to the exact source bytes."),
+        ])],
+        refusal_kinds: KINDS_ENGINE, refusal_codes: CODES_CARRIER },
+    Op { name: "carrier_decode", summary: "Reconstruct source bytes from a carrier cover.",
+        request: &[
+            req("codec", "string", "Carrier codec.").with_enum(&["yaml", "json", "toml", "markdown"]),
+            req("root", "string", "Cover root IRI."),
+            DATA,
+        ],
+        responses: &[one(&[
+            req("codec", "string", "Canonical codec name."),
+            req("text", "string", "Decoded source text."),
+            req("bytes", "integer", "Decoded byte length."),
+        ])],
+        refusal_kinds: KINDS_ROUTED, refusal_codes: CODES_CARRIER },
+    Op { name: "columnar_project", summary: "Write a dataset as five in-memory Parquet tables plus a source manifest.",
+        request: &[DATA],
+        responses: &[one(&[
+            req("files", "object", "Base64 Parquet bytes keyed by table name."),
+            req("manifest", "object", "Per-table rows/bytes/BLAKE3, total_bytes, source_manifest_b64, source_manifest_blake3."),
+            req("lossless", "boolean", "No losses reported."),
+        ])],
+        refusal_kinds: KINDS_ROUTED, refusal_codes: CODES_LIMIT },
+    Op { name: "columnar_read", summary: "Read five base64 Parquet tables back to N-Quads.",
+        request: &[req("files", "object", "Base64 Parquet text keyed by table name (all five required).")],
+        responses: &[one(&[
+            req("nquads", "string", "Dataset as N-Quads."),
+            req("quads", "integer", "Quad count."),
+            req("blobs", "integer", "Blob count."),
+            req("blob_bytes", "integer", "Total blob bytes."),
+            req("lossless", "boolean", "No losses reported."),
+        ])],
+        refusal_kinds: KINDS_ENGINE, refusal_codes: CODES_LIMIT },
+    Op { name: "describe", summary: "Symmetric concise bounded description of a subject.",
+        request: &[DATA, req("subject", "string", "Subject IRI.")],
+        responses: &[one(&[req("nquads", "string", "Description as N-Quads."), req("quads", "integer", "Quad count.")])],
+        refusal_kinds: KINDS_ROUTED, refusal_codes: CODES_LIMIT },
+    Op { name: "dataset_statistics", summary: "Term, subject, predicate, object and graph statistics of a dataset.",
+        request: &[DATA],
+        responses: &[one(&[
+            req("quads", "integer", "Quad count."),
+            req("terms", "integer", "Term count."),
+            req("serialized_statements", "integer", "Canonical statement lines."),
+            req("distinct_subjects", "integer", "Distinct subjects."),
+            req("distinct_predicates", "integer", "Distinct predicates."),
+            req("distinct_objects", "integer", "Distinct objects."),
+            req("named_graphs", "list<string>", "Named graphs."),
+            req("default_graph_quads", "integer", "Quads in the default graph."),
+            req("predicate_counts", "object", "Quad count per predicate."),
+        ])],
+        refusal_kinds: KINDS_ROUTED, refusal_codes: CODES_LIMIT },
+    Op { name: "sssom_parse", summary: "Parse SSSOM TSV into a mapping set with validation diagnostics.",
+        request: &[
+            req("text", "string", "SSSOM TSV."),
+            opt("rdf", "boolean", "Also return the mapping set as N-Quads."),
+        ],
+        responses: &[one(&[
+            req("meta", "object", "Mapping set metadata."),
+            req("mappings", "list<object>", "Mappings."),
+            req("diagnostics", "list<object>", "Validation diagnostics: {severity, code, message, instance, check}."),
+            opt("nquads", "string", "RDF projection; present when rdf is true."),
+        ])],
+        refusal_kinds: KINDS_ENGINE, refusal_codes: CODES_LIMIT },
+    Op { name: "sssom_serialize", summary: "Serialize a mapping set to SSSOM TSV.",
+        request: &[
+            req("mappings", "list<object>", "Mappings: {subject_id, predicate_id, object_id, mapping_justification, ...}."),
+            opt("meta", "object", "Mapping set metadata."),
+        ],
+        responses: &[one(&[req("text", "string", "SSSOM TSV.")])],
+        refusal_kinds: KINDS_ENGINE, refusal_codes: CODES_LIMIT },
+    Op { name: "imports_closure", summary: "Compute the owl:imports closure over caller-supplied documents (offline only).",
+        request: &[
+            DATA,
+            opt("documents", "object", "Map of import IRI to data spec.").nullable(),
+            opt("fetch", "boolean", "Must be absent or false; remote fetch is refused."),
+        ],
+        responses: &[one(&[
+            req("resolved", "list<string>", "Imports resolved from documents, in visit order."),
+            req("unresolved", "list<string>", "Imports with no supplied document."),
+            req("edges", "list<list<string>>", "[from, to] import edges."),
+        ])],
+        refusal_kinds: KINDS_ROUTED, refusal_codes: CODES_LIMIT },
+    Op { name: "iri", summary: "RFC 3986/3987 parse, normalize, resolve, CURIE expand/compact, host and BCP 47 langtag batch actions.",
+        request: &[
+            req("action", "string", "Action.").with_enum(&["parse", "normalize", "resolve", "expand", "compact", "host", "langtag"]),
+            req("inputs", "list<string>", "Input strings."),
+            opt("base", "string", "Base IRI; required for resolve."),
+            opt("prefixes", "object", "Prefix to namespace map; required for expand and compact."),
+        ],
+        responses: &[one(&[
+            req("action", "string", "Action performed."),
+            req("count", "integer", "Result count."),
+            req("results", "list<object>", "Per-item results; a malformed item is {ok:false, code, message}."),
+        ])],
+        refusal_kinds: KINDS_CAPABILITIES, refusal_codes: CODES_LIMIT },
+    Op { name: "datalog_evidence", summary: "Semi-naive Datalog with per-row search-completeness evidence.",
+        request: &[
+            RULES_ARR, FACTS_ARR,
+            opt("completeness", "string", "Declared negation-scope completeness.")
+                .with_enum(&["complete", "undetermined", "not_evaluated"])
+                .with_default(FieldDefault::Str("complete")),
+            opt("closure_declared", "boolean", "Whether closure is declared.").with_default(FieldDefault::Bool(true)),
+        ],
+        responses: &[
+            Variant { tag: Some("complete"), tag_field: Some("outcome"), fields: &[
+                req("count", "integer", "Facts in the fixpoint."),
+                req("facts", "list<list<string>>", "Sorted fixpoint facts."),
+                req("evidence", "object", "{rows, complete, undetermined, not_evaluated, scope}."),
+            ] },
+            Variant { tag: Some("undetermined"), tag_field: Some("outcome"), fields: &[
+                req("rule", "any", "Rule at which evaluation stayed undetermined."),
+                req("site", "string", "Undetermined site."),
+            ] },
+        ],
+        refusal_kinds: KINDS_ENGINE, refusal_codes: CODES_LIMIT },
+    Op { name: "datalog_check", summary: "SLG-tabled backward resolution of a goal; every answer proof is re-checked.",
+        request: &[
+            RULES_ARR, FACTS_ARR,
+            req("goal", "list<string>", "Goal triple [s, p, o]."),
+        ],
+        responses: &[one(&[
+            req("status", "string", "complete or partial.").with_enum(&["complete", "partial"]),
+            req("count", "integer", "Answer count."),
+            req("answers", "list<object>", "Answers: {atom, bindings, derivation_id, checked}."),
+        ])],
+        refusal_kinds: KINDS_ENGINE, refusal_codes: CODES_LIMIT },
+    Op { name: "datalog_strata", summary: "Predicate stratification of a Datalog rule program.",
+        request: &[RULES_ARR],
+        responses: &[one(&[
+            req("strata", "object", "Predicate to stratum level."),
+            req("max_stratum", "integer", "Highest stratum."),
+        ])],
+        refusal_kinds: KINDS_ENGINE, refusal_codes: CODES_LIMIT },
+    Op { name: "n3_prove", summary: "Run bounded N3 reasoning and return the proof as N3 text in the pe: vocabulary.",
+        request: &[
+            req("text", "string", "Notation3 document."),
+            opt("label", "string", "Source label.").with_default(FieldDefault::Str("source.n3")),
+        ],
+        responses: &[one(&[
+            req("proof", "string", "Proof as N3."),
+            req("label", "string", "Source label."),
+            req("derived", "integer", "Derived fact count."),
+            req("steps", "integer", "Proof step count."),
+        ])],
+        refusal_kinds: KINDS_N3_PROOF, refusal_codes: CODES_N3_PROVE },
+    Op { name: "n3_check", summary: "Re-perform every step of an N3 proof against its source under the hardened CheckPolicy.",
+        request: &[
+            req("source", "string", "N3 source program."),
+            req("proof", "string", "Proof document."),
+            opt("label", "string", "Source label.").with_default(FieldDefault::Str("source.n3")),
+        ],
+        responses: &[one(&[
+            req("valid", "boolean", "Always true on ok; an invalid proof is a refusal."),
+            req("steps", "integer", "Steps."),
+            req("verified", "integer", "Verified steps."),
+            req("obligations", "list<object>", "{kind, conclusion}."),
+            req("failures", "list<object>", "{condition, conclusion, detail}."),
+            req("counts", "object", "Counts by kind."),
+        ])],
+        refusal_kinds: KINDS_ENGINE, refusal_codes: CODES_N3_CHECK },
+    Op { name: "entail_report", summary: "Materialize an entailment regime and return the full ReasoningReport.",
+        request: &[
+            DATA,
+            req("regime", "string", "Entailment regime.").with_enum(&["simple", "rdf", "rdfs", "owl-rl", "d", "owl-direct"]),
+            opt("max_stored_facts", "integer", "Narrow the stored-fact cap."),
+            opt("max_join_steps", "integer", "Narrow the join-step cap."),
+        ],
+        responses: &[one(&[
+            req("regime", "string", "Regime name."),
+            req("completeness", "string", "exact, exact-within-boundaries or sound-incomplete."),
+            req("missing_rules", "list<string>", "Rules not applied."),
+            req("rules_fired", "list<object>", "{rule, count}."),
+            req("boundaries", "list<string>", "Boundary constructs."),
+            req("extensions", "list<string>", "Extensions."),
+            req("contract_hash", "string", "Contract hash."),
+            req("withheld_surrogates", "any", "Withheld surrogate count."),
+            req("budget", "object", "{join_steps, stored_facts, term_arena_bytes}."),
+            req("termination", "any", "Termination cause; null when none."),
+            req("inconsistency", "any", "Inconsistency rule; null when none."),
+            req("added", "integer", "Quads added."),
+            req("closure_quads", "integer", "Closure quad count."),
+        ])],
+        refusal_kinds: KINDS_ROUTED, refusal_codes: CODES_REASONER },
+    Op { name: "reason_check", summary: "Description-Logic reasoner services, each with its DlCertificate.",
+        request: &[
+            DATA,
+            req("service", "string", "Reasoner service.").with_enum(&["consistency", "satisfiability", "classify", "realize", "instances"]),
+            opt("class", "string", "Class IRI; required for satisfiability and instances."),
+        ],
+        responses: &[one(&[
+            req("service", "string", "Service run."),
+            req("certificate", "object", "DlCertificate."),
+            opt("verdict", "string", "true, false or unknown."),
+            opt("subsumptions", "list<list<term>>", "classify only."),
+            opt("equivalences", "list<list<term>>", "classify only."),
+            opt("unsatisfiable", "list<term>", "classify only."),
+            opt("types", "list<list<term>>", "realize only."),
+            opt("instances", "list<term>", "instances only."),
+        ])],
+        refusal_kinds: KINDS_ROUTED, refusal_codes: CODES_REASONER },
+    Op { name: "entail_explain", summary: "A re-checked ChaseProof for one conclusion triple.",
+        request: &[
+            DATA,
+            req("regime", "string", "Entailment regime.").with_enum(&["simple", "rdf", "rdfs", "owl-rl", "d"]),
+            req("subject", "string", "Subject IRI."),
+            req("predicate", "string", "Predicate IRI."),
+            req("object", "string", "Object IRI."),
+            opt("graph", "string", "Graph IRI."),
+            opt("max_stored_facts", "integer", "Narrow the stored-fact cap."),
+            opt("max_join_steps", "integer", "Narrow the join-step cap."),
+        ],
+        responses: &[one(&[
+            req("regime", "string", "Regime token."),
+            req("conclusion", "object", "{subject, predicate, object}."),
+            req("asserted", "boolean", "Asserted rather than inferred."),
+            req("steps", "any", "Proof steps."),
+            req("rules", "list<string>", "Rules used."),
+            req("backward", "string", "Backward-resolution status."),
+            req("digest", "string", "Proof digest (hex)."),
+            req("checked", "boolean", "Always true."),
+            req("derived", "object", "Fact re-derived by the checker."),
+        ])],
+        refusal_kinds: KINDS_ROUTED, refusal_codes: CODES_EXPLAIN },
+    Op { name: "shapes_lint", summary: "Cold certify report for a SHACL shapes graph.",
+        request: &[
+            req("shapes", "string", "Shapes graph as Turtle."),
+            opt("base", "string", "Base IRI."),
+        ],
+        responses: &[one(&[
+            req("clean", "boolean", "No findings."),
+            req("findings", "any", "Finding count."),
+            req("load_error", "any", "Load error; null when none."),
+            req("shacl_shacl", "list<object>", "SHACL-SHACL results."),
+            req("diagnostics", "list<object>", "{rule, shape, message}."),
+            req("unexecuted", "any", "Unexecuted count; null when none."),
+            req("unanchored_imports", "integer", "Unanchored import count."),
+            req("report", "string", "Rendered report."),
+        ])],
+        refusal_kinds: KINDS_ENGINE, refusal_codes: CODES_LIMIT },
+    Op { name: "shapes_profile", summary: "Dated SHACL law identities and optional SPARQL query admission under a law.",
+        request: &[
+            opt("profile", "string", "SHACL profile id; defaults to the legacy profile."),
+            opt("query", "string", "SPARQL query to test for admission."),
+            opt("purpose", "string", "Query purpose; required with query.").with_enum(&[
+                "select-constraint", "select-validator", "ask-validator", "construct-rule", "global-construct-rule",
+                "function", "target-type", "select-target", "ask-target", "select-expression", "scalar-expression"]),
+            opt("parameters", "list<string>", "Pre-bound parameter names.").nullable(),
+        ],
+        responses: &[one(&[
+            req("profile", "object", "Selected profile identity."),
+            req("profiles", "list<object>", "All known profiles."),
+            req("admitted", "any", "true, false, or null when no query was given."),
+            req("refusal", "any", "{reason, variable, message}, or null."),
+        ])],
+        refusal_kinds: KINDS_ENGINE, refusal_codes: CODES_LIMIT },
+    Op { name: "shapes_rules", summary: "Run the SHACL-AF rule processor under explicit resource limits.",
+        request: &[
+            req("shapes", "string", "Shapes graph as Turtle."),
+            DATA,
+            opt("base", "string", "Base IRI."),
+            opt("limits", "object", "Narrowing limits: max_term_generating_rounds, max_generated_terms, max_stored_facts, max_join_steps.").nullable(),
+        ],
+        responses: &[one(&[
+            req("inferred", "integer", "Inferred triple count."),
+            req("ntriples", "string", "Inferred triples as N-Triples."),
+            req("contract_hash", "string", "Contract hash."),
+        ])],
+        refusal_kinds: KINDS_ROUTED, refusal_codes: CODES_LIMIT },
+    Op { name: "shapes_compile", summary: "Ontology-aware SHACL to JSON Schema/OpenAPI compilation with coverage manifest.",
+        request: &[
+            req("shapes", "string", "Shapes graph as Turtle."),
+            req("primary_prefix", "string", "Primary namespace prefix."),
+            opt("prefixes", "object", "Prefix to namespace map."),
+            opt("mode", "string", "Schema surface mode.").with_enum(&["shaped_only", "ontology_complete"])
+                .with_default(FieldDefault::Str("shaped_only")),
+            opt("ontology", "data_spec", "Ontology; required for ontology_complete."),
+            opt("base", "string", "Base IRI."),
+        ],
+        responses: &[one(&[
+            req("key", "string", "Compilation cache key."),
+            req("mode", "string", "Mode used."),
+            req("coverage", "any", "Coverage manifest."),
+            req("class_expressions", "any", "Class-expression manifest; null when absent."),
+            req("schema_json", "string", "JSON Schema text."),
+            req("openapi_json", "string", "OpenAPI text."),
+            req("losses", "any", "Loss ledger."),
+        ])],
+        refusal_kinds: KINDS_ROUTED, refusal_codes: CODES_SCHEMA },
+    Op { name: "shapes_emit", summary: "Compile shapes then project to LinkML, TypeScript, GraphQL or Pydantic.",
+        request: &[
+            req("format", "string", "Emit format.").with_enum(&["linkml", "typescript", "graphql", "pydantic"]),
+            req("name", "string", "Schema name."),
+            req("docstring", "string", "Docstring."),
+            opt("module_docstring", "string", "Module docstring; defaults to docstring."),
+            opt("fallback_scalar", "string", "GraphQL fallback scalar.").with_default(FieldDefault::Str("JSON")),
+            opt("linkml", "object", "LinkML config {schema_id, default_prefix, prefixes}; required for linkml."),
+            req("shapes", "string", "Shapes graph as Turtle."),
+            req("primary_prefix", "string", "Primary namespace prefix."),
+            opt("prefixes", "object", "Prefix to namespace map."),
+            opt("mode", "string", "Schema surface mode.").with_enum(&["shaped_only", "ontology_complete"])
+                .with_default(FieldDefault::Str("shaped_only")),
+            opt("ontology", "data_spec", "Ontology; required for ontology_complete."),
+            opt("base", "string", "Base IRI."),
+        ],
+        responses: &[one(&[
+            req("format", "string", "Format emitted."),
+            req("key", "string", "Compilation cache key."),
+            req("artifacts", "object", "Artifact path to text."),
+            req("details", "object", "Format-specific details (model_paths, element_names)."),
+            req("losses", "any", "Emit loss ledger."),
+            req("compile_losses", "any", "Compile loss ledger."),
+        ])],
+        refusal_kinds: KINDS_ROUTED, refusal_codes: CODES_SCHEMA },
+    Op { name: "shapes_import", summary: "Import JSON Schema or LinkML back to SHACL shapes.",
+        request: &[
+            req("format", "string", "Import format.").with_enum(&["json_schema", "linkml"]),
+            req("schema", "string", "Schema text."),
+            req("primary_prefix", "string", "Primary namespace prefix."),
+            opt("prefixes", "object", "Prefix to namespace map."),
+            opt("datatypes", "object", "Datatype IRI overrides: string, boolean, integer, number, date_time, date, time, uri."),
+        ],
+        responses: &[one(&[
+            req("format", "string", "Format imported."),
+            req("shape_count", "integer", "Imported node shapes."),
+            req("shapes", "list<object>", "{id, property_shapes, constraints}."),
+            req("losses", "any", "Loss ledger."),
+        ])],
+        refusal_kinds: KINDS_ENGINE, refusal_codes: CODES_SCHEMA },
+    Op { name: "sparql_update", summary: "Atomic SPARQL 1.1 Update over the in-memory dataset; LOAD and SERVICE are refused.",
+        request: &[
+            DATA,
+            req("update", "string", "SPARQL Update text."),
+            opt("base", "string", "Base IRI."),
+        ],
+        responses: &[one(&[
+            req("operations", "integer", "Operation count."),
+            req("quads_before", "integer", "Quads before."),
+            req("quads", "integer", "Quads after."),
+            req("nquads", "string", "Resulting dataset as N-Quads."),
+        ])],
+        refusal_kinds: KINDS_ROUTED, refusal_codes: CODES_SPARQL_UPDATE },
 ];
 
 /// `details.code` refusal codes, in registry order.
@@ -795,6 +1196,100 @@ pub const REFUSAL_CODES: &[RefusalCodeRow] = &[
                 "Action at which the policy was refused.",
             ),
         ],
+    },
+    RefusalCodeRow {
+        code: "CarrierRefused",
+        kind: Some("EngineRejected"),
+        fields: &[opt("detail", "string", "Diagnostic detail.")],
+    },
+    RefusalCodeRow {
+        code: "CarrierUnsupportedCodec",
+        kind: Some("Unsupported"),
+        fields: &[opt("detail", "string", "Diagnostic detail.")],
+    },
+    RefusalCodeRow {
+        code: "N3-PROOF-INVALID",
+        kind: Some("EngineRejected"),
+        fields: &[opt("detail", "string", "Diagnostic detail.")],
+    },
+    RefusalCodeRow {
+        code: "ENTAIL-INCONSISTENT",
+        kind: Some("EngineRejected"),
+        fields: &[opt("detail", "string", "Diagnostic detail.")],
+    },
+    RefusalCodeRow {
+        code: "REASONER-UNSATISFIABLE",
+        kind: Some("EngineRejected"),
+        fields: &[opt("detail", "string", "Diagnostic detail.")],
+    },
+    RefusalCodeRow {
+        code: "REASONER-UNDECIDED",
+        kind: Some("EngineRejected"),
+        fields: &[opt("detail", "string", "Diagnostic detail.")],
+    },
+    RefusalCodeRow {
+        code: "EXPLAIN-NOT-DERIVED",
+        kind: Some("EngineRejected"),
+        fields: &[opt("detail", "string", "Diagnostic detail.")],
+    },
+    RefusalCodeRow {
+        code: "EXPLAIN-EXISTENTIAL",
+        kind: Some("EngineRejected"),
+        fields: &[opt("detail", "string", "Diagnostic detail.")],
+    },
+    RefusalCodeRow {
+        code: "EXPLAIN-BACKWARD-DISAGREEMENT",
+        kind: Some("EngineRejected"),
+        fields: &[opt("detail", "string", "Diagnostic detail.")],
+    },
+    RefusalCodeRow {
+        code: "EXPLAIN-UNCHECKED",
+        kind: Some("EngineRejected"),
+        fields: &[opt("detail", "string", "Diagnostic detail.")],
+    },
+    RefusalCodeRow {
+        code: "SparqlUpdateLoadRefused",
+        kind: Some("Unsupported"),
+        fields: &[opt("detail", "string", "Diagnostic detail.")],
+    },
+    RefusalCodeRow {
+        code: "SparqlUpdateServiceRefused",
+        kind: Some("Unsupported"),
+        fields: &[opt("detail", "string", "Diagnostic detail.")],
+    },
+    RefusalCodeRow {
+        code: "SHAPES-SCHEMA-COMPILE-REFUSED",
+        kind: Some("EngineRejected"),
+        fields: &[opt("detail", "string", "Diagnostic detail.")],
+    },
+    RefusalCodeRow {
+        code: "SHAPES-SCHEMA-NAMESPACE-REFUSED",
+        kind: Some("EngineRejected"),
+        fields: &[opt("detail", "string", "Diagnostic detail.")],
+    },
+    RefusalCodeRow {
+        code: "SHAPES-SCHEMA-SHAPES-REFUSED",
+        kind: Some("EngineRejected"),
+        fields: &[opt("detail", "string", "Diagnostic detail.")],
+    },
+    RefusalCodeRow {
+        code: "SHAPES-SCHEMA-EMIT-REFUSED",
+        kind: Some("EngineRejected"),
+        fields: &[opt("detail", "string", "Diagnostic detail.")],
+    },
+    RefusalCodeRow {
+        code: "SHAPES-SCHEMA-IMPORT-REFUSED",
+        kind: Some("EngineRejected"),
+        fields: &[opt("detail", "string", "Diagnostic detail.")],
+    },
+    RefusalCodeRow {
+        code: "Fuse",
+        kind: Some("Fuse"),
+        fields: &[opt(
+            "message",
+            "string",
+            "Fuse report: the N3 reasoner halted at its bounded closure.",
+        )],
     },
 ];
 

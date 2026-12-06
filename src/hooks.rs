@@ -37,6 +37,8 @@
 
 use std::collections::BTreeSet;
 
+type TriggerRows = (Vec<String>, Vec<Vec<Option<TermValue>>>);
+
 use purrdf::{RdfDatasetBuilder, SparqlEngine, SparqlRequest, SparqlResult, TermValue};
 
 use crate::dialect::{Dialect, Refusal, RefusalKind, RefusalMessage};
@@ -344,7 +346,9 @@ impl HookPack {
                     // any firing/work accounting. Refuse hooks substitute nothing, so
                     // they skip the guard and surface their hook-refused reason.
                     if hook.effect != Effect::Refuse
-                        && bound.iter().any(|(_, t)| matches!(t, TermValue::Blank { .. }))
+                        && bound
+                            .iter()
+                            .any(|(_, t)| matches!(t, TermValue::Blank { .. }))
                     {
                         return Err(refuse(
                             RefusalKind::Unsupported,
@@ -534,9 +538,9 @@ fn whole_term_digest(t: &TermValue) -> (usize, String) {
             Item::Term(TermValue::Triple { s, p, o }) => {
                 piece.push('T');
                 stack.push(Item::Close);
-                stack.push(Item::Term(&**o));
-                stack.push(Item::Term(&**p));
-                stack.push(Item::Term(&**s));
+                stack.push(Item::Term(o));
+                stack.push(Item::Term(p));
+                stack.push(Item::Term(s));
             }
             Item::Term(leaf) => {
                 // Leaves are never over-deep on their own: depth 0 cannot fail.
@@ -573,9 +577,9 @@ fn encode_term_depth(out: &mut String, t: &TermValue, depth: usize) -> Result<()
         }
         TermValue::Triple { s, p, o } => {
             out.push('T');
-            encode_term_depth(out, &**s, depth + 1)?;
-            encode_term_depth(out, &**p, depth + 1)?;
-            encode_term_depth(out, &**o, depth + 1)?;
+            encode_term_depth(out, s, depth + 1)?;
+            encode_term_depth(out, p, depth + 1)?;
+            encode_term_depth(out, o, depth + 1)?;
             out.push('.');
         }
     }
@@ -624,17 +628,14 @@ pub fn firing_marker(hook_iri: &str, bound: &[(String, TermValue)]) -> String {
 }
 
 /// Run a trigger SELECT exactly once, returning its variables and rows together.
-pub fn trigger_solutions(
-    state: &LawState,
-    trigger: &str,
-) -> Result<(Vec<String>, Vec<Vec<Option<TermValue>>>), Refusal> {
+pub fn trigger_solutions(state: &LawState, trigger: &str) -> Result<TriggerRows, Refusal> {
     trigger_solutions_ds(state.dataset(), trigger)
 }
 
 fn trigger_solutions_ds(
     dataset: &std::sync::Arc<purrdf::RdfDataset>,
     trigger: &str,
-) -> Result<(Vec<String>, Vec<Vec<Option<TermValue>>>), Refusal> {
+) -> Result<TriggerRows, Refusal> {
     match NativeSparqlEngine::new()
         .query(
             dataset,

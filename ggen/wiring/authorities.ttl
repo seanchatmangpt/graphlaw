@@ -1,0 +1,37 @@
+@prefix gw:  <https://graphlaw.dev/wiring#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+# 10 rows of BACKEND_AUTHORITIES (src/lib.rs). gw:order on the Capability is the row index.
+
+gw:cap_rdf a gw:Capability ; gw:label "RDF 1.2 / codecs / storage IR" ; gw:order 1 .
+gw:cap_sparql a gw:Capability ; gw:label "SPARQL 1.1/1.2" ; gw:order 2 .
+gw:cap_shacl a gw:Capability ; gw:label "SHACL" ; gw:order 3 .
+gw:cap_shex a gw:Capability ; gw:label "ShEx 2.1" ; gw:order 4 .
+gw:cap_datalog a gw:Capability ; gw:label "Datalog" ; gw:order 5 .
+gw:cap_entail a gw:Capability ; gw:label "RDF/RDFS/OWL-RL entailment" ; gw:order 6 .
+gw:cap_hooks a gw:Capability ; gw:label "Knowledge hooks (kh: orchestration over SPARQL)" ; gw:order 7 .
+gw:cap_n3 a gw:Capability ; gw:label "Notation3" ; gw:order 8 .
+gw:cap_columnar a gw:Capability ;
+    gw:label "Vectorized columnar execution, Parquet scan, and SIMD aggregations" ; gw:order 9 .
+gw:cap_columnar_rdf a gw:Capability ;
+    gw:label "Columnar RDF storage (Arrow/Parquet-shaped content store) and CanonArrow egress" ;
+    gw:order 10 .
+
+gw:auth_purrdf a gw:Authority ; gw:label "purrdf" ; gw:revision "5.1.0" ;
+    gw:provides gw:cap_rdf .
+gw:auth_sparql a gw:Authority ; gw:label "purrdf::sparql" ; gw:revision "5.1.0" ;
+    gw:provides gw:cap_sparql , gw:cap_hooks .
+gw:auth_shapes a gw:Authority ; gw:label "purrdf::shapes" ; gw:revision "5.1.0" ;
+    gw:provides gw:cap_shacl .
+gw:auth_shex a gw:Authority ; gw:label "purrdf::shex" ; gw:revision "5.1.0" ;
+    gw:provides gw:cap_shex .
+gw:auth_datalog a gw:Authority ; gw:label "purrdf::datalog" ; gw:revision "5.1.0" ;
+    gw:provides gw:cap_datalog .
+gw:auth_entail a gw:Authority ; gw:label "purrdf::entail" ; gw:revision "5.1.0" ;
+    gw:provides gw:cap_entail .
+gw:auth_n3 a gw:Authority ; gw:label "purrdf::n3" ; gw:revision "vendored@2223f89" ;
+    gw:provides gw:cap_n3 .
+gw:auth_duckdb a gw:Authority ; gw:label "frozen-duckdb" ; gw:revision "2.0.2" ;
+    gw:provides gw:cap_columnar .
+gw:auth_purrdf_columnar a gw:Authority ; gw:label "purrdf-columnar" ; gw:revision "5.1.0" ;
+    gw:provides gw:cap_columnar_rdf .

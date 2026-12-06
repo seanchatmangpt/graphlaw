@@ -18,7 +18,7 @@ use std::collections::BTreeMap;
 use std::hint::black_box;
 use std::time::Instant;
 
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 const OP_EXAMPLES: &str = include_str!("../registry/op-examples.json");
 
@@ -50,6 +50,10 @@ struct Leg {
 }
 
 #[derive(Clone, Copy, Debug)]
+#[allow(
+    clippy::enum_variant_names,
+    reason = "variants name the DuckDB session op they rebuild; the prefix is the domain"
+)]
 enum RebuildKind {
     DuckdbOpen,
     DuckdbExecCreate,

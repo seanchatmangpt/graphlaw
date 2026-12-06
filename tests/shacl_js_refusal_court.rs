@@ -1,7 +1,7 @@
 //! SHACL-JS (`sh:js`) refusal court. Register row: `SHACL-JS-REFUSED` in
 //! `docs/refusals.md`. Goes through the real ABI op `shacl`; no mocks.
 
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 const PFX: &str = "@prefix sh: <http://www.w3.org/ns/shacl#> .\n\
 @prefix ex: <http://example.org/> .\n";
@@ -25,9 +25,16 @@ fn sh_js_shape_refuses_with_named_message() {
         .unwrap_or_else(|| panic!("details.message must be a string: {resp}"));
     assert!(!detail_msg.is_empty(), "{resp}");
     assert_eq!(resp["error"]["message"], json!(detail_msg), "{resp}");
-    assert!(resp.get("conforms").is_none(), "refusal must carry no verdict: {resp}");
+    assert!(
+        resp.get("conforms").is_none(),
+        "refusal must carry no verdict: {resp}"
+    );
     assert_eq!(resp["error"]["kind"], json!("ShaclJs"), "{resp}");
-    assert_eq!(resp["error"]["details"]["code"], json!("SHACL-JS-REFUSED"), "{resp}");
+    assert_eq!(
+        resp["error"]["details"]["code"],
+        json!("SHACL-JS-REFUSED"),
+        "{resp}"
+    );
 }
 
 #[test]

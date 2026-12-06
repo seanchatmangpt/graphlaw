@@ -39,8 +39,9 @@ use std::collections::BTreeSet;
 
 use graphlaw::abi::call;
 use graphlaw::law::{LawState, Step, reason_n3_bounded};
+use graphlaw::n3_engine as n3;
+use graphlaw::n3_engine::{PreparedReasoner, ReasonerOptions};
 use graphlaw::tier::validate_n3_rules;
-use purrdf::n3::{self, PreparedReasoner, ReasonerOptions};
 use serde_json::{Value, json};
 
 const NS: &str = "http://example.org/iso/";
@@ -212,10 +213,7 @@ fn ok(req: Value) -> Value {
 /// parser so every assertion covers the written surface.
 fn canonical_lines(text: &str) -> BTreeSet<String> {
     let doc = n3::parse_n3(text, None).expect("derived text re-parses as N3");
-    doc.facts
-        .iter()
-        .map(canonical_line)
-        .collect()
+    doc.facts.iter().map(canonical_line).collect()
 }
 
 fn canonical_line(t: &n3::Triple) -> String {
@@ -297,7 +295,10 @@ fn leg2_assert_route_quarantines_hypothesis_internals() {
     let (set, text) = baseline_snapshot();
 
     // The finding landed.
-    assert!(set.contains(&finding_line()), "finding must land, got {set:?}");
+    assert!(
+        set.contains(&finding_line()),
+        "finding must land, got {set:?}"
+    );
     // Hypothesis internals appear nowhere in the outer derived set: neither
     // the hypothesis's own facts (knows) nor its internal rule's finding
     // (knownBy) may surface unquoted.
@@ -335,12 +336,13 @@ fn leg2_evaluate_route_captures_input_plus_finding_never_contradiction() {
     let captured = doc
         .facts
         .iter()
-        .find(|t| {
-            matches!(&t.p, n3::Term::Iri(p) if p.as_str() == format!("{NS}captured"))
-        })
+        .find(|t| matches!(&t.p, n3::Term::Iri(p) if p.as_str() == format!("{NS}captured")))
         .expect("capture triple present in derived text");
     let n3::Term::Formula(closure) = &captured.o else {
-        panic!("captured object must be the quoted closure formula, got {:?}", captured.o);
+        panic!(
+            "captured object must be the quoted closure formula, got {:?}",
+            captured.o
+        );
     };
 
     let value = triples_set(&closure.triples);
@@ -366,9 +368,10 @@ fn leg2_evaluate_route_captures_input_plus_finding_never_contradiction() {
         "captured value carries the hypothesis finding, got {value:?}"
     );
     assert!(
-        closure.triples.iter().any(|t| {
-            matches!(&t.p, n3::Term::Iri(p) if p.as_str() == LOG_IMPLIES)
-        }),
+        closure
+            .triples
+            .iter()
+            .any(|t| { matches!(&t.p, n3::Term::Iri(p) if p.as_str() == LOG_IMPLIES) }),
         "captured value carries the hypothesis's internal rule (log:implies), got {value:?}"
     );
 
@@ -379,7 +382,9 @@ fn leg2_evaluate_route_captures_input_plus_finding_never_contradiction() {
         "the outer refutation must stay outside the hypothesis closure, got {value:?}"
     );
     assert!(
-        !value.iter().any(|line| line.contains("court") || line.contains("captured")),
+        !value
+            .iter()
+            .any(|line| line.contains("court") || line.contains("captured")),
         "outer capture machinery stays outside the hypothesis closure, got {value:?}"
     );
 }
@@ -432,14 +437,20 @@ fn leg4_prepared_reasoner_order_flip_is_batch_pure() {
     // Order 1: reason(A's batch) then reason(B's batch).
     let ab_a = prepared.reason(&batch_a, &options);
     let ab_b = prepared.reason(&batch_b, &options);
-    assert!(ab_a.is_complete() && ab_b.is_complete(), "both runs complete");
+    assert!(
+        ab_a.is_complete() && ab_b.is_complete(),
+        "both runs complete"
+    );
     let set_a_in_ab = triples_set(&ab_a.derived);
     let set_b_in_ab = triples_set(&ab_b.derived);
 
     // Order 2: reason(B's batch) then reason(A's batch).
     let ba_b = prepared.reason(&batch_b, &options);
     let ba_a = prepared.reason(&batch_a, &options);
-    assert!(ba_a.is_complete() && ba_b.is_complete(), "both runs complete");
+    assert!(
+        ba_a.is_complete() && ba_b.is_complete(),
+        "both runs complete"
+    );
     let set_a_in_ba = triples_set(&ba_a.derived);
     let set_b_in_ba = triples_set(&ba_b.derived);
 
@@ -482,8 +493,8 @@ fn leg5_regex_pollution_midcourt_rebaseline_is_byte_identical() {
     let (baseline_set, baseline_text) = baseline_snapshot();
 
     // Populate the lazy-global REGEX_CACHE mid-court.
-    let regex_text = reason_n3_bounded(&regex_pack())
-        .expect("regex pack derives through string:matches");
+    let regex_text =
+        reason_n3_bounded(&regex_pack()).expect("regex pack derives through string:matches");
     assert!(
         regex_text.contains("validatedBy"),
         "string:matches premise genuinely fired, got: {regex_text}"
@@ -495,7 +506,10 @@ fn leg5_regex_pollution_midcourt_rebaseline_is_byte_identical() {
         rebase_text, baseline_text,
         "re-baseline derived text is byte-identical after REGEX_CACHE population"
     );
-    assert_eq!(rebase_set, baseline_set, "re-baseline derived set is identical");
+    assert_eq!(
+        rebase_set, baseline_set,
+        "re-baseline derived set is identical"
+    );
 
     // ABI rung tripwire: baseline, pollutant, baseline.
     let first = ok(json!({"op": "n3", "text": asserting_pack()}));
@@ -522,8 +536,8 @@ fn leg5_regex_pollution_midcourt_rebaseline_is_byte_identical() {
 fn leg6_derive_n3_asserting_pack_adds_exactly_the_finding() {
     let rules = asserting_pack();
     let ruleset = validate_n3_rules(rules.as_bytes(), None).expect("asserting pack admits as N3");
-    let state = LawState::parse(b"", graphlaw::dialect::Dialect::Turtle, None)
-        .expect("empty state admits");
+    let state =
+        LawState::parse(b"", graphlaw::dialect::Dialect::Turtle, None).expect("empty state admits");
 
     let (child, receipt) = state
         .transition(&Step::DeriveN3 {
@@ -532,7 +546,10 @@ fn leg6_derive_n3_asserting_pack_adds_exactly_the_finding() {
         })
         .expect("asserting pack derives at the law step");
 
-    assert_eq!(receipt.added, 1, "exactly the finding is written, got {receipt:?}");
+    assert_eq!(
+        receipt.added, 1,
+        "exactly the finding is written, got {receipt:?}"
+    );
     assert_eq!(child.quad_count(), 1, "child state = parent (0) + finding");
     assert_ne!(receipt.child, receipt.parent, "the write is real");
 }
@@ -542,8 +559,8 @@ fn leg6_derive_n3_contradicting_pack_is_the_quarantine_twin() {
     let rules = contradicting_pack();
     let ruleset =
         validate_n3_rules(rules.as_bytes(), None).expect("contradicting pack admits as N3");
-    let state = LawState::parse(b"", graphlaw::dialect::Dialect::Turtle, None)
-        .expect("empty state admits");
+    let state =
+        LawState::parse(b"", graphlaw::dialect::Dialect::Turtle, None).expect("empty state admits");
 
     let (child, receipt) = state
         .transition(&Step::DeriveN3 {
@@ -552,8 +569,15 @@ fn leg6_derive_n3_contradicting_pack_is_the_quarantine_twin() {
         })
         .expect("contradicting pack is Ok at the law step, never an error");
 
-    assert_eq!(receipt.added, 0, "quarantine twin writes nothing, got {receipt:?}");
-    assert_eq!(child.quad_count(), 0, "child state carries only the empty parent");
+    assert_eq!(
+        receipt.added, 0,
+        "quarantine twin writes nothing, got {receipt:?}"
+    );
+    assert_eq!(
+        child.quad_count(),
+        0,
+        "child state carries only the empty parent"
+    );
     assert_eq!(
         receipt.child, receipt.parent,
         "a quarantined derivation leaves the state identity untouched"
@@ -582,7 +606,10 @@ fn leg6_derive_n3_data_join_sub_twin() {
         })
         .expect("data-join derives at the law step");
 
-    assert_eq!(receipt.added, 1, "exactly the joined finding is written, got {receipt:?}");
+    assert_eq!(
+        receipt.added, 1,
+        "exactly the joined finding is written, got {receipt:?}"
+    );
     assert_eq!(child.quad_count(), 2, "child = gate fact + finding");
 }
 
@@ -601,7 +628,10 @@ fn leg7_abi_order_flip_is_byte_identical_per_request() {
     let a2 = ok(json!({"op": "n3", "text": asserting_pack()}));
 
     assert_eq!(a1["ok"], true);
-    assert_eq!(b1["ok"], true, "contradicting pack is never an error, got {b1}");
+    assert_eq!(
+        b1["ok"], true,
+        "contradicting pack is never an error, got {b1}"
+    );
 
     // Byte-identical derived per request across the flip.
     assert_eq!(
@@ -638,8 +668,8 @@ fn leg7_abi_order_flip_is_byte_identical_per_request() {
 fn leg8_negative_twin_plain_forward_rule_writes() {
     let rules = plain_forward_rules();
     let ruleset = validate_n3_rules(rules.as_bytes(), None).expect("plain rules admit as N3");
-    let state = LawState::parse(b"", graphlaw::dialect::Dialect::Turtle, None)
-        .expect("empty state admits");
+    let state =
+        LawState::parse(b"", graphlaw::dialect::Dialect::Turtle, None).expect("empty state admits");
 
     let (child, receipt) = state
         .transition(&Step::DeriveN3 {
@@ -648,11 +678,18 @@ fn leg8_negative_twin_plain_forward_rule_writes() {
         })
         .expect("plain forward rule derives");
 
-    assert_eq!(receipt.added, 1, "the plain rule writes one fact, got {receipt:?}");
+    assert_eq!(
+        receipt.added, 1,
+        "the plain rule writes one fact, got {receipt:?}"
+    );
     assert_ne!(
         receipt.child, receipt.parent,
         "the plain rule moves the state identity — the quarantine assertions \
          above (added == 0, child == parent) can detect a real write"
     );
-    assert_eq!(child.quad_count(), 1, "child state carries the derived fact");
+    assert_eq!(
+        child.quad_count(),
+        1,
+        "child state carries the derived fact"
+    );
 }

@@ -1,0 +1,11 @@
+graphlaw
+Copyright (c) 2026 Sean Chatman. MIT License (see LICENSE.md).
+
+This product includes software from PurRDF crates/n3 (git rev 2223f89),
+vendored and modified in src/n3_engine/, plus the SWAR helper from
+purrdf-branchless (src/n3_engine/swar.rs).
+Copyright (c) 2026 Blackcat Informatics Inc. <paudley@blackcatinformatics.ca>
+Upstream license: MIT OR Apache-2.0 OR MulanPSL-2.0. graphlaw redistributes
+this code under the MIT option. The MIT text is in
+third_party/purrdf-n3/LICENSE-MIT; the other upstream license texts are
+alongside it. No trademark rights are granted.

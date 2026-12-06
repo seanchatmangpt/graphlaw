@@ -80,9 +80,10 @@ with a `.blake3` file.
 - In the shape above, `"rdf_dialects": []`, `"other_dialects": []` and `"ops": []` are
   illustrative empty arrays. The emitted registry carries 9 RDF dialects
   (`RDF_DIALECTS`, `src/registry/definitions.rs:181`), 5 other dialects (`OTHER_DIALECTS`,
-  `:239`; together the 14 `Dialect` variants of `src/dialect.rs:29-58`) and 14 ops
-  (`OPS`, `:306`; `duckdb` is dispatched at `src/abi.rs:383` but is not in the hashed table).
-  Count command: `awk 'NR>=306' src/registry/definitions.rs | grep -cE '^    Op \{'` -> 14.
+  `:239`; together the 14 `Dialect` variants of `src/dialect.rs:29-58`) and 39 ops
+  (`OPS`, `src/registry/definitions.rs:349`: the 14 original ops plus 25 purrdf 5.1.0 expansion
+  ops; `duckdb` is dispatched but is not in the hashed table). Op count is by reading the file
+  (`OPS` doc comment: "39 advertised ABI ops"); the awk count command was not re-run.
 - `limits` (integers; 33 keys on 2026-11-25) includes `datalog_derived_facts` 200000,
   `datalog_join_steps` 50000000, `datalog_output_bytes` 8388608, `max_datalog_rules` 10000,
   `max_datalog_facts` 100000, `max_law_steps` 1000, `n3_max_iterations` 4000,
@@ -102,7 +103,7 @@ with a `.blake3` file.
   `src/abi/lease.rs:109` but is not in this list on 2026-11-25.
 - `law_steps` uses wire names (`owl-rl`, `record-receipts`, ...) with the lease ceiling a step
   needs, or null when it needs none.
-- Each `ops` entry has `name`, `order` (1..14), `summary`, `request.fields`, `responses`
+- Each `ops` entry has `name`, `order` (1..39), `summary`, `request.fields`, `responses`
   (variants), `refusal_kinds` and `refusal_codes`. An untagged op has exactly one variant with
   `tag: null`; `sparql` has three variants tagged by the response field `kind`.
 - A field is `{name, order, type, required, nullable, doc, enum, default}`. `enum` is
@@ -132,7 +133,7 @@ this.
 Two digests:
 
 - `surface_blake3` = `"blake3:" + hex(BLAKE3(canonical(S)))` where
-  `S = {"abi_version": 1, "ops": [14 op names in order], "other_dialects": [names in order],
+  `S = {"abi_version": 1, "ops": [39 op names in order], "other_dialects": [names in order],
   "rdf_dialects": [names in order]}`.
 - `registry_blake3` = `"blake3:" + hex(BLAKE3(canonical(R)))` where `R` is the registry document
   with the key `registry_blake3` removed. `surface_blake3` is part of `R`.

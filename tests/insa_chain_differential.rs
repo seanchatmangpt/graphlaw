@@ -45,7 +45,9 @@ fn kat() -> [u8; 32] {
     let mut h = [0u8; 32];
     for (i, b) in INSA_KAT_HEAD_HEX
         .as_bytes()
-        .chunks_exact(2)
+        .as_chunks::<2>()
+        .0
+        .iter()
         .enumerate()
         .take(32)
     {

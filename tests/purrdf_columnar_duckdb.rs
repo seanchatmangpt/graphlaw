@@ -33,7 +33,8 @@ fn test_purrdf_columnar_duckdb_roundtrip_and_query() {
         .expect("parse turtle into RdfDataset");
 
     let blobs = purrdf::ContentStore::default();
-    let projection = project(dataset.as_ref(), &blobs).expect("project dataset into 5-table schema");
+    let projection =
+        project(dataset.as_ref(), &blobs).expect("project dataset into 5-table schema");
     let columnar_write = projection
         .to_parquet(Compression::Uncompressed)
         .expect("write to parquet");
@@ -114,8 +115,8 @@ fn test_purrdf_columnar_duckdb_roundtrip_and_query() {
     let columnar_read = read(&parquet_files).expect("purrdf_columnar::read succeeds");
 
     // Verify dataset canonical form matches
-    let orig_canon = purrdf::try_canonicalize(&dataset).expect("canon orig");
-    let read_canon = purrdf::try_canonicalize(&columnar_read.dataset).expect("canon read");
+    let orig_canon = graphlaw::canon::try_canonicalize(&dataset).expect("canon orig");
+    let read_canon = graphlaw::canon::try_canonicalize(&columnar_read.dataset).expect("canon read");
     assert_eq!(
         orig_canon.nquads, read_canon.nquads,
         "reconstructed dataset matches byte-for-byte in canonical N-Quads"

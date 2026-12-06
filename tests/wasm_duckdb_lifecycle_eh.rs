@@ -27,6 +27,8 @@
 
 #![cfg(all(feature = "abi", not(target_arch = "wasm32")))]
 
+mod common;
+
 use std::path::PathBuf;
 use std::sync::Mutex;
 
@@ -44,32 +46,14 @@ static ENGINE_LOCK: Mutex<()> = Mutex::new(());
 /// pending-artifact `unknown op`) must not fail its siblings with PoisonError — each court
 /// reports its own outcome.
 fn engine_lock() -> std::sync::MutexGuard<'static, ()> {
-    ENGINE_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+    ENGINE_LOCK
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
 // --------------------------------------------------------------- harness
 
-/// The wasm artifact under test: `GRAPHLAW_WASM` overrides, else the default
-/// target-dir build output. Returns None when neither exists (Court C's loud
-/// SKIP path; A and B fail loudly instead — the artifact is the unit).
-fn wasm_path() -> Option<PathBuf> {
-    if let Some(p) = std::env::var_os("GRAPHLAW_WASM") {
-        let path = PathBuf::from(p);
-        if !path.is_file() {
-            panic!(
-                "GRAPHLAW_WASM is set but the artifact is missing: {}",
-                path.display()
-            );
-        }
-        return Some(path);
-    }
-    let artifact =
-        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("target/wasm32-wasip1/wasm/graphlaw_wasm.wasm");
-    if artifact.is_file() {
-        return Some(artifact);
-    }
-    None
-}
+use common::engine_court::wasm_path;
 
 /// One wasmtime host around a compiled module: wasi_snapshot_preview1 imports
 /// plus the gl_alloc/gl_call/gl_free JSON-over-linear-memory ABI. Mirrors
@@ -93,7 +77,11 @@ impl Host {
         // The only imports allowed are WASI's (clock, random, stdio).
         for i in module.imports() {
             if i.module() != "wasi_snapshot_preview1" {
-                return Err(format!("unexpected host import {}::{}", i.module(), i.name()));
+                return Err(format!(
+                    "unexpected host import {}::{}",
+                    i.module(),
+                    i.name()
+                ));
             }
         }
         let mut store = Store::new(
@@ -116,8 +104,9 @@ impl Host {
         let memory = instance
             .get_memory(&mut store, "memory")
             .ok_or("module does not export memory")?;
-        let missing =
-            |name: &'static str, e: wasmtime::Error| format!("missing or mistyped export {name}: {e}");
+        let missing = |name: &'static str, e: wasmtime::Error| {
+            format!("missing or mistyped export {name}: {e}")
+        };
         Ok(Host {
             alloc: instance
                 .get_typed_func::<u32, u32>(&mut store, "gl_alloc")
@@ -170,11 +159,7 @@ impl Host {
 
     fn exec(&mut self, req: &Value) -> Value {
         let r = self.request(req);
-        assert_eq!(
-            r["ok"],
-            json!(true),
-            "exec request failed: {req} -> {r}"
-        );
+        assert_eq!(r["ok"], json!(true), "exec request failed: {req} -> {r}");
         r
     }
 
@@ -206,15 +191,14 @@ fn host() -> Host {
 
 // --------------------------------------------------------------- documents
 
-/// Lifecycle documents ride the ADMITTED compile-law shapes, pinned by the
-/// FIBO court-matrix fixtures (tests/fixtures/fibo/): CREATE is the
-/// expression form (sql:tableDefinition/sql:columns, DECIMAL in the
-/// column_type allowlist); INSERT is the scalar vocabulary with
-/// sql:statementIndex; SELECT SUM uses sql:functionName "SUM" +
-/// sql:arguments; the bounded UPDATE carries BOTH whereColumn and
-/// whereValue. Reading the fixtures from disk (not inlining copies) keeps
-/// this court and the FIBO court on one admission record.
-const FIBO_TABLE: &str = "fibo_accounts";
+// Lifecycle documents ride the ADMITTED compile-law shapes, pinned by the
+// FIBO court-matrix fixtures (tests/fixtures/fibo/): CREATE is the
+// expression form (sql:tableDefinition/sql:columns, DECIMAL in the
+// column_type allowlist); INSERT is the scalar vocabulary with
+// sql:statementIndex; SELECT SUM uses sql:functionName "SUM" +
+// sql:arguments; the bounded UPDATE carries BOTH whereColumn and
+// whereValue. Reading the fixtures from disk (not inlining copies) keeps
+// this court and the FIBO court on one admission record.
 
 fn fixture(name: &str) -> String {
     let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -372,7 +356,10 @@ fn court_c_module_instantiates_under_wasmtime_with_exceptions() {
     let bytes = std::fs::read(&path).unwrap_or_else(|e| panic!("read {}: {e}", path.display()));
     match Host::new(&bytes) {
         Ok(_host) => {}
-        Err(e) => panic!("module {} failed to instantiate under wasmtime+exceptions: {e}", path.display()),
+        Err(e) => panic!(
+            "module {} failed to instantiate under wasmtime+exceptions: {e}",
+            path.display()
+        ),
     }
 }
 
@@ -411,10 +398,11 @@ fn court_a_ddl_dml_select_receipt_lifecycle() {
         load["receipt"].is_string() && load["query_hash"].is_string(),
         "LOAD receipt fields missing: {load}"
     );
-    let sum = h.exec(&exec_req(SESSION, &sum_select_doc()));
+    let _sum = h.exec(&exec_req(SESSION, &sum_select_doc()));
     let sum = h.exec(&exec_req(SESSION, &sum_select_doc()));
     assert_eq!(
-        sum["rows_emitted"], json!(1),
+        sum["rows_emitted"],
+        json!(1),
         "SUM aggregate emits exactly one row"
     );
     let body = h.stream_all(SESSION, sum["cursor"].as_str().expect("cursor id"));
@@ -436,7 +424,10 @@ fn court_a_ddl_dml_select_receipt_lifecycle() {
     assert_eq!(all["rows_emitted"], json!(2), "exactly two rows survive");
     let rows = h.stream_all(SESSION, all["cursor"].as_str().expect("cursor id"));
     assert!(rows.contains("250"), "row 250.00 untouched: {rows}");
-    assert!(rows.contains("99000.25"), "1250.50 was updated to 99000.25: {rows}");
+    assert!(
+        rows.contains("99000.25"),
+        "1250.50 was updated to 99000.25: {rows}"
+    );
     assert!(
         !rows.contains("1250.5"),
         "1250.50 must be gone after UPDATE: {rows}"
@@ -507,8 +498,7 @@ fn court_b_whereless_update_refused_and_table_unchanged() {
 /// Digest of the pre-duckdb legacy artifact (`priv/graphlaw.wasm` at the
 /// pre-wiring pin). When the shipped artifact's blake3 no longer matches, the
 /// before-state witness is obsolete and skips loudly — never a faked pass.
-const LEGACY_DIGEST: &str =
-    "f149433c6e1a84ec95e961ac92b16b65b28e15d6fd8546beb1779d3b54a02e7e";
+const LEGACY_DIGEST: &str = "f149433c6e1a84ec95e961ac92b16b65b28e15d6fd8546beb1779d3b54a02e7e";
 
 /// Legacy before-state witness, ported from the retired
 /// tests/wasm_duckdb_op_wired.rs (`legacy_pin_shipped_artifact_refuses_duckdb_op`):
@@ -526,7 +516,10 @@ fn court_d_legacy_pin_shipped_artifact_refuses_duckdb_op() {
         Ok(b) => b,
         Err(_) => {
             if std::env::var("GRAPHLAW_REQUIRE_WASM").as_deref() == Ok("1") {
-                panic!("GRAPHLAW_REQUIRE_WASM=1 but {} is missing (V2611-091)", shipped.display());
+                panic!(
+                    "GRAPHLAW_REQUIRE_WASM=1 but {} is missing (V2611-091)",
+                    shipped.display()
+                );
             }
             eprintln!(
                 "// SKIP(typed): legacy witness artifact {} missing — before-state \
@@ -556,7 +549,9 @@ fn court_d_legacy_pin_shipped_artifact_refuses_duckdb_op() {
         Ok(h) => h,
         Err(e) => {
             if std::env::var("GRAPHLAW_REQUIRE_WASM").as_deref() == Ok("1") {
-                panic!("GRAPHLAW_REQUIRE_WASM=1 but legacy artifact cannot be driven: {e} (V2611-091)");
+                panic!(
+                    "GRAPHLAW_REQUIRE_WASM=1 but legacy artifact cannot be driven: {e} (V2611-091)"
+                );
             }
             eprintln!(
                 "// SKIP(typed): cannot drive the legacy artifact under the \

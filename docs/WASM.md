@@ -87,7 +87,7 @@ emission was the blocker — wasmtime 48 dropped legacy EH and node 26 rejects
 mixed-EH modules), so the Tag section that once forced columnar execution
 onto the host is gone. `src/lib.rs` / `src/abi.rs` target gates are removed;
 the module dispatches `duckdb` itself. The `duckdb` op is module-owned and
-unadvertised: it stays off the hashed 14-op table in
+unadvertised (hidden op 15): it stays off the hashed 39-op advertised table in
 `contracts/abi-manifest.json`. The hosting runtime is wasmtime 48
 (`graphlaw-run-eh`, feature `runner-eh`) with `wasm_exceptions` enabled;
 it is the sole packet-4 stdio runner — the wasmi-based `graphlaw-run` was
@@ -192,7 +192,7 @@ re-pin procedure in the upgrade checklist, never hand-written from a guess.
 
 Superseded pins (each listed with its supersession reason in the `# historical
 pin` comment lines of `registry/ARTIFACTS.blake3`, which is the single
-register): `0858a760…` (60,895,924 B, 2026-10-28 purrdf fork-swap rebuild),
+register): `0858a760…` (60,895,924 B, 2026-10-28 purrdf dependency-swap rebuild),
 `348c97fd…` / `c38b1fdb…` (74,097,211 B, v26.10.28 release re-mint and its
 shim-less relink), `430da572…` (60,893,336 B), `58a44095…` (58,124,612 B),
 `f149433c…` (7,104,147 B, tag section 0), and earlier workspace pins. Pin
@@ -213,7 +213,7 @@ runtime tooling is on PATH — never a silent pass.
 
 The clock is the one WASI syscall that would otherwise trap: under
 `wasm32-unknown-unknown`, purrdf-n3's `current_unix_time`
-(purrdf fork crates/n3 `src/reasoner.rs`) calls JS `Date.now()` through a
+(purrdf 5.1.0 from crates.io, n3 reasoner) calls JS `Date.now()` through a
 wasm-bindgen extern (`__wbg_now` host glue) instead of `SystemTime::now()`,
 which panics there. All other `graphlaw` law/lease paths are clockless by
 construction — callers pass `now_unix` explicitly.
@@ -221,7 +221,7 @@ construction — callers pass `now_unix` explicitly.
 ## ABI manifest and the breaking-change law
 
 `contracts/abi-manifest.json` is the machine-checked ABI contract: exports
-with wasm signatures, the hashed 14-op table in canonical order (`duckdb` is dispatched by the module and omitted from that table until a digest bump), the 128-byte
+with wasm signatures, the hashed 39 advertised ops in canonical order (the 14 original ops, then the purrdf 5.1.0 expansion; hidden op `duckdb` is dispatched by the module and omitted from that table until a digest bump), the 128-byte
 `OcelCausalFrame` layout, limits, and response envelope — digested by
 `manifest_blake3`.
 

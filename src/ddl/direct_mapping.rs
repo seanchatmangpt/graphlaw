@@ -16,7 +16,9 @@ pub const DDL_NS: &str = "https://graphlaw.dev/ddl#";
 // Single seam to the lane-owned refusal type.
 fn refuse(code: &'static str, detail: String) -> DdlRefusal {
     match code {
-        "UNSUPPORTED-STATEMENT" | "UNSUPPORTED-TYPE" | "UNSUPPORTED-CONSTRAINT"
+        "UNSUPPORTED-STATEMENT"
+        | "UNSUPPORTED-TYPE"
+        | "UNSUPPORTED-CONSTRAINT"
         | "UNSUPPORTED-IDENTIFIER" => DdlRefusal::Unsupported { construct: detail },
         "ENGINE" => DdlRefusal::Validator { detail },
         _ => DdlRefusal::Malformed { detail },
@@ -112,7 +114,10 @@ pub fn from_sql_ddl(sql: &str) -> Result<String, DdlRefusal> {
         if !is_create_table(s) {
             return Err(refuse(
                 "UNSUPPORTED-STATEMENT",
-                format!("only CREATE TABLE lifts: {}", s.trim().chars().take(60).collect::<String>()),
+                format!(
+                    "only CREATE TABLE lifts: {}",
+                    s.trim().chars().take(60).collect::<String>()
+                ),
             ));
         }
     }
@@ -151,7 +156,14 @@ pub fn from_sql_ddl(sql: &str) -> Result<String, DdlRefusal> {
                 ));
             }
             let xsd = xsd_of(&t, &c, &ty)?;
-            cols.push(Col { table: t, name: c, xsd, not_null: !nullable, pk: false, fk: None });
+            cols.push(Col {
+                table: t,
+                name: c,
+                xsd,
+                not_null: !nullable,
+                pk: false,
+                fk: None,
+            });
         }
     }
     {
@@ -200,7 +212,10 @@ pub fn from_sql_ddl(sql: &str) -> Result<String, DdlRefusal> {
                         format!("{t}: only single-column foreign keys lift (got {names} -> {rt})"),
                     ));
                 }
-                if let Some(c) = cols.iter_mut().find(|c| c.table == t && c.name == target[0]) {
+                if let Some(c) = cols
+                    .iter_mut()
+                    .find(|c| c.table == t && c.name == target[0])
+                {
                     c.fk = Some((rt, rcols[0].to_string()));
                 }
             }
@@ -214,7 +229,10 @@ pub fn from_sql_ddl(sql: &str) -> Result<String, DdlRefusal> {
 
 fn render(cols: &[Col]) -> String {
     let mut o = String::new();
-    let _ = writeln!(o, "@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .");
+    let _ = writeln!(
+        o,
+        "@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> ."
+    );
     let _ = writeln!(o, "@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .");
     let _ = writeln!(o, "@prefix owl: <http://www.w3.org/2002/07/owl#> .");
     let _ = writeln!(o, "@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .");
@@ -233,7 +251,10 @@ fn render(cols: &[Col]) -> String {
         i = j;
     }
     // ddl:Model root (shape-closed: name + hasTable only).
-    let tabs: Vec<String> = groups.iter().map(|g| format!("db:{}", g[0].table)).collect();
+    let tabs: Vec<String> = groups
+        .iter()
+        .map(|g| format!("db:{}", g[0].table))
+        .collect();
     let _ = writeln!(o, "db:model a ddl:Model ;");
     let _ = writeln!(o, "    ddl:name \"schema\" ;");
     let _ = writeln!(o, "    ddl:hasTable {} .", tabs.join(", "));
@@ -265,12 +286,18 @@ fn render(cols: &[Col]) -> String {
             }
             let _ = writeln!(o);
             // Direct Mapping property node (separate IRI: column nodes are closed shapes).
-            let _ = writeln!(o, "<{DM_BASE}{t}#{n}> a rdf:Property, owl:DatatypeProperty ;");
+            let _ = writeln!(
+                o,
+                "<{DM_BASE}{t}#{n}> a rdf:Property, owl:DatatypeProperty ;"
+            );
             let _ = writeln!(o, "    rdfs:domain db:{t} ;");
             let _ = writeln!(o, "    rdfs:range xsd:{} .", c.xsd);
             let _ = writeln!(o);
             if let Some((rt, _)) = &c.fk {
-                let _ = writeln!(o, "<{DM_BASE}{t}#ref-{n}> a rdf:Property, owl:ObjectProperty ;");
+                let _ = writeln!(
+                    o,
+                    "<{DM_BASE}{t}#ref-{n}> a rdf:Property, owl:ObjectProperty ;"
+                );
                 let _ = writeln!(o, "    rdfs:domain db:{t} ;");
                 let _ = writeln!(o, "    rdfs:range db:{rt} .");
                 let _ = writeln!(o);

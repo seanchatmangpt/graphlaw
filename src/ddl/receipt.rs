@@ -66,19 +66,24 @@ fn drift(detail: String) -> DdlRefusal {
 fn digest_files(files: &[(&str, &[u8])]) -> Result<Vec<FileDigest>, DdlRefusal> {
     let mut out: Vec<FileDigest> = files
         .iter()
-        .map(|(p, b)| FileDigest { path: (*p).to_string(), blake3_hex: file_digest(b) })
+        .map(|(p, b)| FileDigest {
+            path: (*p).to_string(),
+            blake3_hex: file_digest(b),
+        })
         .collect();
     out.sort_by(|a, b| a.path.cmp(&b.path));
     for w in out.windows(2) {
         if w[0].path == w[1].path {
-            return Err(DdlRefusal::Malformed { detail: format!("duplicate emitted path: {}", w[0].path) });
+            return Err(DdlRefusal::Malformed {
+                detail: format!("duplicate emitted path: {}", w[0].path),
+            });
         }
     }
     Ok(out)
 }
 
 /// Builds the receipt. `canon_graph_bytes` is `Canon(G)` (RDFC-1.0 N-Quads from
-/// `purrdf::try_canonicalize`, see [`canonical_bytes_from_turtle`]).
+/// `crate::canon::try_canonicalize`, see [`canonical_bytes_from_turtle`]).
 /// Duplicate file paths are `Malformed`; `verify` mismatches are `Drift`, so this returns `Result`.
 pub fn projection_receipt(
     canon_graph_bytes: &[u8],
@@ -105,7 +110,12 @@ pub fn verify(
     canon_graph_bytes: &[u8],
     files: &[(&str, &[u8])],
 ) -> Result<(), DdlRefusal> {
-    let fresh = projection_receipt(canon_graph_bytes, &receipt.emitter_id, &receipt.params, files)?;
+    let fresh = projection_receipt(
+        canon_graph_bytes,
+        &receipt.emitter_id,
+        &receipt.params,
+        files,
+    )?;
     if fresh.graph_digest_hex != receipt.graph_digest_hex {
         return Err(drift("graph/emitter/params digest mismatch".to_string()));
     }
@@ -127,11 +137,15 @@ pub fn verify(
     Ok(())
 }
 
-/// `Canon(G)` for a Turtle graph, via `purrdf::try_canonicalize` (as sql-rdf does).
+/// `Canon(G)` for a Turtle graph, via `crate::canon::try_canonicalize` (as sql-rdf does).
 pub fn canonical_bytes_from_turtle(turtle: &str) -> Result<Vec<u8>, DdlRefusal> {
-    let dataset = purrdf::parse_dataset(turtle.as_bytes(), "text/turtle", None)
-        .map_err(|e| DdlRefusal::Malformed { detail: format!("graph parse refused: {e:?}") })?;
-    let canon = purrdf::try_canonicalize(&dataset)
-        .map_err(|e| DdlRefusal::Validator { detail: format!("canonicalization refused: {e:?}") })?;
+    let dataset = purrdf::parse_dataset(turtle.as_bytes(), "text/turtle", None).map_err(|e| {
+        DdlRefusal::Malformed {
+            detail: format!("graph parse refused: {e:?}"),
+        }
+    })?;
+    let canon = crate::canon::try_canonicalize(&dataset).map_err(|e| DdlRefusal::Validator {
+        detail: format!("canonicalization refused: {e:?}"),
+    })?;
     Ok(canon.nquads.into_bytes())
 }

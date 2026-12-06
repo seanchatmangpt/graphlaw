@@ -81,7 +81,7 @@ fn every_example_matches_native_and_wasm() {
 fn examples_file_is_structurally_sound() {
     let exs = examples();
     let ops = abi_ops();
-    assert_eq!(ops.len(), 14, "ABI exposes 14 ops: {ops:?}");
+    assert_eq!(ops.len(), 39, "ABI exposes 39 ops: {ops:?}");
 
     let mut ids = BTreeSet::new();
     for ex in &exs {

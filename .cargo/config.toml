@@ -3,6 +3,11 @@
 [build]
 jobs = 4
 
+# Apple ld emits "__eh_frame section too large" linking frozen-duckdb; rustc forwards it
+# as a linker_messages warning on every binary crate.
+[target.'cfg(target_os = "macos")']
+rustflags = ["-A", "linker_messages"]
+
 [target.wasm32-unknown-unknown]
 # purrdf-n3 and SPARQL evaluation recurse; the 1 MiB default stack is too small.
 rustflags = ["-C", "link-arg=-zstack-size=16777216"]

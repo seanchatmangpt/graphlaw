@@ -57,10 +57,7 @@ static FRESH_DOC: AtomicUsize = AtomicUsize::new(0);
 
 fn fresh_turtle() -> String {
     let n = FRESH_DOC.fetch_add(1, Ordering::Relaxed);
-    TC05_TTL.replace(
-        "fibo_accounts",
-        &format!("fibo_accounts_{n:06}")[..],
-    )
+    TC05_TTL.replace("fibo_accounts", &format!("fibo_accounts_{n:06}")[..])
 }
 
 fn main() {
@@ -86,27 +83,23 @@ fn compile_full_cache_miss(b: Bencher) {
 /// Leg 2 — full compile_turtle, guaranteed memo HIT (same doc every call).
 #[divan::bench]
 fn compile_repeat_same(b: Bencher) {
-    b.bench(|| {
-        compile_turtle(TC05_TTL).expect("tc05 compiles")
-    });
+    b.bench(|| compile_turtle(TC05_TTL).expect("tc05 compiles"));
 }
 
 /// Leg 3 — SHACL validation only (the first phase of compile_turtle).
 #[divan::bench]
 fn shacl_validate_only(b: Bencher) {
     let shapes = shapes();
-    b.bench(|| {
-        validate_ast_shacl(TC05_TTL, &shapes).expect("tc05 validates")
-    });
+    b.bench(|| validate_ast_shacl(TC05_TTL, &shapes).expect("tc05 validates"));
 }
 
 /// Leg 4 — parse + RDFC-1.0 canonicalize + BLAKE3 only (Canon(G_AST), h_ast).
 #[divan::bench]
 fn canon_blake3_only(b: Bencher) {
     b.bench(|| {
-        let dataset = purrdf::parse_dataset(TC05_TTL.as_bytes(), "text/turtle", None)
-            .expect("parses");
-        let canon = purrdf::try_canonicalize(&dataset).expect("canonicalizes");
+        let dataset =
+            purrdf::parse_dataset(TC05_TTL.as_bytes(), "text/turtle", None).expect("parses");
+        let canon = graphlaw::canon::try_canonicalize(&dataset).expect("canonicalizes");
         blake3::hash(canon.nquads.as_bytes())
     });
 }
@@ -127,14 +120,16 @@ fn serialize_only(b: Bencher) {
                 schema: None,
             },
             joins: Vec::new(),
-            select_list: vec![SqlExpr::FunctionCall {
-                function: graphlaw::sql_ast::AggregateFunction::Sum,
-                argument: Box::new(SqlExpr::ColumnRef {
-                    column: "balance".into(),
-                    table_alias: None,
-                }),
-            }
-            .into()],
+            select_list: vec![
+                SqlExpr::FunctionCall {
+                    function: graphlaw::sql_ast::AggregateFunction::Sum,
+                    argument: Box::new(SqlExpr::ColumnRef {
+                        column: "balance".into(),
+                        table_alias: None,
+                    }),
+                }
+                .into(),
+            ],
             where_clause: None,
             group_by: Vec::new(),
             having: None,

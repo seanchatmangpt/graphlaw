@@ -16,7 +16,7 @@
 //!
 //! Real ABI envelopes over a real engine; no mocks, no sleeps.
 
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 const PFX: &str = "@prefix sh: <http://www.w3.org/ns/shacl#> .\n\
 @prefix ex: <http://example.org/> .\n\
@@ -46,10 +46,16 @@ fn results(resp: &Value) -> Vec<Value> {
 fn valid_and_violating(shapes: &str, valid: &str, bad: &str, component: &str) {
     let ok = call(shapes, valid);
     assert!(conforms(&ok), "{component}: valid data must conform: {ok}");
-    assert!(results(&ok).is_empty(), "{component}: valid data: no results: {ok}");
+    assert!(
+        results(&ok).is_empty(),
+        "{component}: valid data: no results: {ok}"
+    );
 
     let ko = call(shapes, bad);
-    assert!(!conforms(&ko), "{component}: violating data must not conform: {ko}");
+    assert!(
+        !conforms(&ko),
+        "{component}: violating data must not conform: {ko}"
+    );
     let rs = results(&ko);
     assert_eq!(rs.len(), 1, "{component}: exactly one result: {ko}");
     let c = rs[0]["component"]
@@ -59,7 +65,11 @@ fn valid_and_violating(shapes: &str, valid: &str, bad: &str, component: &str) {
         c.contains(&format!("http://www.w3.org/ns/shacl#{component}")),
         "{component}: got component {c}: {ko}"
     );
-    assert_eq!(ko["inferred"], json!([]), "{component}: no regime, no inference: {ko}");
+    assert_eq!(
+        ko["inferred"],
+        json!([]),
+        "{component}: no regime, no inference: {ko}"
+    );
 }
 
 // ------------------------------------------------------------ (a) SHACL-SPARQL
@@ -77,11 +87,17 @@ fn sparql_constraint_flags_violating_node_and_admits_conforming_node() {
         "SPARQLConstraintComponent",
     );
     // Mixed dataset: only the violating focus is reported.
-    let mixed = call(SPARQL_SHAPES, "ex:good a ex:T .\nex:bad1 a ex:T ; ex:bad true .\n");
+    let mixed = call(
+        SPARQL_SHAPES,
+        "ex:good a ex:T .\nex:bad1 a ex:T ; ex:bad true .\n",
+    );
     assert!(!conforms(&mixed));
     let rs = results(&mixed);
     assert_eq!(rs.len(), 1, "{mixed}");
-    assert!(rs[0]["focus"].as_str().unwrap_or_default().contains("bad1"), "{mixed}");
+    assert!(
+        rs[0]["focus"].as_str().unwrap_or_default().contains("bad1"),
+        "{mixed}"
+    );
     assert_eq!(rs[0]["message"], json!("bad flag"), "{mixed}");
 }
 
@@ -97,14 +113,24 @@ fn triple_rule_is_inert_without_rules_entailment_declaration() {
     // No `sh:entailment sh:RulesEntailment`: the rule is not executed, so the
     // minCount shape sees no ex:q and violates.
     let resp = call(RULE_SHAPES, "ex:x a ex:T .\n");
-    assert!(!conforms(&resp), "rule must NOT be applied without the regime: {resp}");
+    assert!(
+        !conforms(&resp),
+        "rule must NOT be applied without the regime: {resp}"
+    );
     let rs = results(&resp);
     assert_eq!(rs.len(), 1, "{resp}");
     assert!(
-        rs[0]["component"].as_str().unwrap_or_default().contains("MinCountConstraintComponent"),
+        rs[0]["component"]
+            .as_str()
+            .unwrap_or_default()
+            .contains("MinCountConstraintComponent"),
         "{resp}"
     );
-    assert_eq!(resp["inferred"], json!([]), "no regime, no inference: {resp}");
+    assert_eq!(
+        resp["inferred"],
+        json!([]),
+        "no regime, no inference: {resp}"
+    );
 }
 
 #[test]
@@ -113,7 +139,10 @@ fn triple_rule_applies_under_rules_entailment_declaration() {
     // (engine.rs entailed_for_validation), so the minCount shape is satisfied.
     let shapes = format!("ex:G sh:entailment sh:RulesEntailment .\n{RULE_SHAPES}");
     let resp = call(&shapes, "ex:x a ex:T .\n");
-    assert!(conforms(&resp), "rule must apply under RulesEntailment: {resp}");
+    assert!(
+        conforms(&resp),
+        "rule must apply under RulesEntailment: {resp}"
+    );
     assert!(results(&resp).is_empty(), "{resp}");
     // op_shacl: inferred = entailed N-Quads minus base N-Quads, sorted, deduped.
     // The only rule adds exactly one default-graph triple.
@@ -155,7 +184,11 @@ fn sh_js_constraint_refuses_typed_never_validates_as_absent() {
     let resp = call(shapes, "ex:x a ex:T .\n");
     assert_eq!(resp["ok"], json!(false), "sh:js must refuse: {resp}");
     assert_eq!(resp["error"]["kind"], json!("ShaclJs"), "{resp}");
-    assert_eq!(resp["error"]["details"]["code"], json!("SHACL-JS-REFUSED"), "{resp}");
+    assert_eq!(
+        resp["error"]["details"]["code"],
+        json!("SHACL-JS-REFUSED"),
+        "{resp}"
+    );
     let detail_msg = resp["error"]["details"]["message"]
         .as_str()
         .unwrap_or_else(|| panic!("details.message must be a string: {resp}"));
@@ -227,7 +260,10 @@ fn xone_valid_and_violating() {
     );
     // Neither holds: also violating.
     let none = call(s, "ex:n a ex:T .\n");
-    assert!(!conforms(&none), "xone with zero matches must violate: {none}");
+    assert!(
+        !conforms(&none),
+        "xone with zero matches must violate: {none}"
+    );
 }
 
 #[test]

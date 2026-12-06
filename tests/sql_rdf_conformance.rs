@@ -22,9 +22,8 @@ use graphlaw::sql_statement_kinds::{SQL_EXTENSIONS, SQL_STATEMENTS};
 use graphlaw::tier::REFUSAL_04_CAPABILITY_REFUSAL;
 
 /// The rec §4 normative shape inventory, read from the shapes file itself.
-const SQL_AST_TTL: &str = include_str!("../ontologies/sql-ast.ttl");
-/// The rec §5 refusal taxonomy registry.
-const REFUSALS_MD: &str = include_str!("../docs/refusals.md");
+mod common;
+use common::SQL_AST_TTL;
 
 // ---------------------------------------------------------------------------
 // Rec §1 — Philosophical foundations: §1.3 scope discrimination (the
@@ -178,11 +177,16 @@ fn section2_namespace_iri_binds_the_vocabulary() {
          ex:S a sql:SelectStatement ; sql:statementIndex 1 ; \
          sql:fromTable [ sql:tableName \"t\" ] ; \
          sql:selectList ( [ sql:columnName \"c\" ] ) .\n";
-    let full_iri =
-        prefixed.replace("a sql:SelectStatement", "a <http://graphlaw.org/sql#SelectStatement>");
+    let full_iri = prefixed.replace(
+        "a sql:SelectStatement",
+        "a <http://graphlaw.org/sql#SelectStatement>",
+    );
     let p = compile_turtle(prefixed).expect("prefixed form must admit");
     let f = compile_turtle(&full_iri).expect("full-IRI form must admit");
-    assert_eq!(p.sql, f.sql, "rec §2: prefix is notation — same SQL either way");
+    assert_eq!(
+        p.sql, f.sql,
+        "rec §2: prefix is notation — same SQL either way"
+    );
     assert_eq!(
         p.receipt_state, f.receipt_state,
         "rec §2: the admitted graph is identical under both spellings"
@@ -191,8 +195,10 @@ fn section2_namespace_iri_binds_the_vocabulary() {
     // Fail-closed: a statement class under a foreign namespace is a typed
     // refusal (rec §1.4 posture, §2 namespace discipline) — never a silent
     // admission.
-    let foreign =
-        prefixed.replace("a sql:SelectStatement", "a <http://example.org/wrong#SelectStatement>");
+    let foreign = prefixed.replace(
+        "a sql:SelectStatement",
+        "a <http://example.org/wrong#SelectStatement>",
+    );
     let err = compile_turtle(&foreign).unwrap_err().to_string();
     assert!(
         err.contains("REFUSAL-01"),
@@ -211,7 +217,6 @@ fn section2_namespace_iri_binds_the_vocabulary() {
 
 #[test]
 fn section6_1_chicago_doctrine_is_enforced_by_courts_on_disk() {
-
     // The coverage arithmetic ties §6.1's "33 admitted statement types" to
     // §3.2's inventory: 35 recognized classes minus the 2 engine-refused
     // (REFUSAL-02) classes = 33 admitted.
@@ -444,7 +449,6 @@ fn section5_refusal_codes_in_register_and_in_src() {
     assert!(REFUSAL_03_SCOPE_INTEGRITY.contains("REFUSAL-03"));
     assert!(REFUSAL_03_SCOPE_INTEGRITY.contains("ScopeIntegrityRefusal"));
     assert_eq!(REFUSAL_04_CAPABILITY_REFUSAL, "REFUSAL-04");
-
 
     // REFUSAL-03 fires through the real compiler: aggregate in a WHERE
     // position (rec §5 trigger example).
@@ -779,7 +783,8 @@ fn report_emission_is_additive_and_clause_inventory_is_exhaustive() {
         9,
         "clause inventory: 9 rec clause groups"
     );
-    for clause in ["§8"] {
+    {
+        let clause = "§8";
         let row = CLAUSE_TABLE
             .iter()
             .find(|r| r.clause == clause)
@@ -1024,9 +1029,15 @@ const REGISTERED_ARMS: &[(&str, &[&str])] = &[
     // SQLRDF-27 set-op arms (docs/refusals.md set-op appendix, refusal_arm
     // 53..56; courts: tests/set_operations_court.rs).
     ("SET_OP_NO_RIGHT", &["carries no `sql:setRight`"]),
-    ("SET_OP_KIND_TOKEN", &["not `UNION`, `INTERSECT` or `EXCEPT`"]),
+    (
+        "SET_OP_KIND_TOKEN",
+        &["not `UNION`, `INTERSECT` or `EXCEPT`"],
+    ),
     ("SET_OP_FLAG_LEX", &["flag literal is not an `xsd:boolean`"]),
-    ("SET_OP_BY_NAME_KIND", &["beside a non-UNION `sql:setOperator`"]),
+    (
+        "SET_OP_BY_NAME_KIND",
+        &["beside a non-UNION `sql:setOperator`"],
+    ),
 ];
 
 /// Known defect-class-A2 drift: implemented arms the register does not yet

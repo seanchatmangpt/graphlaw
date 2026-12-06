@@ -23,9 +23,9 @@
 //! cannot fail is not a gate.
 
 use graphlaw::duckdb_eval::{admitted_statement_hash, fold_params_anchored};
-use graphlaw::sql_ast::SqlLiteral;
-use graphlaw::n3::{parse_n3, reason_document, CompletionStatus, ReasonerOptions, ReasonerResult};
+use graphlaw::n3::{CompletionStatus, ReasonerOptions, ReasonerResult, parse_n3, reason_document};
 use graphlaw::shacl::engine::{parse_shapes, validate_dataset};
+use graphlaw::sql_ast::SqlLiteral;
 use std::time::Instant;
 
 /// Nearest-rank quantile over sorted samples.
@@ -48,7 +48,10 @@ struct Legs {
 
 impl Legs {
     fn new(label: &'static str) -> Self {
-        Self { label, samples_ns: Vec::new() }
+        Self {
+            label,
+            samples_ns: Vec::new(),
+        }
     }
     fn time<F: FnMut()>(&mut self, iters: usize, mut f: F) {
         for _ in 0..iters {
@@ -120,7 +123,10 @@ fn build_candidate(quads_target: usize) -> String {
     for i in 0..n {
         s.push_str(&format!(
             "ex:o{} a ex:Order ; ex:id {} ; ex:acct ex:a{} ; ex:qty {} .\n",
-            i, 90_000 + i, i % 8, 100 + i
+            i,
+            90_000 + i,
+            i % 8,
+            100 + i
         ));
     }
     s
@@ -136,8 +142,11 @@ fn main() {
     report.push_str("# SB-50MS statutory boundary run\n");
     report.push_str(&format!(
         "# iters: receipt={} shacl={} n3={} | os={} arch={}\n",
-        n_receipt, n_shacl, n_n3,
-        std::env::consts::OS, std::env::consts::ARCH,
+        n_receipt,
+        n_shacl,
+        n_n3,
+        std::env::consts::OS,
+        std::env::consts::ARCH,
     ));
 
     // ---- Art. 12: receipt issuance -------------------------------------
@@ -178,14 +187,20 @@ fn main() {
         let rep = validate_dataset(&ds, &shapes).expect("dbg");
         for r in rep.results.iter().take(5) {
             println!(
-                "DBG focus={} path={} msg={}",
+                "DBG focus={} path={:?} msg={}",
                 r.focus_node,
-                format!("{:?}", r.source_constraint_component),
-                r.messages.first().map(|l| l.value().to_string()).unwrap_or_default(),
+                r.source_constraint_component,
+                r.messages
+                    .first()
+                    .map(|l| l.value().to_string())
+                    .unwrap_or_default(),
             );
         }
     }
-    assert_eq!(conformed, n_shacl, "SB-50MS: conforming candidate must conform");
+    assert_eq!(
+        conformed, n_shacl,
+        "SB-50MS: conforming candidate must conform"
+    );
 
     let mut violating = candidate.clone();
     violating.push_str("ex:o999 a ex:Order ; ex:id 1 ; ex:acct ex:a1 ; ex:ghost 9 .\n");
@@ -199,7 +214,10 @@ fn main() {
             halted += 1;
         }
     });
-    assert_eq!(halted, n_shacl, "SB-50MS: violating candidate MUST be halted");
+    assert_eq!(
+        halted, n_shacl,
+        "SB-50MS: violating candidate MUST be halted"
+    );
     std::hint::black_box((conformed, halted));
 
     // ---- Art. 15: bounded N3 derivation with proofs --------------------
@@ -241,7 +259,11 @@ fn main() {
     ));
     report.push_str(&format!(
         "overall: {}\n",
-        if ok_all && e2e < 40_000.0 { "ALL GATES PASS" } else { "GATE FAILURE" }
+        if ok_all && e2e < 40_000.0 {
+            "ALL GATES PASS"
+        } else {
+            "GATE FAILURE"
+        }
     ));
     println!("{}", report);
 }

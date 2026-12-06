@@ -16,8 +16,9 @@
 use graphlaw::duckdb_eval::{GraphLawDuckDB, canonical_ast_graph_bytes};
 use graphlaw::rules::builtins::{BuiltinContext, builtin_eval_sql};
 use graphlaw::sql_ast::{
-    CompiledQuery, RdfAstGraphReader, SelectStatement, SqlExpr, TableRef, compile_turtle,
-    validate_ast_shacl, SelectItem};
+    CompiledQuery, RdfAstGraphReader, SelectItem, SelectStatement, SqlExpr, TableRef,
+    compile_turtle, validate_ast_shacl,
+};
 
 fn main() -> std::process::ExitCode {
     let mut fails: Vec<String> = Vec::new();

@@ -15,9 +15,9 @@ use std::process::Command;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use graphlaw::ddl::Model;
 use graphlaw::ddl::extract::extract;
 use graphlaw::ddl::{arrow_schema, hddl, pddl, powl, rddl, storage_duckdb, storage_sql};
-use graphlaw::ddl::Model;
 
 /// (rendered file name written by the pack, emitter id).
 const OUTPUTS: &[(&str, &str)] = &[
@@ -57,9 +57,15 @@ fn ggen_bin() -> Option<PathBuf> {
 }
 
 fn unique_dir(tag: &str) -> PathBuf {
-    let nanos = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0);
+    let nanos = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .expect("system clock must be after UNIX_EPOCH")
+        .as_nanos();
     let n = COUNTER.fetch_add(1, Ordering::SeqCst);
-    let d = std::env::temp_dir().join(format!("graphlaw-ddl-pack-{tag}-{}-{nanos}-{n}", std::process::id()));
+    let d = std::env::temp_dir().join(format!(
+        "graphlaw-ddl-pack-{tag}-{}-{nanos}-{n}",
+        std::process::id()
+    ));
     fs::create_dir_all(&d).unwrap_or_else(|e| panic!("mkdir {}: {e}", d.display()));
     d
 }
@@ -70,11 +76,16 @@ fn copy_pack(src: &Path, dst: &Path) {
     for ent in entries {
         let ent = ent.unwrap_or_else(|e| panic!("dir entry: {e}"));
         let name = ent.file_name().to_string_lossy().to_string();
-        if matches!(name.as_str(), ".ggen" | ".ggen-v2" | "generated" | "ontology") {
+        if matches!(
+            name.as_str(),
+            ".ggen" | ".ggen-v2" | "generated" | "ontology"
+        ) {
             continue;
         }
         let to = dst.join(&name);
-        let ft = ent.file_type().unwrap_or_else(|e| panic!("file_type {name}: {e}"));
+        let ft = ent
+            .file_type()
+            .unwrap_or_else(|e| panic!("file_type {name}: {e}"));
         if ft.is_dir() {
             copy_pack(&ent.path(), &to);
         } else {
@@ -106,7 +117,8 @@ fn render_pack(bin: &Path, ttl: &str, tag: &str) -> BTreeMap<String, String> {
     let pack = work.join("pack");
     copy_pack(&root().join("ggen/ddl-planning"), &pack);
     fs::create_dir_all(pack.join("ontology")).unwrap_or_else(|e| panic!("mkdir ontology: {e}"));
-    fs::write(pack.join("ontology/model.ttl"), ttl).unwrap_or_else(|e| panic!("write model.ttl: {e}"));
+    fs::write(pack.join("ontology/model.ttl"), ttl)
+        .unwrap_or_else(|e| panic!("write model.ttl: {e}"));
     let toml_path = pack.join("ggen.toml");
     let toml = fs::read_to_string(&toml_path).unwrap_or_else(|e| panic!("read ggen.toml: {e}"));
     let mut seen = false;
@@ -121,8 +133,12 @@ fn render_pack(bin: &Path, ttl: &str, tag: &str) -> BTreeMap<String, String> {
             }
         })
         .collect();
-    assert!(seen, "pack ggen.toml has no [ontology] source line to rewrite");
-    fs::write(&toml_path, rewritten.join("\n") + "\n").unwrap_or_else(|e| panic!("write ggen.toml: {e}"));
+    assert!(
+        seen,
+        "pack ggen.toml has no [ontology] source line to rewrite"
+    );
+    fs::write(&toml_path, rewritten.join("\n") + "\n")
+        .unwrap_or_else(|e| panic!("write ggen.toml: {e}"));
 
     let out = Command::new(bin)
         .args(["sync", "run", "--skip-ea-admission"])
@@ -165,18 +181,38 @@ fn emit_all(model: &Model) -> BTreeMap<String, Result<String, String>> {
     m.insert("domain.hddl".to_string(), s(hddl::emit_domain(model)));
     m.insert("domain.rddl".to_string(), s(rddl::emit(model)));
     m.insert("net.powl".to_string(), s(powl::emit(model)));
-    m.insert("schema.postgres.sql".to_string(), s(storage_sql::emit(model)));
-    m.insert("schema.duckdb.ddl".to_string(), s(storage_duckdb::emit(model)));
-    m.insert("schema.arrow.json".to_string(), s(arrow_schema::emit(model)));
+    m.insert(
+        "schema.postgres.sql".to_string(),
+        s(storage_sql::emit(model)),
+    );
+    m.insert(
+        "schema.duckdb.ddl".to_string(),
+        s(storage_duckdb::emit(model)),
+    );
+    m.insert(
+        "schema.arrow.json".to_string(),
+        s(arrow_schema::emit(model)),
+    );
     m
 }
 
 fn first_diff(a: &str, b: &str) -> String {
     let (x, y) = (a.as_bytes(), b.as_bytes());
-    let i = x.iter().zip(y.iter()).position(|(p, q)| p != q).unwrap_or(x.len().min(y.len()));
+    let i = x
+        .iter()
+        .zip(y.iter())
+        .position(|(p, q)| p != q)
+        // No differing byte: one input is a prefix of the other, so the split is the shorter length.
+        .unwrap_or_else(|| x.len().min(y.len()));
     let lo = i.saturating_sub(40);
     let ctx = |t: &[u8]| String::from_utf8_lossy(&t[lo..t.len().min(i + 60)]).to_string();
-    format!("first difference at byte {i} (ggen len {}, emitter len {})\n  ggen:    {:?}\n  emitter: {:?}", x.len(), y.len(), ctx(x), ctx(y))
+    format!(
+        "first difference at byte {i} (ggen len {}, emitter len {})\n  ggen:    {:?}\n  emitter: {:?}",
+        x.len(),
+        y.len(),
+        ctx(x),
+        ctx(y)
+    )
 }
 
 /// Byte-compare every file the emitters accept; returns the compared file names.
@@ -186,9 +222,15 @@ fn compare(label: &str, bin: &Path, ttl: &str) -> (BTreeMap<String, String>, Vec
     let rendered = render_pack(bin, ttl, label);
     let mut compared = Vec::new();
     for (name, emit) in &emitted {
-        let got = rendered.get(name).unwrap_or_else(|| panic!("{label}: pack rendered no {name}"));
+        let got = rendered
+            .get(name)
+            .unwrap_or_else(|| panic!("{label}: pack rendered no {name}"));
         if let Ok(want) = emit {
-            assert!(got == want, "{label}: {name} differs from emitter\n{}", first_diff(got, want));
+            assert!(
+                got == want,
+                "{label}: {name} differs from emitter\n{}",
+                first_diff(got, want)
+            );
             compared.push(name.clone());
         }
     }
@@ -202,10 +244,17 @@ fn run_fixture(bin: &Path, name: &str, expect: &[&str], mutate: (&str, &str)) {
     want.sort();
     let mut got = compared.clone();
     got.sort();
-    assert_eq!(got, want, "{name}: set of emitter-accepted outputs changed (a refusal flipped)");
+    assert_eq!(
+        got, want,
+        "{name}: set of emitter-accepted outputs changed (a refusal flipped)"
+    );
 
     // Anti-vacuity: mutate one triple; pack and emitters must both change, and still agree.
-    assert!(ttl.matches(mutate.0).count() == 1, "{name}: mutation anchor {:?} must occur exactly once", mutate.0);
+    assert!(
+        ttl.matches(mutate.0).count() == 1,
+        "{name}: mutation anchor {:?} must occur exactly once",
+        mutate.0
+    );
     let mutated = ttl.replace(mutate.0, mutate.1);
     assert_ne!(mutated, ttl, "{name}: mutation did not change the fixture");
     let base_model = extract(&ttl).unwrap_or_else(|e| panic!("{name}: extract: {e:?}"));
@@ -216,12 +265,19 @@ fn run_fixture(bin: &Path, name: &str, expect: &[&str], mutate: (&str, &str)) {
     for file in &mut_compared {
         let emitter_changed = base_emit.get(file) != mut_emit.get(file);
         let pack_changed = base_rendered.get(file) != mut_rendered.get(file);
-        assert_eq!(emitter_changed, pack_changed, "{name}: {file}: mutation changed one side only");
+        assert_eq!(
+            emitter_changed, pack_changed,
+            "{name}: {file}: mutation changed one side only"
+        );
         if emitter_changed {
             changed += 1;
         }
     }
-    assert!(changed > 0, "{name}: mutation {:?} changed no compared output (vacuous court)", mutate.0);
+    assert!(
+        changed > 0,
+        "{name}: mutation {:?} changed no compared output (vacuous court)",
+        mutate.0
+    );
 }
 
 fn bin_or_blocked() -> Option<PathBuf> {
@@ -229,10 +285,14 @@ fn bin_or_blocked() -> Option<PathBuf> {
         Some(b) => Some(b),
         None => {
             if std::env::var("GRAPHLAW_ALLOW_BLOCKED").as_deref() == Ok("1") {
-                eprintln!("BLOCKED: ggen binary not found (GGEN_BIN, /Users/sac/.local/bin/ggen, PATH); GRAPHLAW_ALLOW_BLOCKED=1");
+                eprintln!(
+                    "BLOCKED: ggen binary not found (GGEN_BIN, /Users/sac/.local/bin/ggen, PATH); GRAPHLAW_ALLOW_BLOCKED=1"
+                );
                 None
             } else {
-                panic!("ggen binary not found (set GGEN_BIN or install ggen); GRAPHLAW_ALLOW_BLOCKED=1 to record BLOCKED instead");
+                panic!(
+                    "ggen binary not found (set GGEN_BIN or install ggen); GRAPHLAW_ALLOW_BLOCKED=1 to record BLOCKED instead"
+                );
             }
         }
     }
@@ -244,7 +304,15 @@ fn pack_matches_emitters_logistics_min() {
     run_fixture(
         &bin,
         "logistics_min.ttl",
-        &["domain.pddl", "problem.pddl", "domain.hddl", "domain.rddl", "schema.postgres.sql", "schema.duckdb.ddl", "schema.arrow.json"],
+        &[
+            "domain.pddl",
+            "problem.pddl",
+            "domain.hddl",
+            "domain.rddl",
+            "schema.postgres.sql",
+            "schema.duckdb.ddl",
+            "schema.arrow.json",
+        ],
         ("ddl:name \"truck\"", "ddl:name \"lorry\""),
     );
 }
@@ -255,7 +323,14 @@ fn pack_matches_emitters_step0_gate() {
     run_fixture(
         &bin,
         "step0_gate.ttl",
-        &["domain.pddl", "domain.hddl", "net.powl", "schema.postgres.sql", "schema.duckdb.ddl", "schema.arrow.json"],
+        &[
+            "domain.pddl",
+            "domain.hddl",
+            "net.powl",
+            "schema.postgres.sql",
+            "schema.duckdb.ddl",
+            "schema.arrow.json",
+        ],
         ("ddl:name \"legal_name\"", "ddl:name \"legal_nm\""),
     );
 }

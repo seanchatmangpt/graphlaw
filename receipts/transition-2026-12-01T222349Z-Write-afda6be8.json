@@ -1,0 +1,16 @@
+{
+  "artifact_blake3": "afda6be806c095d3d12306929c1f07070cbf81f01a18dcb290d4ff7b60bbaa92",
+  "chain": {
+    "mode": "append-only-fold",
+    "script": "scripts/receipt_chain_sync.sh"
+  },
+  "schema": "v2030-step3",
+  "signature": {
+    "attestation": "/Users/sac/graphlaw/receipts/transition-2026-12-01T222349Z-Write-afda6be8.json.attest.json",
+    "status": "UNSIGNED-NO-KEY"
+  },
+  "target": "/Users/sac/graphlaw/tests/op_governance_court.rs",
+  "timestamp_utc": "2026-12-01T222349Z",
+  "tool": "Write",
+  "type": "transition-receipt"
+}

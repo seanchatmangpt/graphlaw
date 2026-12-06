@@ -311,7 +311,7 @@ impl FrameBound {
                             RefusalCode::MalformedAst,
                             refusal_arm::FRAME_BOUND,
                         )
-                        .with_ident(token))
+                        .with_ident(token));
                     }
                 };
                 let n: u64 = n.parse().map_err(|_| {
@@ -390,7 +390,9 @@ pub enum SqlExpr {
     },
     /// Composite list literal `[a, b, ...]` (SQLRDF-25 Row 4,
     /// `sql:listLiteral`). Depth-capped.
-    ListLiteral { items: Vec<SqlExpr> },
+    ListLiteral {
+        items: Vec<SqlExpr>,
+    },
     /// Element access `base[index]` (SQLRDF-25 Row 4, `sql:indexAccess`) —
     /// the `->` operator doubles as index access in DuckDB, so this is the
     /// shared render site with Row 5's JsonExtract token.
@@ -425,21 +427,17 @@ impl SqlExpr {
     pub fn validate_composite(&self) -> Result<(), AstError> {
         fn walk(expr: &SqlExpr, depth: usize) -> Result<(), AstError> {
             if depth > MAX_COMPOSITE_DEPTH {
-                return Err(AstError::new(
-                    RefusalCode::MalformedAst,
-                    refusal_arm::COMPOSITE_DEPTH,
-                )
-                .with_num(depth));
+                return Err(
+                    AstError::new(RefusalCode::MalformedAst, refusal_arm::COMPOSITE_DEPTH)
+                        .with_num(depth),
+                );
             }
             match expr {
                 SqlExpr::StructLiteral { fields } => {
                     for (key, value) in fields {
                         validate_identifier(key).map_err(|_| {
-                            AstError::new(
-                                RefusalCode::MalformedAst,
-                                refusal_arm::COMPOSITE_MEMBER,
-                            )
-                            .with_ident(key)
+                            AstError::new(RefusalCode::MalformedAst, refusal_arm::COMPOSITE_MEMBER)
+                                .with_ident(key)
                         })?;
                         walk(value, depth + 1)?;
                     }
@@ -784,13 +782,13 @@ thread_local! {
 }
 
 /// Computes `Canon(G_AST)` — the RDFC-1.0 canonical byte form of an admitted
-/// AST graph — using the same `purrdf::try_canonicalize` law as
+/// AST graph — using the same `crate::canon::try_canonicalize` law as
 /// `duckdb_eval::canonical_ast_graph_bytes`. Called exactly once per
 /// `compile_turtle`; failure is a typed REFUSAL-01 `AstError`, never a panic.
 pub(super) fn canonical_graph_bytes(turtle: &str) -> Result<Vec<u8>, AstError> {
     let dataset = purrdf::parse_dataset(turtle.as_bytes(), "text/turtle", None)
         .map_err(|_| AstError::new(RefusalCode::MalformedAst, refusal_arm::CANONICALIZATION))?;
-    let canon = purrdf::try_canonicalize(&dataset)
+    let canon = crate::canon::try_canonicalize(&dataset)
         .map_err(|_| AstError::new(RefusalCode::MalformedAst, refusal_arm::CANONICALIZATION))?;
     CANONICALIZATION_COUNT.set(CANONICALIZATION_COUNT.get() + 1);
     Ok(canon.nquads.into_bytes())

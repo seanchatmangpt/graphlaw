@@ -1,0 +1,4 @@
+@prefix : <http://example.org/> .
+
+:s :p :o ~ :r {| :confidence "0.9" ; :source _:src |} .
+_:src :label "origin" .

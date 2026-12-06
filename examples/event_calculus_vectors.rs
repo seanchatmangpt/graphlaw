@@ -12,7 +12,7 @@
 //!
 //! Route (documented per task): stratified negation via purrdf-datalog's
 //! NEGATED atoms driven DIRECTLY through `graphlaw::datalog` (the curated
-//! re-export of purrdf::datalog 3.0.1; its `seminaive::evaluate` stratifies
+//! re-export of purrdf::datalog 5.1.0; its `seminaive::evaluate` stratifies
 //! the program and refuses non-stratifiable programs with the concrete
 //! negative-cycle report). NOT the graphlaw JSON-ABI `datalog` op —
 //! src/abi.rs::atom() hard-codes `ClauseAtom::positive`, a positive-only shim
@@ -51,8 +51,8 @@ use graphlaw::datalog::{
 };
 use serde_json::json;
 
-const PURRDF: &str = "3.0.1";
-const N3_ENGINE: &str = "purrdf-n3/3.0.1";
+const PURRDF: &str = "5.1.0";
+const N3_ENGINE: &str = "purrdf-n3@2223f89";
 const GENERATOR: &str = "event_calculus_vectors";
 /// Live crate version stamped into provenance (post-L98/L106 pattern).
 const GL_VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -234,12 +234,14 @@ fn rule(head: ClauseAtom, body: Vec<ClauseAtom>) -> DlClause {
 }
 
 fn insert(store: &mut RelationStore, s: &str, p: &str, o: &str) {
-    store.insert(
-        &format!("<{s}>"),
-        &format!("<{p}>"),
-        &format!("<{o}>"),
-        RelationStore::DEFAULT_GRAPH,
-    );
+    store
+        .insert(
+            &format!("<{s}>"),
+            &format!("<{p}>"),
+            &format!("<{o}>"),
+            RelationStore::DEFAULT_GRAPH,
+        )
+        .expect("fixture insert");
 }
 
 /// All fluents mentioned anywhere in the scenario.

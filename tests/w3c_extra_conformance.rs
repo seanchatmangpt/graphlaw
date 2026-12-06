@@ -45,7 +45,7 @@ const KNOWN_DIVERGENCES: &[(&str, &str, &str)] = &[
 /// that no longer occurs fails as stale, so the count is exact.
 const KNOWN_UNCOVERED: &[(&str, &str, &str)] = &[];
 
-const MF: &str ="http://www.w3.org/2001/sw/DataAccess/tests/test-manifest#";
+const MF: &str = "http://www.w3.org/2001/sw/DataAccess/tests/test-manifest#";
 const RDF: &str = "http://www.w3.org/1999/02/22-rdf-syntax-ns#";
 const SH: &str = "http://www.w3.org/ns/shacl#";
 const SHT: &str = "http://www.w3.org/ns/shacl-test#";
@@ -205,7 +205,8 @@ fn node_of(t: &Value) -> Option<Node> {
 
 impl Graph {
     fn load(path: &Path) -> Result<Graph, String> {
-        let text = std::fs::read_to_string(path).map_err(|e| format!("read {}: {e}", path.display()))?;
+        let text =
+            std::fs::read_to_string(path).map_err(|e| format!("read {}: {e}", path.display()))?;
         let base = file_uri(path);
         let r = call(json!({
             "op": "sparql",
@@ -214,7 +215,11 @@ impl Graph {
             "query": "SELECT ?s ?p ?o WHERE { ?s ?p ?o }",
         }));
         if !is_ok(&r) {
-            return Err(format!("manifest {} refused: {}", path.display(), refusal_msg(&r)));
+            return Err(format!(
+                "manifest {} refused: {}",
+                path.display(),
+                refusal_msg(&r)
+            ));
         }
         let mut by_subject: HashMap<Node, Vec<(String, Node)>> = HashMap::new();
         for row in r["rows"].as_array().cloned().unwrap_or_default() {
@@ -233,7 +238,12 @@ impl Graph {
     fn objs(&self, s: &Node, p: &str) -> Vec<Node> {
         self.by_subject
             .get(s)
-            .map(|v| v.iter().filter(|(q, _)| q == p).map(|(_, o)| o.clone()).collect())
+            .map(|v| {
+                v.iter()
+                    .filter(|(q, _)| q == p)
+                    .map(|(_, o)| o.clone())
+                    .collect()
+            })
             .unwrap_or_default()
     }
 
@@ -244,10 +254,10 @@ impl Graph {
     /// Items of an RDF list head, or the node itself when it is a plain IRI.
     fn items(&self, head: &Node) -> Vec<Node> {
         let nil = Node::Iri(format!("{RDF}nil"));
-        if let Node::Iri(_) = head {
-            if *head != nil {
-                return vec![head.clone()];
-            }
+        if let Node::Iri(_) = head
+            && *head != nil
+        {
+            return vec![head.clone()];
         }
         let mut out = Vec::new();
         let mut cur = head.clone();
@@ -308,10 +318,10 @@ fn collect_entries(
     }
     for inc in graph.objs(&me, &format!("{MF}include")) {
         for item in graph.items(&inc) {
-            if let Node::Iri(i) = item {
-                if let Some(p) = path_of_iri(&i) {
-                    collect_entries(&p, seen, out, missing);
-                }
+            if let Node::Iri(i) = item
+                && let Some(p) = path_of_iri(&i)
+            {
+                collect_entries(&p, seen, out, missing);
             }
         }
     }
@@ -342,7 +352,11 @@ struct Report {
 
 impl Report {
     fn total(&self) -> usize {
-        self.passed + self.refused + self.known_diverged + self.missing_data + self.unregistered.len()
+        self.passed
+            + self.refused
+            + self.known_diverged
+            + self.missing_data
+            + self.unregistered.len()
     }
 }
 
@@ -353,7 +367,10 @@ fn record(suite: &str, id: &str, o: Outcome, r: &mut Report, registered_hit: &mu
         Outcome::Missing(why) => {
             r.missing_data += 1;
             eprintln!("MISSING-DATA [w3c-extra] {suite} {id}: {why}");
-            if KNOWN_UNCOVERED.iter().any(|(s, i, _)| *s == suite && *i == id) {
+            if KNOWN_UNCOVERED
+                .iter()
+                .any(|(s, i, _)| *s == suite && *i == id)
+            {
                 r.known_uncovered += 1;
                 r.uncovered_hit.push((suite.to_string(), id.to_string()));
             } else {
@@ -361,7 +378,10 @@ fn record(suite: &str, id: &str, o: Outcome, r: &mut Report, registered_hit: &mu
             }
         }
         Outcome::Diverged(why) => {
-            if KNOWN_DIVERGENCES.iter().any(|(s, i, _)| *s == suite && *i == id) {
+            if KNOWN_DIVERGENCES
+                .iter()
+                .any(|(s, i, _)| *s == suite && *i == id)
+            {
                 r.known_diverged += 1;
                 registered_hit.push(id.to_string());
             } else {
@@ -395,7 +415,12 @@ fn action_iri(e: &Entry, preds: &[&str]) -> Option<String> {
 
 // ------------------------------------------------------------ suite runs
 
-fn syntax_entry(e: &Entry, dialect: &str, preds: &[&str], negative_marker: &str) -> (String, Outcome) {
+fn syntax_entry(
+    e: &Entry,
+    dialect: &str,
+    preds: &[&str],
+    negative_marker: &str,
+) -> (String, Outcome) {
     let types = e.graph.type_names(&e.node);
     let Some(src) = action_iri(e, preds) else {
         return (
@@ -405,12 +430,20 @@ fn syntax_entry(e: &Entry, dialect: &str, preds: &[&str], negative_marker: &str)
     };
     let id = id_of(&src);
     if types.iter().any(|t| t.contains("Update")) {
-        return (id, Outcome::Missing("update syntax not covered by this court".into()));
+        return (
+            id,
+            Outcome::Missing("update syntax not covered by this court".into()),
+        );
     }
     let negative = types.iter().any(|t| t.contains(negative_marker));
-    let positive = types.iter().any(|t| t.contains("PositiveSyntax") || t.ends_with("Parse") || t.ends_with("Rules"));
+    let positive = types
+        .iter()
+        .any(|t| t.contains("PositiveSyntax") || t.ends_with("Parse") || t.ends_with("Rules"));
     if !negative && !positive {
-        return (id, Outcome::Missing(format!("unrecognised entry kind {types:?}")));
+        return (
+            id,
+            Outcome::Missing(format!("unrecognised entry kind {types:?}")),
+        );
     }
     let Some(path) = path_of_iri(&src) else {
         return (id, Outcome::Missing(format!("non-file action {src}")));
@@ -444,7 +477,12 @@ fn shacl_entry(e: &Entry) -> (String, Outcome) {
         Node::Iri(i) => id_of(i),
         other => id_of(&format!("{other:?}")),
     };
-    if !e.graph.type_names(&e.node).iter().any(|t| *t == format!("{SHT}Validate")) {
+    if !e
+        .graph
+        .type_names(&e.node)
+        .iter()
+        .any(|t| *t == format!("{SHT}Validate"))
+    {
         return (id, Outcome::Missing("not an sht:Validate entry".into()));
     }
     let (Some(dg), Some(sg)) = (
@@ -464,7 +502,10 @@ fn shacl_entry(e: &Entry) -> (String, Outcome) {
         return (id, Outcome::Missing("no mf:result".into()));
     };
     let Some(Node::Lit(conforms)) = e.graph.first(&res, &format!("{SH}conforms")) else {
-        return (id, Outcome::Missing("mf:result is not a sh:ValidationReport".into()));
+        return (
+            id,
+            Outcome::Missing("mf:result is not a sh:ValidationReport".into()),
+        );
     };
     let expected_results = e.graph.objs(&res, &format!("{SH}result")).len();
     let r = call(json!({
@@ -474,7 +515,10 @@ fn shacl_entry(e: &Entry) -> (String, Outcome) {
         "base": sg,
     }));
     if !is_ok(&r) {
-        return (id, Outcome::Diverged(format!("refused: {}", refusal_msg(&r))));
+        return (
+            id,
+            Outcome::Diverged(format!("refused: {}", refusal_msg(&r))),
+        );
     }
     let got_conforms = r["conforms"].as_bool().map(|b| b.to_string());
     let got_results = r["results"].as_array().map_or(0, Vec::len);
@@ -487,7 +531,9 @@ fn shacl_entry(e: &Entry) -> (String, Outcome) {
     if got_results != expected_results {
         return (
             id,
-            Outcome::Diverged(format!("results expected {expected_results} got {got_results}")),
+            Outcome::Diverged(format!(
+                "results expected {expected_results} got {got_results}"
+            )),
         );
     }
     (id, Outcome::Pass)
@@ -521,18 +567,27 @@ fn norm_nquads(s: &str) -> Vec<String> {
 
 fn run_jsonld(files: &[PathBuf], rep: &mut Report, hits: &mut Vec<String>) {
     for f in files {
-        let doc: Value = match read(f).and_then(|t| serde_json::from_str(&t).map_err(|e| e.to_string())) {
-            Ok(d) => d,
-            Err(e) => {
-                record("jsonld", "vectors.json", Outcome::Missing(e), rep, hits);
-                continue;
-            }
-        };
+        let doc: Value =
+            match read(f).and_then(|t| serde_json::from_str(&t).map_err(|e| e.to_string())) {
+                Ok(d) => d,
+                Err(e) => {
+                    record("jsonld", "vectors.json", Outcome::Missing(e), rep, hits);
+                    continue;
+                }
+            };
         for v in doc["vectors"].as_array().cloned().unwrap_or_default() {
             let vid = v["id"].as_str().unwrap_or("?");
             let id = format!("jsonld/{vid}");
-            let (Some(input), Some(expected)) = (v["input"].as_str(), v["expected_nquads"].as_str()) else {
-                record("jsonld", &id, Outcome::Missing("vector lacks input/expected".into()), rep, hits);
+            let (Some(input), Some(expected)) =
+                (v["input"].as_str(), v["expected_nquads"].as_str())
+            else {
+                record(
+                    "jsonld",
+                    &id,
+                    Outcome::Missing("vector lacks input/expected".into()),
+                    rep,
+                    hits,
+                );
                 continue;
             };
             let r = call(json!({
@@ -565,7 +620,11 @@ fn run_suite(suite: &str) -> Option<Report> {
     if print_mode() {
         for f in &files {
             if let Ok(bytes) = std::fs::read(f) {
-                println!("PROVENANCE {suite} {} blake3={}", f.display(), blake3::hash(&bytes).to_hex());
+                println!(
+                    "PROVENANCE {suite} {} blake3={}",
+                    f.display(),
+                    blake3::hash(&bytes).to_hex()
+                );
             }
         }
     }
@@ -579,7 +638,13 @@ fn run_suite(suite: &str) -> Option<Report> {
             collect_entries(f, &mut seen, &mut entries, &mut missing);
         }
         for m in missing {
-            record(suite, &m, Outcome::Missing("manifest unreadable".into()), &mut rep, &mut hits);
+            record(
+                suite,
+                &m,
+                Outcome::Missing("manifest unreadable".into()),
+                &mut rep,
+                &mut hits,
+            );
         }
         for e in &entries {
             let (id, o) = match suite {
@@ -622,9 +687,14 @@ fn run_suite(suite: &str) -> Option<Report> {
 
 fn court(suite: &str) {
     let Some(rep) = run_suite(suite) else {
-        panic!("W3C_EXTRA_SUITE_ABSENT[{suite}]: no local fixtures under tests/fixtures/w3c-extra or W3C_EXTRA_PURRDF; a court with no data must not pass");
+        panic!(
+            "W3C_EXTRA_SUITE_ABSENT[{suite}]: no local fixtures under tests/fixtures/w3c-extra or W3C_EXTRA_PURRDF; a court with no data must not pass"
+        );
     };
-    assert!(rep.total() > 0, "{suite}: data present but zero entries enumerated");
+    assert!(
+        rep.total() > 0,
+        "{suite}: data present but zero entries enumerated"
+    );
     assert!(
         rep.unregistered_missing.is_empty(),
         "{suite}: entries Missing and not in KNOWN_UNCOVERED: {:#?}",
@@ -635,12 +705,18 @@ fn court(suite: &str) {
         "{suite}: KNOWN_UNCOVERED rows no longer occur, remove them: {:?}",
         rep.stale_uncovered
     );
-    let expected_uncovered = KNOWN_UNCOVERED.iter().filter(|(s, _, _)| *s == suite).count();
+    let expected_uncovered = KNOWN_UNCOVERED
+        .iter()
+        .filter(|(s, _, _)| *s == suite)
+        .count();
     assert_eq!(
         rep.known_uncovered, expected_uncovered,
         "{suite}: uncovered count must equal the KNOWN_UNCOVERED rows exactly"
     );
-    assert_eq!(rep.missing_data, rep.known_uncovered, "{suite}: Missing entries beyond the ledger");
+    assert_eq!(
+        rep.missing_data, rep.known_uncovered,
+        "{suite}: Missing entries beyond the ledger"
+    );
     assert!(
         rep.stale_register.is_empty(),
         "{suite}: KNOWN_DIVERGENCES entries now pass or vanished, remove them: {:?}",

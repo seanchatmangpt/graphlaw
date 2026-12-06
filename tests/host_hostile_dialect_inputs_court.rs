@@ -12,8 +12,20 @@ use std::thread;
 use std::time::Duration;
 
 const DIALECTS: [&str; 14] = [
-    "turtle", "trig", "ntriples", "nquads", "rdfxml", "jsonld", "yamlld", "trix", "hextuples",
-    "n3", "shexc", "shexj", "sparql", "sql",
+    "turtle",
+    "trig",
+    "ntriples",
+    "nquads",
+    "rdfxml",
+    "jsonld",
+    "yamlld",
+    "trix",
+    "hextuples",
+    "n3",
+    "shexc",
+    "shexj",
+    "sparql",
+    "sql",
 ];
 
 const KINDS: [&str; 10] = [
@@ -41,11 +53,14 @@ fn request(op: &str, dialect: &str, payload: &Payload) -> Vec<u8> {
             v.to_string().into_bytes()
         }
         Payload::InvalidUtf8 => {
-            let to = if op == "convert" { r#","to":"ntriples""# } else { "" };
-            let mut out = format!(
-                r#"{{"op":"{op}","dialect":"{dialect}","hint":"{dialect}"{to},"text":""#
-            )
-            .into_bytes();
+            let to = if op == "convert" {
+                r#","to":"ntriples""#
+            } else {
+                ""
+            };
+            let mut out =
+                format!(r#"{{"op":"{op}","dialect":"{dialect}","hint":"{dialect}"{to},"text":""#)
+                    .into_bytes();
             out.extend_from_slice(&[0xFF, 0xFE]);
             out.extend_from_slice(b"\"}");
             out
@@ -142,5 +157,10 @@ fn hostile_inputs_never_panic_hang_or_untyped_refuse() {
             }
         }
     }
-    assert!(failures.is_empty(), "{} failing cells:\n{}", failures.len(), failures.join("\n"));
+    assert!(
+        failures.is_empty(),
+        "{} failing cells:\n{}",
+        failures.len(),
+        failures.join("\n")
+    );
 }

@@ -16,11 +16,11 @@
 //! Fixture discipline: every helper's result is bound to a local before an
 //! assert references it.
 
-use graphlaw::attest::{lease_digest, sign_bytes, verify_bytes, SigningKey, TrustedKeys};
+use graphlaw::attest::{SigningKey, TrustedKeys, lease_digest, sign_bytes, verify_bytes};
 use graphlaw::n3::{
-    parse_n3_with_source, proof_to_n3, reason_document, CompletionStatus, ReasonerOptions,
+    CompletionStatus, ReasonerOptions, parse_n3_with_source, proof_to_n3, reason_document,
 };
-use graphlaw::proof_lease::{verify_leased_proof, ProofLeaseError};
+use graphlaw::proof_lease::{ProofLeaseError, verify_leased_proof};
 
 const LABEL: &str = "n3_proof_lease_court.n3";
 

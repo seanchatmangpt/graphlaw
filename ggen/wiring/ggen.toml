@@ -1,0 +1,24 @@
+# Wiring projection: BACKEND_AUTHORITIES (src/lib.rs) <-> authorities.ttl.
+# Frontmatter schema: each templates/*.tera declares to:, force:, sparql:.
+# No [[generation.rules]]; no [project].version (FM-CONFIG-101).
+# Output: host/backend_authorities.rs (inject-marker region; round-trips the const slice).
+# Gates: gates/*.rq, every returned row is a violation.
+
+[project]
+name = "graphlaw-wiring"
+
+[ontology]
+source = "authorities.ttl"
+imports = ["ontology.ttl", "ops.ttl"]
+
+[ontology.prefixes]
+rdf = "http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+rdfs = "http://www.w3.org/2000/01/rdf-schema#"
+xsd = "http://www.w3.org/2001/XMLSchema#"
+gw = "https://graphlaw.dev/wiring#"
+
+[packs]
+graphlaw-ash-capability-pack = { path = "../../../ggen-marketplace/packs/graphlaw-ash-capability-pack", lock = false }
+
+[templates]
+dir = "templates"

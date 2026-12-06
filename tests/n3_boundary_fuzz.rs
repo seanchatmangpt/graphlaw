@@ -127,12 +127,12 @@ fn record_family(family: &str) {
 /// Run one request frame on the native ABI and assert the typed-envelope
 /// invariants (well-formed envelope, `ok` bool, refusal kind in vocabulary).
 fn assert_typed(resp: &Value, class: &str, desc: &str) {
-    let obj = resp.as_object().unwrap_or_else(|| {
-        panic!("[{class}] {desc}: response is not a JSON object: {resp}")
-    });
-    let ok = obj.get("ok").unwrap_or_else(|| {
-        panic!("[{class}] {desc}: envelope has no `ok` bool: {resp}")
-    });
+    let obj = resp
+        .as_object()
+        .unwrap_or_else(|| panic!("[{class}] {desc}: response is not a JSON object: {resp}"));
+    let ok = obj
+        .get("ok")
+        .unwrap_or_else(|| panic!("[{class}] {desc}: envelope has no `ok` bool: {resp}"));
     assert!(
         ok.is_boolean(),
         "[{class}] {desc}: `ok` is not a bool: {resp}"
@@ -141,9 +141,9 @@ fn assert_typed(resp: &Value, class: &str, desc: &str) {
         let err = obj.get("error").unwrap_or_else(|| {
             panic!("[{class}] {desc}: `ok:false` without an `error` object: {resp}")
         });
-        let kind = err["kind"].as_str().unwrap_or_else(|| {
-            panic!("[{class}] {desc}: refusal without a typed `kind`: {resp}")
-        });
+        let kind = err["kind"]
+            .as_str()
+            .unwrap_or_else(|| panic!("[{class}] {desc}: refusal without a typed `kind`: {resp}"));
         assert!(
             REFUSAL_KINDS.contains(&kind),
             "[{class}] {desc}: refusal kind `{kind}` is outside the documented vocabulary {REFUSAL_KINDS:?}: {resp}"
@@ -167,9 +167,9 @@ fn frame_raw(body: &[u8], class: &str, desc: &str) -> Value {
     } else {
         format!(
             "refusal:{}",
-            resp["error"]["kind"]
-                .as_str()
-                .unwrap_or_else(|| panic!("[{class}] {desc}: refusal lacks string error.kind: {resp}"))
+            resp["error"]["kind"].as_str().unwrap_or_else(|| panic!(
+                "[{class}] {desc}: refusal lacks string error.kind: {resp}"
+            ))
         )
     };
     record(&verdict, class);
@@ -210,9 +210,9 @@ fn canary() {
         json!(true),
         "engine did not survive a hostile frame: canary answered {r}"
     );
-    let derived = r["derived"].as_str().unwrap_or_else(|| {
-        panic!("canary admitted without derived text: {r}")
-    });
+    let derived = r["derived"]
+        .as_str()
+        .unwrap_or_else(|| panic!("canary admitted without derived text: {r}"));
     assert!(
         derived.contains(":q"),
         "canary derivation lost the derived fact: {derived}"
@@ -221,11 +221,7 @@ fn canary() {
 
 // ---------------------------------------------------------------- limits
 
-const N3_MAX_ITERATIONS: usize = graphlaw::law::N3_MAX_ITERATIONS;
 const N3_MAX_TERM_BYTES: usize = graphlaw::law::N3_MAX_TERM_BYTES;
-const N3_MAX_DERIVED_FACTS: usize = graphlaw::law::N3_MAX_DERIVED_FACTS;
-const N3_MAX_TOTAL_BYTES: usize = graphlaw::law::N3_MAX_TOTAL_BYTES;
-const N3_MAX_MATCH_STEPS: usize = graphlaw::law::N3_MAX_MATCH_STEPS;
 
 /// `:a :copy "<payload>"` under `@prefix : <urn:n:> .` — the derived triple's
 /// footprint is the sum of term byte lengths: `urn:n:a` (7) + `urn:n:copy`
@@ -272,9 +268,9 @@ fn expect_limit_among(resp: &Value, class: &str, desc: &str, lawful: &[&str]) {
         json!("ResourceLimit"),
         "[{class}] {desc}: limit hit must answer ResourceLimit: {resp}"
     );
-    let got = resp["error"]["details"]["limit"].as_str().unwrap_or_else(|| {
-        panic!("[{class}] {desc}: ResourceLimit without a limit name: {resp}")
-    });
+    let got = resp["error"]["details"]["limit"]
+        .as_str()
+        .unwrap_or_else(|| panic!("[{class}] {desc}: ResourceLimit without a limit name: {resp}"));
     assert!(
         lawful.contains(&got),
         "[{class}] {desc}: limit name `{got}` outside the lawful set {lawful:?}: {resp}"
@@ -316,7 +312,11 @@ fn p19_n3_boundary_fuzz() {
             // the hostile doc's depth).
             let twin = format!(
                 "@prefix ex: <https://e/> .\nex:s ex:p {}ex:o{} .",
-                if shape == "formula" { "{ ex:s ex:p " } else { "(" },
+                if shape == "formula" {
+                    "{ ex:s ex:p "
+                } else {
+                    "("
+                },
                 if shape == "formula" { " }" } else { ")" },
             );
             let desc = format!("{shape} nesting depth {d}");
@@ -355,7 +355,10 @@ fn p19_n3_boundary_fuzz() {
     let backward_chain = |depth: usize| -> String {
         let mut s = String::from("@prefix : <https://d.test/> .\n{\n");
         for i in 1..=depth {
-            s.push_str(&format!("  {{ :g{i} :deep true }} <= {{ :g{} :deep true }} .\n", i - 1));
+            s.push_str(&format!(
+                "  {{ :g{i} :deep true }} <= {{ :g{} :deep true }} .\n",
+                i - 1
+            ));
         }
         s.push_str("  :g0 :deep true .\n} log:conclusion ?c .\n{ ?c a ?x . ?c log:conclusion ?d } => { :fired :yes true } .\n");
         s
@@ -365,7 +368,12 @@ fn p19_n3_boundary_fuzz() {
         let hostile = backward_chain(40);
         // Benign twin: 5 nested levels (well under 32) — the chain proves.
         let twin = backward_chain(5);
-        let resp = frame_with_twin(&hostile, &twin, "1-depth", "log:conclusion backward chain 40 deep");
+        let resp = frame_with_twin(
+            &hostile,
+            &twin,
+            "1-depth",
+            "log:conclusion backward chain 40 deep",
+        );
         // Pin the observed verdict class in the receipt line; both a typed
         // refusal and fail-closed silence are lawful here — what is NOT
         // lawful is a panic, an untyped refusal, or a canary death.
@@ -423,7 +431,7 @@ fn p19_n3_boundary_fuzz() {
             "@prefix ex: <https://e/> .\nex:s ex:p ex:o .",
         ),
     ] {
-        frame_with_twin(&hostile.to_string(), &twin, "2-unicode", desc);
+        frame_with_twin(hostile, twin, "2-unicode", desc);
     }
 
     // (c) N3_MAX_TERM_BYTES boundary — the derived-fact footprint cap.
@@ -447,7 +455,11 @@ fn p19_n3_boundary_fuzz() {
         // (footprints 40_017 vs 80_017): the limit counts BYTES.
         let ascii = big_copy_doc(&"y".repeat(40_000));
         let resp = frame(&ascii, "2-term-bytes", "40k chars ASCII (40_017 bytes)");
-        assert_eq!(resp["ok"], json!(true), "40_017-byte footprint admits: {resp}");
+        assert_eq!(
+            resp["ok"],
+            json!(true),
+            "40_017-byte footprint admits: {resp}"
+        );
         let wide = big_copy_doc(&"é".repeat(40_000));
         let resp = frame(&wide, "2-term-bytes", "40k chars é (80_017 bytes)");
         expect_limit(&resp, "2-term-bytes", "é multibyte over", "n3_term_bytes");
@@ -462,10 +474,14 @@ fn p19_n3_boundary_fuzz() {
             doc.push_str(&format!(":b{i} :s :b{} .\n", i + 1));
         }
         doc.push_str("{ ?x :s ?y } => { ?y :s _:n } .\n");
-        let twin = format!(
-            "@prefix : <urn:n:> .\n:a :s :b .\n{{ ?x :s ?y }} => {{ :done :ok true }} .\n"
+        let twin =
+            "@prefix : <urn:n:> .\n:a :s :b .\n{ ?x :s ?y } => { :done :ok true } .\n".to_string();
+        let resp = frame_with_twin(
+            &doc,
+            &twin,
+            "3-closure",
+            &format!("iterations chain +{extra}"),
         );
-        let resp = frame_with_twin(&doc, &twin, "3-closure", &format!("iterations chain +{extra}"));
         expect_limit(&resp, "3-closure", "nonterminating rule", "n3_iterations");
     }
 
@@ -529,7 +545,11 @@ fn p19_n3_boundary_fuzz() {
                 "{{ ?x :a ?y . ?z :b ?w }} => {{ ?x :c{j} ?z }} .\n"
             ));
         }
-        let resp = frame(&doc, "3-closure", "cross-product 440x440 x3 rules vs 500k facts");
+        let resp = frame(
+            &doc,
+            "3-closure",
+            "cross-product 440x440 x3 rules vs 500k facts",
+        );
         expect_limit_among(
             &resp,
             "3-closure",
@@ -550,8 +570,16 @@ fn p19_n3_boundary_fuzz() {
                 "{{ ?x :a ?y . ?z :b ?w }} => {{ ?x :c{j} ?z }} .\n"
             ));
         }
-        let tr = frame(&twin, "3-closure", "cross-product 2-rule twin [benign twin]");
-        assert_eq!(tr["ok"], json!(true), "cross-product twin must derive: {tr}");
+        let tr = frame(
+            &twin,
+            "3-closure",
+            "cross-product 2-rule twin [benign twin]",
+        );
+        assert_eq!(
+            tr["ok"],
+            json!(true),
+            "cross-product twin must derive: {tr}"
+        );
         TWINS_WITNESSED.fetch_add(1, Ordering::Relaxed);
     }
 
@@ -576,12 +604,21 @@ fn p19_n3_boundary_fuzz() {
             doc.push_str(&format!(":z{j} :b \"{:06}{tail}\" .\n", j));
         }
         doc.push_str("{ ?x :a ?y . ?z :b ?w } => { ?x :c ?w } .\n");
-        let resp = frame(&doc, "3-closure", "cross-product 440x440 x1.4KB distinct vs 256MiB");
+        let resp = frame(
+            &doc,
+            "3-closure",
+            "cross-product 440x440 x1.4KB distinct vs 256MiB",
+        );
         expect_limit_among(
             &resp,
             "3-closure",
             "cross-product bytes",
-            &["n3_total_bytes", "n3_derived_facts", "n3_match_steps", "n3_iterations"],
+            &[
+                "n3_total_bytes",
+                "n3_derived_facts",
+                "n3_match_steps",
+                "n3_iterations",
+            ],
         );
 
         // Benign twin: 50x50 distinct 1.4 KB facts ~ 4 MB, far under every
@@ -863,7 +900,14 @@ fn p19_n3_boundary_fuzz() {
     // Class histogram complete: every WP-P19 class family is represented.
     {
         let fam = family_histo().lock().unwrap_or_else(|e| e.into_inner());
-        for family in ["1-depth", "2-unicode", "2-term-bytes", "3-closure", "4-prefix", "fuzz"] {
+        for family in [
+            "1-depth",
+            "2-unicode",
+            "2-term-bytes",
+            "3-closure",
+            "4-prefix",
+            "fuzz",
+        ] {
             let got = *fam.get(family).unwrap_or_else(|| {
                 panic!("class histogram incomplete: family {family} ran zero frames")
             });
@@ -875,9 +919,9 @@ fn p19_n3_boundary_fuzz() {
         // 6-wasm is present only when the compiled artifact was available.
         let wid = WASM_IDENTITY_FRAMES.load(Ordering::Relaxed);
         if wid > 0 {
-            let got = *fam
-                .get("6-wasm")
-                .unwrap_or_else(|| panic!("wasm-identity frames ran ({wid}) but 6-wasm family is absent"));
+            let got = *fam.get("6-wasm").unwrap_or_else(|| {
+                panic!("wasm-identity frames ran ({wid}) but 6-wasm family is absent")
+            });
             assert_eq!(
                 got, wid,
                 "wasm-identity frames not recorded in the class histogram"
@@ -966,16 +1010,14 @@ fn wasm_identity_real() {
             "unicode ZWSP in prefix keyword".into(),
             json!({"op":"n3","text":"@pre\u{200B}fix ex: <https://e/> .\nex:s ex:p ex:o ."}),
         ),
-        (
-            "not semantic content".into(),
-            json!({"op":"n3","text":""}),
-        ),
+        ("not semantic content".into(), json!({"op":"n3","text":""})),
     ];
     for (desc, req) in refusals {
         let n = native_bytes(&req);
         let w = wasm_bytes(&req);
         assert_eq!(
-            n, w,
+            n,
+            w,
             "native and wasm refusal envelopes diverge for {desc}\nnative: {}\nwasm:   {}",
             String::from_utf8_lossy(&n),
             String::from_utf8_lossy(&w)

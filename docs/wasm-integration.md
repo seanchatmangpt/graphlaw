@@ -152,7 +152,7 @@ separate so native release builds and tests are unaffected. The `wasm32-wasip1`
 module imports only `wasi_snapshot_preview1` (clock, random, stdio) — no
 JavaScript glue; the lib facade also builds clean under
 `wasm32-unknown-unknown` with **zero WASI imports** (clock routed through a
-wasm-bindgen `Date.now()` extern in purrdf-n3 (purrdf fork, rev-pinned); verified by
+wasm-bindgen `Date.now()` extern in purrdf-n3 (vendored in src/n3_engine, vendored@2223f89); verified by
 `scripts/wasm_unknown_unknown_smoke.sh`, and the import set asserted at
 runtime by `tests/wasm_abi.rs`). The host-side
 integration test `tests/wasm_abi.rs` builds the module (into

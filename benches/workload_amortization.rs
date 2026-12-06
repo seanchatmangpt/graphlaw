@@ -41,7 +41,7 @@ fn table_name(k: usize) -> String {
 }
 
 fn template_shape(tid: usize) -> (usize, &'static str) {
-    (tid / 2, if tid % 2 == 0 { "id" } else { "name" })
+    (tid / 2, if tid.is_multiple_of(2) { "id" } else { "name" })
 }
 
 /// Turtle source for one instance: (template, salt). The salt lives in the
@@ -143,7 +143,12 @@ fn build_schedule(db: &GraphLawDuckDB, f: f64, cdf: &[f64]) -> (Vec<Scheduled>, 
         } else {
             hot_pending.push((q, tid, salt));
         }
-        out.push(Scheduled { compiled, expect_hit, salt, tid });
+        out.push(Scheduled {
+            compiled,
+            expect_hit,
+            salt,
+            tid,
+        });
     }
     // Evict the cold entries so the timed first touch is a genuine miss.
     let epoch = db.shared_cache().bump();
@@ -178,12 +183,7 @@ fn run_mix(db: &GraphLawDuckDB, schedule: &[Scheduled]) -> (usize, usize) {
     let mut misses = 0usize;
     for s in schedule {
         let receipt: ExecutionReceipt = db
-            .eval_ast_query(
-                "urn:bench:mix",
-                black_box(&s.compiled),
-                "urn:r:",
-                "urn:p:",
-            )
+            .eval_ast_query("urn:bench:mix", black_box(&s.compiled), "urn:r:", "urn:p:")
             .expect("mix eval must succeed");
         // In-loop non-vacuity: real readback + scheduled cache class.
         assert_eq!(receipt.rows_emitted, 2, "real 2-row readback must hold");
@@ -211,12 +211,7 @@ fn run_mix_timed(db: &GraphLawDuckDB, schedule: &[Scheduled]) -> (usize, usize) 
     let mut misses = 0usize;
     for s in schedule {
         let receipt: ExecutionReceipt = db
-            .eval_ast_query(
-                "urn:bench:mix",
-                black_box(&s.compiled),
-                "urn:r:",
-                "urn:p:",
-            )
+            .eval_ast_query("urn:bench:mix", black_box(&s.compiled), "urn:r:", "urn:p:")
             .expect("mix eval must succeed");
         assert_eq!(receipt.rows_emitted, 2, "real 2-row readback must hold");
         if receipt.cached {

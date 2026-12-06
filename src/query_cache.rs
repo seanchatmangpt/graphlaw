@@ -195,9 +195,7 @@ impl QueryCache {
             let live = self.epoch();
             inner.map.get(&h_query).map(|e| (Arc::clone(e), live))
         };
-        let Some((entry, live)) = found else {
-            return None;
-        };
+        let (entry, live) = found?;
         if entry.epoch != live {
             // Stale: evict lazily, re-checking under the write lock.
             let mut inner = self.write();
@@ -235,7 +233,10 @@ impl QueryCache {
     /// Runs `f` with exclusive access to the entry map, under the same
     /// poison-recovering lock as every other accessor. Order/byte accounting
     /// is re-derived afterwards.
-    pub fn with_entries<R>(&self, f: impl FnOnce(&mut HashMap<[u8; 32], Arc<CacheEntry>>) -> R) -> R {
+    pub fn with_entries<R>(
+        &self,
+        f: impl FnOnce(&mut HashMap<[u8; 32], Arc<CacheEntry>>) -> R,
+    ) -> R {
         let mut inner = self.write();
         let r = f(&mut inner.map);
         inner.resync();

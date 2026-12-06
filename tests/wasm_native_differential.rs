@@ -297,8 +297,11 @@ fn cases() -> Vec<Case> {
         {"state": "g", "probability_ppm": 500000}, {"state": "s0", "probability_ppm": 500000}]}]});
 
     let mut v: Vec<Case> = vec![
-        ("capabilities".into(),
-            Expect::Admitted, json!({"op": "capabilities"})),
+        (
+            "capabilities".into(),
+            Expect::Admitted,
+            json!({"op": "capabilities"}),
+        ),
         // law steps: n3, rdfs, one entailment regime, datalog, hooks
         (
             "law_rdfs".into(),
@@ -554,7 +557,6 @@ fn unsigned_lease_req() -> Value {
         "steps": [{"step": "rdfs"}]})
 }
 
-
 // ---------------------------------------------------------------------------
 // enumeration + refusal-code coverage courts (no artifact needed)
 // ---------------------------------------------------------------------------
@@ -562,10 +564,22 @@ fn unsigned_lease_req() -> Value {
 /// Refusal codes the differential does not witness, each with the reason.
 /// Adding a code to the registry without a case or an entry here fails.
 const UNWITNESSED: &[(&str, &str)] = &[
-    ("Refused", "generic engine-refusal wrapper; kind-specific codes are the witnessed forms"),
-    ("ResourceLimit", "needs multi-MiB payloads; covered by wasm_abi resource-limit courts"),
-    ("ReceiptRefused", "needs a signed-receipt chain mutation; covered by wasm_abi f_wasm_require_signed_receipt_step"),
-    ("DuckDb", "op `duckdb` is unadvertised from capabilities.ops; covered by the SQL-in-RDF courts"),
+    (
+        "Refused",
+        "generic engine-refusal wrapper; kind-specific codes are the witnessed forms",
+    ),
+    (
+        "ResourceLimit",
+        "needs multi-MiB payloads; covered by wasm_abi resource-limit courts",
+    ),
+    (
+        "ReceiptRefused",
+        "needs a signed-receipt chain mutation; covered by wasm_abi f_wasm_require_signed_receipt_step",
+    ),
+    (
+        "DuckDb",
+        "op `duckdb` is unadvertised from capabilities.ops; covered by the SQL-in-RDF courts",
+    ),
 ];
 
 fn op_of(req: &Value) -> String {
@@ -594,7 +608,9 @@ fn every_case_has_an_admitted_and_refused_witness_per_refusable_op() {
     for (_, e, r) in cases().iter().filter(|(_, e, _)| *e == Expect::Refused) {
         let op = op_of(r);
         assert!(
-            cases().iter().any(|(_, e2, r2)| *e2 == Expect::Admitted && op_of(r2) == op),
+            cases()
+                .iter()
+                .any(|(_, e2, r2)| *e2 == Expect::Admitted && op_of(r2) == op),
             "op {op} ({e:?}) has a refused case but no admitted case"
         );
     }
@@ -609,7 +625,11 @@ fn refusal_codes_are_witnessed_or_explicitly_unwitnessed() {
             continue;
         }
         let v: Value = serde_json::from_slice(&common::native_bytes(&req)).expect("native JSON");
-        assert_eq!(v["ok"], json!(false), "{name}: declared Refused but admitted: {v}");
+        assert_eq!(
+            v["ok"],
+            json!(false),
+            "{name}: declared Refused but admitted: {v}"
+        );
         if let Some(c) = v["error"]["details"]["code"].as_str() {
             witnessed.insert(c.to_string());
         }
@@ -634,7 +654,9 @@ fn refusal_codes_are_witnessed_or_explicitly_unwitnessed() {
     for (c, reason) in UNWITNESSED {
         assert!(!reason.is_empty(), "{c}: empty reason");
         assert!(
-            graphlaw::registry::REFUSAL_CODES.iter().any(|r| r.code == *c),
+            graphlaw::registry::REFUSAL_CODES
+                .iter()
+                .any(|r| r.code == *c),
             "UNWITNESSED lists unknown code {c}"
         );
     }

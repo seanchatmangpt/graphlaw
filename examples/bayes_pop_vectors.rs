@@ -57,8 +57,8 @@ use graphlaw::datalog::seminaive::{compile, evaluate};
 use graphlaw::datalog::store::RelationStore;
 use serde_json::{Value, json};
 
-const PURRDF: &str = "3.0.1";
-const N3_ENGINE: &str = "purrdf-n3/3.0.1";
+const PURRDF: &str = "5.1.0";
+const N3_ENGINE: &str = "purrdf-n3@2223f89";
 
 // ------------------------------------------------------------- engine plumbing
 
@@ -126,12 +126,14 @@ fn eval_fixpoint(rules: Vec<DlClause>, edb_keys: &[&str]) -> BTreeSet<String> {
     let mut store = RelationStore::new();
     for k in edb_keys {
         let [s, p, o] = atom_to_triple(k);
-        store.insert(
-            &format!("<{s}>"),
-            &format!("<{p}>"),
-            &format!("<{o}>"),
-            RelationStore::DEFAULT_GRAPH,
-        );
+        store
+            .insert(
+                &format!("<{s}>"),
+                &format!("<{p}>"),
+                &format!("<{o}>"),
+                RelationStore::DEFAULT_GRAPH,
+            )
+            .expect("EDB triple insert is well-formed");
     }
     let ev = evaluate(&exe, store).expect("datalog evaluate");
     let mut out = BTreeSet::new();

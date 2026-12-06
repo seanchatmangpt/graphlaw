@@ -12,10 +12,10 @@ re-adjudicates every wave-2 surface an independent skeptic could re-derive.
 ## Context
 
 graphlaw retired the in-tree `graphlaw-eyeron` crate and re-homed the
-Notation3 pipeline behind the vendored `purrdf-n3` crate (pinned 3.0.1,
+Notation3 pipeline behind the vendored `purrdf-n3` crate (pinned at the fork rev,
 crates.io-normalized), reached through the `vendor/purrdf` umbrella path
 dependency (`[patch.crates-io]`, root `Cargo.toml`), re-exported as
-`graphlaw::n3` (`src/lib.rs:190-193`), named `purrdf::n3` 3.0.1 in
+`graphlaw::n3` (`src/lib.rs:190-193`), named `purrdf::n3` in
 `BACKEND_AUTHORITIES` (`src/lib.rs:246-250`), and consumed by the logic tier
 (`src/tier.rs:146-153`), the dialect router (`src/dialect.rs:408-414`), the
 ABI `n3` op (`src/abi/ops/query_engines.rs:221-228`), the wasm N3 step
@@ -342,7 +342,7 @@ filing's verification died.
   confirmed C4.
 - vendor/purrdf-n3/src/lexer.rs:298 — whitespace-separated path operators
   refused not parsed — why: verifier died.
-- src/lib.rs:247 — BACKEND_AUTHORITIES pins purrdf::n3 3.0.1 + glob
+- src/lib.rs:247 — BACKEND_AUTHORITIES pins purrdf::n3 + glob
   re-export — why: verifier died.
 - vendor/purrdf-n3/Cargo.toml:67 — declared test/bench targets missing —
   why: facts mostly reproduce but classification fails on all three refute
@@ -487,7 +487,7 @@ B7. Blank scope across consumers: N3-derived graphs entering
 B8. Fixture/vector regen drift: regenerate committed conformance vectors and
     diff (generated-artifacts-never-patched law).
 B9. Publish-vs-vendored drift: release.yml publishes crates while
-    [patch.crates-io] pins the vendored path — diff published 3.0.1 against
+    [patch.crates-io] pins the vendored path — diff the published crate against
     vendor/purrdf-n3.
 
 ## Verdict

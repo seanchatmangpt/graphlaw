@@ -46,12 +46,20 @@ fn torn_tail_is_truncated_and_chain_continues() {
     store.append_with(|p| Ok(chained(1, p))).unwrap();
     store.append_with(|p| Ok(chained(2, p))).unwrap();
     // Simulate a crash mid-append: partial JSON, no newline.
-    let mut f = std::fs::OpenOptions::new().append(true).open(store.path()).unwrap();
-    f.write_all(b"{\"version\":1,\"instruction_id\":3,\"activ").unwrap();
+    let mut f = std::fs::OpenOptions::new()
+        .append(true)
+        .open(store.path())
+        .unwrap();
+    f.write_all(b"{\"version\":1,\"instruction_id\":3,\"activ")
+        .unwrap();
     drop(f);
     // Law change (R2): readers tolerate the unterminated crash fragment that
     // append_with would repair; only mid-file corruption is refused on load.
-    assert_eq!(store.load_all().unwrap().len(), 2, "torn tail ignored, not fatal");
+    assert_eq!(
+        store.load_all().unwrap().len(),
+        2,
+        "torn tail ignored, not fatal"
+    );
     assert_eq!(
         store.last_chain_hash().unwrap(),
         hex::decode(&store.load_all().unwrap()[1].chain_hash_hex).unwrap()[..]
@@ -84,13 +92,20 @@ fn mid_file_corruption_is_refused_not_repaired() {
     let dir = scratch("corrupt");
     let store = ReceiptStore::open(&dir).unwrap();
     store.append_with(|p| Ok(chained(1, p))).unwrap();
-    let mut f = std::fs::OpenOptions::new().append(true).open(store.path()).unwrap();
+    let mut f = std::fs::OpenOptions::new()
+        .append(true)
+        .open(store.path())
+        .unwrap();
     f.write_all(b"garbage line\n").unwrap();
     drop(f);
     let before = std::fs::read(store.path()).unwrap();
     let err = store.append_with(|p| Ok(chained(2, p))).unwrap_err();
     assert!(format!("{err:?}").contains("RECEIPT-STORE-CORRUPT"));
-    assert_eq!(std::fs::read(store.path()).unwrap(), before, "ledger untouched");
+    assert_eq!(
+        std::fs::read(store.path()).unwrap(),
+        before,
+        "ledger untouched"
+    );
 }
 
 #[test]
@@ -107,7 +122,9 @@ fn concurrent_appenders_serialize_without_fork() {
             let store = ReceiptStore::open(&dir).unwrap();
             barrier.wait();
             for i in 0..PER {
-                store.append_with(|p| Ok(chained(t * PER + i + 1, p))).unwrap();
+                store
+                    .append_with(|p| Ok(chained(t * PER + i + 1, p)))
+                    .unwrap();
             }
         }));
     }
@@ -118,7 +135,10 @@ fn concurrent_appenders_serialize_without_fork() {
     assert_eq!(all.len() as u64, THREADS * PER);
     assert_eq!(all[0].prev_chain_hash_hex, hex::encode([0u8; 32]));
     for w in all.windows(2) {
-        assert_eq!(w[1].prev_chain_hash_hex, w[0].chain_hash_hex, "chain forked");
+        assert_eq!(
+            w[1].prev_chain_hash_hex, w[0].chain_hash_hex,
+            "chain forked"
+        );
     }
 }
 
@@ -127,7 +147,10 @@ fn load_all_refuses_mid_file_corruption() {
     let dir = scratch("load-corrupt");
     let store = ReceiptStore::open(&dir).unwrap();
     store.append_with(|p| Ok(chained(1, p))).unwrap();
-    let mut f = std::fs::OpenOptions::new().append(true).open(store.path()).unwrap();
+    let mut f = std::fs::OpenOptions::new()
+        .append(true)
+        .open(store.path())
+        .unwrap();
     f.write_all(b"garbage line\n").unwrap();
     drop(f);
     assert!(store.load_all().is_err());

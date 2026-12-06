@@ -154,6 +154,10 @@ fn case(
         assert_compare(&a, b, c);
     }
     if byte_identity {
+        if !common::wasm_available() {
+            common::require_or_skip("wasm artifact unavailable (BLOCKED-WASI-SDK)");
+            return;
+        }
         let parsed: Value = serde_json::from_str(req).expect("case request is JSON");
         assert!(parsed.is_object(), "byteIdentity needs a single request");
         let r = substitute(&parsed, None);

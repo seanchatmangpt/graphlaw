@@ -1,13 +1,14 @@
 [package]
+autoexamples = false
 name = "graphlaw"
-version = "26.11.25"
+version = "26.12.1"
 edition = "2024"
 rust-version = "1.98"
 authors = ["Sean Chatman"]
 license = "MIT"
 description = "GraphLaw: library-backed RDF law-state composition over PurRDF"
 readme = "README.md"
-include = ["/src/**", "/Cargo.toml", "/README.md", "/LICENSE.md", "/MIGRATION.md", "/CHANGELOG.md", "/SECURITY.md", "/CONTRIBUTING.md", "/docs/**", "/examples/**", "/ontologies/**", "/ggen/**"]
+include = ["/src/**", "/Cargo.toml", "/README.md", "/LICENSE*", "/NOTICE", "/MIGRATION.md", "/CHANGELOG.md", "/SECURITY.md", "/CONTRIBUTING.md", "/third_party/**", "/docs/*.md", "/benches/*.rs", "/registry/**", "/examples/**", "/ggen/**", "/ontologies/sql-ast.ttl", "/ontologies/graphlaw-elixir.ttl", "/tests/test_edge_sovereign_ingestion.rs", "/tests/common/**", "/tests/gws4_ipc_injection_court.rs", "/tests/test_parquet_and_builtin_eval.rs", "/tests/test_cold_chain_ocel.rs", "/tests/wasm_duckdb_op.rs"]
 repository = "https://github.com/seanchatmangpt/graphlaw"
 keywords = ["rdf", "n3", "datalog", "shacl", "shex"]
 categories = ["data-structures", "parser-implementations"]
@@ -43,17 +44,23 @@ name = "graphlaw"
 path = "src/lib.rs"
 
 [dependencies]
-# The purrdf family comes from ONE source: the rev-pinned fork. The WASI clock
-# gate and the P01 proof-checker hardening live at this rev (branch
-# graphlaw-carried). No crates.io fallback: a git-only dependency is the supply
-# chain, enforced by deny.toml [sources] and CI's fork-provenance step.
-purrdf = { git = "https://github.com/seanchatmangpt/purrdf", rev = "2223f8945e19eb9aed750fe038b0fa833bd17c83" }
-purrdf-columnar = { git = "https://github.com/seanchatmangpt/purrdf", rev = "2223f8945e19eb9aed750fe038b0fa833bd17c83" }
+# The purrdf family comes from crates.io (5.1.0). The Notation3 engine is vendored
+# at src/n3_engine (origin: purrdf crates/n3 @2223f89, incl. the P01 proof-checker
+# hardening) because purrdf 5.x no longer ships purrdf::n3; the direct deps below
+# (purrdf-lex, purrdf-hash, hashbrown, num-bigint, num-traits, regex) are what it needs.
+purrdf = "5.1.0"
+purrdf-columnar = "5.1.0"
+purrdf-core = "5.1.0"
+purrdf-lex = "5.1.0"
+purrdf-hash = "5.1.0"
+hashbrown = { version = "0.17", default-features = false }
+num-bigint = "0.4"
+num-traits = "0.2"
 # SECURITY (supply-chain note): sha2 0.10.9 remains in the tree via
 # wasmtime-environ/cranelift-codegen (dev-dep family) and ed25519-dalek 2.2.0
 # (sha2 = "0.10", exact-pinned per GOALS.md invariant 3); the purrdf family
-# (git-sourced above) moved to sha2 0.11 at purrdf-core 3.0.1 (purrdf dropped
-# ed25519-dalek at 3.0.0 in favor of first-party purrdf-ed25519).
+# (crates.io 5.1.0) hashes with first-party purrdf-hash and signs with first-party
+# purrdf-ed25519; it depends on neither sha2 nor ed25519-dalek.
 # graphlaw itself hashes exclusively with BLAKE3; it does not depend on sha2
 # directly, and the transitive sha2 pins come in via wasmtime/ed25519-dalek.
 # Revisit if wasmtime or ed25519-dalek publishes sha2-0.11-compatible releases.
@@ -70,7 +77,7 @@ ed25519-dalek = { version = "=2.2.0", default-features = false, features = ["std
 blake3 = "1"
 hex = "0.4"
 serde = { version = "1", features = ["derive"] }
-regex = { version = "1", optional = true }
+regex = { version = "1", default-features = false, features = ["std", "unicode", "perf-cache", "perf-dfa", "perf-onepass", "perf-backtrack", "perf-inline"] }
 serde_json = "1"
 rtrb = { version = "0.3", optional = true }
 # frozen-duckdb links into the ONE unit on every target, wasm32 included: the
@@ -90,7 +97,7 @@ evidentiary-ring = ["dep:rtrb"]
 default = ["abi"]
 # Capture/rewrite tooling for packs/self-monitoring-pack (replaces the former
 # Python scripts). Off by default so the library stays dependency-light.
-pack-tools = ["dep:regex"]
+pack-tools = []
 # JSON request/response ABI (src/abi.rs) consumed by the wasm module in ./wasm.
 # (serde_json is now a required dependency for the receipt-chain family, so the
 # former `dep:serde_json` toggles are no-ops kept for feature compatibility.)
@@ -160,6 +167,10 @@ name = "tc_hot_01"
 harness = false
 
 [[bench]]
+name = "tc_hot_02"
+harness = false
+
+[[bench]]
 name = "purrdf_columnar_engine"
 harness = false
 
@@ -184,8 +195,7 @@ required-features = ["abi"]
 
 # docs.rs feature pin: frozen-duckdb-sys has a DOCS_RS branch that skips native
 # builds, so the native toolchain docs.rs uses is fine — the feature set is what
-# needs pinning. (graphlaw does not publish to crates.io; this table is kept for
-# a future docs host. The purrdf fork is git-pinned above.)
+# needs pinning.
 [package.metadata.docs.rs]
 features = ["abi", "evidentiary-ring", "pack-tools"]
 
@@ -296,3 +306,53 @@ path = "tests/wasm_duckdb_op.rs"
 [[example]]
 name = "cold_chain_biologics_verification"
 path = "examples/cold_chain_biologics_verification.rs"
+
+[[example]]
+name = "blackbox_fixture"
+path = "examples/blackbox_fixture.rs"
+required-features = ["abi"]
+
+[[example]]
+name = "ddl_dump"
+path = "examples/ddl_dump.rs"
+required-features = ["abi"]
+
+[[example]]
+name = "golden_mint"
+path = "examples/golden_mint.rs"
+required-features = ["abi"]
+
+[[example]]
+name = "gws8_shacl_native"
+path = "examples/gws8_shacl_native.rs"
+required-features = ["abi"]
+
+[[example]]
+name = "policy_admission"
+path = "examples/policy_admission.rs"
+required-features = ["abi"]
+
+[[example]]
+name = "quickstart_plan"
+path = "examples/quickstart_plan.rs"
+required-features = ["abi"]
+
+[[example]]
+name = "receipt_feedback"
+path = "examples/receipt_feedback.rs"
+required-features = ["abi"]
+
+[[example]]
+name = "refusal_probe"
+path = "examples/refusal_probe.rs"
+required-features = ["abi"]
+
+[[example]]
+name = "refused_plan"
+path = "examples/refused_plan.rs"
+required-features = ["abi"]
+
+[[example]]
+name = "rss_expansion_probe"
+path = "examples/rss_expansion_probe.rs"
+required-features = ["abi"]

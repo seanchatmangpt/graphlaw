@@ -1,6 +1,6 @@
 use super::sniff::skeleton;
 use super::{Dialect, Engine, ParseRefusal};
-use purrdf::n3;
+use crate::n3_engine as n3;
 
 /// Why a document was refused.
 ///
@@ -150,6 +150,67 @@ impl Refusal {
             engine: Some(dialect.engine()),
             message: RefusalMessage::Dynamic(bound_text(&message.to_string())),
         }
+    }
+
+    fn purrdf(kind: RefusalKind, message: String) -> Self {
+        Refusal {
+            kind,
+            dialect: None,
+            engine: Some(Engine::PurRdf),
+            message: RefusalMessage::Dynamic(bound_text(&message)),
+        }
+    }
+
+    /// Map a purrdf canonicalization error to a typed refusal. Storage, budget,
+    /// stop, counter and workspace exhaustion are [`RefusalKind::ResourceLimit`];
+    /// every other variant (invalid rewrite, reserved vocabulary, read/admission
+    /// failure, lowering, inconsistent source, labelling refusal) is
+    /// [`RefusalKind::EngineRejected`].
+    #[doc(hidden)]
+    pub fn from_canon_error<E: std::fmt::Display>(e: &purrdf::CanonError<E>) -> Self {
+        use purrdf::CanonError as C;
+        let kind = match e {
+            C::Storage(_)
+            | C::BudgetExceeded(_)
+            | C::Stopped
+            | C::CounterCapacity
+            | C::OwnedWorkspaceUnavailable => RefusalKind::ResourceLimit,
+            _ => RefusalKind::EngineRejected,
+        };
+        Self::purrdf(kind, format!("canonicalization refused: {e}"))
+    }
+
+    /// Map a purrdf SHACL processor failure to a typed refusal. Governor trips,
+    /// host stop, call/expression/validation depth bounds and every physical
+    /// stack-margin refusal are [`RefusalKind::ResourceLimit`]; any other
+    /// processor failure is [`RefusalKind::EngineRejected`].
+    #[doc(hidden)]
+    pub fn from_processor_failure(p: &purrdf::shapes::ProcessorFailure) -> Self {
+        use purrdf::shapes::ProcessorFailure as P;
+        let kind = match p {
+            P::Governor(_)
+            | P::Stopped(_)
+            | P::CallDepth { .. }
+            | P::ExpressionDepth { .. }
+            | P::ValidationDepth { .. }
+            | P::UnknownStackFloor { .. }
+            | P::ExpressionStackMargin
+            | P::CallStackMargin { .. }
+            | P::ReentryStackMargin { .. }
+            | P::ValidationStackMargin { .. } => RefusalKind::ResourceLimit,
+            _ => RefusalKind::EngineRejected,
+        };
+        Self::purrdf(kind, format!("shacl processor refused: {p:?}"))
+    }
+
+    /// A SPARQL host input (clock, entropy) had no installed host source: the
+    /// operation is valid but unsupported on this build ([`RefusalKind::Unsupported`]).
+    #[doc(hidden)]
+    pub fn from_host_source_missing(e: &purrdf::sparql::host_source::HostSourceMissing) -> Self {
+        Self::purrdf(
+            RefusalKind::Unsupported,
+            format!("host source missing: {e}"),
+        )
     }
 
     pub(super) fn routing(kind: RefusalKind, message: &'static str) -> Self {
@@ -322,7 +383,9 @@ pub(super) fn jsonld_remote_context(bytes: &[u8]) -> bool {
             serde_json::Value::Object(m) => m.iter().any(|(k, val)| match k.as_str() {
                 "@import" => val.as_str().is_some_and(|s| s.contains("://")),
                 "@context" => is_remote(val),
-                _ => val.as_object().is_some_and(|d| d.get("@context").is_some_and(is_remote)),
+                _ => val
+                    .as_object()
+                    .is_some_and(|d| d.get("@context").is_some_and(is_remote)),
             }),
             _ => false,
         }

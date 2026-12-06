@@ -1,0 +1,46 @@
+@prefix gw: <https://graphlaw.dev/wiring#> .
+
+# The 39 ops of registry/capability-registry.json "ops".
+
+gw:op_capabilities a gw:Op ; gw:label "capabilities" ;
+    gw:divergence "registry self-description op; no backing capability row" .
+gw:op_sniff a gw:Op ; gw:label "sniff" ; gw:backedBy gw:cap_rdf .
+gw:op_parse a gw:Op ; gw:label "parse" ; gw:backedBy gw:cap_rdf .
+gw:op_convert a gw:Op ; gw:label "convert" ; gw:backedBy gw:cap_rdf .
+gw:op_canonical a gw:Op ; gw:label "canonical" ; gw:backedBy gw:cap_rdf .
+gw:op_sparql a gw:Op ; gw:label "sparql" ; gw:backedBy gw:cap_sparql .
+gw:op_shacl a gw:Op ; gw:label "shacl" ; gw:backedBy gw:cap_shacl .
+gw:op_shex a gw:Op ; gw:label "shex" ; gw:backedBy gw:cap_shex .
+gw:op_n3 a gw:Op ; gw:label "n3" ; gw:backedBy gw:cap_n3 .
+gw:op_entail a gw:Op ; gw:label "entail" ; gw:backedBy gw:cap_entail .
+gw:op_datalog a gw:Op ; gw:label "datalog" ; gw:backedBy gw:cap_datalog .
+gw:op_hooks a gw:Op ; gw:label "hooks" ; gw:backedBy gw:cap_hooks .
+gw:op_law a gw:Op ; gw:label "law" ;
+    gw:divergence "law step path (src/law.rs) not yet expressed in graph" .
+gw:op_policy a gw:Op ; gw:label "policy" ;
+    gw:divergence "policy step path not yet expressed in graph" .
+gw:op_carrier_project a gw:Op ; gw:label "carrier_project" ; gw:backedBy gw:cap_columnar_rdf .
+gw:op_carrier_decode a gw:Op ; gw:label "carrier_decode" ; gw:backedBy gw:cap_columnar_rdf .
+gw:op_columnar_project a gw:Op ; gw:label "columnar_project" ; gw:backedBy gw:cap_columnar_rdf .
+gw:op_columnar_read a gw:Op ; gw:label "columnar_read" ; gw:backedBy gw:cap_columnar_rdf .
+gw:op_describe a gw:Op ; gw:label "describe" ; gw:backedBy gw:cap_rdf .
+gw:op_dataset_statistics a gw:Op ; gw:label "dataset_statistics" ; gw:backedBy gw:cap_rdf .
+gw:op_sssom_parse a gw:Op ; gw:label "sssom_parse" ; gw:backedBy gw:cap_rdf .
+gw:op_sssom_serialize a gw:Op ; gw:label "sssom_serialize" ; gw:backedBy gw:cap_rdf .
+gw:op_imports_closure a gw:Op ; gw:label "imports_closure" ; gw:backedBy gw:cap_rdf .
+gw:op_iri a gw:Op ; gw:label "iri" ; gw:backedBy gw:cap_rdf .
+gw:op_datalog_evidence a gw:Op ; gw:label "datalog_evidence" ; gw:backedBy gw:cap_datalog .
+gw:op_datalog_check a gw:Op ; gw:label "datalog_check" ; gw:backedBy gw:cap_datalog .
+gw:op_datalog_strata a gw:Op ; gw:label "datalog_strata" ; gw:backedBy gw:cap_datalog .
+gw:op_n3_prove a gw:Op ; gw:label "n3_prove" ; gw:backedBy gw:cap_n3 .
+gw:op_n3_check a gw:Op ; gw:label "n3_check" ; gw:backedBy gw:cap_n3 .
+gw:op_entail_report a gw:Op ; gw:label "entail_report" ; gw:backedBy gw:cap_entail .
+gw:op_reason_check a gw:Op ; gw:label "reason_check" ; gw:backedBy gw:cap_entail .
+gw:op_entail_explain a gw:Op ; gw:label "entail_explain" ; gw:backedBy gw:cap_entail .
+gw:op_shapes_lint a gw:Op ; gw:label "shapes_lint" ; gw:backedBy gw:cap_shacl .
+gw:op_shapes_profile a gw:Op ; gw:label "shapes_profile" ; gw:backedBy gw:cap_shacl .
+gw:op_shapes_rules a gw:Op ; gw:label "shapes_rules" ; gw:backedBy gw:cap_shacl .
+gw:op_shapes_compile a gw:Op ; gw:label "shapes_compile" ; gw:backedBy gw:cap_shacl .
+gw:op_shapes_emit a gw:Op ; gw:label "shapes_emit" ; gw:backedBy gw:cap_shacl .
+gw:op_shapes_import a gw:Op ; gw:label "shapes_import" ; gw:backedBy gw:cap_shacl .
+gw:op_sparql_update a gw:Op ; gw:label "sparql_update" ; gw:backedBy gw:cap_sparql .

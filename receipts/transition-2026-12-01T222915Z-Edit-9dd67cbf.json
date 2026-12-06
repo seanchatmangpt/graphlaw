@@ -1,0 +1,16 @@
+{
+  "artifact_blake3": "9dd67cbfa7eeebd2c75eddc65da135969c74b14d39886b0294b9e510d603d80e",
+  "chain": {
+    "mode": "append-only-fold",
+    "script": "scripts/receipt_chain_sync.sh"
+  },
+  "schema": "v2030-step3",
+  "signature": {
+    "attestation": "/Users/sac/graphlaw/receipts/transition-2026-12-01T222915Z-Edit-9dd67cbf.json.attest.json",
+    "status": "UNSIGNED-NO-KEY"
+  },
+  "target": "/Users/sac/graphlaw/.cargo/mutants-court-catchall.toml",
+  "timestamp_utc": "2026-12-01T222915Z",
+  "tool": "Edit",
+  "type": "transition-receipt"
+}

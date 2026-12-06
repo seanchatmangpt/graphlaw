@@ -13,7 +13,9 @@ use super::model::{Action, Lit, Model};
 use super::refusal::DdlRefusal;
 
 #[cfg(feature = "abi")]
-use crate::abi::{MAX_DATALOG_DERIVED_FACTS, MAX_DATALOG_FACTS, MAX_DATALOG_JOIN_STEPS, MAX_DATALOG_RULES};
+use crate::abi::{
+    MAX_DATALOG_DERIVED_FACTS, MAX_DATALOG_FACTS, MAX_DATALOG_JOIN_STEPS, MAX_DATALOG_RULES,
+};
 
 #[cfg(not(feature = "abi"))]
 const MAX_DATALOG_RULES: usize = 10_000;
@@ -149,7 +151,10 @@ fn bind_free(
     if p == a.params.len() {
         *fired = true;
         for e in a.eff.iter().filter(|e| !e.neg) {
-            out.insert((e.pred.clone(), e.args.iter().map(|x| ground(x, binding)).collect()));
+            out.insert((
+                e.pred.clone(),
+                e.args.iter().map(|x| ground(x, binding)).collect(),
+            ));
         }
         return Ok(());
     }
@@ -157,7 +162,12 @@ fn bind_free(
     if binding.contains_key(name) {
         return bind_free(ctx, a, p + 1, binding, out, fired);
     }
-    let candidates: Vec<&str> = ctx.objects.iter().copied().filter(|o| ctx.admits(o, ty)).collect();
+    let candidates: Vec<&str> = ctx
+        .objects
+        .iter()
+        .copied()
+        .filter(|o| ctx.admits(o, ty))
+        .collect();
     for o in candidates {
         ctx.tick()?;
         binding.insert(name.clone(), o.to_string());
@@ -182,7 +192,11 @@ pub fn prune_with_budget(m: &Model, derived_fact_budget: usize) -> Result<Model,
         return Err(limit("MAX_DATALOG_FACTS"));
     }
     let mut ctx = Ctx {
-        obj_ty: m.objects.iter().map(|o| (o.name.as_str(), o.ty.as_str())).collect(),
+        obj_ty: m
+            .objects
+            .iter()
+            .map(|o| (o.name.as_str(), o.ty.as_str()))
+            .collect(),
         parent: m
             .types
             .iter()
@@ -195,7 +209,11 @@ pub fn prune_with_budget(m: &Model, derived_fact_budget: usize) -> Result<Model,
     let mut facts: BTreeMap<String, BTreeSet<Vec<String>>> = BTreeMap::new();
     let mut total = 0usize;
     for l in m.init.iter().filter(|l| !l.neg) {
-        if facts.entry(l.pred.clone()).or_default().insert(l.args.clone()) {
+        if facts
+            .entry(l.pred.clone())
+            .or_default()
+            .insert(l.args.clone())
+        {
             total += 1;
         }
     }
@@ -207,7 +225,16 @@ pub fn prune_with_budget(m: &Model, derived_fact_budget: usize) -> Result<Model,
             let pos: Vec<&Lit> = a.pre.iter().filter(|l| !l.neg).collect();
             let mut fired = false;
             let mut binding = BTreeMap::new();
-            solve(&mut ctx, a, &pos, 0, &mut binding, &facts, &mut new_facts, &mut fired)?;
+            solve(
+                &mut ctx,
+                a,
+                &pos,
+                0,
+                &mut binding,
+                &facts,
+                &mut new_facts,
+                &mut fired,
+            )?;
             if fired {
                 fired_actions.insert(a.name.as_str());
             }
@@ -237,13 +264,22 @@ pub fn prune_with_budget(m: &Model, derived_fact_budget: usize) -> Result<Model,
         keep.extend(l.args.iter().map(String::as_str));
     }
 
-    let method_actions: BTreeSet<&str> =
-        m.methods.iter().flat_map(|me| me.subtasks.iter().map(|(n, _)| n.as_str())).collect();
+    let method_actions: BTreeSet<&str> = m
+        .methods
+        .iter()
+        .flat_map(|me| me.subtasks.iter().map(|(n, _)| n.as_str()))
+        .collect();
 
     let mut out = m.clone();
     out.objects.retain(|o| keep.contains(o.name.as_str()));
-    out.init.retain(|l| !l.neg || l.args.iter().all(|a| keep.contains(a.as_str()) || !ctx.obj_ty.contains_key(a.as_str())));
-    out.actions
-        .retain(|a| fired_actions.contains(a.name.as_str()) || method_actions.contains(a.name.as_str()));
+    out.init.retain(|l| {
+        !l.neg
+            || l.args
+                .iter()
+                .all(|a| keep.contains(a.as_str()) || !ctx.obj_ty.contains_key(a.as_str()))
+    });
+    out.actions.retain(|a| {
+        fired_actions.contains(a.name.as_str()) || method_actions.contains(a.name.as_str())
+    });
     Ok(out)
 }

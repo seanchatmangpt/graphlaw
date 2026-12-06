@@ -104,7 +104,7 @@ fn fuse_fires_at_pre_engine_boundary() {
             assert!(
                 report.contains("invalidJoin"),
                 "report must name the fired premise, got: {report}"
-           );
+            );
         }
         Err(other) => panic!("expected N3Error::Fuse, got {other:?}"),
         Ok(derived) => panic!("fuse must refuse, got silent derivation: {derived:?}"),

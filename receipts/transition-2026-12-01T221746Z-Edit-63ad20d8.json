@@ -1,0 +1,16 @@
+{
+  "artifact_blake3": "63ad20d8085facead509c3ea7d09047ed5679f775656cb6cf369774a3ccfb526",
+  "chain": {
+    "mode": "append-only-fold",
+    "script": "scripts/receipt_chain_sync.sh"
+  },
+  "schema": "v2030-step3",
+  "signature": {
+    "attestation": "/Users/sac/graphlaw/receipts/transition-2026-12-01T221746Z-Edit-63ad20d8.json.attest.json",
+    "status": "UNSIGNED-NO-KEY"
+  },
+  "target": "/Users/sac/graphlaw/tests/chicago_cross_authority.rs",
+  "timestamp_utc": "2026-12-01T221746Z",
+  "tool": "Edit",
+  "type": "transition-receipt"
+}

@@ -14,13 +14,22 @@ use std::fmt;
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum HddlError {
     /// A method ordering constraint names a subtask index outside `subtasks`.
-    OrderIndexOutOfRange { method: String, before: usize, after: usize, len: usize },
+    OrderIndexOutOfRange {
+        method: String,
+        before: usize,
+        after: usize,
+        len: usize,
+    },
     /// A method ordering constraint orders a subtask before itself.
     OrderSelfEdge { method: String, index: usize },
     /// The problem needs a root task but the model declares none.
     NoRootTask,
     /// No object of a task parameter's type (or a subtype) exists to ground the root task.
-    NoObjectForType { task: String, param: String, ty: String },
+    NoObjectForType {
+        task: String,
+        param: String,
+        ty: String,
+    },
     /// `:init` holds a negative literal, which HDDL init lists cannot express.
     NegativeInit { pred: String },
     /// An empty identifier cannot be emitted.
@@ -30,14 +39,24 @@ enum HddlError {
 impl fmt::Display for HddlError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            HddlError::OrderIndexOutOfRange { method, before, after, len } => write!(
+            HddlError::OrderIndexOutOfRange {
+                method,
+                before,
+                after,
+                len,
+            } => write!(
                 f,
                 "hddl: method {method} ordering ({before},{after}) outside {len} subtasks"
             ),
             HddlError::OrderSelfEdge { method, index } => {
-                write!(f, "hddl: method {method} orders subtask {index} before itself")
+                write!(
+                    f,
+                    "hddl: method {method} orders subtask {index} before itself"
+                )
             }
-            HddlError::NoRootTask => write!(f, "hddl: model declares no task for the problem :htn root"),
+            HddlError::NoRootTask => {
+                write!(f, "hddl: model declares no task for the problem :htn root")
+            }
             HddlError::NoObjectForType { task, param, ty } => write!(
                 f,
                 "hddl: no object of type {ty} to ground parameter {param} of task {task}"
@@ -51,8 +70,12 @@ impl fmt::Display for HddlError {
 impl From<HddlError> for DdlRefusal {
     fn from(e: HddlError) -> Self {
         match e {
-            HddlError::NegativeInit { .. } => DdlRefusal::Unsupported { construct: e.to_string() },
-            _ => DdlRefusal::Malformed { detail: e.to_string() },
+            HddlError::NegativeInit { .. } => DdlRefusal::Unsupported {
+                construct: e.to_string(),
+            },
+            _ => DdlRefusal::Malformed {
+                detail: e.to_string(),
+            },
         }
     }
 }
@@ -72,7 +95,10 @@ fn typed(params: &[(String, String)]) -> String {
 /// Variable if `a` names a declared parameter (with or without `?`), else a constant.
 fn term(a: &str, params: &[(String, String)]) -> String {
     let bare = a.strip_prefix('?').unwrap_or(a);
-    if params.iter().any(|(n, _)| n.strip_prefix('?').unwrap_or(n) == bare) {
+    if params
+        .iter()
+        .any(|(n, _)| n.strip_prefix('?').unwrap_or(n) == bare)
+    {
         format!("?{bare}")
     } else {
         a.to_string()
@@ -91,11 +117,7 @@ fn atom(name: &str, args: &[String], params: &[(String, String)]) -> String {
 
 fn lit(l: &Lit, params: &[(String, String)]) -> String {
     let a = atom(&l.pred, &l.args, params);
-    if l.neg {
-        format!("(not {a})")
-    } else {
-        a
-    }
+    if l.neg { format!("(not {a})") } else { a }
 }
 
 fn conj(lits: &[Lit], params: &[(String, String)]) -> String {
@@ -103,7 +125,11 @@ fn conj(lits: &[Lit], params: &[(String, String)]) -> String {
         [one] => lit(one, params),
         _ => {
             let body: Vec<String> = lits.iter().map(|l| lit(l, params)).collect();
-            format!("(and{}{})", if body.is_empty() { "" } else { " " }, body.join(" "))
+            format!(
+                "(and{}{})",
+                if body.is_empty() { "" } else { " " },
+                body.join(" ")
+            )
         }
     }
 }
@@ -144,13 +170,19 @@ fn emit_method(m: &Method, out: &mut String) -> Result<(), HddlError> {
             });
         }
         if a == b {
-            return Err(HddlError::OrderSelfEdge { method: m.name.clone(), index: b });
+            return Err(HddlError::OrderSelfEdge {
+                method: m.name.clone(),
+                index: b,
+            });
         }
     }
     out.push_str(&format!("  (:method {}\n", m.name));
     out.push_str(&format!("    :parameters ({})\n", typed(&m.params)));
     let head_args: Vec<String> = m.params.iter().map(|(p, _)| p.clone()).collect();
-    out.push_str(&format!("    :task {}\n", atom(&m.task, &head_args, &m.params)));
+    out.push_str(&format!(
+        "    :task {}\n",
+        atom(&m.task, &head_args, &m.params)
+    ));
     if !m.pre.is_empty() {
         out.push_str(&format!("    :precondition {}\n", conj(&m.pre, &m.params)));
     }
@@ -160,7 +192,11 @@ fn emit_method(m: &Method, out: &mut String) -> Result<(), HddlError> {
         .enumerate()
         .map(|(i, (name, args))| format!("(t{} {})", i + 1, atom(name, args, &m.params)))
         .collect();
-    let net = format!("(and{}{})", if calls.is_empty() { "" } else { " " }, calls.join(" "));
+    let net = format!(
+        "(and{}{})",
+        if calls.is_empty() { "" } else { " " },
+        calls.join(" ")
+    );
     if is_total_chain(m) {
         out.push_str(&format!("    :ordered-subtasks {net})\n"));
     } else {
@@ -205,13 +241,22 @@ fn domain_inner(model: &Model) -> Result<String, HddlError> {
         for p in &model.predicates {
             check_nonempty(&p.name, "predicate")?;
             let ps = typed(&p.args);
-            o.push_str(&format!("    ({}{}{})\n", p.name, if ps.is_empty() { "" } else { " " }, ps));
+            o.push_str(&format!(
+                "    ({}{}{})\n",
+                p.name,
+                if ps.is_empty() { "" } else { " " },
+                ps
+            ));
         }
         o.push_str("  )\n");
     }
     for t in &model.tasks {
         check_nonempty(&t.name, "task")?;
-        o.push_str(&format!("  (:task {} :parameters ({}))\n", t.name, typed(&t.params)));
+        o.push_str(&format!(
+            "  (:task {} :parameters ({}))\n",
+            t.name,
+            typed(&t.params)
+        ));
     }
     for a in &model.actions {
         check_nonempty(&a.name, "action")?;
@@ -241,7 +286,12 @@ fn is_subtype(model: &Model, ty: &str, ancestor: &str) -> bool {
         if cur == ancestor || ancestor == "object" {
             return true;
         }
-        match model.types.iter().find(|t| t.name == cur).and_then(|t| t.parent.clone()) {
+        match model
+            .types
+            .iter()
+            .find(|t| t.name == cur)
+            .and_then(|t| t.parent.clone())
+        {
             Some(p) => cur = p,
             None => return false,
         }
@@ -265,9 +315,15 @@ fn problem_inner(model: &Model) -> Result<String, HddlError> {
     for (i, t) in model.tasks.iter().enumerate() {
         let mut args = Vec::new();
         for (p, ty) in &t.params {
-            let obj = model.objects.iter().find(|o| is_subtype(model, &o.ty, ty)).ok_or_else(|| {
-                HddlError::NoObjectForType { task: t.name.clone(), param: p.clone(), ty: ty.clone() }
-            })?;
+            let obj = model
+                .objects
+                .iter()
+                .find(|o| is_subtype(model, &o.ty, ty))
+                .ok_or_else(|| HddlError::NoObjectForType {
+                    task: t.name.clone(),
+                    param: p.clone(),
+                    ty: ty.clone(),
+                })?;
             args.push(obj.name.clone());
         }
         let mut s = format!("(m{} ({}", i + 1, t.name);
@@ -282,8 +338,11 @@ fn problem_inner(model: &Model) -> Result<String, HddlError> {
     o.push_str(&format!("(define (problem {}-p1)\n", model.name));
     o.push_str(&format!("  (:domain {})\n", model.name));
     if !model.objects.is_empty() {
-        let os: Vec<String> =
-            model.objects.iter().map(|ob| format!("{} - {}", ob.name, ob.ty)).collect();
+        let os: Vec<String> = model
+            .objects
+            .iter()
+            .map(|ob| format!("{} - {}", ob.name, ob.ty))
+            .collect();
         o.push_str(&format!("  (:objects {})\n", os.join(" ")));
     }
     o.push_str(&format!(
@@ -293,11 +352,17 @@ fn problem_inner(model: &Model) -> Result<String, HddlError> {
     let mut init = Vec::new();
     for l in &model.init {
         if l.neg {
-            return Err(HddlError::NegativeInit { pred: l.pred.clone() });
+            return Err(HddlError::NegativeInit {
+                pred: l.pred.clone(),
+            });
         }
         init.push(atom(&l.pred, &l.args, &[]));
     }
-    o.push_str(&format!("  (:init{}{})\n", if init.is_empty() { "" } else { " " }, init.join(" ")));
+    o.push_str(&format!(
+        "  (:init{}{})\n",
+        if init.is_empty() { "" } else { " " },
+        init.join(" ")
+    ));
     o.push_str(&format!("  (:goal {})\n", conj(&model.goal, &[])));
     o.push_str(")\n");
     Ok(o)

@@ -111,12 +111,14 @@ fn datalog_closure(es: &BTreeSet<(usize, usize)>, nodes: usize) -> BTreeSet<(Str
     let exe = compile(rules).expect("safe stratified");
     let mut facts = RelationStore::new();
     for (a, b) in es {
-        facts.insert(
-            &format!("<{}>", iri(*a)),
-            &format!("<{par}>"),
-            &format!("<{}>", iri(*b)),
-            RelationStore::DEFAULT_GRAPH,
-        );
+        facts
+            .insert(
+                &format!("<{}>", iri(*a)),
+                &format!("<{par}>"),
+                &format!("<{}>", iri(*b)),
+                RelationStore::DEFAULT_GRAPH,
+            )
+            .expect("insert fact");
     }
     let ev = evaluate(&exe, facts).expect("fixpoint");
     let mut out = BTreeSet::new();
@@ -168,7 +170,11 @@ fn n3_datalog_and_owlrl_agree_on_transitive_closure() {
             truth,
             "datalog, seed {seed}, edges {es:?}"
         );
-        assert_eq!(n3_closure(&es), truth, "purrdf::n3, seed {seed}, edges {es:?}");
+        assert_eq!(
+            n3_closure(&es),
+            truth,
+            "purrdf::n3, seed {seed}, edges {es:?}"
+        );
         assert_eq!(
             owlrl_closure(&es),
             truth,

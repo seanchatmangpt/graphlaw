@@ -1,0 +1,11 @@
+@prefix : <http://example.org/> .
+
+:default-s :p _:x .
+:g1 {
+  _:x :q :o1 .
+  :s :p _:y .
+  _:y :q _:x .
+}
+:g2 {
+  _:x :q :o2 .
+}

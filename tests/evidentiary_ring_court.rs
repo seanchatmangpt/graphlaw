@@ -156,28 +156,6 @@ mod ring_courts {
         std::fs::remove_dir_all(&dir).ok();
     }
 
-    /// Min-of-rounds max push latency against one ring: `rounds` independent
-    /// rounds of `per` pushes; each round records its max, the fence binds the
-    /// minimum round max. Isolates scheduler preemption noise on the measuring
-    /// thread from real blocking in `push`.
-    fn min_of_rounds_max(ring: &EvidenceRing, i0: u64, per: u64, rounds: usize) -> Duration {
-        let mut round_maxes = [Duration::ZERO; 64];
-        let mut i = i0;
-        for round in round_maxes.iter_mut().take(rounds) {
-            for _ in 0..per {
-                let t = Instant::now();
-                let _ = ring.push(desc(i));
-                *round = (*round).max(t.elapsed());
-                i += 1;
-            }
-        }
-        round_maxes[..rounds]
-            .iter()
-            .copied()
-            .min()
-            .expect("rounds non-empty")
-    }
-
     /// One interleaved paired round-set: alternates UNSTALLED and STALLED rounds
     /// of EQUAL push count so both legs sample the same load timeline and carry
     /// identical preemption exposure. Per-round statistic is the MEDIAN push
@@ -357,7 +335,7 @@ mod ring_courts {
         let gap_covered: u64 = gaps.iter().map(|(f, l)| l - f + 1).sum();
         let ndjson =
             graphlaw::evidence_ring::verify(&dir).expect("NDJSON chain survives the dual write");
-        let (nd_ev, nd_drop_lines, nd_dropped) = ndjson;
+        let (nd_ev, _nd_drop_lines, nd_dropped) = ndjson;
         assert_eq!(
             gap_covered,
             ring.dropped_total(),

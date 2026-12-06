@@ -1,0 +1,16 @@
+{
+  "artifact_blake3": "9dce60a011e0f513554023f465c27c036d95e1cec4b9d4c5f9c1f1a48e0541ce",
+  "chain": {
+    "mode": "append-only-fold",
+    "script": "scripts/receipt_chain_sync.sh"
+  },
+  "schema": "v2030-step3",
+  "signature": {
+    "attestation": "/Users/sac/graphlaw/receipts/transition-2026-12-01T205523Z-Write-9dce60a0.json.attest.json",
+    "status": "UNSIGNED-NO-KEY"
+  },
+  "target": "/Users/sac/graphlaw/ggen/wiring/templates/backend_authorities.tera",
+  "timestamp_utc": "2026-12-01T205523Z",
+  "tool": "Write",
+  "type": "transition-receipt"
+}

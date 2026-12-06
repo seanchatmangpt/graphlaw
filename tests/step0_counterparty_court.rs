@@ -1,7 +1,7 @@
 //! Step 0 counterparty admission court (FINRA / SEC Form D shapes). Real ABI op `shacl`,
 //! real fixtures under tests/fixtures/step0; no mocks.
 
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 const SHAPES: &str = include_str!("fixtures/step0/step0_counterparty_admission.shacl.ttl");
 const VALID: &str = include_str!("fixtures/step0/witness_valid_rung3.ttl");
@@ -16,11 +16,18 @@ fn run(data: &str) -> Value {
 }
 
 fn codes(r: &Value) -> Vec<String> {
-    let mut v: Vec<String> = r["results"].as_array().map(|a| a.iter().map(|x| {
-        let m = x["message"].as_str().unwrap_or("");
-        let c = m.split(':').next().unwrap_or("").to_string();
-        format!("{}|{}", c, x["severity"].as_str().unwrap_or(""))
-    }).collect()).unwrap_or_default();
+    let mut v: Vec<String> = r["results"]
+        .as_array()
+        .map(|a| {
+            a.iter()
+                .map(|x| {
+                    let m = x["message"].as_str().unwrap_or("");
+                    let c = m.split(':').next().unwrap_or("").to_string();
+                    format!("{}|{}", c, x["severity"].as_str().unwrap_or(""))
+                })
+                .collect()
+        })
+        .unwrap_or_default();
     v.sort();
     v.dedup();
     v
@@ -66,11 +73,23 @@ fn rung1_unregistered_finder_is_killed() {
 #[test]
 fn spoofed_spv_track_records_are_killed() {
     for (name, from, to) in [
-        ("zero_sold", "fibo-fnd-acc-cur:hasAmount 4250000.00", "fibo-fnd-acc-cur:hasAmount 0.00"),
-        ("under_floor", "fibo-fnd-acc-cur:hasAmount 4250000.00", "fibo-fnd-acc-cur:hasAmount 500000.00"),
+        (
+            "zero_sold",
+            "fibo-fnd-acc-cur:hasAmount 4250000.00",
+            "fibo-fnd-acc-cur:hasAmount 0.00",
+        ),
+        (
+            "under_floor",
+            "fibo-fnd-acc-cur:hasAmount 4250000.00",
+            "fibo-fnd-acc-cur:hasAmount 500000.00",
+        ),
         ("bad_cik", "\"0001984512\"", "\"1984512\""),
         ("bad_accession", "\"0001984512-26-000001\"", "\"nope\""),
-        ("late_filing", "\"2026-04-10\"^^xsd:date", "\"2026-06-10\"^^xsd:date"),
+        (
+            "late_filing",
+            "\"2026-04-10\"^^xsd:date",
+            "\"2026-06-10\"^^xsd:date",
+        ),
     ] {
         assert_killed(name, &mutate(from, to), &[E500, E503]);
     }
@@ -104,9 +123,19 @@ fn missing_blake3_receipt_is_killed_by_envelope() {
 
 #[test]
 fn shelf_floor_boundary_is_exactly_one_million() {
-    let at = mutate("fibo-fnd-acc-cur:hasAmount 4250000.00", "fibo-fnd-acc-cur:hasAmount 1000000.00");
+    let at = mutate(
+        "fibo-fnd-acc-cur:hasAmount 4250000.00",
+        "fibo-fnd-acc-cur:hasAmount 1000000.00",
+    );
     let r = run(&at);
-    assert_eq!(r["conforms"], json!(true), "exactly $1,000,000 must admit: {r}");
-    let below = mutate("fibo-fnd-acc-cur:hasAmount 4250000.00", "fibo-fnd-acc-cur:hasAmount 999999.99");
+    assert_eq!(
+        r["conforms"],
+        json!(true),
+        "exactly $1,000,000 must admit: {r}"
+    );
+    let below = mutate(
+        "fibo-fnd-acc-cur:hasAmount 4250000.00",
+        "fibo-fnd-acc-cur:hasAmount 999999.99",
+    );
     assert_killed("below_floor", &below, &[E500, E503]);
 }

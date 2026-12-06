@@ -7,7 +7,7 @@
 use std::sync::Arc;
 
 use crate::LawState;
-use purrdf::n3;
+use crate::n3_engine as n3;
 
 /// A syntax GraphLaw can hand to an upstream engine.
 ///
@@ -241,7 +241,11 @@ impl ParseRefusal {
                 // purrdf 3.0 widened RdfLocation::line to u64; snippet_line takes u32.
                 (Some(l), _) => {
                     let l32 = u32::try_from(l).unwrap_or(u32::MAX);
-                    (Some(l32), loc.column, ParseRefusal::snippet_line(source, l32))
+                    (
+                        Some(l32),
+                        loc.column,
+                        ParseRefusal::snippet_line(source, l32),
+                    )
                 }
                 (None, _) => (None, None, None),
             },
@@ -575,9 +579,14 @@ pub fn parse_rdf_typed(
     // purrdf round-trips (rdf:reifies forms) keep every row and pass.
     let rows = ds.reifiers().count() + ds.annotations().count();
     if rows > 0 {
-        let lines = purrdf::serialize_dataset(&ds, "application/n-quads", purrdf::SerializeGraph::Dataset)
-            .ok()
-            .map(|b| b.split(|c| *c == b'\n').filter(|l| !l.iter().all(u8::is_ascii_whitespace)).count());
+        let lines =
+            purrdf::serialize_dataset(&ds, "application/n-quads", purrdf::SerializeGraph::Dataset)
+                .ok()
+                .map(|b| {
+                    b.split(|c| *c == b'\n')
+                        .filter(|l| !l.iter().all(u8::is_ascii_whitespace))
+                        .count()
+                });
         // purrdf keeps `<< s p o >>` shorthand in reifier/annotation side
         // tables outside `quads` (ir/dataset.rs reifier_quads/annotation_quads),
         // and the serialized line count can match even when the shorthand
@@ -666,7 +675,11 @@ fn shorthand_quoted_triples(text: &str, dialect: Dialect) -> usize {
                 while i < b.len() {
                     if b[i] == b'\\' {
                         i += 2;
-                    } else if triple && b[i] == q && b.get(i + 1) == Some(&q) && b.get(i + 2) == Some(&q) {
+                    } else if triple
+                        && b[i] == q
+                        && b.get(i + 1) == Some(&q)
+                        && b.get(i + 2) == Some(&q)
+                    {
                         i += 3;
                         break;
                     } else if !triple && (b[i] == q || b[i] == b'\n') {

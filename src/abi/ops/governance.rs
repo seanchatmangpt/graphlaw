@@ -1,16 +1,13 @@
 use serde_json::{Value, json};
 
 use super::super::{
-    lease::LeaseContext,
     Fail, MAX_ATOMS_PER_FIELD, MAX_LAW_STEPS, MAX_PLAN_ACTIONS, MAX_POLICY_ENTRIES, Res, bad,
-    check_limit, nquads_of, state_field, str_field,
+    check_limit, lease::LeaseContext, nquads_of, state_field, str_field,
 };
 use crate::attest::TrustedKeys;
 use crate::dialect::{Dialect, Engine, Refusal, RefusalKind};
 use crate::hooks::HookPack;
-use crate::law::{
-    Ceiling, Clock, FixedClock, LawError, Lease, Step, SystemClock,
-};
+use crate::law::{Ceiling, Clock, FixedClock, LawError, Lease, Step, SystemClock};
 
 /// `(name, observed, max)` from a `resource limit `name` exceeded: a > b` message.
 fn parse_limit_message(message: &str) -> Option<(String, usize, usize)> {
@@ -261,7 +258,11 @@ pub(in crate::abi) fn policy_counts(p: Option<&Value>) -> (usize, usize) {
     arr.map_or((0, 0), |a| {
         let outcomes = a
             .iter()
-            .map(|e| e.get("outcomes").and_then(Value::as_array).map_or(0, Vec::len))
+            .map(|e| {
+                e.get("outcomes")
+                    .and_then(Value::as_array)
+                    .map_or(0, Vec::len)
+            })
             .sum();
         (a.len(), outcomes)
     })

@@ -76,17 +76,19 @@ jobs:
         with:
           name: graphlaw-wasm
           path: target/wasm32-wasip1/wasm/graphlaw_wasm.wasm
-      - name: Purrdf resolves from the pinned fork (provenance)
+      - name: Purrdf resolves from crates.io (provenance; see Cargo.lock/BACKEND_AUTHORITIES)
         run: |
           cargo metadata --format-version 1 > /tmp/graphlaw-meta.json
-          for pkg in purrdf purrdf-sparql-eval purrdf-n3 purrdf-columnar; do
+          for pkg in purrdf purrdf-sparql-eval purrdf-columnar purrdf-lex purrdf-hash; do
             src=$(jq -r --arg p "$pkg" '.packages[] | select(.name == $p) | .source // "none"' /tmp/graphlaw-meta.json)
-            echo "$pkg -> $src"
+            ver=$(jq -r --arg p "$pkg" '.packages[] | select(.name == $p) | .version' /tmp/graphlaw-meta.json)
+            echo "$pkg -> $src @ $ver"
             case "$src" in
-              git+https://github.com/seanchatmangpt/purrdf*)
-                echo "  ok (fork)";;
+              registry+https://github.com/rust-lang/crates.io-index)
+                [ "$ver" = "5.1.0" ] || { echo "  REFUSED: $pkg is $ver, expected 5.1.0"; exit 1; }
+                echo "  ok (crates.io)";;
               *)
-                echo "  REFUSED: $pkg is not sourced from the pinned fork"; exit 1;;
+                echo "  REFUSED: $pkg is not sourced from crates.io"; exit 1;;
             esac
           done
 
@@ -134,8 +136,7 @@ jobs:
 
   # Nightly-only cross-engine court (L41). Lives in a workspace-excluded crate
   # because ggen-engine -> wasm4pm-compat 26.8.7 is nightly-only (E0554 on
-  # stable); the only root-manifest git dep is the pinned purrdf fork
-  # (tests/authority_manifest.rs enforces fork-only git sources).
+  # stable); the root manifest has no git deps.
   # Local equivalent (nightly toolchain required): cd courts/castle-diff && cargo +nightly test
   castle-diff:
     name: castle hash-unification court (nightly)
@@ -310,6 +311,26 @@ jobs:
       - uses: EmbarkStudios/cargo-deny-action@3c6349835b2b7b196a839186cb8b78e02f7b5f25 # v2
         with:
           command: check advisories licenses bans sources
+
+  # Local equivalent: cargo publish --dry-run --locked -p graphlaw
+  # Packages the crate and builds it from the packaged tarball against
+  # crates.io-only deps (purrdf, see Cargo.lock/BACKEND_AUTHORITIES); catches missing include= files.
+  publish-dry-run:
+    name: publish dry-run (cargo publish --dry-run --locked)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: dtolnay/rust-toolchain@02cb101ec7c40f2c49e1d9714d64511d8e1b74de # master
+        with:
+          toolchain: 1.98.0
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: publish-dry-run
+      - name: Install libcurl dev + pkg-config (frozen-duckdb-sys host cmake)
+        run: sudo apt-get update && sudo apt-get install -y libcurl4-openssl-dev pkg-config
+      - name: Publish dry-run
+        run: cargo publish --dry-run --locked -p graphlaw
 
   # Local equivalent: cargo install cargo-audit --locked, then cargo audit.
   # NOTE: no rust cache on this job (fresh cargo install ~1-2 min, acceptable);

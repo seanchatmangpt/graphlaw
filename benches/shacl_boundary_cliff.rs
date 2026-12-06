@@ -47,13 +47,20 @@ fn quantile(sorted: &[f64], q: f64) -> f64 {
 }
 
 struct Leg {
+    #[allow(
+        dead_code,
+        reason = "label is kept for debugging a leg in a debugger/Debug output"
+    )]
     label: String,
     samples_ns: Vec<f64>,
 }
 
 impl Leg {
     fn new(label: impl Into<String>) -> Self {
-        Self { label: label.into(), samples_ns: Vec::new() }
+        Self {
+            label: label.into(),
+            samples_ns: Vec::new(),
+        }
     }
 
     fn time<F: FnMut()>(&mut self, iters: usize, mut f: F) {
@@ -99,7 +106,8 @@ fn fmt_bytes(b: usize) -> String {
     }
 }
 
-const PREFIX: &str = "@prefix sh: <http://www.w3.org/ns/shacl#> .\n@prefix ex: <http://example.org/> .\n";
+const PREFIX: &str =
+    "@prefix sh: <http://www.w3.org/ns/shacl#> .\n@prefix ex: <http://example.org/> .\n";
 
 /// The shipped boundary surface: all four hard physical caps.
 fn guard(shapes_ttl: &str) -> Result<(), String> {
@@ -198,7 +206,9 @@ fn composite_worst(target: usize) -> String {
         depth - 1
     ));
     for i in 0..deg - 1 {
-        ttl.push_str(&format!(" ; sh:property [ sh:path ex:p{i} ; sh:minCount 1 ]"));
+        ttl.push_str(&format!(
+            " ; sh:property [ sh:path ex:p{i} ; sh:minCount 1 ]"
+        ));
     }
     ttl.push_str(" .\n");
     ttl.push_str(&format!("ex:s{depth} a sh:NodeShape .\n"));
@@ -255,20 +265,23 @@ fn cell(shapes: &str, iters: usize) -> CellResult {
         std::hint::black_box(report.conforms);
     });
 
-    CellResult { verdict, guard: lg.stats(), engine: le.stats() }
+    CellResult {
+        verdict,
+        guard: lg.stats(),
+        engine: le.stats(),
+    }
 }
 
-fn row(
-    name: &str,
-    bytes: usize,
-    extra: &str,
-    r: &CellResult,
-) -> String {
+fn row(name: &str, bytes: usize, extra: &str, r: &CellResult) -> String {
     format!(
         "| {name} | {bytes} | {extra} | {} | {} | {} | {} | {} | {} | {} |",
         r.verdict,
-        fmt_ns(r.guard.0), fmt_ns(r.guard.1), fmt_ns(r.guard.2),
-        fmt_ns(r.engine.0), fmt_ns(r.engine.1), fmt_ns(r.engine.2),
+        fmt_ns(r.guard.0),
+        fmt_ns(r.guard.1),
+        fmt_ns(r.guard.2),
+        fmt_ns(r.engine.0),
+        fmt_ns(r.engine.1),
+        fmt_ns(r.engine.2),
     )
 }
 
@@ -342,17 +355,17 @@ fn sweep_targets(iters_small: usize, iters_mid: usize, iters_big: usize) -> Vec<
                 r.verdict
             );
         } else {
-            assert_eq!(r.verdict, "admit", "cliff bench bytes {} must admit", shapes.len());
+            assert_eq!(
+                r.verdict,
+                "admit",
+                "cliff bench bytes {} must admit",
+                shapes.len()
+            );
         }
         let quads = purrdf::parse_dataset(shapes.as_bytes(), "text/turtle", None)
             .map(|ds| ds.quads().count())
             .unwrap_or(usize::MAX);
-        rows.push(row(
-            &fmt_bytes(shapes.len()),
-            quads,
-            "quads",
-            &r,
-        ));
+        rows.push(row(&fmt_bytes(shapes.len()), quads, "quads", &r));
     }
     rows
 }
@@ -371,11 +384,17 @@ fn worst_case_at_caps(it_mid: usize, it_huge: usize) -> Vec<(String, usize, usiz
         .unwrap_or(usize::MAX);
     let r = cell(canon, it_mid);
     assert_eq!(
-        r.verdict, "admit",
+        r.verdict,
+        "admit",
         "canonical surface must admit under the caps (bytes {} quads {canon_quads})",
         canon.len()
     );
-    out.push(("canonical (sql-ast+statement_classes)".into(), canon.len(), canon_quads, r));
+    out.push((
+        "canonical (sql-ast+statement_classes)".into(),
+        canon.len(),
+        canon_quads,
+        r,
+    ));
 
     // Bytes at cap, independent blob.
     let blob = byte_blob(cap_b - 1);
@@ -384,7 +403,12 @@ fn worst_case_at_caps(it_mid: usize, it_huge: usize) -> Vec<(String, usize, usiz
         .unwrap_or(usize::MAX);
     let r = cell(&blob, it_huge);
     assert_eq!(r.verdict, "admit", "bytes-at-cap blob must admit");
-    out.push(("WORST bytes-at-cap (independent blob)".into(), blob.len(), quads, r));
+    out.push((
+        "WORST bytes-at-cap (independent blob)".into(),
+        blob.len(),
+        quads,
+        r,
+    ));
 
     // Bytes at cap, every shape on one focus node.
     let worst = byte_blob_worst(cap_b - 1);
@@ -392,8 +416,16 @@ fn worst_case_at_caps(it_mid: usize, it_huge: usize) -> Vec<(String, usize, usiz
         .map(|ds| ds.quads().count())
         .unwrap_or(usize::MAX);
     let r = cell(&worst, it_huge);
-    assert_eq!(r.verdict, "admit", "bytes-at-cap single-focus blob must admit");
-    out.push(("WORST bytes-at-cap (single focus node)".into(), worst.len(), quads, r));
+    assert_eq!(
+        r.verdict, "admit",
+        "bytes-at-cap single-focus blob must admit"
+    );
+    out.push((
+        "WORST bytes-at-cap (single focus node)".into(),
+        worst.len(),
+        quads,
+        r,
+    ));
 
     // Degree at cap (star).
     let star = degree_star(cap_d);
@@ -402,7 +434,12 @@ fn worst_case_at_caps(it_mid: usize, it_huge: usize) -> Vec<(String, usize, usiz
         .unwrap_or(usize::MAX);
     let r = cell(&star, it_mid);
     assert_eq!(r.verdict, "admit", "degree-at-cap star must admit");
-    out.push(("WORST degree-at-cap (128-child star)".into(), star.len(), quads, r));
+    out.push((
+        "WORST degree-at-cap (128-child star)".into(),
+        star.len(),
+        quads,
+        r,
+    ));
 
     // Depth at cap (chain).
     let chain = node_chain(graphlaw::shacl_guard::MAX_SHACL_VALIDATION_DEPTH);
@@ -411,7 +448,12 @@ fn worst_case_at_caps(it_mid: usize, it_huge: usize) -> Vec<(String, usize, usiz
         .unwrap_or(usize::MAX);
     let r = cell(&chain, it_mid);
     assert_eq!(r.verdict, "admit", "depth-at-cap chain must admit");
-    out.push(("WORST depth-at-cap (16-edge chain)".into(), chain.len(), quads, r));
+    out.push((
+        "WORST depth-at-cap (16-edge chain)".into(),
+        chain.len(),
+        quads,
+        r,
+    ));
 
     // All-caps composite.
     let comp = composite_worst(cap_b - 1);
@@ -450,35 +492,47 @@ fn main() {
     );
 
     println!("\n== Sweep D: shape-nesting depth (cap 16; 17 = typed-refusal control) ==");
-    println!("| cell | bytes | guard verdict | guard p50 | guard p95 | guard p99 | engine p50 | engine p95 | engine p99 |");
+    println!(
+        "| cell | bytes | guard verdict | guard p50 | guard p95 | guard p99 | engine p50 | engine p95 | engine p99 |"
+    );
     println!("|---|---|---|---|---|---|---|---|---|");
     for r in sweep_depth(it_depth) {
         println!("{r}");
     }
 
     println!("\n== Sweep G: shape-link degree (cap 128; 256+ = typed refusals) ==");
-    println!("| cell | bytes | guard verdict | guard p50 | guard p95 | guard p99 | engine p50 | engine p95 | engine p99 |");
+    println!(
+        "| cell | bytes | guard verdict | guard p50 | guard p95 | guard p99 | engine p50 | engine p95 | engine p99 |"
+    );
     println!("|---|---|---|---|---|---|---|---|---|");
     for r in sweep_degree(it_small, it_big) {
         println!("{r}");
     }
 
     println!("\n== Sweep S: total shapes bytes (cap 128 KiB; independent shallow shapes) ==");
-    println!("| cell | quads | guard verdict | guard p50 | guard p95 | guard p99 | engine p50 | engine p95 | engine p99 |");
+    println!(
+        "| cell | quads | guard verdict | guard p50 | guard p95 | guard p99 | engine p50 | engine p95 | engine p99 |"
+    );
     println!("|---|---|---|---|---|---|---|---|---|");
     for r in sweep_targets(it_small, it_mid, it_huge) {
         println!("{r}");
     }
 
     println!("\n== Canonical trusted surface + adversarial worst-case-at-caps ==");
-    println!("| cell | bytes | quads | guard verdict | guard p50 | guard p95 | guard p99 | engine p50 | engine p95 | engine p99 |");
+    println!(
+        "| cell | bytes | quads | guard verdict | guard p50 | guard p95 | guard p99 | engine p50 | engine p95 | engine p99 |"
+    );
     println!("|---|---|---|---|---|---|---|---|---|---|");
     for (name, bytes, quads, r) in worst_case_at_caps(it_mid, it_huge) {
         println!(
             "| {name} | {bytes} | {quads} | {} | {} | {} | {} | {} | {} | {} |",
             r.verdict,
-            fmt_ns(r.guard.0), fmt_ns(r.guard.1), fmt_ns(r.guard.2),
-            fmt_ns(r.engine.0), fmt_ns(r.engine.1), fmt_ns(r.engine.2),
+            fmt_ns(r.guard.0),
+            fmt_ns(r.guard.1),
+            fmt_ns(r.guard.2),
+            fmt_ns(r.engine.0),
+            fmt_ns(r.engine.1),
+            fmt_ns(r.engine.2),
         );
     }
 

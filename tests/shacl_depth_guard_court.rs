@@ -71,9 +71,7 @@ fn depth_guard_refused(err: &LawError) -> bool {
             *violations == 1
                 && results.len() == 1
                 && results[0].component.contains("shacl_validation_depth")
-                && results[0]
-                    .message
-                    .contains("maximum safe validation depth")
+                && results[0].message.contains("maximum safe validation depth")
         }
         _ => false,
     }

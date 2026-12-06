@@ -262,7 +262,7 @@ impl Host {
         // Single shared build path (tests/common/mod.rs): honors CARGO_TARGET_DIR,
         // cargo-flock serialized, typed BLOCKED-LINK panic on link failure.
         let bytes =
-            std::fs::read(common::wasm_path()).map_err(|e| format!("artifact read: {e}"))?;
+            std::fs::read(common::try_wasm_path()?).map_err(|e| format!("artifact read: {e}"))?;
         // wasmi 2.0.0 rejects the DuckDB-linked artifact's W3C exception tag
         // section; wasmtime 48 with `wasm_exceptions(true)` hosts it.
         let mut cfg = Config::new();
