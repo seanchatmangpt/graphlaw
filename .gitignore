@@ -69,3 +69,6 @@ graphlaw_ex/ontology/.staged/
 
 # tc-mega-fibo-01 full corpus: regenerable by generators/gen_corpus.py (V2611-1026)
 /docs/archive/jira/v26.10.22/mega/tc-mega-fibo-01/corpus/tc-mega-fibo-01-full.*
+
+# added by the v26.12.11 pass: generated or machine-local artifacts
+*.pyc

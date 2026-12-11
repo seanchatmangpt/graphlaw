@@ -83,9 +83,18 @@ rtrb = { version = "0.3", optional = true }
 # frozen-duckdb links into the ONE unit on every target, wasm32 included: the
 # wasm static archive is built with -fwasm-exceptions -mllvm
 # -wasm-use-legacy-eh=0 (uniform W3C EH) and hosted by wasmtime 48
-# (Config::wasm_exceptions). DuckDB is not a feature (repo law).
-frozen-duckdb = { version = "2.0.2" }
+# (Config::wasm_exceptions). Amended law (GAP-034): DuckDB is the `duckdb` feature, ON by
+# default, so graphlaw alone and graphlaw-wasm are unchanged; a Core consumer (fmam-core
+# --no-default-features) turns it off and links no engine.
+frozen-duckdb = { version = "2.0.2", optional = true }
 [features]
+# GAP-034: the DuckDB engine and its SQL-in-RDF evaluator. In `default` (see below).
+# OPEN: the manifest side is complete (dep, benches, tests, examples carry required-features),
+# but a `--no-default-features` build still fails to compile because src/lib.rs declares
+# `pub mod duckdb_eval; pub mod duckdb_op; pub mod query_cache; pub mod rules;` (and ddl, tier,
+# sql_ast, abi) unconditionally, and they name `frozen_duckdb::*`. Closing it needs
+# `#[cfg(feature = "duckdb")]` on those modules and their callers (src lane, not a manifest edit).
+duckdb = ["dep:frozen-duckdb"]
 # P28-SIL §3.2: SPSC evidentiary ring + query ledger (src/evidence_ring.rs,
 # src/query_ledger.rs). Default OFF; native-only (drainer thread, host files);
 # rtrb is the lock-free SPSC core.
@@ -94,7 +103,7 @@ evidentiary-ring = ["dep:rtrb"]
 # extra dependencies (serde_json is a required dep), and without it the
 # default dev profile cannot compile the abi-backed bins, examples, and
 # integration tests (E0432 on graphlaw::abi under plain `cargo test`).
-default = ["abi"]
+default = ["abi", "duckdb"]
 # Capture/rewrite tooling for packs/self-monitoring-pack (replaces the former
 # Python scripts). Off by default so the library stays dependency-light.
 pack-tools = []
@@ -143,10 +152,12 @@ harness = false
 [[bench]]
 name = "sql_rdf_engine"
 harness = false
+required-features = ["duckdb"]
 
 [[bench]]
 name = "workload_amortization"
 harness = false
+required-features = ["duckdb"]
 
 [[bench]]
 # SB-50MS — statutory boundary benchmark (EU AI Act Art. 12/14/15 gates:
@@ -157,6 +168,7 @@ harness = false
 [[bench]]
 name = "sql_rdf_egress"
 harness = false
+required-features = ["duckdb"]
 
 [[bench]]
 name = "sql_rdf_admission"
@@ -169,10 +181,12 @@ harness = false
 [[bench]]
 name = "tc_hot_02"
 harness = false
+required-features = ["duckdb"]
 
 [[bench]]
 name = "purrdf_columnar_engine"
 harness = false
+required-features = ["duckdb"]
 
 [[bench]]
 # P07 - SHACL boundary-cliff bench (depth/degree/bytes sweeps over the real
@@ -282,30 +296,37 @@ path = "src/bin/graphlaw_attest.rs"
 [[example]]
 name = "sql_in_rdf_duckdb"
 path = "examples/sql_in_rdf_duckdb.rs"
+required-features = ["duckdb"]
 
 [[test]]
 name = "test_edge_sovereign_ingestion"
 path = "tests/test_edge_sovereign_ingestion.rs"
+required-features = ["duckdb"]
 
 [[test]]
 name = "gws4_ipc_injection_court"
 path = "tests/gws4_ipc_injection_court.rs"
+required-features = ["duckdb"]
 
 [[test]]
 name = "test_parquet_and_builtin_eval"
 path = "tests/test_parquet_and_builtin_eval.rs"
+required-features = ["duckdb"]
 
 [[test]]
 name = "test_cold_chain_ocel"
 path = "tests/test_cold_chain_ocel.rs"
+required-features = ["duckdb"]
 
 [[test]]
 name = "wasm_duckdb_op"
 path = "tests/wasm_duckdb_op.rs"
+required-features = ["duckdb"]
 
 [[example]]
 name = "cold_chain_biologics_verification"
 path = "examples/cold_chain_biologics_verification.rs"
+required-features = ["duckdb"]
 
 [[example]]
 name = "blackbox_fixture"
