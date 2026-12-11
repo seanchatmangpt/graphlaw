@@ -245,9 +245,13 @@ pub mod ddl;
 /// SQL evaluation against frozen-duckdb. frozen-duckdb's wasm static archive is
 /// rebuilt with `-fwasm-exceptions -mllvm -wasm-use-legacy-eh=0` (uniform W3C
 /// exception handling) and is hosted by wasmtime 48 `wasm_exceptions`; DuckDB is
-/// not a feature — the same graphlaw crate links it on every target.
+/// a default-OFF opt-in feature (`duckdb`).
+// W1.1: gated by feature duckdb
+#[cfg(feature = "duckdb")]
 pub mod duckdb_eval;
 /// ABI op `duckdb`.
+// W1.1: gated by feature duckdb
+#[cfg(feature = "duckdb")]
 pub mod duckdb_op;
 /// P28-SIL §3.2 SPSC evidentiary ring + NDJSON receipt ledger (native-only,
 /// feature `evidentiary-ring`, default OFF until TC-HOT-01/02 bench it).
@@ -261,8 +265,12 @@ pub mod pccf;
 /// Compiled-plan cache for SQL evaluation. The frozen-duckdb wasm static
 /// archive uses uniform W3C exception handling (legacy EH disabled), hosted by
 /// wasmtime 48 `wasm_exceptions` — no wasmi EH rejection.
+// W1.1: gated by feature duckdb
+#[cfg(feature = "duckdb")]
 pub mod query_cache;
 /// SQL builtins; they call `duckdb_eval`.
+// W1.1: gated by feature duckdb
+#[cfg(feature = "duckdb")]
 pub mod rules;
 pub mod sql_ast;
 pub mod sql_statement_kinds;

@@ -409,7 +409,12 @@ fn dispatch(v: &Value) -> Res<Value> {
         "shapes_emit" => ops::shapes_schema::op_shapes_emit(v),
         "shapes_import" => ops::shapes_schema::op_shapes_import(v),
         "sparql_update" => ops::sparql_update::op_sparql_update(v),
+        // W1.1: gated by feature duckdb
+        #[cfg(feature = "duckdb")]
         "duckdb" => crate::duckdb_op::dispatch(v),
+        // W1.1: gated by feature duckdb (typed refusal, never fake success)
+        #[cfg(not(feature = "duckdb"))]
+        "duckdb" => Err(bad("duckdb op requires feature duckdb")),
         other => Err(bad(format!("unknown op `{other}`"))),
     }
 }

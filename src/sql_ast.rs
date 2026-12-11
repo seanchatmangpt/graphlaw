@@ -4248,7 +4248,7 @@ mod unbounded_mutation_courts {
 // real Turtle graphs, real frozen-duckdb connections, real table readbacks,
 // no mocks, no sleeps.
 // ===========================================================================
-#[cfg(test)]
+#[cfg(all(test, feature = "duckdb"))]
 mod decimal_courts {
     use super::*;
     use crate::duckdb_eval::GraphLawDuckDB;
@@ -4382,7 +4382,7 @@ mod decimal_courts {
 // compile over real Turtle graphs, real in-memory frozen-duckdb, real
 // two-column readbacks, no mocks, no sleeps.
 // ===========================================================================
-#[cfg(test)]
+#[cfg(all(test, feature = "duckdb"))]
 mod multi_column_assign_courts {
     use super::*;
     use crate::duckdb_eval::GraphLawDuckDB;
@@ -4843,7 +4843,7 @@ mod sequence_courts {
 // Chicago: real compile over real Turtle graphs, real in-memory frozen-duckdb,
 // real table readbacks, no mocks, no sleeps.
 // ===========================================================================
-#[cfg(test)]
+#[cfg(all(test, feature = "duckdb"))]
 mod cte_courts {
     use super::*;
     use crate::duckdb_eval::GraphLawDuckDB;
@@ -5115,7 +5115,7 @@ mod cte_courts {
 // Turtle graphs, real frozen-duckdb connections, real table readbacks,
 // no mocks, no sleeps.
 // ===========================================================================
-#[cfg(test)]
+#[cfg(all(test, feature = "duckdb"))]
 mod window_qualify_courts {
     use super::*;
     use crate::duckdb_eval::GraphLawDuckDB;

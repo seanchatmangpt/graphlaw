@@ -15,6 +15,7 @@ publish = false
 crate-type = ["cdylib"]
 
 [dependencies]
-graphlaw = { path = "..", features = ["abi"] }
+# wasm is the unit that links the DuckDB engine (keeps pinned wasm artifact digests valid).
+graphlaw = { path = "..", features = ["abi", "duckdb"] }
 
 # [profile.wasm] lives in the workspace root Cargo.toml (cargo ignores member profiles).

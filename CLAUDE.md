@@ -100,9 +100,11 @@ cannot exit 1 is the failure.
 
 ## Conventions
 
-- **DuckDB is not a feature**: frozen-duckdb is a normal dependency; never add a
-  `duckdb` feature or `#[cfg(target_arch)]`-gate the SQL surface out of any
-  target — graphlaw-wasm is one unit and must typecheck AND link it.
+- **duckdb is an opt-in feature, OFF by default**: the default build must keep
+  clang-sys/bindgen out (`cargo tree -p graphlaw -i clang-sys` exits 101); the
+  wasm crate and engine courts opt in explicitly (`--features duckdb`). Never
+  `#[cfg(target_arch)]`-gate the SQL surface out of any target —
+  graphlaw-wasm is one unit and must typecheck AND link it.
   Refusal codes are append-only (`docs/refusals.md`); never renumber.
 - **Disk discipline**: check `df -h /` (≥20 GiB free) before full suites/benches;
   lane `CARGO_TARGET_DIR=target-lane*` roots are leases — the coordinator deletes

@@ -60,6 +60,7 @@
 //! updating the provenance comment (date, toolchain `rustc -V`, minting
 //! command). Any UNPLANNED mismatch of a pasted golden is a drift alarm, not
 //! something to re-mint away.
+#![cfg(feature = "duckdb")]
 
 use graphlaw::attest::receipt_fold::{canon_arrow_empty_v1, receipt_v2};
 use graphlaw::attest::{

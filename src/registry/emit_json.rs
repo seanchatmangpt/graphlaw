@@ -18,6 +18,16 @@ use super::definitions::*;
 /// by target, violating the target-uniform law in `src/abi.rs`.
 pub const REGISTRY_DUCKDB_MAX_SESSIONS: u64 = 16;
 
+// W1.1: registry copies of the duckdb_op limits so the registry document is
+// feature-independent; drift against `crate::duckdb_op` is pinned by a
+// duckdb-feature-gated test below.
+const REG_DUCKDB_MAX_CHUNK_ROWS: usize = 10_000;
+const REG_DUCKDB_MAX_CHUNK_BYTES: usize = 16 * 1024 * 1024;
+const REG_DUCKDB_MAX_CURSORS: usize = 64;
+const REG_DUCKDB_MAX_RETAINED_ROWS: usize = 1_000_000;
+const REG_DUCKDB_MAX_EXEC_ROWS: usize = 100_000;
+const REG_DUCKDB_MAX_VIEWS: usize = 64;
+
 fn json_string_array(items: &[&str]) -> Value {
     Value::Array(items.iter().map(|s| json!(s)).collect())
 }
@@ -189,13 +199,14 @@ fn base_document() -> Value {
             "shacl_quads": crate::shacl_guard::MAX_SHACL_QUADS,
             // DUCKDB_MEMORY_LIMIT is the string "32MiB"; the registry carries bytes.
             "duckdb_memory_limit_bytes": 32usize * 1024 * 1024,
-            "duckdb_max_chunk_rows": crate::duckdb_op::MAX_CHUNK_ROWS,
-            "duckdb_max_chunk_bytes": crate::duckdb_op::MAX_CHUNK_BYTES,
-            "duckdb_max_cursors": crate::duckdb_op::MAX_CURSORS,
-            "duckdb_max_retained_rows": crate::duckdb_op::MAX_RETAINED_ROWS,
-            "duckdb_max_exec_rows": crate::duckdb_op::MAX_EXEC_ROWS,
+            // W1.1: gated by feature duckdb (values decoupled from duckdb_op)
+            "duckdb_max_chunk_rows": REG_DUCKDB_MAX_CHUNK_ROWS,
+            "duckdb_max_chunk_bytes": REG_DUCKDB_MAX_CHUNK_BYTES,
+            "duckdb_max_cursors": REG_DUCKDB_MAX_CURSORS,
+            "duckdb_max_retained_rows": REG_DUCKDB_MAX_RETAINED_ROWS,
+            "duckdb_max_exec_rows": REG_DUCKDB_MAX_EXEC_ROWS,
             "duckdb_max_sessions": REGISTRY_DUCKDB_MAX_SESSIONS,
-            "duckdb_max_views": crate::duckdb_op::MAX_VIEWS,
+            "duckdb_max_views": REG_DUCKDB_MAX_VIEWS,
             "sql_ast_max_depth": crate::sql_ast::SQL_AST_MAX_DEPTH,
             "max_law_steps": crate::abi::MAX_LAW_STEPS,
             "max_datalog_rules": crate::abi::MAX_DATALOG_RULES,
@@ -955,17 +966,17 @@ mod v2611_3755_limit_tests {
     fn duckdb_and_sql_ast_limits_are_emitted_at_const_values() {
         let doc = registry_value();
         let expected: [(&str, usize); 6] = [
-            ("duckdb_max_cursors", crate::duckdb_op::MAX_CURSORS),
+            ("duckdb_max_cursors", super::REG_DUCKDB_MAX_CURSORS),
             (
                 "duckdb_max_retained_rows",
-                crate::duckdb_op::MAX_RETAINED_ROWS,
+                super::REG_DUCKDB_MAX_RETAINED_ROWS,
             ),
-            ("duckdb_max_exec_rows", crate::duckdb_op::MAX_EXEC_ROWS),
+            ("duckdb_max_exec_rows", super::REG_DUCKDB_MAX_EXEC_ROWS),
             (
                 "duckdb_max_sessions",
                 super::REGISTRY_DUCKDB_MAX_SESSIONS as usize,
             ),
-            ("duckdb_max_views", crate::duckdb_op::MAX_VIEWS),
+            ("duckdb_max_views", super::REG_DUCKDB_MAX_VIEWS),
             ("sql_ast_max_depth", crate::sql_ast::SQL_AST_MAX_DEPTH),
         ];
         for (key, value) in expected {
@@ -978,7 +989,19 @@ mod v2611_3755_limit_tests {
                 "limit_meta missing `{key}`"
             );
         }
-        assert_eq!(crate::duckdb_op::MAX_VIEWS, 64);
+        assert_eq!(super::REG_DUCKDB_MAX_VIEWS, 64);
         assert_eq!(crate::sql_ast::SQL_AST_MAX_DEPTH, 64);
+    }
+
+    // W1.1: gated by feature duckdb
+    #[cfg(feature = "duckdb")]
+    #[test]
+    fn registry_duckdb_limits_match_duckdb_op_consts() {
+        assert_eq!(super::REG_DUCKDB_MAX_CHUNK_ROWS, crate::duckdb_op::MAX_CHUNK_ROWS);
+        assert_eq!(super::REG_DUCKDB_MAX_CHUNK_BYTES, crate::duckdb_op::MAX_CHUNK_BYTES);
+        assert_eq!(super::REG_DUCKDB_MAX_CURSORS, crate::duckdb_op::MAX_CURSORS);
+        assert_eq!(super::REG_DUCKDB_MAX_RETAINED_ROWS, crate::duckdb_op::MAX_RETAINED_ROWS);
+        assert_eq!(super::REG_DUCKDB_MAX_EXEC_ROWS, crate::duckdb_op::MAX_EXEC_ROWS);
+        assert_eq!(super::REG_DUCKDB_MAX_VIEWS, crate::duckdb_op::MAX_VIEWS);
     }
 }

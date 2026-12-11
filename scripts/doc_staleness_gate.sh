@@ -111,7 +111,7 @@ for root, dirs, files in os.walk("docs"):
                 fail("R2", f"{p}:{i}", f"digest {d[:12]}… not in registry/ARTIFACTS.blake3, not on-disk-backed, and not marked historical")
 
 # ---------- Rule 3: banned stale strings with dated allowlist ----------
-BANNED = ["--features duckdb", "native-only", "capability_intake", "graphlaw_duckdb.wasm"]
+BANNED = ["native-only", "capability_intake", "graphlaw_duckdb.wasm"]
 # (L157 §c-1) per-file DATED allowlist for quoting-corpus docs: these files quote
 # banned strings as evidence (audits/triage/plan bodies), they do not use them.
 # Value = ISO expiry date; after that date the entry silently stops applying and

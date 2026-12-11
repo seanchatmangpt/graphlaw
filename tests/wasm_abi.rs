@@ -437,6 +437,32 @@ fn native_and_wasm_law_plan_responses_are_byte_identical() {
     assert_eq!(ok(json!({"op": "capabilities"}))["abi_version"], 1);
 }
 
+/// Feature-off twin of the duckdb op: the native ABI must refuse typed, never
+/// fake success. Frame shape copied from tests/wasm_duckdb_op.rs (`mode: exec`).
+/// Runs under `cargo test --test wasm_abi --features abi` (no duckdb).
+#[cfg(all(feature = "abi", not(feature = "duckdb")))]
+#[test]
+fn duckdb_op_refuses_without_feature() {
+    let req = json!({
+        "op": "duckdb",
+        "mode": "exec",
+        "views": [{"name": "telemetry", "glob": "/nonexistent/*.csv"}],
+        "query_ast": "SELECT 1",
+        "ast": {"turtle": ""},
+        "subject_prefix": "https://example.org/data/",
+        "vocab_prefix": "https://example.org/vocab/",
+        "params": [0],
+    });
+    let r = graphlaw::abi::call_json(&req);
+    assert_eq!(r["ok"], json!(false), "duckdb op must refuse, got: {r}");
+    let msg = r["error"]["message"].as_str().unwrap_or("");
+    assert!(
+        msg.contains("duckdb op requires feature duckdb"),
+        "refusal must name the missing feature, got: {r}"
+    );
+    assert!(r.get("rows").is_none() && r.get("nquads").is_none(), "{r}");
+}
+
 fn lease_req(ceiling: &str, scope: Value, expires: u64, now: u64) -> Value {
     json!({"op": "law",
         "data": {"text": "<urn:a:C> <http://www.w3.org/2000/01/rdf-schema#subClassOf> <urn:a:D> .\n<urn:a:x> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <urn:a:C> .\n", "dialect": "ntriples"},

@@ -44,7 +44,7 @@ jobs:
         # castle-diff excluded: pulls nightly-only wasm4pm-compat (E0554 on stable).
         # evidentiary-ring (native SPSC ring) is host-buildable and must not
         # dodge the gate (RUST-8 lane L7).
-        run: cargo clippy --all-targets --features pack-tools,abi,evidentiary-ring -- -D warnings
+        run: cargo clippy --all-targets --features pack-tools,abi,evidentiary-ring,duckdb -- -D warnings
       # Compile the wrap shim with the staged SDK's clang (GL28-13 canonical
       # recipe, docs/WASM.md; receipt docs/jira/v26.10.28/RECEIPTS.md, commit
       # 09bafd2). The shim is the sole __wrap provider: a plain-fcntl shim
@@ -70,7 +70,7 @@ jobs:
           GRAPHLAW_WASM: ${{ github.workspace }}/target/wasm32-wasip1/wasm/graphlaw_wasm.wasm
           GRAPHLAW_REQUIRE_ENGINE: '1'
           GRAPHLAW_REQUIRE_WASM: '1'
-        run: cargo test --locked --all-targets --features pack-tools,abi,evidentiary-ring
+        run: cargo test --locked --all-targets --features pack-tools,abi,evidentiary-ring,duckdb
       - name: Upload WASI module
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:
@@ -133,6 +133,13 @@ jobs:
         run: bash scripts/machine_shaped_gate.sh --self-test
       - name: Code-partition court
         run: bash scripts/partition_court.sh
+      # Default graph of package graphlaw must not reach clang-sys/bindgen/
+      # frozen-duckdb-sys (cargo tree -i exits 101 when the package is absent).
+      # -p graphlaw is required: the workspace root includes graphlaw-wasm,
+      # which enables duckdb.
+      - name: leak-gate
+        run: |
+          for c in clang-sys bindgen frozen-duckdb-sys; do set +e; cargo tree --locked -p graphlaw -e normal,build -i $c; rc=$?; set -e; test "$rc" -eq 101 || { echo "LEAK $c rc=$rc"; exit 1; }; done
 
   # Nightly-only cross-engine court (L41). Lives in a workspace-excluded crate
   # because ggen-engine -> wasm4pm-compat 26.8.7 is nightly-only (E0554 on
@@ -236,9 +243,9 @@ jobs:
           done
 
   # RUST-8 (lane L7): every workspace member gets its own clippy+test gate.
-  # Plain `cargo test` is the gate — frozen-duckdb is a normal dependency;
-  # no job may pass --features duckdb or --no-default-features to dodge it.
-  # Local equivalent: cargo test --locked (whole workspace, incl. frozen-duckdb).
+  # Default build is leak-free (no frozen-duckdb/bindgen/clang-sys); engine
+  # courts run in a dedicated job (the duckdb feature rows below).
+  # Local equivalent: cargo test --locked --features duckdb -p graphlaw.
   workspace-members:
     name: per-member clippy+test gate (${{ matrix.package }})
     runs-on: ubuntu-latest
@@ -248,7 +255,7 @@ jobs:
       matrix:
         include:
           - package: graphlaw
-            features: pack-tools,abi,evidentiary-ring
+            features: pack-tools,abi,evidentiary-ring,duckdb
           - package: graphlaw-wasm
             features: ""
     steps:
@@ -271,8 +278,8 @@ jobs:
       - name: Clippy (no features)
         if: matrix.features == ''
         run: cargo clippy --locked -p ${{ matrix.package }} --all-targets -- -D warnings
-      # Plain cargo test = the gate; the whole workspace (incl. frozen-duckdb
-      # engine) compiles and runs for every member row.
+      # The engine (duckdb feature, opt-in) is enabled explicitly for the
+      # graphlaw row; the default build stays leak-free (see leak-gate).
       - name: Test (workspace gate)
         run: cargo test --locked
 

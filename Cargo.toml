@@ -83,17 +83,16 @@ rtrb = { version = "0.3", optional = true }
 # frozen-duckdb links into the ONE unit on every target, wasm32 included: the
 # wasm static archive is built with -fwasm-exceptions -mllvm
 # -wasm-use-legacy-eh=0 (uniform W3C EH) and hosted by wasmtime 48
-# (Config::wasm_exceptions). Amended law (GAP-034): DuckDB is the `duckdb` feature, ON by
-# default, so graphlaw alone and graphlaw-wasm are unchanged; a Core consumer (fmam-core
-# --no-default-features) turns it off and links no engine.
+# (Config::wasm_exceptions). Amended law (GAP-034, W1 freeze): DuckDB is the opt-in `duckdb`
+# feature, OFF by default. The default graph of package graphlaw contains no frozen-duckdb-sys,
+# bindgen 0.69.5 or clang-sys 1.9.1; the gate is
+# `cargo tree --offline -p graphlaw -e normal,build -i clang-sys` exiting 101 (query with
+# -p graphlaw, NOT the workspace root: graphlaw-wasm re-enables duckdb). Cargo.lock still lists
+# them because lockfiles are feature-independent and the dependency is optional. The src modules
+# that name the engine are gated by `cfg(feature = "duckdb")` (W1.1).
 frozen-duckdb = { version = "2.0.2", optional = true }
 [features]
-# GAP-034: the DuckDB engine and its SQL-in-RDF evaluator. In `default` (see below).
-# OPEN: the manifest side is complete (dep, benches, tests, examples carry required-features),
-# but a `--no-default-features` build still fails to compile because src/lib.rs declares
-# `pub mod duckdb_eval; pub mod duckdb_op; pub mod query_cache; pub mod rules;` (and ddl, tier,
-# sql_ast, abi) unconditionally, and they name `frozen_duckdb::*`. Closing it needs
-# `#[cfg(feature = "duckdb")]` on those modules and their callers (src lane, not a manifest edit).
+# GAP-034: the DuckDB engine and its SQL-in-RDF evaluator. Opt-in; not in `default`.
 duckdb = ["dep:frozen-duckdb"]
 # P28-SIL §3.2: SPSC evidentiary ring + query ledger (src/evidence_ring.rs,
 # src/query_ledger.rs). Default OFF; native-only (drainer thread, host files);
@@ -103,7 +102,7 @@ evidentiary-ring = ["dep:rtrb"]
 # extra dependencies (serde_json is a required dep), and without it the
 # default dev profile cannot compile the abi-backed bins, examples, and
 # integration tests (E0432 on graphlaw::abi under plain `cargo test`).
-default = ["abi", "duckdb"]
+default = ["abi"]
 # Capture/rewrite tooling for packs/self-monitoring-pack (replaces the former
 # Python scripts). Off by default so the library stays dependency-light.
 pack-tools = []
@@ -164,6 +163,7 @@ required-features = ["duckdb"]
 # receipt issuance, fail-closed SHACL boundary, bounded N3 derivation).
 name = "statutory_boundary_50ms"
 harness = false
+required-features = ["duckdb"]
 
 [[bench]]
 name = "sql_rdf_egress"
@@ -173,10 +173,12 @@ required-features = ["duckdb"]
 [[bench]]
 name = "sql_rdf_admission"
 harness = false
+required-features = ["duckdb"]
 
 [[bench]]
 name = "tc_hot_01"
 harness = false
+required-features = ["duckdb"]
 
 [[bench]]
 name = "tc_hot_02"
@@ -199,6 +201,7 @@ harness = false
 # cold/warm-stmt/warm-cache + refuse + raw control over N in {1e4..1e6}).
 name = "sieve_cliff"
 harness = false
+required-features = ["duckdb"]
 
 [[bench]]
 # Capability-surface census: every registry ABI op (positive-control
@@ -366,7 +369,7 @@ required-features = ["abi"]
 [[example]]
 name = "refusal_probe"
 path = "examples/refusal_probe.rs"
-required-features = ["abi"]
+required-features = ["abi", "duckdb"]
 
 [[example]]
 name = "refused_plan"
@@ -377,3 +380,140 @@ required-features = ["abi"]
 name = "rss_expansion_probe"
 path = "examples/rss_expansion_probe.rs"
 required-features = ["abi"]
+
+# W1 freeze: whole-file engine tests (name frozen_duckdb / GraphLawDuckDB / duckdb_op /
+# duckdb_eval / query_cache in code) are gated on the opt-in `duckdb` feature.
+[[test]]
+name = "sql_rdf_dialect"
+path = "tests/sql_rdf_dialect.rs"
+required-features = ["duckdb"]
+
+[[test]]
+name = "set_operations_court"
+path = "tests/set_operations_court.rs"
+required-features = ["duckdb"]
+
+[[test]]
+name = "star_modifier_court"
+path = "tests/star_modifier_court.rs"
+required-features = ["duckdb"]
+
+[[test]]
+name = "k5_hostile_sqlrdf"
+path = "tests/k5_hostile_sqlrdf.rs"
+required-features = ["duckdb"]
+
+[[test]]
+name = "ddl_storage_court"
+path = "tests/ddl_storage_court.rs"
+required-features = ["duckdb"]
+
+[[test]]
+name = "ddl_postgres_court"
+path = "tests/ddl_postgres_court.rs"
+required-features = ["duckdb"]
+
+[[test]]
+name = "ddl_direct_mapping_court"
+path = "tests/ddl_direct_mapping_court.rs"
+required-features = ["duckdb"]
+
+[[test]]
+name = "duckdb_wasm_policy_court"
+path = "tests/duckdb_wasm_policy_court.rs"
+required-features = ["duckdb"]
+
+[[test]]
+name = "duckdb_statement_kinds"
+path = "tests/duckdb_statement_kinds.rs"
+required-features = ["duckdb"]
+
+[[test]]
+name = "query_cache_court"
+path = "tests/query_cache_court.rs"
+required-features = ["duckdb"]
+
+[[test]]
+name = "pivot_court"
+path = "tests/pivot_court.rs"
+required-features = ["duckdb"]
+
+[[test]]
+name = "sql_in_rdf_duckdb_parquet"
+path = "tests/sql_in_rdf_duckdb_parquet.rs"
+required-features = ["duckdb"]
+
+[[test]]
+name = "p28_hot_path_bench"
+path = "tests/p28_hot_path_bench.rs"
+required-features = ["duckdb"]
+
+[[test]]
+name = "p28_determinism_court"
+path = "tests/p28_determinism_court.rs"
+required-features = ["duckdb"]
+
+[[test]]
+name = "two_verifier_court"
+path = "tests/two_verifier_court.rs"
+required-features = ["duckdb"]
+
+[[test]]
+name = "sql_ast_refusal_shape_court"
+path = "tests/sql_ast_refusal_shape_court.rs"
+required-features = ["duckdb"]
+
+[[test]]
+name = "sieve_court"
+path = "tests/sieve_court.rs"
+required-features = ["duckdb"]
+
+[[test]]
+name = "sql_rdf_conformance"
+path = "tests/sql_rdf_conformance.rs"
+required-features = ["duckdb"]
+
+[[test]]
+name = "purrdf_columnar_duckdb"
+path = "tests/purrdf_columnar_duckdb.rs"
+required-features = ["duckdb"]
+
+[[test]]
+name = "combinatorial_eight_court"
+path = "tests/combinatorial_eight_court.rs"
+required-features = ["duckdb"]
+
+[[test]]
+name = "attach_bypass_court"
+path = "tests/attach_bypass_court.rs"
+required-features = ["duckdb"]
+
+[[test]]
+name = "columns_projection_court"
+path = "tests/columns_projection_court.rs"
+required-features = ["duckdb"]
+
+[[test]]
+name = "chicago_validation"
+path = "tests/chicago_validation.rs"
+required-features = ["duckdb"]
+
+[[test]]
+name = "receipt_v2_emission_court"
+path = "tests/receipt_v2_emission_court.rs"
+required-features = ["duckdb"]
+
+[[test]]
+name = "amortization_court"
+path = "tests/amortization_court.rs"
+required-features = ["duckdb"]
+
+[[test]]
+name = "json_operator_court"
+path = "tests/json_operator_court.rs"
+required-features = ["duckdb"]
+
+[[test]]
+name = "composite_literal_court"
+path = "tests/composite_literal_court.rs"
+required-features = ["duckdb"]

@@ -34,7 +34,7 @@
 // gated on `evidentiary-ring` (P28-SIL §3.2, default OFF); when the feature is
 // off, row 3 still RUNS and emits a loud typed disclosure instead of silently
 // executing zero tests.
-#![cfg(not(target_arch = "wasm32"))]
+#![cfg(all(feature = "duckdb", not(target_arch = "wasm32")))]
 
 use graphlaw::duckdb_eval::{GraphLawDuckDB, admitted_statement_hash};
 use graphlaw::sql_ast::compile_turtle;

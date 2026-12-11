@@ -7,6 +7,7 @@ pub mod arrow_schema;
 pub mod budget;
 pub mod closure;
 pub mod cross_identity;
+#[cfg(feature = "duckdb")] // W1.1: engine-backed catalog readback
 pub mod direct_mapping;
 pub mod extract;
 pub mod hddl;
@@ -16,6 +17,7 @@ pub mod powl;
 pub mod rddl;
 pub mod receipt;
 pub mod refusal;
+#[cfg(feature = "duckdb")] // W1.1: engine-backed storage
 pub mod storage_duckdb;
 pub mod storage_sql;
 
