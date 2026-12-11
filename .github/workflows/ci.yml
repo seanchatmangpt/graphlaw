@@ -226,7 +226,7 @@ jobs:
           cargo test --locked
           --test wasm_duckdb_lifecycle_eh
           --test wasm_duckdb_op
-          --features abi,runner-eh
+          --features abi,runner-eh,duckdb
       - name: Run landed wasm court suites (missing suite fails)
         env:
           GRAPHLAW_WASM: ${{ github.workspace }}/target/wasm32-wasip1/wasm/graphlaw_wasm.wasm

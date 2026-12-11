@@ -112,6 +112,7 @@ fn seeded(name: &str) {
     }
 }
 
+#[cfg(feature = "duckdb")] // W1.1: names duckdb_op (feature-gated engine)
 fn fill_cursors(session: &str) -> Vec<String> {
     (0..graphlaw::duckdb_op::MAX_CURSORS)
         .map(|i| {
@@ -125,6 +126,7 @@ fn fill_cursors(session: &str) -> Vec<String> {
         .collect()
 }
 
+#[cfg(feature = "duckdb")] // W1.1: names duckdb_op (feature-gated engine)
 fn close_cursors(cs: &[String]) {
     for c in cs {
         let r = call_json(&json!({"op": "duckdb", "mode": "close", "cursor": c}));
@@ -133,6 +135,7 @@ fn close_cursors(cs: &[String]) {
 }
 
 /// (2) exec max_rows above the cap, and the cursor registry cap.
+#[cfg(feature = "duckdb")] // W1.1: names duckdb_op (feature-gated engine)
 #[test]
 fn duckdb_caps_are_typed_limits() {
     let _g = REGISTRY.lock().unwrap_or_else(|e| e.into_inner());
@@ -196,6 +199,7 @@ fn zero_row_exec_mints_no_cursor() {
     close_session("zero");
 }
 
+#[cfg(feature = "duckdb")] // W1.1: names duckdb_op (feature-gated engine)
 #[test]
 fn full_registry_refuses_insert_before_it_runs() {
     let _g = REGISTRY.lock().unwrap_or_else(|e| e.into_inner());

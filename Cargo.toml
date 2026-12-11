@@ -339,7 +339,7 @@ required-features = ["abi"]
 [[example]]
 name = "ddl_dump"
 path = "examples/ddl_dump.rs"
-required-features = ["abi"]
+required-features = ["abi", "duckdb"]
 
 [[example]]
 name = "golden_mint"
@@ -516,4 +516,19 @@ required-features = ["duckdb"]
 [[test]]
 name = "composite_literal_court"
 path = "tests/composite_literal_court.rs"
+required-features = ["duckdb"]
+
+[[test]]
+name = "ddl_cross_identity_court"
+path = "tests/ddl_cross_identity_court.rs"
+required-features = ["duckdb"]
+
+[[test]]
+name = "ddl_ggen_pack_court"
+path = "tests/ddl_ggen_pack_court.rs"
+required-features = ["duckdb"]
+
+[[test]]
+name = "ddl_budget_court"
+path = "tests/ddl_budget_court.rs"
 required-features = ["duckdb"]

@@ -775,6 +775,7 @@ fn artifacts_check_flags_stale_owned_row() {
     assert!(String::from_utf8_lossy(&out.stdout).contains("DRIFT"));
 }
 
+#[cfg(feature = "duckdb")] // W1.1: names duckdb_op (feature-gated engine)
 #[test]
 fn limits_track_source_constants() {
     let _g = registry_file_lock();

@@ -43,7 +43,8 @@
 //! The same shape end-to-end for the SQL surface — RDF in, SHACL admission,
 //! parameterized SQL, receipt out:
 //!
-//! ```
+//! ```ignore
+//! // Needs `--features duckdb` (opt-in engine); ignored in the default doctest run.
 //! use graphlaw::duckdb_eval::GraphLawDuckDB;
 //! use graphlaw::sql_ast::compile_turtle;
 //!

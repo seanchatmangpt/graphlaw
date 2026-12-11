@@ -977,6 +977,7 @@ fn receipt_bearing_law_op_asserts_audit_fields() {
 /// Every probe answer is a TYPED refusal: `error.kind` registered, and
 /// `details.code` (when present) registered. Exact code pins where the code
 /// is the contract.
+#[cfg(feature = "duckdb")] // W1.1: names duckdb_op (feature-gated engine)
 #[test]
 fn refusal_probes_speak_the_typed_vocabulary() {
     let shapes = "@prefix sh: <http://www.w3.org/ns/shacl#> . @prefix ex: <https://graphlaw.dev/wire-court#> .\n\
