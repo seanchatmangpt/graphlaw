@@ -85,6 +85,7 @@ pub mod canon;
 pub mod dialect;
 /// CanonArrow dual-witness columnar egress (ADR-CANONARROW).
 pub mod egress;
+pub mod genesis_digest;
 pub mod hooks;
 pub mod law;
 pub mod n3_engine;

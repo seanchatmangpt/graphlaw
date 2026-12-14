@@ -5,6 +5,7 @@
 
 use purrdf::rdfc12::{CanonHash, RDFC_V2_CORPUS_POLICY, try_canonicalize_with};
 use purrdf::{CanonError, CanonicalizationControl, RdfDataset};
+use sha2::{Digest, Sha512};
 
 /// Canonical form of a dataset (the N-Quads text receipts hash).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -20,4 +21,40 @@ pub fn try_canonicalize(ds: &RdfDataset) -> Result<Canon, CanonError> {
     Ok(Canon {
         nquads: c.nquads().to_string(),
     })
+}
+
+/// Encode bytes as unpadded Base64url (RFC 4648 §5).
+pub fn base64url_no_pad(bytes: &[u8]) -> String {
+    const TABLE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+    let mut out = String::with_capacity((bytes.len() * 4).div_ceil(3));
+    let mut i = 0;
+    while i < bytes.len() {
+        let b0 = bytes[i];
+        let b1 = if i + 1 < bytes.len() { bytes[i + 1] } else { 0 };
+        let b2 = if i + 2 < bytes.len() { bytes[i + 2] } else { 0 };
+        let n = ((b0 as u32) << 16) | ((b1 as u32) << 8) | (b2 as u32);
+        out.push(TABLE[((n >> 18) & 0x3F) as usize] as char);
+        out.push(TABLE[((n >> 12) & 0x3F) as usize] as char);
+        if i + 1 < bytes.len() {
+            out.push(TABLE[((n >> 6) & 0x3F) as usize] as char);
+        }
+        if i + 2 < bytes.len() {
+            out.push(TABLE[(n & 0x3F) as usize] as char);
+        }
+        i += 3;
+    }
+    out
+}
+
+/// Compute `ni:///sha-512;<base64url>` over arbitrary canonical bytes (zero BLAKE3).
+pub fn sha512_ni_digest(bytes: &[u8]) -> String {
+    let digest = Sha512::digest(bytes);
+    format!("ni:///sha-512;{}", base64url_no_pad(&digest))
+}
+
+/// Canonicalize `ds` via RDFC-1.0 and return `(Canon, ni:///sha-512;...)`.
+pub fn try_canonicalize_sha512(ds: &RdfDataset) -> Result<(Canon, String), CanonError> {
+    let canon = try_canonicalize(ds)?;
+    let ni = sha512_ni_digest(canon.nquads.as_bytes());
+    Ok((canon, ni))
 }

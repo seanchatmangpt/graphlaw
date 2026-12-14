@@ -75,6 +75,7 @@ ed25519-dalek = { version = "=2.2.0", default-features = false, features = ["std
 # crates.io dep itself pulls bcinr-powl -> wasm4pm-compat, which is
 # nightly-only and cannot build under graphlaw's pinned stable toolchain.
 blake3 = "1"
+sha2 = { version = "0.10", default-features = false }
 hex = "0.4"
 serde = { version = "1", features = ["derive"] }
 regex = { version = "1", default-features = false, features = ["std", "unicode", "perf-cache", "perf-dfa", "perf-onepass", "perf-backtrack", "perf-inline"] }
@@ -139,6 +140,11 @@ required-features = ["runner-eh"]
 [[bin]]
 name = "graphlaw-registry"
 path = "src/bin/graphlaw_registry.rs"
+required-features = ["abi"]
+
+[[bin]]
+name = "graphlaw-genesis"
+path = "src/bin/graphlaw_genesis.rs"
 required-features = ["abi"]
 
 # Charter A08 measurement-isolation lane: tc_hot_01 is a harness=false
