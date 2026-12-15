@@ -429,3 +429,111 @@ fn silent_yagni_refuses_0xE812() {
         "silent YAGNI pruning must refuse 0xE812: {derived:?}"
     );
 }
+
+// ---- FULL-SUITE extension (GALL_FULL_SUITE_CLOSURE wave) --------------------
+
+fn full_chain_facts() -> Vec<Vec<Value>> {
+    full_chain_facts_drop(&[]) 
+}
+
+fn full_chain_facts_drop(drop: &[(&str, &str)]) -> Vec<Vec<Value>> {
+    let cps = ["\"C0\"", "\"C1\"", "\"C2\"", "\"C3\"", "\"C4\""];
+    let mut facts: Vec<Vec<Value>> = Vec::new();
+    facts.push(vec![
+        pos(C0, "gallRoot", TRUE_LIT),
+        pos(C0, "cpLayer", V0),
+        pos(C0, "cpCard", "\"8\""),
+        pos(C0, "cpMax", "\"32\""),
+        pos("\"8\"", "leq", "\"32\""),
+    ]);
+    facts.push(vec![pos("\"0\"", "leq", "\"1\""), pos("\"0\"", "leq", "\"2\""),
+                    pos("\"0\"", "leq", "\"3\""), pos("\"0\"", "leq", "\"4\"")]);
+    for k in 1..5usize {
+        let layer = format!("\"{k}\"");
+        facts.push(vec![
+            pos(cps[k-1], "precedes", cps[k]),
+            pos(cps[k], "cpLayer", &layer),
+            pos("\"1\"", "leq", &layer),
+            pos("\"2\"", "leq", &layer),
+            pos("\"3\"", "leq", &layer),
+            pos("\"4\"", "leq", &layer),
+        ]);
+    }
+    for (k, cp) in cps.iter().enumerate() {
+        facts.push((1..=7).map(|l| {
+            let leg = format!("\"leg{l}\"");
+            pos(leg.as_str(), "requiredLeg", TRUE_LIT)
+        }).collect::<Vec<Value>>());
+        facts.push((1..=7).map(|l| {
+            let leg = format!("\"leg{l}\"");
+            pos(cp, "legPassed", leg.as_str())
+        }).collect::<Vec<Value>>());
+        for l in 1..=7 {
+            facts.push(verified_facts(cp, &format!("\"leg{l}\""), V0, "\"1\"", &format!("\"v{k}{l}\"")));
+        }
+    }
+    // obligations: obl_k introduced at C_k; every successor re-passes ancestors'
+    for k in 0..5usize {
+        facts.push(vec![pos(cps[k], "inheritedObligation", &format!("\"obl{k}\""))]);
+        for j in k..5usize {
+            let (cp_s, obl_s) = (cps[j], format!("\"obl{k}\""));
+            if drop.iter().any(|(c, o)| {
+                *c == cps[j].trim_matches('"') && *o == obl_s.trim_matches('"')
+            }) {
+                continue;
+            }
+            facts.push(vec![pos(cp_s, "obligationPassed", &obl_s)]);
+        }
+    }
+    facts
+}
+
+#[test]
+fn full_chain_c0_to_c4_admits_clean() {
+    let derived = derive(full_chain_facts());
+    assert!(has(&derived, C0, "gallAdmitted", "\"clean\""), "root admits: {derived:?}");
+    // C1..C4 lack gallRoot, so "admits cleanly" = zero refusal facts anywhere.
+    assert!(
+        !derived.iter().any(|f| f[1].as_str() == Some("refusal")),
+        "zero refusals across the sealed chain: {derived:?}"
+    );
+}
+
+#[test]
+fn dropped_inherited_obligation_on_c4_refuses_0xE872() {
+    let facts = full_chain_facts_drop(&[("C4", "obl0")]);
+    let derived = derive(facts);
+    assert!(
+        has(&derived, "\"C4\"", "refusal", "\"0xE872\""),
+        "dropping an inherited obligation at C4 must refuse 0xE872: {derived:?}"
+    );
+    assert!(!has(&derived, "\"C4\"", "gallAdmitted", "\"clean\""));
+}
+
+#[test]
+fn fence_removal_without_supersession_refuses_0xE864() {
+    let facts = vec![
+        vec![pos("\"C0\"", "gallRoot", TRUE_LIT)],
+        vec![pos("\"tr1\"", "fenceRemoval", "\"fenceC0\"")],
+        // NO supersededBy witness for tr1
+    ];
+    let derived = derive(facts);
+    assert!(
+        has(&derived, "\"tr1\"", "refusal", "\"0xE864\""),
+        "unproven Chesterton removal must refuse 0xE864: {derived:?}"
+    );
+}
+
+#[test]
+fn fence_removal_with_supersession_admits() {
+    let facts = vec![
+        vec![pos("\"C0\"", "gallRoot", TRUE_LIT)],
+        vec![pos("\"tr1\"", "fenceRemoval", "\"fenceC0\"")],
+        vec![pos("\"tr1\"", "supersededBy", "\"tr2\"")],
+    ];
+    let derived = derive(facts);
+    assert!(
+        !has(&derived, "\"tr1\"", "refusal", "\"0xE864\""),
+        "a superseded removal must not refuse: {derived:?}"
+    );
+}
