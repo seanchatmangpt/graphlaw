@@ -10,7 +10,7 @@ use graphlaw::abi::call_json;
 use serde_json::json;
 
 const GALL_TTL_PATH: &str = "/Users/sac/sjira/ontologies/GALL.ttl";
-const GALL_SHAPES_PATH: &str = "/Users/sac/sjira/rules/gall/gall_constitution.shacl.ttl";
+const GALL_SHAPES_PATH: &str = "/Users/sac/sjira/rules/gall/gall_shapes.shacl.ttl";
 
 fn gall_datalog_rules() -> Vec<serde_json::Value> {
     vec![
@@ -67,8 +67,8 @@ fn gall_c0_shacl_admits_clean_and_refuses_layer_cake_and_dcat() {
     assert_eq!(clean.get("ok").and_then(|v| v.as_bool()), Some(true), "clean SHACL failed: {clean}");
     assert_eq!(clean.get("conforms").and_then(|v| v.as_bool()), Some(true), "clean GALL.ttl did not conform: {clean}");
 
-    // RW-GG-07a: Drop leg 35.1.6 -> must refuse 0xE871
-    let layer_cake = gall_txt.replace("<urn:oid:1.3.6.1.4.1.0.35.1.6>,", "");
+    // RW-GG-07a: Drop leg 34.1.6 -> must refuse 0xE871
+    let layer_cake = gall_txt.replace("<urn:oid:1.3.6.1.4.1.0.34.1.6>,", "");
     let bad_lc = call_json(&json!({
         "op": "shacl",
         "data": {"text": layer_cake, "dialect": "turtle"},
@@ -80,7 +80,7 @@ fn gall_c0_shacl_admits_clean_and_refuses_layer_cake_and_dcat() {
 
     // RW-GG-01: Inject DCAT Dataset -> must fail SHACL 0xE301
     let with_dcat = format!(
-        "@prefix dcat: <http://www.w3.org/ns/dcat#> .\n{gall_txt}\n<urn:oid:1.3.6.1.4.1.0.35.2.0> a dcat:Dataset .\n"
+        "@prefix dcat: <http://www.w3.org/ns/dcat#> .\n{gall_txt}\n<urn:oid:1.3.6.1.4.1.0.34.1.10> a dcat:Dataset .\n"
     );
     let bad_dcat = call_json(&json!({
         "op": "shacl",
@@ -137,4 +137,35 @@ fn gall_datalog_strata_and_red_witnesses_rw_gg_07_to_16() {
     for code in ["0xE812", "0xE871", "0xE872", "0xE873", "0xE862", "0xE864", "0xE874"] {
         assert!(bad_nq.contains(code), "missing refusal {code} in:\n{bad_nq}");
     }
+}
+
+#[test]
+fn non_gall_outside_gall_red_witness_unmounted_vs_mounted() {
+    let rules = vec![
+        json!({"head": ["?art", "urn:gall:outside_gall", "urn:gall:PYTHON_LEGACY"], "body": [
+            ["?art", "urn:gall:disk_artifact", "urn:gall:py"],
+            {"not": ["?art", "urn:gall:mounted", "urn:gall:true"]}
+        ]}),
+    ];
+    let strata = call_json(&json!({"op": "datalog_strata", "rules": rules}));
+    assert_eq!(strata.get("ok").and_then(|v| v.as_bool()), Some(true));
+
+    // Red Witness: unmounted .py derives outside_gall PYTHON_LEGACY
+    let unmounted = call_json(&json!({
+        "op": "datalog_evidence",
+        "rules": rules,
+        "facts": [json!(["urn:art:stray_py", "urn:gall:disk_artifact", "urn:gall:py"])]
+    }));
+    assert!(unmounted.to_string().contains("PYTHON_LEGACY"), "expected PYTHON_LEGACY: {unmounted}");
+
+    // Mounted twin clears outside_gall
+    let mounted = call_json(&json!({
+        "op": "datalog_evidence",
+        "rules": rules,
+        "facts": [
+            json!(["urn:art:stray_py", "urn:gall:disk_artifact", "urn:gall:py"]),
+            json!(["urn:art:stray_py", "urn:gall:mounted", "urn:gall:true"])
+        ]
+    }));
+    assert!(!mounted.to_string().contains("PYTHON_LEGACY"), "mounted twin leaked PYTHON_LEGACY: {mounted}");
 }

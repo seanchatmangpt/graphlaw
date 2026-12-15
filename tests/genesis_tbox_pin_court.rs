@@ -117,10 +117,10 @@ fn assert_surface_mentions(resp: &Value, needle: &str, label: &str) {
 }
 
 fn inject_after_anchor(genesis: &str, triple_line: &str, label: &str) -> String {
-    let anchor = "    dcterms:title        \"Axiomatic 11-Slot Cybernetic Genesis Root Graph\" ;\n";
+    let anchor = "<urn:oid:2.999.0.genesis.2> a owl:Ontology ;\n    rdfs:label \"GENESIS v2 Five-Axiom Constitution (epoch 2)\" ;\n";
     assert!(
         genesis.contains(anchor),
-        "{label} precondition: root dcterms:title anchor must exist verbatim"
+        "{label} precondition: root urn:oid:2.999.0.genesis.2 rdfs:label anchor must exist verbatim"
     );
     let injected = format!("{anchor}    {triple_line}\n");
     let mutated = genesis.replacen(anchor, &injected, 1);

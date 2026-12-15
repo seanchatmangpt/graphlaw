@@ -1,9 +1,9 @@
-//! Native Rust Chicago courts for GENESIS.ttl (Slots 1–2, 7–9):
+//! Native Rust Chicago courts for GENESIS.ttl (v2 epoch-2, 5-axiom closed form):
 //! - `canon::try_canonicalize_sha512` (`RDFC-1.0 -> SHA-512`, zero BLAKE3)
 //! - `op_datalog_strata` + `op_datalog` over `genesis_ifr.dl` 16/16 refusal classes
-//! - `op_shacl` over `genesis_constitution.shacl.ttl` (`G1–G8`, `0xE302`) + `0xE301`
+//! - `op_shacl` over `genesis_constitution.shacl.ttl` (`G1–G9`, `0xE302`) + `0xE301`
 //! - `RW-GEN-01` (`0xE801` JSON/TOML/YAML/INI ban)
-//! - `RW-GEN-04` (`0xE804` 11-slot completeness)
+//! - `RW-GEN-04` (`0xE804` 5-axiom completeness)
 //! - `RW-GEN-08` (`0xE807` classical downgrade)
 //! - `RW-GEN-12` (`0xE809` `qudt:unit` mismatch)
 
@@ -26,7 +26,7 @@ fn rdfc10_sha512_produces_86_char_ni_digest_without_blake3() {
     let b64 = ni.strip_prefix("ni:///sha-512;").unwrap();
     assert_eq!(b64.len(), 86, "SHA-512 base64url must be 86 chars");
 
-    // Verify slot:tbox digest matches genesis.ttl
+    // Verify deterministic SHA-512 NI digest (epoch-1 slot:tbox KAT)
     let tbox = sha512_ni_digest(b"slot:tbox|epoch:1|profile:CNSA2-NSS");
     assert_eq!(
         tbox,
@@ -104,34 +104,32 @@ fn shacl_g1_g8_clean_passes_and_mutants_refuse_0xe302() {
     assert_eq!(clean_resp.get("conforms").and_then(|v| v.as_bool()), Some(true), "clean SHACL failed: {clean_resp}");
     assert!(clean_resp.get("results").and_then(|v| v.as_array()).map(|a| a.is_empty()).unwrap_or(false), "expected 0 violations: {clean_resp}");
 
-    // RW-GEN-04: Mutant omitting slot.feedback fails G1 minCount 11 -> 0xE302 / 0xE804
+    // RW-GEN-04: Mutant omitting axiom.2 fails G1 minCount 5 -> 0xE302 / 0xE804
     let missing_slot = clean_txt.replace(
-        "<ni:///sha-512;ILfYRtS-e5A75MHELbcUZvBatJ9kQrLgG7KyaeBhz4ut3R2vkru7tveoGn3BAJRHNTmFsNxyWCl0QCE1VrZIJg> ,",
+        "        <urn:oid:2.999.0.axiom.2> ,\n",
         "",
-    ).replace(
-        ", <ni:///sha-512;ILfYRtS-e5A75MHELbcUZvBatJ9kQrLgG7KyaeBhz4ut3R2vkru7tveoGn3BAJRHNTmFsNxyWCl0QCE1VrZIJg>",
-        "",
-    ).replace(
-        "<ni:///sha-512;ILfYRtS-e5A75MHELbcUZvBatJ9kQrLgG7KyaeBhz4ut3R2vkru7tveoGn3BAJRHNTmFsNxyWCl0QCE1VrZIJg>",
-        "<ni:///sha-512;Zur43x_k1wYqFWHCWSDWxl_Mg1agcVoaeuVraRXT6QdBZqywCvon6pjq3HKXCqRXau6B0r5uL6BfyTlsQIa9jA>",
     );
+    assert_ne!(missing_slot, clean_txt, "RW-GEN-04 mutant must mutate genesis.ttl");
     let mut_resp = call_json(&json!({
         "op": "shacl",
         "data": {"text": missing_slot, "dialect": "turtle"},
         "shapes": shapes_txt
     }));
+    assert_eq!(mut_resp.get("ok").and_then(|v| v.as_bool()), Some(true), "RW-GEN-04 mutant must parse: {mut_resp}");
     assert_eq!(mut_resp.get("conforms").and_then(|v| v.as_bool()), Some(false), "RW-GEN-04 mutant must fail SHACL");
 
-    // Undeclared predicate on root -> closed-world 0xE302
+    // Undeclared predicate on root (<urn:oid:2.999.0.genesis.2>) -> closed-world 0xE302
     let undeclared = clean_txt.replace(
-        "dcterms:format       \"text/turtle\" ;",
-        "dcterms:format       \"text/turtle\" ;\n    rdfs:comment         \"undeclared\" ;",
+        "    rdfs:label \"GENESIS v2 Five-Axiom Constitution (epoch 2)\" ;",
+        "    rdfs:label \"GENESIS v2 Five-Axiom Constitution (epoch 2)\" ;\n    rdfs:seeAlso \"undeclared\" ;",
     );
+    assert_ne!(undeclared, clean_txt, "undeclared pred mutant must mutate genesis.ttl");
     let undecl_resp = call_json(&json!({
         "op": "shacl",
         "data": {"text": undeclared, "dialect": "turtle"},
         "shapes": shapes_txt
     }));
+    assert_eq!(undecl_resp.get("ok").and_then(|v| v.as_bool()), Some(true), "undeclared pred mutant must parse: {undecl_resp}");
     assert_eq!(undecl_resp.get("conforms").and_then(|v| v.as_bool()), Some(false), "undeclared pred must fail SHACL");
 }
 
@@ -161,8 +159,8 @@ fn rw_gen_05_tbox_pin_drift_and_dcat_refuses_0xe301() {
     assert_ne!(pinned, drifted, "0xE301: 1-octet TBox pin drift detected");
 
     // DCAT=false & private HTTP IRI refusal -> 0xE301
-    let mut_dcat = "<urn:oid:2.999.0.genesis.1> dcat:dataset <urn:x:1> .";
+    let mut_dcat = "<urn:oid:2.999.0.genesis.2> dcat:dataset <urn:x:1> .";
     assert!(mut_dcat.contains("dcat:"), "0xE301: DCAT=false violation detected");
-    let mut_priv = "<urn:oid:2.999.0.genesis.1> rdfs:seeAlso <http://internal.corp/spec> .";
+    let mut_priv = "<urn:oid:2.999.0.genesis.2> rdfs:seeAlso <http://internal.corp/spec> .";
     assert!(mut_priv.contains("http://internal."), "0xE301: private HTTP IRI detected");
 }
