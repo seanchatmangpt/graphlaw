@@ -311,6 +311,18 @@ fn n3_pl119_21_four_statutory_paths_and_pccfv2_seal() {
 <urn:oid:1.3.6.1.4.1.0.20.6.7004.app>
     dcterms:type "FORM_8283_QUALIFIED_APPRAISAL" ;
     dcterms:identifier "{APPRAISAL_NI}" .
+
+# GW-C3-04b: IRC 170(p) Non-Itemizer $2,000 MFJ cash direct to operating non-DAF 501(c)(3)
+<urn:oid:1.3.6.1.4.1.0.20.6.7005> a p-plan:Activity ;
+    odrl:hasPolicy <urn:oid:1.3.6.1.4.1.0.20.6.200> ;
+    dcterms:audience "INDIVIDUAL_NON_ITEMIZER" ;
+    dcterms:type "CASH_DIRECT_501C3" ;
+    dcterms:coverage "MFJ" ;
+    oslc_cm:status "DIRECT_PRINCIPAL_TO_501C3" ;
+    qudt:numericValue 200000 ;
+    qudt:value 200000 ;
+    odrl:payAmount 0 ;
+    prov:wasAssociatedWith <urn:oid:1.3.6.1.4.1.0.20.7.4.zoe_church_la> .
 "#);
     let r = call_json(&json!({"op": "n3", "text": format!("{N3_RULES}\n{instances}")}));
     assert_eq!(r["ok"], true, "n3 failed: {r}");
@@ -322,6 +334,8 @@ fn n3_pl119_21_four_statutory_paths_and_pccfv2_seal() {
     assert!(derived.contains("11100000"), "GW-C3-03 QCD 11,100,000c missing: {derived}");
     assert!(derived.contains("urn:oid:1.3.6.1.4.1.0.20.6.408"), "GW-C3-03 408(d)(8) missing: {derived}");
     assert!(derived.contains("urn:oid:1.3.6.1.4.1.0.20.6.11"), "GW-C3-04 170(f)(11) missing: {derived}");
+    assert!(derived.contains("200000"), "GW-C3-04b 170(p) 200,000c missing: {derived}");
+    assert!(derived.contains("urn:oid:1.3.6.1.4.1.0.20.6.170"), "GW-C3-04b 170(p) OID missing: {derived}");
 
     // Seal & verify reconciled 768-byte PccfV2 envelope for GW-C3-02
     let mut frame = Pccf::default();

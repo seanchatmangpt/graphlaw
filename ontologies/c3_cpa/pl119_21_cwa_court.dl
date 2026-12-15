@@ -101,6 +101,16 @@ appraisal_satisfied(Tx) :-
     OrigCents > 500000,
     tx_appraisal(Tx, "true").
 
+% 0xE812: IRC 170(p) non-itemizer cash cap (DAFs & noncash strictly excluded)
+refusal(Tx, "0xE812", "IRC_170P_DAF_RECIPIENT_EXCLUDED") :-
+    tx_taxpayer(Tx, _, "INDIVIDUAL_NON_ITEMIZER", _, _, _),
+    tx_charity(Tx, _, "false", _).
+
+refusal(Tx, "0xE812", "IRC_170P_NONCASH_EXCLUDED") :-
+    tx_taxpayer(Tx, _, "INDIVIDUAL_NON_ITEMIZER", _, _, _),
+    tx_transfer(Tx, _, _, _, _, AssetClass, _, _),
+    AssetClass != "CASH_DIRECT_501C3".
+
 % --- STRATUM 1: Stratified Negation for Missing Requirements & Final Admission ---
 
 refusal(Tx, "0xE812", "IRC_170F8_CWA_MISSING_OR_UNTIMELY") :-

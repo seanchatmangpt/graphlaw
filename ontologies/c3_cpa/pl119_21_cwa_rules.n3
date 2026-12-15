@@ -143,3 +143,40 @@
         qudt:quantityValue ?qcdCents ;
         dcterms:conformsTo <urn:oid:1.3.6.1.4.1.0.20.6.408> .
 } .
+
+# RULE N3-07: Path E — IRC 170(p) Non-Itemizer Above-the-Line Cash Gift (2026+: $1,000 Single / $2,000 MFJ, non-DAF)
+{
+    ?tx a p-plan:Activity ;
+        dcterms:audience "INDIVIDUAL_NON_ITEMIZER" ;
+        dcterms:type "CASH_DIRECT_501C3" ;
+        oslc_cm:status "DIRECT_PRINCIPAL_TO_501C3" ;
+        dcterms:coverage "SINGLE" ;
+        qudt:numericValue ?cashCents ;
+        prov:wasAssociatedWith ?charity .
+    ?charity dcterms:type "OPERATING_PUBLIC_CHARITY_501C3_NON_DAF" .
+    ?cashCents math:notGreaterThan 100000 .
+}
+=>
+{
+    ?tx qudt:lowerBound 0 ;
+        qudt:quantityValue ?cashCents ;
+        dcterms:conformsTo <urn:oid:1.3.6.1.4.1.0.20.6.170> .
+} .
+
+{
+    ?tx a p-plan:Activity ;
+        dcterms:audience "INDIVIDUAL_NON_ITEMIZER" ;
+        dcterms:type "CASH_DIRECT_501C3" ;
+        oslc_cm:status "DIRECT_PRINCIPAL_TO_501C3" ;
+        dcterms:coverage "MFJ" ;
+        qudt:numericValue ?cashCents ;
+        prov:wasAssociatedWith ?charity .
+    ?charity dcterms:type "OPERATING_PUBLIC_CHARITY_501C3_NON_DAF" .
+    ?cashCents math:notGreaterThan 200000 .
+}
+=>
+{
+    ?tx qudt:lowerBound 0 ;
+        qudt:quantityValue ?cashCents ;
+        dcterms:conformsTo <urn:oid:1.3.6.1.4.1.0.20.6.170> .
+} .

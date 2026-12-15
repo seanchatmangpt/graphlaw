@@ -6,7 +6,7 @@ WITH base AS (
     SELECT
         t.tx_uri,
         t.tax_year,
-        t.taxpayer_kind,       -- INDIVIDUAL_ITEMIZER | C_CORPORATION | INDIVIDUAL_IRA_70_5_PLUS | PASS_THROUGH
+        t.taxpayer_kind,       -- INDIVIDUAL_ITEMIZER | INDIVIDUAL_NON_ITEMIZER | C_CORPORATION | INDIVIDUAL_IRA_70_5_PLUS | PASS_THROUGH
         t.filing_status,       -- MFJ | SINGLE | CORP | NA
         t.asset_class,         -- CASH_DIRECT_501C3 | NONCASH_APPRECIATED_PROPERTY | QCD_DIRECT_IRA_501C3
         CAST(t.base_income_cents AS BIGINT) AS base_income_cents,
@@ -39,6 +39,10 @@ computed AS (
                 THEN 11100000
             WHEN b.taxpayer_kind = 'INDIVIDUAL_IRA_70_5_PLUS' AND b.tax_year = 2027
                 THEN 11400000
+            WHEN b.taxpayer_kind = 'INDIVIDUAL_NON_ITEMIZER' AND b.filing_status = 'MFJ'
+                THEN 200000
+            WHEN b.taxpayer_kind = 'INDIVIDUAL_NON_ITEMIZER'
+                THEN 100000
             ELSE b.originated_cents
         END AS statutory_ceiling_cents,
 
@@ -67,6 +71,7 @@ SELECT
     END AS admissible_deduction_cents,
     -- 5-year carryforward applies to excess over statutory ceiling
     CASE
+        WHEN c.taxpayer_kind = 'INDIVIDUAL_NON_ITEMIZER' THEN 0
         WHEN (c.originated_cents - c.floor_haircut_cents) > c.statutory_ceiling_cents
             THEN (c.originated_cents - c.statutory_ceiling_cents)
         ELSE 0
