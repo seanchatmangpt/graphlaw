@@ -1,0 +1,431 @@
+//! Court: the sjira GALL checkpoint gate (rules/gall/gall_gate.dl), driven
+//! through the crate's real Datalog surfaces.
+//!
+//! Same seam discipline as tests/genesis_datalog_court.rs:
+//! - ABI dispatch entry `graphlaw::abi::call_json` (src/abi.rs:423);
+//!   `"datalog_evidence"` is the negation-capable evaluator.
+//! - No text-level .dl parser exists (`rules_of`, datalog_evidence.rs:106,
+//!   consumes the ABI JSON rule array), so gall_gate.dl is transcribed 1:1
+//!   into JSON form and `dl_text_contains` asserts every transcribed
+//!   predicate is present in the on-disk file — transcription drift fails
+//!   loudly.
+//! - Reification rewrites forced by the 3-tuple atom form: 4-ary `cp(Cp,
+//!   Layer, Card, Max)` becomes `cpLayer/cpCard/cpMax` projections; 4-ary
+//!   `verified(Cp, Leg, PosRc, RwRc)` becomes `okpos` (positive rc "0"
+//!   witnessed) vs `red_failure` (red rc "0" witnessed) helper predicates;
+//!   refusal(Cp, Code, Reason) is encoded as `[Cp, "refusal", Code]` (the
+//!   reason string is dropped from the wire form; codes are what the courts
+//!   assert). Documented comparison rewrite: `Card > Max` -> `not leq(Max,
+//!   Card)`? No: `Card > Max` iff NOT (Card <= Max) iff `not leq(Card, Max)`
+//!   — the .dl comments carry the same rewrite; eq/leq stay EDB-only.
+
+use graphlaw::abi::call_json;
+use serde_json::{json, Value};
+
+const GATE_DL: &str = "/Users/sac/sjira/rules/gall/gall_gate.dl";
+
+// ---- constants (facts carry escaped-quote string literals, court idiom) -----
+
+const V0: &str = "\"0\"";
+const C0: &str = "\"C0\"";
+const C1: &str = "\"C1\"";
+const LEG1: &str = "\"leg1\"";
+const TRUE_LIT: &str = "\"true\"";
+
+fn rule(head: Value, body: Vec<Value>) -> Value {
+    json!({"head": head, "body": body})
+}
+fn pos(s: &str, p: &str, o: &str) -> Value {
+    json!([s, p, o])
+}
+fn neg(s: &str, p: &str, o: &str) -> Value {
+    json!({"not": [s, p, o]})
+}
+
+/// gall_gate.dl transcribed into the ABI JSON rule form.
+fn gate_rules() -> Vec<Value> {
+    let cp = "?cp";
+    let leg = "?leg";
+    let anc = "?anc";
+    let obl = "?obl";
+    let p = "?p";
+    let n = "?n";
+    let i = "?i";
+    let j = "?j";
+    let card = "?card";
+    let max = "?max";
+    let what = "?what";
+    let what2 = "?what2";
+    let tr = "?tr";
+    let fence = "?fence";
+    let sup = "?sup";
+    let op = "?op";
+    let _code = "?code";
+    let g = "?g";
+    let any = "?any";
+    let v = "?v";
+    let w = "?w";
+    let x = "?x";
+    let y = "?y";
+    let z = "?z";
+    vec![
+        // chain_reach(X, Y) :- precedes(X, Y).
+        rule(pos(x, "chainReach", y), vec![pos(x, "precedes", y)]),
+        // chain_reach(X, Z) :- precedes(X, Y), chain_reach(Y, Z).
+        rule(
+            pos(x, "chainReach", z),
+            vec![pos(x, "precedes", y), pos(y, "chainReach", z)],
+        ),
+        // dep_reach(X, Y) :- depends(X, Y).  (same recursion)
+        rule(pos(x, "depReach", y), vec![pos(x, "depends", y)]),
+        rule(
+            pos(x, "depReach", z),
+            vec![pos(x, "depends", y), pos(y, "depReach", z)],
+        ),
+        // refusal(Cp, "0xE812", ...) :- chain_reach(Cp, Cp).
+        rule(
+            pos(cp, "refusal", "\"0xE812\""),
+            vec![pos(cp, "chainReach", cp)],
+        ),
+        rule(pos(cp, "refusal", "\"0xE812\""), vec![pos(cp, "depReach", cp)]),
+        // okpos(Cp, Leg) :- exists v: verifiedPos "0" witnesses the leg.
+        rule(
+            pos(cp, "okpos", leg),
+            vec![pos(v, "vCp", cp), pos(v, "vLeg", leg), pos(v, "vPos", V0)],
+        ),
+        // red_failure(Cp, Leg) :- exists w with red rc "0" (a dead red witness).
+        rule(
+            pos(cp, "redFailure", leg),
+            vec![pos(w, "vCp", cp), pos(w, "vLeg", leg), pos(w, "vRw", V0)],
+        ),
+        // leg_passed(Cp, Leg) :- okpos(Cp, Leg), not red_failure(Cp, Leg).
+        rule(
+            pos(cp, "legPassed", leg),
+            vec![pos(cp, "okpos", leg), neg(cp, "redFailure", leg)],
+        ),
+        // cp_sealed(Cp) :- cp(Cp), required_leg(Leg), leg_passed(Cp, Leg).
+        rule(
+            pos(cp, "cpSealed", TRUE_LIT),
+            vec![
+                pos(cp, "cpLayer", "?anyLayer"),
+                pos(leg, "requiredLeg", TRUE_LIT),
+                pos(cp, "legPassed", leg),
+            ],
+        ),
+        // layer-cake: cp(Cp) and required_leg(Leg) and not leg_passed(Cp, Leg)
+        rule(
+            pos(cp, "refusal", "\"0xE871\""),
+            vec![
+                pos(cp, "cpLayer", "?anyLayer2"),
+                pos(leg, "requiredLeg", TRUE_LIT),
+                neg(cp, "legPassed", leg),
+            ],
+        ),
+        // ancestral regression: chain_reach(Anc, Cp) and inherited and not passed
+        rule(
+            pos(cp, "refusal", "\"0xE872\""),
+            vec![
+                pos(anc, "chainReach", cp),
+                pos(anc, "inheritedObligation", obl),
+                neg(cp, "obligationPassed", obl),
+            ],
+        ),
+        // bloated seed: cp layer "0", cpCard, cpMax, not leq(Card, Max)
+        rule(
+            pos(cp, "refusal", "\"0xE873\""),
+            vec![
+                pos(cp, "cpLayer", V0),
+                pos(cp, "cpCard", card),
+                pos(cp, "cpMax", max),
+                neg(card, "leq", max),
+            ],
+        ),
+        // non-monotonic: precedes(P, N), layers I, J, not leq(I, J)
+        rule(
+            pos(n, "refusal", "\"0xE872\""),
+            vec![
+                pos(p, "precedes", n),
+                pos(p, "cpLayer", i),
+                pos(n, "cpLayer", j),
+                neg(i, "leq", j),
+            ],
+        ),
+        // degenerate patching: degenerate(Cp, What), additive_patch(Cp, What2)
+        rule(
+            pos(cp, "refusal", "\"0xE862\""),
+            vec![pos(cp, "degenerate", what), pos(cp, "additivePatch", what2)],
+        ),
+        // Chesterton: fence_removal(Tr, Fence), not superseded_by(Tr, Sup)
+        rule(
+            pos(tr, "refusal", "\"0xE864\""),
+            vec![pos(tr, "fenceRemoval", fence), neg(tr, "supersededBy", sup)],
+        ),
+        // spillway: spillway(Cp), not cp_sealed(Cp)
+        rule(
+            pos(cp, "refusal", "\"0xE874\""),
+            vec![pos(cp, "spillway", TRUE_LIT), neg(cp, "cpSealed", TRUE_LIT)],
+        ),
+        // silent YAGNI: omitted_op(Cp, Op), not registered_refusal(Cp, Op)
+        rule(
+            pos(op, "refusal", "\"0xE812\""),
+            vec![
+                pos(cp, "omittedOp", op),
+                neg(cp, "registeredRefusal", op),
+            ],
+        ),
+        // any_refusal(Gall, ...) :- refusal(Gall, _, _).
+        rule(pos(g, "anyRefusal", "\"fired\""), vec![pos(g, "refusal", any)]),
+        // gall_admitted(Gall) :- gall_root(Gall), not any_refusal(Gall).
+        rule(
+            pos(g, "gallAdmitted", "\"clean\""),
+            vec![pos(g, "gallRoot", TRUE_LIT), neg(g, "anyRefusal", "\"fired\"")],
+        ),
+    ]
+}
+
+/// Reify a 4-ary verification fact into its projection triples.
+fn verified_facts(cp: &str, leg: &str, pos_rc: &str, rw_rc: &str, node: &str) -> Vec<Value> {
+    vec![
+        pos(node, "vCp", cp),
+        pos(node, "vLeg", leg),
+        pos(node, "vPos", pos_rc),
+        pos(node, "vRw", rw_rc),
+    ]
+}
+
+/// Evaluate the gate over `facts`; return the derived facts array.
+fn derive(facts: Vec<Vec<Value>>) -> Vec<Value> {
+    let flat: Vec<Value> = facts.concat();
+    let resp = call_json(&json!({
+        "op": "datalog_evidence",
+        "rules": gate_rules(),
+        "facts": flat,
+    }));
+    assert!(
+        resp.get("facts").is_some(),
+        "datalog_evidence must evaluate, not refuse: {resp}"
+    );
+    resp["facts"].as_array().expect("facts array").clone()
+}
+
+fn has(facts: &[Value], s: &str, p: &str, o: &str) -> bool {
+    facts
+        .iter()
+        .any(|f| f[0].as_str() == Some(s) && f[1].as_str() == Some(p) && f[2].as_str() == Some(o))
+}
+
+/// Every transcribed predicate must exist verbatim in the on-disk .dl.
+#[test]
+fn transcription_matches_the_on_disk_gate() {
+    let text = std::fs::read_to_string(GATE_DL).expect("gall_gate.dl readable");
+    for pred in [
+        "chain_reach",
+        "dep_reach",
+        "refusal",
+        "leg_passed",
+        "cp_sealed",
+        "degenerate",
+        "additive_patch",
+        "fence_removal",
+        "superseded_by",
+        "spillway",
+        "omitted_op",
+        "registered_refusal",
+        "any_refusal",
+        "gall_admitted",
+        "required_leg",
+        "inherited_obligation",
+        "obligation_passed",
+        "0xE812",
+        "0xE862",
+        "0xE864",
+        "0xE871",
+        "0xE872",
+        "0xE873",
+        "0xE874",
+        "leq",
+    ] {
+        assert!(
+            text.contains(pred),
+            "transcription drift: predicate {pred} missing from {GATE_DL}"
+        );
+    }
+}
+
+/// The lawful baseline: a two-checkpoint chain with every leg verified
+/// (positive rc 0, red rc 1) admits with zero refusals.
+#[test]
+fn lawful_chain_admits_clean() {
+    let facts = vec![
+        vec![pos(C0, "gallRoot", TRUE_LIT), pos(C0, "cpLayer", V0)],
+        vec![
+            pos(C0, "cpCard", "\"8\""),
+            pos(C0, "cpMax", "\"32\""),
+            // leq enumeration: 8 <= 32 present (so not leq(8,32) fails = lawful)
+            pos("\"8\"", "leq", "\"32\""),
+        ],
+        vec![pos(C1, "cpLayer", "\"1\"")],
+        vec![
+            pos(C0, "precedes", C1),
+            pos("\"1\"", "leq", "\"1\""),
+            pos("\"0\"", "leq", "\"1\""),
+        ],
+        vec![
+            pos(LEG1, "requiredLeg", TRUE_LIT),
+            pos(C0, "inheritedObligation", "\"oblA\""),
+            pos(C0, "obligationPassed", "\"oblA\""),
+            pos(C1, "obligationPassed", "\"oblA\""),
+        ],
+        verified_facts(C0, LEG1, V0, "\"1\"", "\"v1\""),
+        verified_facts(C1, LEG1, V0, "\"1\"", "\"v2\""),
+    ];
+    let derived = derive(facts);
+    assert!(
+        has(&derived, C0, "gallAdmitted", "\"clean\""),
+        "lawful chain must admit: {derived:?}"
+    );
+    assert!(
+        !derived.iter().any(|f| f[1].as_str() == Some("refusal")),
+        "zero refusals on the lawful baseline: {derived:?}"
+    );
+}
+
+#[test]
+fn cyclic_chain_refuses_0xE812() {
+    let facts = vec![
+        vec![pos(C0, "gallRoot", TRUE_LIT), pos(C0, "cpLayer", V0)],
+        vec![pos(C1, "cpLayer", "\"1\"")],
+        vec![pos(C0, "precedes", C1), pos(C1, "precedes", C0)],
+        vec![
+            pos(LEG1, "requiredLeg", TRUE_LIT),
+        ]
+        .into_iter()
+        .chain(verified_facts(C0, LEG1, V0, "\"1\"", "\"v1\""))
+        .chain(verified_facts(C1, LEG1, V0, "\"1\"", "\"v2\""))
+        .collect::<Vec<Value>>(),
+    ];
+    let derived = derive(facts);
+    assert!(
+        has(&derived, C0, "refusal", "\"0xE812\"") || has(&derived, C1, "refusal", "\"0xE812\""),
+        "cycle must refuse 0xE812: {derived:?}"
+    );
+    assert!(
+        !has(&derived, C0, "gallAdmitted", "\"clean\""),
+        "no admission under a cyclic chain: {derived:?}"
+    );
+}
+
+#[test]
+fn degenerate_patch_refuses_0xE862() {
+    let facts = vec![
+        vec![
+            pos(C0, "gallRoot", TRUE_LIT),
+            pos(C0, "cpLayer", V0),
+            pos(C0, "cpCard", "\"8\""),
+            pos(C0, "cpMax", "\"32\""),
+            pos("\"8\"", "leq", "\"32\""),
+        ],
+        vec![pos(C0, "degenerate", "\"uaf-slab\""), pos(C0, "additivePatch", "\"uaf-fix\"")],
+        [pos(LEG1, "requiredLeg", TRUE_LIT)]
+            .into_iter()
+            .chain(verified_facts(C0, LEG1, V0, "\"1\"", "\"v1\""))
+            .collect::<Vec<Value>>(),
+    ];
+    let derived = derive(facts);
+    assert!(
+        has(&derived, C0, "refusal", "\"0xE862\""),
+        "degenerate patching must refuse 0xE862: {derived:?}"
+    );
+    assert!(!has(&derived, C0, "gallAdmitted", "\"clean\""));
+}
+
+#[test]
+fn missing_leg_refuses_0xE871_layer_cake() {
+    // Only some legs verified; leg2 is required but never verified.
+    let facts = vec![
+        vec![
+            pos(C0, "gallRoot", TRUE_LIT),
+            pos(C0, "cpLayer", V0),
+            pos(C0, "cpCard", "\"8\""),
+            pos(C0, "cpMax", "\"32\""),
+            pos("\"8\"", "leq", "\"32\""),
+        ],
+        [
+            pos(LEG1, "requiredLeg", TRUE_LIT),
+            pos("\"leg2\"", "requiredLeg", TRUE_LIT),
+        ]
+        .into_iter()
+        .chain(verified_facts(C0, LEG1, V0, "\"1\"", "\"v1\""))
+        .collect::<Vec<Value>>(),
+    ];
+    let derived = derive(facts);
+    assert!(
+        has(&derived, C0, "refusal", "\"0xE871\""),
+        "a required leg with no verification must refuse 0xE871: {derived:?}"
+    );
+}
+
+#[test]
+fn spillway_on_unsealed_refuses_0xE874() {
+    // requiredLeg leg1 has verification with RED rc "0" -> leg_passed fails
+    // -> cp_sealed fails -> spillway refuses 0xE874.
+    let facts = vec![
+        vec![
+            pos(C0, "gallRoot", TRUE_LIT),
+            pos(C0, "cpLayer", V0),
+            pos(C0, "cpCard", "\"8\""),
+            pos(C0, "cpMax", "\"32\""),
+            pos("\"8\"", "leq", "\"32\""),
+        ],
+        vec![pos(C0, "spillway", TRUE_LIT)],
+        [pos(LEG1, "requiredLeg", TRUE_LIT)]
+            .into_iter()
+            .chain(verified_facts(C0, LEG1, V0, "\"0\"", "\"v1\""))
+            .collect::<Vec<Value>>(),
+    ];
+    let derived = derive(facts);
+    assert!(
+        has(&derived, C0, "refusal", "\"0xE874\""),
+        "spillway on an unsealed checkpoint must refuse 0xE874: {derived:?}"
+    );
+}
+
+#[test]
+fn bloated_seed_refuses_0xE873() {
+    // Card 40 > Max 32: leq(40,32) is absent from the enumeration, so
+    // not leq(Card, Max) succeeds -> refusal.
+    let facts = vec![
+        vec![
+            pos(C0, "gallRoot", TRUE_LIT),
+            pos(C0, "cpLayer", V0),
+            pos(C0, "cpCard", "\"40\""),
+            pos(C0, "cpMax", "\"32\""),
+            pos("\"32\"", "leq", "\"40\""),
+        ],
+        [pos(LEG1, "requiredLeg", TRUE_LIT)]
+            .into_iter()
+            .chain(verified_facts(C0, LEG1, V0, "\"1\"", "\"v1\""))
+            .collect::<Vec<Value>>(),
+    ];
+    let derived = derive(facts);
+    assert!(
+        has(&derived, C0, "refusal", "\"0xE873\""),
+        "bloated seed must refuse 0xE873: {derived:?}"
+    );
+}
+
+#[test]
+fn silent_yagni_refuses_0xE812() {
+    let facts = vec![
+        vec![pos(C0, "omittedOp", "\"opX\"")],
+        [pos(LEG1, "requiredLeg", TRUE_LIT)]
+            .into_iter()
+            .chain(verified_facts(C0, LEG1, V0, "\"1\"", "\"v1\""))
+            .collect::<Vec<Value>>(),
+    ];
+    let derived = derive(facts);
+    assert!(
+        has(&derived, "\"opX\"", "refusal", "\"0xE812\""),
+        "silent YAGNI pruning must refuse 0xE812: {derived:?}"
+    );
+}
