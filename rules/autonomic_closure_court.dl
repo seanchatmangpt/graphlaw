@@ -1,0 +1,61 @@
+% ==============================================================================
+% STRATIFIED DATALOG COURT: END-TO-END GENESIS (1-11) x GALL (C0-C7) CLOSURE
+% ==============================================================================
+
+% EDB populated strictly from foreground env -i real-binary receipts:
+% genesis_slot_status(SlotNum, EarlOutcome).
+% gall_rung_legs(RungId, PassedLegCount, HasRedWitness, TransitiveOk).
+% ash_a2a_module(HexCode, EarlOutcome, StrictBootOk).
+% gap_closure_status(GapId, Status).
+% plane_policy_event(Plane, DayKind, VerdictHex).
+% unanchored_script(Path, InGallRdf).
+
+required_slot(1). required_slot(2). required_slot(3). required_slot(4).
+required_slot(5). required_slot(6). required_slot(7). required_slot(8).
+required_slot(9). required_slot(10). required_slot(11).
+
+required_rung("C0"). required_rung("C1"). required_rung("C2"). required_rung("C3").
+required_rung("C4"). required_rung("C5"). required_rung("C6"). required_rung("C7").
+
+required_a2a_hex("0xE840"). required_a2a_hex("0xE843").
+required_a2a_hex("0xE844"). required_a2a_hex("0xE847").
+
+required_gap("G1"). required_gap("G2"). required_gap("G3"). required_gap("G4").
+required_gap("G5"). required_gap("G6"). required_gap("G7"). required_gap("CH-01").
+
+% --- STRATUM 0: Positive Closure Facts ---
+slot_closed(S) :- genesis_slot_status(S, "earl:passed").
+rung_closed(R) :- gall_rung_legs(R, 7, "true", "true").
+a2a_closed(H)  :- ash_a2a_module(H, "earl:passed", "true").
+gap_closed(G)  :- gap_closure_status(G, "CLOSED_SEALED").
+
+% --- STRATUM 1: Fail-Closed Refusals (Stratified Negation) ---
+open_blocker("0xE620", "GENESIS_SLOT_NOT_PASSED", S) :-
+    required_slot(S), !slot_closed(S).
+
+open_blocker("0xE871", "GALL_RUNG_INCOMPLETE_OR_REGRESSED", R) :-
+    required_rung(R), !rung_closed(R).
+
+open_blocker("0xE840", "ASH_A2A_MODULE_OR_STRICT_BOOT_OPEN", H) :-
+    required_a2a_hex(H), !a2a_closed(H).
+
+open_blocker("0xE812", "TRACKED_GAP_OPEN", G) :-
+    required_gap(G), !gap_closed(G).
+
+open_blocker("0xE861", "UNANCHORED_NON_GALL_SCRIPT", Path) :-
+    unanchored_script(Path, "false").
+
+open_blocker("0xE80B", "HARDENING_PLANE_POLICY_INVERSION", Plane) :-
+    plane_policy_event("AUTONOMOUS_HARDENING", _, "WAIT_FOR_HUMAN"),
+    Plane = "AUTONOMOUS_HARDENING".
+
+open_blocker("0xE550", "WEEKEND_PRODUCTION_SEAL_BYPASS", Plane) :-
+    plane_policy_event("PRODUCTION_SEAL", "WEEKEND_PT", Verdict),
+    Verdict != "0xE550",
+    Plane = "PRODUCTION_SEAL".
+
+has_open_blocker() :- open_blocker(_, _, _).
+
+% --- STRATUM 2: Final Cybernetic Closure Seal ---
+autonomic_foundry_sealed("WAVE_SEALED_PASS") :-
+    !has_open_blocker().

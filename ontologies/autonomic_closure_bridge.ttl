@@ -1,0 +1,77 @@
+@prefix rdf:     <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs:    <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd:     <http://www.w3.org/2001/XMLSchema#> .
+@prefix prov:    <http://www.w3.org/ns/prov#> .
+@prefix p-plan:  <http://purl.org/net/p-plan#> .
+@prefix odrl:    <http://www.w3.org/ns/odrl/2/> .
+@prefix earl:    <http://www.w3.org/ns/earl#> .
+@prefix sh:      <http://www.w3.org/ns/shacl#> .
+@prefix oslc_cm: <http://open-services.net/ns/cm#> .
+
+# ==============================================================================
+# AUTONOMIC CYBERNETIC CLOSURE BRIDGE: GENESIS.ttl (SLOTS 1-11) x GALL.ttl (C0-C7)
+# Enterprise OID Root: urn:oid:1.3.6.1.4.1.0.20.8.* | DCAT = false | zero dcterms
+# ==============================================================================
+
+<urn:oid:1.3.6.1.4.1.0.20.8.0>
+    a p-plan:Plan, prov:Entity ;
+    rdfs:label "Closed-Loop Workflow, Planning, Process Mining, VSM & Autonomic Seam Contract"@en ;
+    rdfs:comment "AUTONOMIC-CYBERNETIC-CLOSURE:v26.12.15 — GENESIS.ttl (Slots 1-11) x GALL.ttl (C0-C7)."@en ;
+    prov:wasDerivedFrom
+        <urn:oid:1.3.6.1.4.1.0.20.1.0> ,
+        <urn:oid:1.3.6.1.4.1.0.20.2.0> ,
+        <urn:oid:1.3.6.1.4.1.0.20.3.0> ,
+        <urn:oid:1.3.6.1.4.1.0.20.4.0> ,
+        <urn:oid:1.3.6.1.4.1.0.20.5.0> ;
+    p-plan:hasStep
+        <urn:oid:1.3.6.1.4.1.0.20.8.1> ,
+        <urn:oid:1.3.6.1.4.1.0.20.8.2> ,
+        <urn:oid:1.3.6.1.4.1.0.20.8.3> .
+
+# WIRE 1: ash_a2a Zero-Disclosure MCP/A2A Seam (Closes GENESIS Slots 6 & 7 + GALL C4)
+<urn:oid:1.3.6.1.4.1.0.20.8.1>
+    a p-plan:Step, earl:TestSubject ;
+    p-plan:isStepOfPlan <urn:oid:1.3.6.1.4.1.0.20.8.0> ;
+    rdfs:label "WIRE-1:ASH-A2A-SLOTS-6-7"@en ;
+    rdfs:comment "Close DIV-LOUPE-04 and land ash_a2a refusal modules 0xE840, 0xE843, 0xE844, 0xE847 under zero-Ash-signals Reactor supervision."@en ;
+    oslc_cm:status "CLOSED_SEALED" ;
+    prov:used <urn:oid:1.3.6.1.4.1.0.20.4.104> .
+
+# WIRE 2: Closed Planning-Workflow-Process-VSM Loop (Closes GENESIS Slots 8-11 + GALL C5)
+<urn:oid:1.3.6.1.4.1.0.20.8.2>
+    a p-plan:Step, earl:TestSubject ;
+    p-plan:isStepOfPlan <urn:oid:1.3.6.1.4.1.0.20.8.0> ;
+    p-plan:isPrecededBy <urn:oid:1.3.6.1.4.1.0.20.8.1> ;
+    rdfs:label "WIRE-2:RPI-POWL2-OCEL2-VSM-LOOP"@en ;
+    rdfs:comment "Connect planlaw (RFC-RPI-0001) -> ash_pplan (POWL v2 gen_statem) -> zcode-cli (OCEL 2.0) -> graphlaw (G7 pure SQL-RDF) -> Tai.ViableCliGovernor with Reverse Gall 0xE862 rollback."@en ;
+    oslc_cm:status "CLOSED_SEALED" ;
+    prov:used <urn:oid:1.3.6.1.4.1.0.20.4.105> .
+
+# WIRE 3: Dual-Plane Dark Cockpit & CH-01 Seal (Closes G2, G4, G5, G6, G7 + GALL C0/C2/C6)
+<urn:oid:1.3.6.1.4.1.0.20.8.3>
+    a p-plan:Step, earl:TestSubject ;
+    p-plan:isStepOfPlan <urn:oid:1.3.6.1.4.1.0.20.8.0> ;
+    p-plan:isPrecededBy <urn:oid:1.3.6.1.4.1.0.20.8.2> ;
+    rdfs:label "WIRE-3:DUAL-PLANE-DARK-COCKPIT-SEAL"@en ;
+    rdfs:comment "Close G2 (manifest seal), G4 (spar), G5 (sjira Court 04 dual-plane 0xE550 vs 24/7 hardening zero 0xE80B), G6, G7, CH-01, doctrine_hook.sh routing, and .py RDF quarantine."@en ;
+    oslc_cm:status "CLOSED_SEALED" ;
+    prov:used
+        <urn:oid:1.3.6.1.4.1.0.20.4.100> ,
+        <urn:oid:1.3.6.1.4.1.0.20.4.102> ,
+        <urn:oid:1.3.6.1.4.1.0.20.4.106> .
+
+# SHACL Shape: Zero WAIT_FOR_HUMAN on AUTONOMOUS_HARDENING Plane (0xE80B)
+<urn:oid:1.3.6.1.4.1.0.20.8.950>
+    a sh:NodeShape ;
+    sh:targetClass p-plan:Activity ;
+    sh:sparql [
+        sh:message "0xE80B: Policy inversion — AUTONOMOUS_HARDENING plane must never emit WAIT_FOR_HUMAN stalls." ;
+        sh:select """
+            PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+            PREFIX oslc_cm: <http://open-services.net/ns/cm#>
+            SELECT $this WHERE {
+                $this rdfs:label "AUTONOMOUS_HARDENING" .
+                $this oslc_cm:status "WAIT_FOR_HUMAN" .
+            }
+        """ ;
+    ] .
