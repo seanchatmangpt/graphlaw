@@ -84,23 +84,46 @@ fn genesis_positive_conforms_with_zero_violations() {
         results.is_empty(),
         "positive case must report 0 violations, got: {results:?}"
     );
+    // Anti-placeholder law: all six pins pairwise DISTINCT, each canonical.
+    let genesis = read(GENESIS_TTL);
+    let pins: Vec<String> = genesis
+        .lines()
+        .filter_map(|l| {
+            let i = l.find("<ni:///sha-512;")?;
+            let t = &l[i + 1..];
+            let end = t.find('>')?;
+            let pin = &t[..end];
+            Some(pin.to_string())
+        })
+        .collect();
+    assert!(pins.len() >= 6, "expected >=6 ni pins, got {}", pins.len());
+    let mut sorted = pins.clone();
+    sorted.sort();
+    sorted.dedup();
+    assert_eq!(sorted.len(), pins.len(), "pins must be pairwise distinct: {pins:?}");
+    for p in &pins {
+        let payload = p.trim_start_matches("ni:///sha-512;");
+        assert_eq!(payload.len(), 86, "pin not 86-char: {p}");
+        assert!(!payload.contains('='), "padded pin: {p}");
+    }
 }
+
 
 #[test]
 fn negative_witness_dropping_one_prov_hadmember_fails_closed() {
     let genesis = read(GENESIS_TTL);
     // Drop exactly one of the root's 11 prov:hadMember lines (a mid-list line
     // ending in `,`, so the remaining Turtle stays syntactically valid).
-    let dropped = "<ni:///sha-512;eWx73nnhOXH5xfXcCDPg2NtmD5oehwphyXRytesKfo8wtPWy92xXGvURvwYG7ZD53gwIAr4WZXS2P1FGISs47w>";
-    let line = format!("                         {dropped} ,\n");
+    let dropped = "<urn:oid:2.999.0.axiom.2>";
+    let line = format!("        {dropped} ,\n");
     assert!(
         genesis.contains(&line),
-        "witness A precondition: the second hadMember line must exist verbatim"
+        "witness A precondition: the second axiom hadMember line must exist verbatim"
     );
     let mutated = genesis.replacen(&line, "", 1);
     assert_ne!(mutated, genesis, "witness A must actually mutate the graph");
     let resp = shacl_call(&mutated, &read(CONSTITUTION));
-    assert_violation_detected(&resp, "witness A (10 of 11 hadMember)");
+    assert_violation_detected(&resp, "witness A (4 of 5 axioms)");
     println!(
         "note: refusal maps to sjira code 0xE302 (closed-world SHACL hygiene); \
          graphlaw exposes no 0xE302 constant, detection asserted here"
@@ -112,10 +135,10 @@ fn negative_witness_undeclared_predicate_on_root_fails_closed() {
     let genesis = read(GENESIS_TTL);
     // G1 is sh:closed with only rdf:type ignored; any predicate outside the
     // declared property list on the root is an undeclared-property violation.
-    let anchor = "    dcterms:title        \"Axiomatic 11-Slot Cybernetic Genesis Root Graph\" ;\n";
+    let anchor = "    rdfs:label \"GENESIS v2 Five-Axiom Constitution (epoch 2)\" ;\n";
     assert!(
         genesis.contains(anchor),
-        "witness B precondition: root rdfs:label line must exist verbatim"
+        "witness B precondition: root label line must exist verbatim"
     );
     let injected = format!("{anchor}    <http://example.org/undeclared> \"x\" ;\n");
     let mutated = genesis.replacen(anchor, &injected, 1);
