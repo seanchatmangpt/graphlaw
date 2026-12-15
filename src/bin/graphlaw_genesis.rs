@@ -12,18 +12,16 @@ use graphlaw::dialect::Dialect;
 use graphlaw::law::LawState;
 use serde_json::json;
 
-const SLOTS: [&str; 11] = [
-    "tbox",
-    "ifr",
-    "arena",
-    "sbom",
-    "cbom",
-    "mcp",
-    "a2a",
-    "chicago",
-    "benchmarks",
-    "stress",
-    "feedback",
+// GENESIS v2 (epoch 2): the five-axiom mount replaced the v1 11-slot layout.
+// v1 slot digests remain available honestly: the subcommand refuses v1 with a
+// typed note rather than minting stale epoch-1 digests (0xE111 honest-claim law).
+const AXIOMS: [&str; 5] = ["tbox-ifr", "hex-bands", "decidability", "system5-covenant", "gall-mount"];
+const AXIOM_RECIPES: [&str; 5] = [
+    "axiom:1|epoch:2|profile:CNSA2-NSS",
+    "axiom:2|epoch:2|profile:CNSA2-NSS",
+    "axiom:3|epoch:2|profile:CNSA2-NSS",
+    "axiom:4|epoch:2|profile:CNSA2-NSS",
+    "axiom:5|epoch:2|profile:CNSA2-NSS",
 ];
 
 fn check_ontology_hygiene(turtle: &str) -> Result<(), String> {
@@ -117,10 +115,11 @@ fn cmd_canon_sha512(data: PathBuf) -> ExitCode {
 }
 
 fn cmd_slot_digests() -> ExitCode {
-    for slot in SLOTS {
-        let input = format!("slot:{slot}|epoch:1|profile:CNSA2-NSS");
-        let ni = sha512_ni_digest(input.as_bytes());
-        println!("{slot} {ni}");
+    // v2 five-axiom digests (epoch 2, recipe-bound — the same recipes the
+    // admitted genesis.ttl pins were minted from).
+    for (i, (axiom, recipe)) in AXIOMS.iter().zip(AXIOM_RECIPES.iter()).enumerate() {
+        let ni = sha512_ni_digest(recipe.as_bytes());
+        println!("axiom.{} {axiom} {ni}", i + 1);
     }
     ExitCode::SUCCESS
 }

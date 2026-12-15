@@ -62,6 +62,7 @@ fn gate_rules() -> Vec<Value> {
     let op = "?op";
     let _code = "?code";
     let g = "?g";
+    let subj = "?subj";
     let any = "?any";
     let v = "?v";
     let w = "?w";
@@ -140,14 +141,16 @@ fn gate_rules() -> Vec<Value> {
                 neg(card, "leq", max),
             ],
         ),
-        // non-monotonic: precedes(P, N), layers I, J, not leq(I, J)
+        // non-monotonic: precedes(P, N), layers J <= I (equality INCLUDED) —
+        // violation condition expressed positively as leq(J, I), bound from
+        // arg 2 (cpLayer) of the cp/4 projections, never arg 3 (cardinality).
         rule(
             pos(n, "refusal", "\"0xE872\""),
             vec![
                 pos(p, "precedes", n),
                 pos(p, "cpLayer", i),
                 pos(n, "cpLayer", j),
-                neg(i, "leq", j),
+                pos(j, "leq", i),
             ],
         ),
         // degenerate patching: degenerate(Cp, What), additive_patch(Cp, What2)
@@ -173,8 +176,11 @@ fn gate_rules() -> Vec<Value> {
                 neg(cp, "registeredRefusal", op),
             ],
         ),
-        // any_refusal(Gall, ...) :- refusal(Gall, _, _).
-        rule(pos(g, "anyRefusal", "\"fired\""), vec![pos(g, "refusal", any)]),
+        // any_refusal(Gall, ...) :- gall_root(Gall), refusal(Subject, _, _).
+        rule(
+            pos(g, "anyRefusal", "\"fired\""),
+            vec![pos(g, "gallRoot", TRUE_LIT), pos(subj, "refusal", any)],
+        ),
         // gall_admitted(Gall) :- gall_root(Gall), not any_refusal(Gall).
         rule(
             pos(g, "gallAdmitted", "\"clean\""),
@@ -453,11 +459,14 @@ fn full_chain_facts_drop(drop: &[(&str, &str)]) -> Vec<Vec<Value>> {
         facts.push(vec![
             pos(cps[k-1], "precedes", cps[k]),
             pos(cps[k], "cpLayer", &layer),
-            pos("\"1\"", "leq", &layer),
-            pos("\"2\"", "leq", &layer),
-            pos("\"3\"", "leq", &layer),
-            pos("\"4\"", "leq", &layer),
         ]);
+        // Enumerate ONLY true leq facts (x <= k): a false fact like leq(3, 2)
+        // would satisfy the positive-form Rule 5 body for a lawful edge and
+        // false-fire 0xE872 (witnessed when enumerating leq(1..4, k)).
+        facts.push((0..=k).map(|x| {
+            let xs = format!("\"{x}\"");
+            pos(xs.as_str(), "leq", &layer)
+        }).collect::<Vec<Value>>());
     }
     for (k, cp) in cps.iter().enumerate() {
         facts.push((1..=7).map(|l| {
@@ -507,7 +516,7 @@ fn dropped_inherited_obligation_on_c4_refuses_0xE872() {
         has(&derived, "\"C4\"", "refusal", "\"0xE872\""),
         "dropping an inherited obligation at C4 must refuse 0xE872: {derived:?}"
     );
-    assert!(!has(&derived, "\"C4\"", "gallAdmitted", "\"clean\""));
+    assert!(!has(&derived, C0, "gallAdmitted", "\"clean\""));
 }
 
 #[test]
@@ -522,6 +531,7 @@ fn fence_removal_without_supersession_refuses_0xE864() {
         has(&derived, "\"tr1\"", "refusal", "\"0xE864\""),
         "unproven Chesterton removal must refuse 0xE864: {derived:?}"
     );
+    assert!(!has(&derived, C0, "gallAdmitted", "\"clean\""));
 }
 
 #[test]
@@ -535,5 +545,62 @@ fn fence_removal_with_supersession_admits() {
     assert!(
         !has(&derived, "\"tr1\"", "refusal", "\"0xE864\""),
         "a superseded removal must not refuse: {derived:?}"
+    );
+}
+
+// ---- W2A Rank 1: Rule 5 equality + arg-slot red witnesses ------------------
+
+#[test]
+fn equal_index_successor_refuses_0xE872() {
+    // J == I: successor at the SAME layer as its predecessor. Pre-W2A
+    // `not leq(I, J)` = (I > J) missed equality; the positive leq(J, I)
+    // catches it. Facts: two checkpoints at layer 1 with a precedes edge,
+    // leq(1, 1) enumerated true.
+    let facts = vec![
+        vec![pos("\"C0\"", "gallRoot", TRUE_LIT), pos("\"C1a\"", "cpLayer", "\"1\"")],
+        vec![pos("\"C1b\"", "cpLayer", "\"1\"")],
+        vec![
+            pos("\"C1a\"", "precedes", "\"C1b\""),
+            pos("\"1\"", "leq", "\"1\""),
+        ],
+    ];
+    let derived = derive(facts);
+    assert!(
+        has(&derived, "\"C1b\"", "refusal", "\"0xE872\""),
+        "J == I successor must refuse 0xE872: {derived:?}"
+    );
+    // Strictly increasing index still admits (positive control).
+    let facts_ok = vec![
+        vec![pos("\"C0\"", "gallRoot", TRUE_LIT), pos("\"C0\"", "cpLayer", V0)],
+        vec![pos("\"C1\"", "cpLayer", "\"1\"")],
+        vec![
+            pos("\"C0\"", "precedes", "\"C1\""),
+            pos("\"0\"", "leq", "\"1\""),
+        ],
+    ];
+    let ok = derive(facts_ok);
+    assert!(
+        !has(&ok, "\"C1\"", "refusal", "\"0xE872\""),
+        "strictly increasing index must NOT refuse: {ok:?}"
+    );
+}
+
+// Tightened transcription guard: the arg-slot bug signature (wildcard-bound
+// layer positions) must never reappear in the on-disk gate.
+#[test]
+fn transcription_has_no_arg_slot_bug_signature() {
+    let dl = std::fs::read_to_string("/Users/sac/sjira/rules/gall/gall_gate.dl")
+        .expect("gall_gate.dl readable");
+    assert!(
+        !dl.contains("cp(P, _, I, _)"),
+        "arg-slot bug signature reappeared: layer bound as a wildcard in rule 5"
+    );
+    assert!(
+        dl.contains("cp(P, Layer, _, _)"),
+        "rule 5 must bind the layer from arg 2 (named binding)"
+    );
+    assert!(
+        dl.contains("leq(Layer2, Layer)"),
+        "rule 5 must express the violation positively as leq(Layer2, Layer)"
     );
 }
