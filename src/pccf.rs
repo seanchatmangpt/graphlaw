@@ -1,50 +1,162 @@
-//! PCCf wire-frame leaf.
+//! Reconciled 768-byte `PccfV2` wire-frame leaf (12 x 64-byte cache lines).
 //!
-//! Standing: `parse_pccf` length fence is real (`PCCF_LEN` = 736). This module
-//! exposes no admission entry point; server admission is not implemented here.
+//! Standing: `parse_pccf` length fence (`PCCF_LEN` = 768) and `verify_pccf_v2`
+//! SHA-512 root seal check are real; retired 736-byte drafts are rejected with
+//! `0xE112`. This module is a pure wire-frame leaf (not a [`crate::law::Step`]).
 //!
-//! # Law
-//!
-//! - Hot envelope is **736 bytes** (`64` header + `672` Bulletproof). Wire SoT:
-//!   cindy `L-pccf-736-envelope.md`.
-//! - Negation in admission rules is stratified **SRL `NOT { }`**, checked with
-//!   `purrdf_datalog::schedule::stratify_rules` — never unstratified N3
-//!   `log:notIncludes`.
-//! - This module is a **leaf**. Do **not** add a `Step` variant in
-//!   [`crate::law::Step`]. Do **not** introduce a `duckdb` cargo feature
-//!   (`frozen-duckdb` is already unconditional; that is why `graphlaw.wasm`
-//!   is ~63 MB). Client/edge verify lives in
-//!   `/Users/sac/cgap/crates/pccf-verifier-wasm`, not in this crate's wasm ABI.
+//! # Cache-Line Layout (`0x000..0x300`, 64-byte aligned)
+//! - Lines 0..=7 (`0x000..0x200`, 512 B): 8-rung `SHA-512` proof ladder (`8 x 64 B`).
+//! - Line 8      (`0x200..0x240`,  64 B): Header & Envelope Identity (`magic = "PCCFV2\0\0"`,
+//!   `version = 2`, `engine_profile`, `receipt_profile`, `refusal_code`, `statutory_flags`,
+//!   `oid_arc_tail`, `calver_epoch_ordinal`, `cron_tzdb_pin_prefix`).
+//! - Line 9      (`0x240..0x280`,  64 B): Integer-Cent Range & Statutory Bounds
+//!   (`originated_cents`, `settled_cents`, `platform_fee_cents`, `floor_haircut_cents`,
+//!   `admissible_deduction_cents`, `carryforward_cents`).
+//! - Line 10     (`0x280..0x2C0`,  64 B): Deontic Lease & Timing Binding
+//!   (`cwa_issued_epoch_sec`, `return_cutoff_epoch_sec`, `p28_sil_lease_id`, `odrl_policy_oid_hash`).
+//! - Line 11     (`0x2C0..0x300`,  64 B): `envelope_sha512_root` (`SHA-512(raw[0x000..0x2C0])`).
 
-/// Exact hot-path frame length (header + Bulletproof).
-pub const PCCF_LEN: usize = 736;
-/// Header bytes (marking + AID + epoch digest + γ).
-pub const PCCF_HEADER_LEN: usize = 64;
-/// Bulletproof body bytes.
-pub const PCCF_BULLETPROOF_LEN: usize = 672;
+use sha2::{Digest, Sha512};
 
-const _: () = assert!(PCCF_HEADER_LEN + PCCF_BULLETPROOF_LEN == PCCF_LEN);
+/// Cache-line width in bytes (64-byte Arrow / AOD2 alignment).
+pub const PCCF_CACHE_LINE: usize = 64;
+/// Exact reconciled `PccfV2` hot-path frame length (`12 x 64 B = 768 B`).
+pub const PCCF_LEN: usize = 768;
+/// 8-rung `SHA-512` causal proof ladder span (`8 x 64 B = 512 B`).
+pub const PCCF_LADDER_LEN: usize = 512;
+/// Header + range + deontic + seal bindings span (`4 x 64 B = 256 B`).
+pub const PCCF_BINDINGS_LEN: usize = 256;
+/// Retired draft frame length — explicitly rejected (`0xE112`).
+pub const RETIRED_PCCF_V1_LEN: usize = 736;
 
-/// Parsed PCCf frame (owned copy of the 736 raw bytes).
+/// Byte offset of Lines 0..=7 (8-rung SHA-512 proof ladder).
+pub const OFF_LADDER: usize = 0x000;
+/// Byte offset of Line 8 (Header & Envelope Identity).
+pub const OFF_HEADER: usize = 0x200;
+/// Byte offset of Line 9 (Integer-Cent Range & Statutory Bounds).
+pub const OFF_BOUNDS: usize = 0x240;
+/// Byte offset of Line 10 (Deontic Lease & Timing Binding).
+pub const OFF_DEONTIC: usize = 0x280;
+/// Byte offset of Line 11 (Chatman Conservation Seal SHA-512 root).
+pub const OFF_ROOT_SEAL: usize = 0x2C0;
+
+/// Line 8 offset of `magic` (`"PCCFV2\0\0"`, 8 B).
+pub const OFF_MAGIC: usize = 0x200;
+/// Line 8 offset of `version` (`u16` LE, 2 B).
+pub const OFF_VERSION: usize = 0x208;
+/// Line 8 offset of `engine_profile` (`u8`, 1 B).
+pub const OFF_ENGINE_PROFILE: usize = 0x20A;
+/// Line 8 offset of `receipt_profile` (`u8`, 1 B).
+pub const OFF_RECEIPT_PROFILE: usize = 0x20B;
+/// Line 8 offset of `refusal_code` (`u16` LE, 2 B).
+pub const OFF_REFUSAL_CODE: usize = 0x20C;
+/// Line 8 offset of `statutory_flags` (`u16` LE, 2 B).
+pub const OFF_STATUTORY_FLAGS: usize = 0x20E;
+/// Line 8 offset of `oid_arc_tail` (`[u8; 16]`, 16 B).
+pub const OFF_OID_ARC_TAIL: usize = 0x210;
+/// Line 8 offset of `calver_epoch_ordinal` (`u64` LE, 8 B).
+pub const OFF_CALVER_ORDINAL: usize = 0x220;
+/// Line 8 offset of `cron_tzdb_pin_prefix` (`[u8; 24]`, 24 B).
+pub const OFF_CRON_TZDB_PREFIX: usize = 0x228;
+
+/// Line 9 offset of `originated_cents` (`u128` LE, 16 B).
+pub const OFF_ORIGINATED_CENTS: usize = 0x240;
+/// Line 9 offset of `settled_cents` (`u128` LE, 16 B).
+pub const OFF_SETTLED_CENTS: usize = 0x250;
+/// Line 9 offset of `platform_fee_cents` (`u64` LE, 8 B).
+pub const OFF_PLATFORM_FEE_CENTS: usize = 0x260;
+/// Line 9 offset of `floor_haircut_cents` (`u64` LE, 8 B).
+pub const OFF_FLOOR_HAIRCUT_CENTS: usize = 0x268;
+/// Line 9 offset of `admissible_deduction_cents` (`u64` LE, 8 B).
+pub const OFF_ADMISSIBLE_DEDUCTION_CENTS: usize = 0x270;
+/// Line 9 offset of `carryforward_cents` (`u64` LE, 8 B).
+pub const OFF_CARRYFORWARD_CENTS: usize = 0x278;
+
+/// Line 10 offset of `cwa_issued_epoch_sec` (`i64` LE, 8 B).
+pub const OFF_CWA_ISSUED_EPOCH: usize = 0x280;
+/// Line 10 offset of `return_cutoff_epoch_sec` (`i64` LE, 8 B).
+pub const OFF_RETURN_CUTOFF_EPOCH: usize = 0x288;
+/// Line 10 offset of `p28_sil_lease_id` (`u128` LE, 16 B).
+pub const OFF_P28_SIL_LEASE_ID: usize = 0x290;
+/// Line 10 offset of `odrl_policy_oid_hash` (`[u8; 32]`, 32 B).
+pub const OFF_ODRL_POLICY_HASH: usize = 0x2A0;
+
+/// Canonical `PccfV2` header magic (`"PCCFV2\0\0"`).
+pub const PCCF_V2_MAGIC: [u8; 8] = *b"PCCFV2\0\0";
+/// Canonical `PccfV2` wire version.
+pub const PCCF_V2_VERSION: u16 = 2;
+
+/// Engine 1 commercial value/revenue-share profile identifier.
+pub const ENGINE_1_COMMERCIAL: u8 = 0x01;
+/// Engine 2 zero-toll charitable direct-giving profile identifier.
+pub const ENGINE_2_CHARITABLE_DIRECT: u8 = 0x02;
+
+/// Honest Phase-0 receipt profile identifier (`SHA-512-CHAIN-PHASE0`).
+pub const RECEIPT_PROFILE_SHA512_PHASE0: u8 = 0x01;
+/// Hardware-custodied `CNSA2-NSS` `PQC2` receipt profile identifier.
+pub const RECEIPT_PROFILE_PQC2_CNSA2_NSS: u8 = 0x02;
+/// Hardware-custodied `EU-NATO-HYBRID` `PQC2` receipt profile identifier.
+pub const RECEIPT_PROFILE_PQC2_EU_NATO_HYBRID: u8 = 0x03;
+
+/// Statutory flag bit: `PL 119-21` floor/ceiling rule applied.
+pub const FLAG_PL119_21_APPLIED: u16 = 1 << 0;
+/// Statutory flag bit: `IRC 170(f)(8)` contemporaneous written acknowledgment verified.
+pub const FLAG_CWA_170F8_VALID: u16 = 1 << 1;
+/// Statutory flag bit: operating non-DAF 501(c)(3) status verified via QLever epoch.
+pub const FLAG_NON_DAF_VERIFIED: u16 = 1 << 2;
+/// Statutory flag bit: zero intermediary custody (`DIRECT_PRINCIPAL_TO_501C3`).
+pub const FLAG_ZERO_CUSTODY: u16 = 1 << 3;
+/// Statutory flag bit: `IRC 170(f)(11)` Form 8283 qualified appraisal required and pinned.
+pub const FLAG_FORM8283_REQUIRED: u16 = 1 << 4;
+
+const _: () = assert!(PCCF_LADDER_LEN + PCCF_BINDINGS_LEN == PCCF_LEN);
+const _: () = assert!(PCCF_LEN == 12 * PCCF_CACHE_LINE);
+const _: () = assert!(OFF_ROOT_SEAL + 64 == PCCF_LEN);
+const _: () = assert!(core::mem::size_of::<Pccf>() == PCCF_LEN);
+const _: () = assert!(core::mem::align_of::<Pccf>() == PCCF_CACHE_LINE);
+
+/// Parsed 64-byte aligned 768-byte `PccfV2` frame.
+#[repr(C, align(64))]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Pccf {
-    /// Exact wire bytes.
+    /// Exact 768 wire bytes (`12 x 64-byte` cache lines).
     pub raw: [u8; PCCF_LEN],
 }
 
-/// Append-only refusal codes for parse.
+impl Default for Pccf {
+    fn default() -> Self {
+        Self { raw: [0u8; PCCF_LEN] }
+    }
+}
+
+/// Append-only typed refusal codes for `PccfV2` parsing and verification (`0xE112`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum PccfRefusal {
-    /// Frame length ≠ [`PCCF_LEN`].
+    /// Frame length != [`PCCF_LEN`] (includes retired 736-byte drafts).
     BadLength {
         /// Observed length.
         got: usize,
     },
+    /// Header magic (`0x200..0x208`) != `PCCFV2\0\0`.
+    BadMagic,
+    /// Header version (`0x208..0x20A`) != `2`.
+    BadVersion {
+        /// Observed version.
+        got: u16,
+    },
+    /// Line 11 `SHA-512` envelope root digest mismatch (1-bit tamper detected).
+    BadRootDigest,
 }
 
-/// Structural parse only (length fence). Magic / reserved checks land with
-/// the wire SoT courts.
+impl PccfRefusal {
+    /// Canonical `HEX-REG-RFC-0001` refusal code (`ERR_PROOF_ENVELOPE_INVALID`).
+    pub const fn code(&self) -> &'static str {
+        "0xE112"
+    }
+}
+
+/// Structural length fence (`768` bytes exact; rejects retired `736`-byte layout).
 pub fn parse_pccf(bytes: &[u8]) -> Result<Pccf, PccfRefusal> {
     if bytes.len() != PCCF_LEN {
         return Err(PccfRefusal::BadLength { got: bytes.len() });
@@ -54,21 +166,64 @@ pub fn parse_pccf(bytes: &[u8]) -> Result<Pccf, PccfRefusal> {
     Ok(Pccf { raw })
 }
 
+/// Stamp `PCCFV2\0\0`, version `2` LE, and Line 11 `SHA-512(raw[0x000..0x2C0])`.
+pub fn seal_pccf_v2(frame: &mut Pccf) {
+    frame.raw[OFF_MAGIC..OFF_MAGIC + 8].copy_from_slice(&PCCF_V2_MAGIC);
+    frame.raw[OFF_VERSION..OFF_VERSION + 2].copy_from_slice(&PCCF_V2_VERSION.to_le_bytes());
+    let digest = Sha512::digest(&frame.raw[..OFF_ROOT_SEAL]);
+    frame.raw[OFF_ROOT_SEAL..PCCF_LEN].copy_from_slice(&digest);
+}
+
+/// Constant-time 768-byte `PccfV2` structural + `SHA-512` root seal verifier (`0xE112`).
+pub fn verify_pccf_v2(bytes: &[u8]) -> Result<Pccf, PccfRefusal> {
+    let frame = parse_pccf(bytes)?;
+    if frame.raw[OFF_MAGIC..OFF_MAGIC + 8] != PCCF_V2_MAGIC {
+        return Err(PccfRefusal::BadMagic);
+    }
+    let version = u16::from_le_bytes([frame.raw[OFF_VERSION], frame.raw[OFF_VERSION + 1]]);
+    if version != PCCF_V2_VERSION {
+        return Err(PccfRefusal::BadVersion { got: version });
+    }
+    let expected = Sha512::digest(&frame.raw[..OFF_ROOT_SEAL]);
+    let mut diff = 0u8;
+    for (a, b) in frame.raw[OFF_ROOT_SEAL..PCCF_LEN]
+        .iter()
+        .zip(expected.iter())
+    {
+        diff |= a ^ b;
+    }
+    if diff != 0 {
+        return Err(PccfRefusal::BadRootDigest);
+    }
+    Ok(frame)
+}
+
 #[cfg(test)]
 mod courts {
     use super::*;
 
     #[test]
-    fn parse_exact_736() {
+    fn parse_exact_768() {
         let frame = [0u8; PCCF_LEN];
         assert!(parse_pccf(&frame).is_ok());
     }
 
     #[test]
-    fn parse_wrong_length_refuses() {
-        assert!(matches!(
-            parse_pccf(&[0u8; 10]),
-            Err(PccfRefusal::BadLength { got: 10 })
-        ));
+    fn parse_retired_736_refuses_0xe112() {
+        let err = parse_pccf(&[0u8; RETIRED_PCCF_V1_LEN]).unwrap_err();
+        assert_eq!(err, PccfRefusal::BadLength { got: 736 });
+        assert_eq!(err.code(), "0xE112");
+    }
+
+    #[test]
+    fn seal_and_verify_768_rejects_1bit_flip() {
+        let mut f = Pccf::default();
+        f.raw[OFF_ENGINE_PROFILE] = ENGINE_2_CHARITABLE_DIRECT;
+        f.raw[OFF_RECEIPT_PROFILE] = RECEIPT_PROFILE_SHA512_PHASE0;
+        seal_pccf_v2(&mut f);
+        assert!(verify_pccf_v2(&f.raw).is_ok());
+        let mut flipped = f.raw;
+        flipped[OFF_BOUNDS] ^= 0x01;
+        assert_eq!(verify_pccf_v2(&flipped).unwrap_err(), PccfRefusal::BadRootDigest);
     }
 }

@@ -1,0 +1,120 @@
+% ==============================================================================
+% STRATIFIED DATALOG COURT: DUAL-ENGINE BULKHEADS + PL 119-21 + IRC 170(f)(8)
+% ==============================================================================
+
+% --- EDB (Extensional Facts lifted from ash_r2rml + pinned QLever O_public) ---
+% tx_policy(Tx, PolicyOid).
+% tx_transfer(Tx, OrigCents, SettledCents, FeeCents, CustodyMode, AssetClass, CompType, HasFinraBd).
+% tx_taxpayer(Tx, TaxYear, TaxpayerKind, FilingStatus, BaseIncomeCents, GiftCents).
+% tx_charity(Tx, CharityOid, IsOperating501c3NonDaf, QleverEpochNiSha512).
+% tx_cwa(Tx, IssuedEpoch, CutoffEpoch, GosMode, HasValueEstimate).
+% tx_appraisal(Tx, HasForm8283Pin).
+% tx_egress_triple(Tx, SubjectNamespaceKind). % "PUBLIC_CITED" | "PRIVATE_VAULT"
+
+% --- STRATUM 0: Refusal Derivations (Fail-Closed HEX-REG-RFC-0001) ---
+
+% 0xE547: Cross-engine mutual exclusion violation
+refusal(Tx, "0xE547", "CROSS_ENGINE_POLICY_BLEND") :-
+    tx_policy(Tx, "urn:oid:1.3.6.1.4.1.0.20.6.100"),
+    tx_policy(Tx, "urn:oid:1.3.6.1.4.1.0.20.6.200").
+
+% 0xE541: Engine 1 SEC Exchange Act 15(a) securities commission prohibition
+securities_asset("SECURITY_EQUITY").
+securities_asset("PRIVATE_PLACEMENT").
+securities_asset("CONVERTIBLE_NOTE").
+securities_asset("LP_FUND_INTEREST").
+
+contingent_comp("CONTINGENT_FEE").
+contingent_comp("TRANSACTION_PERCENTAGE").
+contingent_comp("SUCCESS_COMMISSION").
+
+refusal(Tx, "0xE541", "SEC_15A_UNREGISTERED_SECURITIES_COMMISSION") :-
+    tx_policy(Tx, "urn:oid:1.3.6.1.4.1.0.20.6.100"),
+    tx_transfer(Tx, _, _, _, _, AssetClass, CompType, "false"),
+    securities_asset(AssetClass),
+    contingent_comp(CompType).
+
+% 0xE541 / 0xE591: Engine 2 IRC 501(c)(3) zero-fee & integer-cent conservation
+refusal(Tx, "0xE541", "IRC_501C3_NONZERO_PLATFORM_FEE") :-
+    tx_policy(Tx, "urn:oid:1.3.6.1.4.1.0.20.6.200"),
+    tx_transfer(Tx, _, _, FeeCents, _, _, _, _),
+    FeeCents != 0.
+
+refusal(Tx, "0xE591", "INTEGER_CENT_SETTLEMENT_CONSERVATION_BREACH") :-
+    tx_policy(Tx, "urn:oid:1.3.6.1.4.1.0.20.6.200"),
+    tx_transfer(Tx, OrigCents, SettledCents, _, _, _, _, _),
+    OrigCents != SettledCents.
+
+% 0xE549: Zero-custody / DAF pooling / private vault egress firewall
+refusal(Tx, "0xE549", "INTERMEDIARY_CUSTODY_OR_DAF_POOLING") :-
+    tx_policy(Tx, "urn:oid:1.3.6.1.4.1.0.20.6.200"),
+    tx_transfer(Tx, _, _, _, CustodyMode, _, _, _),
+    CustodyMode != "DIRECT_PRINCIPAL_TO_501C3".
+
+refusal(Tx, "0xE549", "PRIVATE_VAULT_EGRESS_LEAK") :-
+    tx_egress_triple(Tx, "PRIVATE_VAULT").
+
+% 0xE812: Missing QLever epoch pin or non-501(c)(3) / DAF recipient on QCD
+refusal(Tx, "0xE812", "MISSING_QLEVER_EPOCH_SHA512") :-
+    tx_charity(Tx, _, _, EpochPin),
+    EpochPin = "".
+
+refusal(Tx, "0xE812", "QCD_RECIPIENT_NOT_OPERATING_NON_DAF_501C3") :-
+    tx_taxpayer(Tx, _, "INDIVIDUAL_IRA_70_5_PLUS", _, _, _),
+    tx_charity(Tx, _, "false", _).
+
+refusal(Tx, "0xE812", "QCD_EXCEEDS_2026_STATUTORY_CAP") :-
+    tx_taxpayer(Tx, 2026, "INDIVIDUAL_IRA_70_5_PLUS", _, _, GiftCents),
+    GiftCents > 11100000.
+
+refusal(Tx, "0xE812", "QCD_EXCEEDS_2027_STATUTORY_CAP") :-
+    tx_taxpayer(Tx, 2027, "INDIVIDUAL_IRA_70_5_PLUS", _, _, GiftCents),
+    GiftCents > 11400000.
+
+% 0xE812: IRC 170(f)(8) CWA completeness & timeliness for >= $250.00 (25000 cents)
+cwa_valid_gos("NO_GOODS_OR_SERVICES", _).
+cwa_valid_gos("INTANGIBLE_RELIGIOUS_BENEFITS_ONLY", _).
+cwa_valid_gos("GOODS_OR_SERVICES_PROVIDED", "true").
+
+cwa_satisfied(Tx) :-
+    tx_transfer(Tx, OrigCents, _, _, _, _, _, _),
+    OrigCents < 25000.
+
+cwa_satisfied(Tx) :-
+    tx_transfer(Tx, OrigCents, _, _, _, _, _, _),
+    OrigCents >= 25000,
+    tx_cwa(Tx, IssuedEpoch, CutoffEpoch, GosMode, HasEstimate),
+    IssuedEpoch <= CutoffEpoch,
+    cwa_valid_gos(GosMode, HasEstimate).
+
+% 0xE812: IRC 170(f)(11) Form 8283 qualified appraisal gate for noncash > $5,000
+appraisal_satisfied(Tx) :-
+    tx_transfer(Tx, _, _, _, _, AssetClass, _, _),
+    AssetClass != "NONCASH_APPRECIATED_PROPERTY".
+
+appraisal_satisfied(Tx) :-
+    tx_transfer(Tx, OrigCents, _, _, _, "NONCASH_APPRECIATED_PROPERTY", _, _),
+    OrigCents <= 500000.
+
+appraisal_satisfied(Tx) :-
+    tx_transfer(Tx, OrigCents, _, _, _, "NONCASH_APPRECIATED_PROPERTY", _, _),
+    OrigCents > 500000,
+    tx_appraisal(Tx, "true").
+
+% --- STRATUM 1: Stratified Negation for Missing Requirements & Final Admission ---
+
+refusal(Tx, "0xE812", "IRC_170F8_CWA_MISSING_OR_UNTIMELY") :-
+    tx_policy(Tx, "urn:oid:1.3.6.1.4.1.0.20.6.200"),
+    !cwa_satisfied(Tx).
+
+refusal(Tx, "0xE812", "IRC_170F11_FORM_8283_APPRAISAL_MISSING") :-
+    tx_policy(Tx, "urn:oid:1.3.6.1.4.1.0.20.6.200"),
+    !appraisal_satisfied(Tx).
+
+has_any_refusal(Tx) :-
+    refusal(Tx, _, _).
+
+% Final Ring-0 Admission Verdict (earl:passed iff zero refusals in Stratum 0-1)
+admitted_c3_dossier(Tx) :-
+    tx_policy(Tx, _),
+    !has_any_refusal(Tx).

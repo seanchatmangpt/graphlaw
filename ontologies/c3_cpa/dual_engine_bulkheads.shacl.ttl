@@ -1,0 +1,287 @@
+@prefix rdf:     <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs:    <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd:     <http://www.w3.org/2001/XMLSchema#> .
+@prefix dcterms: <http://purl.org/dc/terms/> .
+@prefix prov:    <http://www.w3.org/ns/prov#> .
+@prefix p-plan:  <http://purl.org/net/p-plan#> .
+@prefix odrl:    <http://www.w3.org/ns/odrl/2/> .
+@prefix sh:      <http://www.w3.org/ns/shacl#> .
+@prefix earl:    <http://www.w3.org/ns/earl#> .
+@prefix qudt:    <http://qudt.org/schema/qudt/> .
+@prefix unit:    <http://qudt.org/vocab/unit/> .
+@prefix oslc_cm: <http://open-services.net/ns/cm#> .
+
+# ==============================================================================
+# DUAL-ENGINE RING-0 STATUTORY BULKHEADS (ODRL 2.2 + SHACL)
+# Enterprise OID Root: urn:oid:1.3.6.1.4.1.0.20.6.* | DCAT = false
+# Refusal Bindings: 0xE541 (Unallowed Command/Policy), 0xE547 (Divergence),
+#                   0xE549 (Vault/Custody Breach), 0xE591-0xE597 (Integer-Cent),
+#                   0xE812 (Unsatisfied Statutory IFR), 0xE847 (A2A Vault Leak),
+#                   0xE864 (Chesterton's Fence Provenance)
+# ==============================================================================
+
+# ------------------------------------------------------------------------------
+# 1. ENGINE 1 ODRL 2.2 POLICY — SEC EXCHANGE ACT SECTION 15(a) BULKHEAD
+# ------------------------------------------------------------------------------
+
+<urn:oid:1.3.6.1.4.1.0.20.6.100>
+    a odrl:Set, prov:Entity ;
+    dcterms:identifier "ENGINE-1-COMMERCIAL-SEC15A-BULKHEAD:v26.12.15" ;
+    dcterms:title "Engine 1 Commercial Value/Revenue-Share Policy (Zero Unregistered Broker-Dealer Surface)" ;
+    prov:hadPrimarySource <urn:oid:1.3.6.1.4.1.0.20.6.1> ;
+    odrl:permission [
+        a odrl:Permission ;
+        dcterms:identifier "ENGINE-1-PERMIT-COMMERCIAL" ;
+        odrl:action odrl:compensate ;
+        odrl:constraint [
+            a odrl:Constraint ;
+            odrl:leftOperand odrl:purpose ;
+            odrl:operator odrl:isAnyOf ;
+            odrl:rightOperand
+                "NON_SECURITY_COMMERCIAL_VALUE_SHARE" ,
+                "OPERATING_MARGIN_RECOVERY" ,
+                "SOVEREIGN_JV_CONTROLLING_CO_PRINCIPAL_51PCT" ,
+                "NON_CONTINGENT_SOFTWARE_LICENSE"
+        ] ;
+        prov:hadPrimarySource <urn:oid:1.3.6.1.4.1.0.20.6.1>
+    ] ;
+    odrl:prohibition [
+        a odrl:Prohibition ;
+        dcterms:identifier "0xE541:SEC15A-NO-SECURITIES-COMMISSION" ;
+        odrl:action odrl:compensate ;
+        odrl:constraint [
+            a odrl:Constraint ;
+            odrl:leftOperand odrl:purpose ;
+            odrl:operator odrl:isAnyOf ;
+            odrl:rightOperand
+                "SECURITIES_PRIVATE_PLACEMENT_FEE" ,
+                "EQUITY_RAISE_FINDER_COMMISSION" ,
+                "CONTINGENT_STOCK_SALE_PERCENTAGE" ,
+                "UNREGISTERED_BROKER_DEALER_SUCCESS_FEE"
+        ] ;
+        dcterms:description "Fail-closed refusal (0xE541) of any transaction-based or contingent compensation tied to securities issuance, placement, or transfer without a registered Broker-Dealer." ;
+        prov:hadPrimarySource <urn:oid:1.3.6.1.4.1.0.20.6.1>
+    ] ;
+    odrl:prohibition [
+        a odrl:Prohibition ;
+        dcterms:identifier "0xE549:ENGINE1-NO-ASSET-OR-LEDGER-CUSTODY" ;
+        odrl:action odrl:archive ;
+        odrl:constraint [
+            a odrl:Constraint ;
+            odrl:leftOperand odrl:purpose ;
+            odrl:operator odrl:isAnyOf ;
+            odrl:rightOperand "PLATFORM_FUNDS_ESCROW" , "PRIVATE_FIBO_LEDGER_INGEST"
+        ] ;
+        dcterms:description "Fail-closed refusal (0xE549) of any platform custody of client funds or private FIBO accounting ledgers." ;
+        prov:hadPrimarySource <urn:oid:1.3.6.1.4.1.0.20.6.1>
+    ] .
+
+# ------------------------------------------------------------------------------
+# 2. ENGINE 2 ODRL 2.2 POLICY — IRC SECTION 501(c)(3) & ZERO-TOLL BULKHEAD
+# ------------------------------------------------------------------------------
+
+<urn:oid:1.3.6.1.4.1.0.20.6.200>
+    a odrl:Set, prov:Entity ;
+    dcterms:identifier "ENGINE-2-CHARITABLE-501C3-BULKHEAD:v26.12.15" ;
+    dcterms:title "Engine 2 $1B Direct-Giving Policy (ZOE Church 501(c)(3) — 0% Fee, 0% Custody)" ;
+    prov:hadPrimarySource <urn:oid:1.3.6.1.4.1.0.20.6.2> ;
+    odrl:permission [
+        a odrl:Permission ;
+        dcterms:identifier "ENGINE-2-PERMIT-DIRECT-TRANSFER" ;
+        odrl:action odrl:transfer ;
+        odrl:constraint [
+            a odrl:Constraint ;
+            odrl:leftOperand odrl:payAmount ;
+            odrl:operator odrl:eq ;
+            odrl:rightOperand "0"^^xsd:integer
+        ] ;
+        odrl:duty [
+            a odrl:Duty ;
+            dcterms:identifier "0xE812:IRC170F8-CWA-REQUIRED" ;
+            odrl:action odrl:attribute ;
+            dcterms:description "Require valid IRC 170(f)(8) contemporaneous written acknowledgment for any contribution >= 25000 cents ($250.00) and direct principal-to-501(c)(3) settlement." ;
+            prov:hadPrimarySource <urn:oid:1.3.6.1.4.1.0.20.6.2>
+        ] ;
+        prov:hadPrimarySource <urn:oid:1.3.6.1.4.1.0.20.6.2>
+    ] ;
+    odrl:prohibition [
+        a odrl:Prohibition ;
+        dcterms:identifier "0xE541:501C3-NO-FEE-OR-PERCENTAGE-TAKE" ;
+        odrl:action odrl:compensate ;
+        dcterms:description "Fail-closed refusal (0xE541) of any platform fee, percentage cut, basis-point toll, or revenue share derived from charitable gifts." ;
+        prov:hadPrimarySource <urn:oid:1.3.6.1.4.1.0.20.6.2>
+    ] ;
+    odrl:prohibition [
+        a odrl:Prohibition ;
+        dcterms:identifier "0xE549:501C3-NO-CUSTODY-OR-DAF-POOLING" ;
+        odrl:action odrl:aggregate ;
+        odrl:constraint [
+            a odrl:Constraint ;
+            odrl:leftOperand odrl:purpose ;
+            odrl:operator odrl:isAnyOf ;
+            odrl:rightOperand "INTERMEDIARY_ESCROW" , "POOLED_DAF_ACCOUNT" , "PERSONAL_BALANCE_SHEET_TRANSIT"
+        ] ;
+        dcterms:description "Fail-closed refusal (0xE549) of any pooled custody, DAF transit, or personal balance-sheet intermediation on direct charitable gifts." ;
+        prov:hadPrimarySource <urn:oid:1.3.6.1.4.1.0.20.6.2>
+    ] .
+
+# ------------------------------------------------------------------------------
+# 3. SHACL RING-0 CONFORMITY SHAPES (RW-DE-01..RW-DE-08 + 0xE864)
+# ------------------------------------------------------------------------------
+
+# 3A. Cross-Engine Mutual Exclusion (RW-DE-05 -> 0xE547) & QLever Epoch Pin (0xE812)
+<urn:oid:1.3.6.1.4.1.0.20.6.901>
+    a sh:NodeShape ;
+    sh:targetClass p-plan:Activity ;
+    sh:message "0xE547: Every routed transaction MUST bind strictly ONE mutually exclusive policy (Engine 1 Commercial OR Engine 2 Charitable Direct)." ;
+    sh:property [
+        sh:path odrl:hasPolicy ;
+        sh:minCount 1 ;
+        sh:maxCount 1 ;
+        sh:in ( <urn:oid:1.3.6.1.4.1.0.20.6.100> <urn:oid:1.3.6.1.4.1.0.20.6.200> ) ;
+        sh:message "0xE547: Cross-engine policy mutual exclusion violated (must bind strictly one of ...6.100 or ...6.200)."
+    ] ;
+    sh:property [
+        sh:path prov:used ;
+        sh:minCount 1 ;
+        sh:pattern "^ni:///sha-512;[A-Za-z0-9_-]{86}$" ;
+        sh:message "0xE812: Transaction must pin an immutable 86-char Base64url ni:///sha-512; QLever public epoch digest."
+    ] .
+
+# 3B. Engine 1 SEC 15(a) Enforcement Shape (RW-DE-01 -> 0xE541)
+<urn:oid:1.3.6.1.4.1.0.20.6.902>
+    a sh:NodeShape ;
+    sh:targetSubjectsOf odrl:hasPolicy ;
+    sh:sparql [
+        sh:message "0xE541: SEC Exchange Act 15(a) Ring-0 Refusal — contingent/transaction-based fee prohibited on securities-classified transactions without registered BD." ;
+        sh:select """
+            PREFIX odrl: <http://www.w3.org/ns/odrl/2/>
+            PREFIX dcterms: <http://purl.org/dc/terms/>
+            SELECT $this WHERE {
+                $this odrl:hasPolicy <urn:oid:1.3.6.1.4.1.0.20.6.100> .
+                $this dcterms:type ?assetClass .
+                FILTER (?assetClass IN ("SECURITY_EQUITY", "PRIVATE_PLACEMENT", "CONVERTIBLE_NOTE", "LP_FUND_INTEREST"))
+                $this dcterms:description ?compType .
+                FILTER (?compType IN ("CONTINGENT_FEE", "TRANSACTION_PERCENTAGE", "SUCCESS_COMMISSION"))
+                FILTER NOT EXISTS { $this dcterms:conformsTo "REGISTERED_FINRA_BD_ESCROW" }
+            }
+        """ ;
+    ] .
+
+# 3C. Engine 2 Zero-Fee & Integer-Cent Conservation Shape (RW-DE-02, RW-DE-03 -> 0xE541 / 0xE591)
+<urn:oid:1.3.6.1.4.1.0.20.6.903>
+    a sh:NodeShape ;
+    sh:targetSubjectsOf odrl:hasPolicy ;
+    sh:sparql [
+        sh:message "0xE541 / 0xE591: IRC 501(c)(3) Ring-0 Refusal — Engine 2 charitable transfers require platform_fee_cents == 0 and settled_cents == originated_cents." ;
+        sh:select """
+            PREFIX odrl: <http://www.w3.org/ns/odrl/2/>
+            PREFIX qudt: <http://qudt.org/schema/qudt/>
+            SELECT $this WHERE {
+                $this odrl:hasPolicy <urn:oid:1.3.6.1.4.1.0.20.6.200> .
+                $this qudt:numericValue ?origCents .
+                $this qudt:value ?settledCents .
+                OPTIONAL { $this odrl:payAmount ?feeCents . }
+                FILTER (
+                    (BOUND(?feeCents) && ?feeCents != 0) ||
+                    (?settledCents != ?origCents) ||
+                    (?origCents <= 0)
+                )
+            }
+        """ ;
+    ] .
+
+# 3D. Chesterton's Fence Guard Provenance Shape (0xE864)
+<urn:oid:1.3.6.1.4.1.0.20.6.904>
+    a sh:NodeShape ;
+    sh:targetClass odrl:Prohibition ;
+    sh:property [
+        sh:path prov:hadPrimarySource ;
+        sh:minCount 1 ;
+        sh:message "0xE864: Chesterton's Fence — statutory prohibition must retain causal prov:hadPrimarySource."
+    ] .
+
+# 3E. Engine 2 Zero-Custody / No-DAF-Pooling Gate (RW-DE-04 -> 0xE549 / 0xE541)
+<urn:oid:1.3.6.1.4.1.0.20.6.905>
+    a sh:NodeShape ;
+    sh:targetSubjectsOf odrl:hasPolicy ;
+    sh:sparql [
+        sh:message "0xE549 / 0xE541: Zero-custody invariant breached — Engine 2 custodyMode must equal DIRECT_PRINCIPAL_TO_501C3." ;
+        sh:select """
+            PREFIX odrl: <http://www.w3.org/ns/odrl/2/>
+            PREFIX oslc_cm: <http://open-services.net/ns/cm#>
+            SELECT $this WHERE {
+                $this odrl:hasPolicy <urn:oid:1.3.6.1.4.1.0.20.6.200> .
+                $this oslc_cm:status ?custodyMode .
+                FILTER (?custodyMode != "DIRECT_PRINCIPAL_TO_501C3")
+            }
+        """ ;
+    ] .
+
+# 3F. IRC 170(f)(8) CWA Completeness & Timeliness Gate (RW-DE-06 -> 0xE812)
+<urn:oid:1.3.6.1.4.1.0.20.6.906>
+    a sh:NodeShape ;
+    sh:targetSubjectsOf odrl:hasPolicy ;
+    sh:sparql [
+        sh:message "0xE812: IRC 170(f)(8) CWA incomplete or untimely (requires goods-or-services statement and cwaIssuedEpoch <= returnCutoffEpoch for >= 25000 cents)." ;
+        sh:select """
+            PREFIX odrl: <http://www.w3.org/ns/odrl/2/>
+            PREFIX qudt: <http://qudt.org/schema/qudt/>
+            SELECT $this WHERE {
+                $this odrl:hasPolicy <urn:oid:1.3.6.1.4.1.0.20.6.200> .
+                $this qudt:numericValue ?origCents .
+                FILTER (?origCents >= 25000)
+                OPTIONAL { $this <urn:oid:1.3.6.1.4.1.0.20.6.801> ?gosMode . }
+                OPTIONAL { $this <urn:oid:1.3.6.1.4.1.0.20.6.802> ?cwaIssued . }
+                OPTIONAL { $this <urn:oid:1.3.6.1.4.1.0.20.6.803> ?returnCutoff . }
+                FILTER (
+                    !BOUND(?gosMode) ||
+                    !(?gosMode IN ("NO_GOODS_OR_SERVICES", "INTANGIBLE_RELIGIOUS_BENEFITS_ONLY", "GOOD_FAITH_ESTIMATE_PROVIDED")) ||
+                    !BOUND(?cwaIssued) ||
+                    !BOUND(?returnCutoff) ||
+                    (?cwaIssued > ?returnCutoff)
+                )
+            }
+        """ ;
+    ] .
+
+# 3G. IRC 170(f)(11) Noncash > $5,000 Form 8283 Qualified Appraisal Gate (RW-DE-07 -> 0xE812)
+<urn:oid:1.3.6.1.4.1.0.20.6.907>
+    a sh:NodeShape ;
+    sh:targetSubjectsOf odrl:hasPolicy ;
+    sh:sparql [
+        sh:message "0xE812: IRC 170(f)(11) Form 8283 qualified appraisal ni:///sha-512; digest required for noncash gifts > 500000 cents ($5,000)." ;
+        sh:select """
+            PREFIX odrl: <http://www.w3.org/ns/odrl/2/>
+            PREFIX qudt: <http://qudt.org/schema/qudt/>
+            PREFIX dcterms: <http://purl.org/dc/terms/>
+            SELECT $this WHERE {
+                $this odrl:hasPolicy <urn:oid:1.3.6.1.4.1.0.20.6.200> .
+                $this dcterms:type "NONCASH_APPRECIATED_PROPERTY" .
+                $this qudt:numericValue ?origCents .
+                FILTER (?origCents > 500000)
+                OPTIONAL { $this <urn:oid:1.3.6.1.4.1.0.20.6.804> ?appraisalPin . }
+                FILTER (
+                    !BOUND(?appraisalPin) ||
+                    !REGEX(STR(?appraisalPin), "^ni:///sha-512;[A-Za-z0-9_-]{86}$")
+                )
+            }
+        """ ;
+    ] .
+
+# 3H. Zero-Disclosure Inter-Node Privacy Firewall (RW-DE-08 -> 0xE549 / 0xE847)
+<urn:oid:1.3.6.1.4.1.0.20.6.908>
+    a sh:NodeShape ;
+    sh:targetClass p-plan:Activity ;
+    sh:sparql [
+        sh:message "0xE549 / 0xE847: Zero-disclosure privacy firewall breach — private vault / O_private raw AGI node leaked into outbound proof envelope." ;
+        sh:select """
+            SELECT $this ?obj WHERE {
+                $this ?p ?obj .
+                FILTER (
+                    CONTAINS(STR(?obj), "O_private") ||
+                    CONTAINS(STR(?obj), "urn:oid:1.3.6.1.4.1.0.20.vault.")
+                )
+            }
+        """ ;
+    ] .

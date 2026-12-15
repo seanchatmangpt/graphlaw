@@ -1,0 +1,145 @@
+@prefix rdf:     <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix xsd:     <http://www.w3.org/2001/XMLSchema#> .
+@prefix dcterms: <http://purl.org/dc/terms/> .
+@prefix prov:    <http://www.w3.org/ns/prov#> .
+@prefix p-plan:  <http://purl.org/net/p-plan#> .
+@prefix odrl:    <http://www.w3.org/ns/odrl/2/> .
+@prefix earl:    <http://www.w3.org/ns/earl#> .
+@prefix qudt:    <http://qudt.org/schema/qudt/> .
+@prefix oslc_cm: <http://open-services.net/ns/cm#> .
+@prefix log:     <http://www.w3.org/2000/10/swap/log#> .
+@prefix math:    <http://www.w3.org/2000/10/swap/math#> .
+
+# ==============================================================================
+# PL 119-21 & IRC 170(f)(8) DECIDABLE N3 META-LOGIC RULES (INTEGER CENTS)
+# Canonical OID Arc: urn:oid:1.3.6.1.4.1.0.20.6.* | DCAT = false
+# ==============================================================================
+
+# RULE N3-01: Engine 2 Zero-Fee & Integer-Cent Conservation Check (0xE541 / 0xE591)
+{
+    ?tx a p-plan:Activity ;
+        odrl:hasPolicy <urn:oid:1.3.6.1.4.1.0.20.6.200> ;
+        qudt:numericValue ?origCents ;
+        qudt:value ?settledCents ;
+        odrl:payAmount ?feeCents ;
+        oslc_cm:status "DIRECT_PRINCIPAL_TO_501C3" .
+    ?feeCents math:equalTo 0 .
+    ?settledCents math:equalTo ?origCents .
+    ?origCents math:greaterThan 0 .
+}
+=>
+{
+    ?tx earl:outcome earl:passed ;
+        dcterms:conformsTo <urn:oid:1.3.6.1.4.1.0.20.6.200> .
+} .
+
+# RULE N3-02: IRC 170(f)(8) CWA Gate for Contributions >= 25,000 Cents ($250.00)
+{
+    ?tx a p-plan:Activity ;
+        odrl:hasPolicy <urn:oid:1.3.6.1.4.1.0.20.6.200> ;
+        qudt:numericValue ?origCents ;
+        prov:generated ?cwa .
+    ?origCents math:notLessThan 25000 .
+    ?cwa dcterms:issued ?cwaEpoch ;
+         dcterms:valid ?cutoffEpoch ;
+         dcterms:hasPart ?gosStatement .
+    ?cwaEpoch math:notGreaterThan ?cutoffEpoch .
+    ?gosStatement dcterms:type "NO_GOODS_OR_SERVICES" .
+}
+=>
+{
+    ?cwa earl:outcome earl:passed ;
+         dcterms:conformsTo <urn:oid:1.3.6.1.4.1.0.20.6.2> .
+} .
+
+{
+    ?tx a p-plan:Activity ;
+        odrl:hasPolicy <urn:oid:1.3.6.1.4.1.0.20.6.200> ;
+        qudt:numericValue ?origCents ;
+        prov:generated ?cwa .
+    ?origCents math:notLessThan 25000 .
+    ?cwa dcterms:issued ?cwaEpoch ;
+         dcterms:valid ?cutoffEpoch ;
+         dcterms:hasPart ?gosStatement .
+    ?cwaEpoch math:notGreaterThan ?cutoffEpoch .
+    ?gosStatement dcterms:type "INTANGIBLE_RELIGIOUS_BENEFITS_ONLY" .
+}
+=>
+{
+    ?cwa earl:outcome earl:passed ;
+         dcterms:conformsTo <urn:oid:1.3.6.1.4.1.0.20.6.2> .
+} .
+
+# RULE N3-03: IRC 170(f)(11) Noncash > 500,000 Cents ($5,000) Form 8283 Appraisal Gate
+{
+    ?tx a p-plan:Activity ;
+        dcterms:type "NONCASH_APPRECIATED_PROPERTY" ;
+        qudt:numericValue ?origCents ;
+        prov:used ?appraisal .
+    ?origCents math:greaterThan 500000 .
+    ?appraisal dcterms:type "FORM_8283_QUALIFIED_APPRAISAL" ;
+               dcterms:identifier ?niDigest .
+}
+=>
+{
+    ?tx dcterms:conformsTo <urn:oid:1.3.6.1.4.1.0.20.6.11> .
+} .
+
+# RULE N3-04: PL 119-21 Path A — Individual Itemizer 0.5% AGI Floor (26 U.S.C. 170(b)(1)(I))
+{
+    ?tx a p-plan:Activity ;
+        dcterms:audience "INDIVIDUAL_ITEMIZER" ;
+        dcterms:type "CASH_DIRECT_501C3" ;
+        qudt:numericValue ?giftCents ;
+        qudt:standardUncertainty ?agiCents .
+    (?agiCents 5) math:product ?agiX5 .
+    (?agiX5 1000) math:integerQuotient ?floorCents .
+    (?agiCents 60) math:product ?agiX60 .
+    (?agiX60 100) math:integerQuotient ?ceilCents .
+    ?giftCents math:greaterThan ?floorCents .
+    (?giftCents ?floorCents) math:difference ?postFloorCents .
+    ?postFloorCents math:notGreaterThan ?ceilCents .
+}
+=>
+{
+    ?tx qudt:lowerBound ?floorCents ;
+        qudt:upperBound ?ceilCents ;
+        qudt:quantityValue ?postFloorCents .
+} .
+
+# RULE N3-05: PL 119-21 Path B — C-Corporation 1% Floor & 10% Ceiling (26 U.S.C. 170(b)(2)(A))
+{
+    ?tx a p-plan:Activity ;
+        dcterms:audience "C_CORPORATION" ;
+        qudt:numericValue ?giftCents ;
+        qudt:standardUncertainty ?taxableIncomeCents .
+    (?taxableIncomeCents 100) math:integerQuotient ?corpFloorCents .
+    (?taxableIncomeCents 10) math:integerQuotient ?corpCeilCents .
+    ?giftCents math:greaterThan ?corpFloorCents .
+    (?giftCents ?corpFloorCents) math:difference ?postFloorCents .
+    ?postFloorCents math:notGreaterThan ?corpCeilCents .
+}
+=>
+{
+    ?tx qudt:lowerBound ?corpFloorCents ;
+        qudt:upperBound ?corpCeilCents ;
+        qudt:quantityValue ?postFloorCents .
+} .
+
+# RULE N3-06: Path C — IRC 408(d)(8) Qualified Charitable Distribution (2026 Cap = $111,000)
+{
+    ?tx a p-plan:Activity ;
+        dcterms:audience "INDIVIDUAL_IRA_70_5_PLUS" ;
+        dcterms:type "QCD_DIRECT_IRA_501C3" ;
+        oslc_cm:status "DIRECT_PRINCIPAL_TO_501C3" ;
+        qudt:numericValue ?qcdCents ;
+        prov:wasAssociatedWith ?charity .
+    ?charity dcterms:type "OPERATING_PUBLIC_CHARITY_501C3_NON_DAF" .
+    ?qcdCents math:notGreaterThan 11100000 .
+}
+=>
+{
+    ?tx qudt:lowerBound 0 ;
+        qudt:quantityValue ?qcdCents ;
+        dcterms:conformsTo <urn:oid:1.3.6.1.4.1.0.20.6.408> .
+} .

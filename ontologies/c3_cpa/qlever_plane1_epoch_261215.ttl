@@ -1,0 +1,50 @@
+@prefix rdf:              <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix xsd:              <http://www.w3.org/2001/XMLSchema#> .
+@prefix dcterms:          <http://purl.org/dc/terms/> .
+@prefix prov:             <http://www.w3.org/ns/prov#> .
+@prefix qudt:             <http://qudt.org/schema/qudt/> .
+@prefix geosparql:        <http://www.opengis.net/ont/geosparql#> .
+@prefix fibo-be-le-lp:    <https://spec.edmcouncil.org/fibo/ontology/BE/LegalEntities/LegalPersons/> .
+@prefix fibo-be-le-fbo:   <https://spec.edmcouncil.org/fibo/ontology/BE/LegalEntities/FormalBusinessOrganizations/> .
+@prefix fibo-be-le-lei:   <https://spec.edmcouncil.org/fibo/ontology/BE/LegalEntities/LEIEntities/> .
+@prefix fibo-fnd-oac-own: <https://spec.edmcouncil.org/fibo/ontology/FND/OwnershipAndControl/Ownership/> .
+@prefix fibo-fnd-acc-cur: <https://spec.edmcouncil.org/fibo/ontology/FND/Accounting/CurrencyAmount/> .
+
+# ------------------------------------------------------------------------------
+# IMMUTABLE QLEVER EPOCH SNAPSHOT NODE (PINNED INTO PccfV2 RUNG 0)
+# ------------------------------------------------------------------------------
+<urn:oid:1.3.6.1.4.1.0.20.7.0.261215>
+    a prov:Entity ;
+    dcterms:identifier "v26.12.15" ;
+    dcterms:title "QLever Plane-1 Public UHNW & 501(c)(3) Epoch Snapshot" ;
+    prov:generatedAtTime "2026-12-15T21:54:00Z"^^xsd:dateTime ;
+    dcterms:conformsTo <https://spec.edmcouncil.org/fibo/ontology/master/2026Q3/> .
+
+# ------------------------------------------------------------------------------
+# CITED OPERATING 501(c)(3) PUBLIC CHARITY (IRS EO BMF / PUB 78 — NON-DAF)
+# ------------------------------------------------------------------------------
+<urn:oid:1.3.6.1.4.1.0.20.7.4.zoe_church_la>
+    a fibo-be-le-fbo:NotForProfitOrganization, fibo-be-le-lp:LegalEntity ;
+    dcterms:title "ZOE Church Los Angeles" ;
+    dcterms:type "OPERATING_PUBLIC_CHARITY_501C3_NON_DAF" ;
+    prov:wasDerivedFrom <urn:oid:1.3.6.1.4.1.0.20.7.0.261215> ;
+    prov:hadPrimarySource <https://www.irs.gov/charities-non-profits/exempt-organizations-business-master-file-extract-eo-bmf> .
+
+# ------------------------------------------------------------------------------
+# CITED PUBLIC OPERATING ENTITY (GLEIF LEI) + DEEDED GEOSPARQL PARCEL
+# ------------------------------------------------------------------------------
+<urn:oid:1.3.6.1.4.1.0.20.7.1.549300EXAMPLELEI0001>
+    a fibo-be-le-lei:LEIRegisteredEntity, fibo-be-le-lp:LegalEntity ;
+    fibo-be-le-lei:LegalEntityIdentifier "549300EXAMPLELEI0001" ;
+    prov:wasDerivedFrom <urn:oid:1.3.6.1.4.1.0.20.7.0.261215> ;
+    prov:hadPrimarySource <https://www.gleif.org/en/lei-data/gleif-golden-copy/> .
+
+<urn:oid:1.3.6.1.4.1.0.20.7.5.06037.5720001001>
+    a geosparql:Feature, fibo-fnd-oac-own:Asset ;
+    fibo-fnd-oac-own:isOwnedBy <urn:oid:1.3.6.1.4.1.0.20.7.1.549300EXAMPLELEI0001> ;
+    geosparql:hasGeometry [
+        a geosparql:Geometry ;
+        geosparql:asWKT "POINT(-118.1445 34.1478)"^^geosparql:wktLiteral
+    ] ;
+    prov:wasDerivedFrom <urn:oid:1.3.6.1.4.1.0.20.7.0.261215> ;
+    prov:hadPrimarySource <https://assessor.lacounty.gov/> .
