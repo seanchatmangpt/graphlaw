@@ -528,7 +528,10 @@ fn whole_term_digest(t: &TermValue) -> (usize, String) {
         Term(&'a TermValue),
         Close,
     }
-    let mut hasher = blake3::Hasher::new_derive_key("graphlaw hooks over-depth term v1");
+    use sha2::{Digest, Sha512};
+    let mut hasher = Sha512::new();
+    hasher.update(b"graphlaw hooks over-depth term v1");
+    hasher.update([0u8]);
     let mut len = 0usize;
     let mut stack = vec![Item::Term(t)];
     while let Some(item) = stack.pop() {
@@ -550,7 +553,8 @@ fn whole_term_digest(t: &TermValue) -> (usize, String) {
         len += piece.len();
         hasher.update(piece.as_bytes());
     }
-    (len, hasher.finalize().to_hex().to_string())
+    let digest = hasher.finalize();
+    (len, hex::encode(&digest[..32]))
 }
 
 fn encode_term_depth(out: &mut String, t: &TermValue, depth: usize) -> Result<(), ()> {
@@ -617,14 +621,13 @@ pub fn firing_marker(hook_iri: &str, bound: &[(String, TermValue)]) -> String {
         put(&mut buf, 'V', v);
         buf.push_str(&t);
     }
-    format!(
-        "urn:graphlaw:hook-firing:{}",
-        blake3::Hash::from_bytes(blake3::derive_key(
-            "graphlaw hooks firing v1",
-            buf.as_bytes()
-        ))
-        .to_hex()
-    )
+    use sha2::{Digest, Sha512};
+    let mut hasher = Sha512::new();
+    hasher.update(b"graphlaw hooks firing v1");
+    hasher.update([0u8]);
+    hasher.update(buf.as_bytes());
+    let digest = hasher.finalize();
+    format!("urn:graphlaw:hook-firing:{}", hex::encode(&digest[..32]))
 }
 
 /// Run a trigger SELECT exactly once, returning its variables and rows together.

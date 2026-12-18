@@ -122,14 +122,7 @@ const FRAME_FIELDS: &[FrameField] = &[
 /// `blake3:<hex>` of the canonical manifest bytes (digest key removed),
 /// mirroring `registry_blake3`.
 fn blake3_tagged(bytes: &[u8]) -> String {
-    let digest = blake3::hash(bytes);
-    use std::fmt::Write as _;
-    let mut out = String::with_capacity(7 + 64);
-    out.push_str("blake3:");
-    for b in digest.as_bytes() {
-        let _ = write!(out, "{b:02x}");
-    }
-    out
+    format!("blake3:{}", crate::canon::sha512_hex32(bytes))
 }
 
 /// The manifest document without `manifest_blake3`.

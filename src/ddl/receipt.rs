@@ -4,6 +4,8 @@
 //! value covers the whole projection. Pure function of its inputs (ARD-1): no clocks, files
 //! sorted by path.
 
+use sha2::{Digest, Sha512};
+
 use super::refusal::DdlRefusal;
 
 const DOMAIN_GRAPH: &[u8] = b"graphlaw.ddl.projection.graph.v1";
@@ -26,37 +28,37 @@ pub struct ProjectionReceipt {
     pub receipt_digest_hex: String,
 }
 
-fn put(h: &mut blake3::Hasher, bytes: &[u8]) {
-    h.update(&(bytes.len() as u64).to_le_bytes());
+fn put(h: &mut Sha512, bytes: &[u8]) {
+    h.update((bytes.len() as u64).to_le_bytes());
     h.update(bytes);
 }
 
 fn graph_digest(canon: &[u8], emitter_id: &str, params: &str) -> String {
-    let mut h = blake3::Hasher::new();
+    let mut h = Sha512::new();
     put(&mut h, DOMAIN_GRAPH);
     put(&mut h, canon);
     put(&mut h, emitter_id.as_bytes());
     put(&mut h, params.as_bytes());
-    h.finalize().to_hex().to_string()
+    hex::encode(&h.finalize()[..32])
 }
 
 fn file_digest(bytes: &[u8]) -> String {
-    let mut h = blake3::Hasher::new();
+    let mut h = Sha512::new();
     put(&mut h, DOMAIN_FILE);
     put(&mut h, bytes);
-    h.finalize().to_hex().to_string()
+    hex::encode(&h.finalize()[..32])
 }
 
 fn fold(graph_hex: &str, files: &[FileDigest]) -> String {
-    let mut h = blake3::Hasher::new();
+    let mut h = Sha512::new();
     put(&mut h, DOMAIN_RECEIPT);
     put(&mut h, graph_hex.as_bytes());
-    h.update(&(files.len() as u64).to_le_bytes());
+    h.update((files.len() as u64).to_le_bytes());
     for f in files {
         put(&mut h, f.path.as_bytes());
         put(&mut h, f.blake3_hex.as_bytes());
     }
-    h.finalize().to_hex().to_string()
+    hex::encode(&h.finalize()[..32])
 }
 
 fn drift(detail: String) -> DdlRefusal {

@@ -46,6 +46,33 @@ pub fn base64url_no_pad(bytes: &[u8]) -> String {
     out
 }
 
+/// Compute raw 64-byte SHA-512 digest.
+pub fn sha512_bytes(bytes: &[u8]) -> [u8; 64] {
+    let digest = Sha512::digest(bytes);
+    let mut out = [0u8; 64];
+    out.copy_from_slice(&digest);
+    out
+}
+
+/// Compute 32-byte truncated SHA-512 digest (first 256 bits) for fixed 32-byte
+/// binary frame slots (`OcelCausalFrame`, `OcelCausalReceipt`, etc.).
+pub fn sha512_32(bytes: &[u8]) -> [u8; 32] {
+    let digest = Sha512::digest(bytes);
+    let mut out = [0u8; 32];
+    out.copy_from_slice(&digest[..32]);
+    out
+}
+
+/// Compute lowercase hex SHA-512 digest (128 hex chars).
+pub fn sha512_hex(bytes: &[u8]) -> String {
+    hex::encode(Sha512::digest(bytes))
+}
+
+/// Compute lowercase hex of the first 32 bytes of SHA-512 (64 hex chars).
+pub fn sha512_hex32(bytes: &[u8]) -> String {
+    hex::encode(sha512_32(bytes))
+}
+
 /// Compute `ni:///sha-512;<base64url>` over arbitrary canonical bytes (zero BLAKE3).
 pub fn sha512_ni_digest(bytes: &[u8]) -> String {
     let digest = Sha512::digest(bytes);

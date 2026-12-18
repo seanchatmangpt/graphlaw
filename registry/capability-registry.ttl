@@ -6344,10 +6344,10 @@
     gac:dialectCount 14 ;
     gac:graphlawVersion "26.12.18" ;
     gac:opCount 39 ;
-    gac:receiptSurfaceBlake3 "blake3:8b3262ea0d0e76ad7f640107707942da85bb6b9f9b9690835af8c64c67572252" ;
-    gac:registryBlake3 "blake3:bbc37aa27054badac3f745fd2202edbda5a8cf503c52d2a899c44b40cc63b6c2" ;
+    gac:receiptSurfaceBlake3 "blake3:8b0e9853bbd8ab0d0ebe9bc8b5329cb10f94b48442ceba10f456ea542c024c82" ;
+    gac:registryBlake3 "blake3:0186ce83ba977b6c7b9a0a224ce69e44a2943d088baadcb856da6c70525dc87e" ;
     gac:schemaId "graphlaw.capability-registry/1" ;
-    gac:surfaceBlake3 "blake3:50bded026b7952505b4f4dbd9a937c5f01efcd5a27255bccec911afa5b67be8b" .
+    gac:surfaceBlake3 "blake3:cf9cdf23f14bf1fff7b090a8d365e8742f435b088e6f1f1ddc13cbab104760a4" .
 
 <https://graphlaw.dev/registry#vocab/engines/1>
     a gac:VocabularyEntry ;

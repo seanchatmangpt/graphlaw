@@ -33,9 +33,9 @@ pub fn parse_n3_with_source(
     // Digest site (P01): a labeled parse content-addresses its own bytes
     // once, so every SourceRef the parser mints carries the document's
     // BLAKE3. Unlabeled parses keep `digest: None`.
-    let digest = source_label.is_some().then(|| {
-        purrdf_hash::hex::Lower(purrdf_hash::blake3::hash(input.as_bytes()).as_bytes()).to_string()
-    });
+    let digest = source_label
+        .is_some()
+        .then(|| crate::canon::sha512_hex32(input.as_bytes()));
     Parser::new(tokens, base_iri)
         .with_source(source_label, line_starts, digest)
         .parse_document()

@@ -418,9 +418,10 @@ fn receipt(
     dialect: &ShapesDialect,
     data_dialect: Dialect,
 ) -> [u8; 32] {
-    let mut h = blake3::Hasher::new();
+    use sha2::{Digest, Sha512};
+    let mut h = Sha512::new();
     let mut field = |bytes: &[u8]| {
-        h.update(&(bytes.len() as u64).to_le_bytes());
+        h.update((bytes.len() as u64).to_le_bytes());
         h.update(bytes);
     };
     field(DOMAIN_TAG);
@@ -431,7 +432,10 @@ fn receipt(
     field(data_id.as_bytes());
     field(shapes.as_bytes());
     field(dialect.shape_map().as_bytes());
-    *h.finalize().as_bytes()
+    let digest = h.finalize();
+    let mut out = [0u8; 32];
+    out.copy_from_slice(&digest[..32]);
+    out
 }
 
 /// Admit or refuse `data` against `shapes`.

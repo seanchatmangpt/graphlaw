@@ -1974,7 +1974,7 @@ pub fn compile_turtle(turtle: &str) -> Result<CompiledQuery, AstError> {
     // SelectStatement (cacheable-class) arm; merge/command/refusal arms are
     // never memoized. `ast_graph_turtle` is restamped from THIS call's
     // source (canonically identical graphs may differ textually).
-    let h_ast = *blake3::hash(&canon_bytes).as_bytes();
+    let h_ast = crate::canon::sha512_32(&canon_bytes);
     if kind.as_str() == "SelectStatement"
         && let Some(arc) = ast_compile_memo()
             .lock()
@@ -2264,7 +2264,7 @@ pub fn compile_turtle_document(turtle: &str) -> Result<CompiledDocument, AstErro
     // Domain separation: canonicalize ONCE over the whole document, exactly
     // as compile_turtle does for the bare form.
     let canon_bytes = canonical_graph_bytes(turtle)?;
-    let h_doc = *blake3::hash(&canon_bytes).as_bytes();
+    let h_doc = crate::canon::sha512_32(&canon_bytes);
     let stamp = |mut cq: CompiledQuery| -> CompiledQuery {
         cq.receipt_state = Some(h_doc);
         cq.ast_graph_turtle = Some(turtle.to_string());
@@ -2341,12 +2341,14 @@ pub fn compile_turtle_document(turtle: &str) -> Result<CompiledDocument, AstErro
                     .map(&stamp)?;
                 statements.push(compiled);
             }
-            // Domain-separated fold: BLAKE3(0x00 || h1 || 0x00 || h2 || ...).
-            let mut hasher = blake3::Hasher::new();
+            // Domain-separated fold: SHA-512-32(0x00 || h1 || 0x00 || h2 || ...).
+            use sha2::{Digest, Sha512};
+            let mut hasher = Sha512::new();
             for s in &statements {
-                hasher.update(&[0x00]);
+                hasher.update([0x00]);
                 hasher.update(s.receipt_state.as_ref().unwrap_or(&h_doc));
             }
+            let doc_hash: [u8; 32] = hasher.finalize()[..32].try_into().unwrap();
             // SQLRDF-26: optional `sql:atomic true` on the sequence root.
             // Absent (or explicitly `false`) keeps SQLRDF-23 pipeline
             // semantics; `true` selects BEGIN/COMMIT/ROLLBACK execution.
@@ -2368,7 +2370,7 @@ pub fn compile_turtle_document(turtle: &str) -> Result<CompiledDocument, AstErro
                     }
                 };
             Ok(CompiledDocument {
-                doc_hash: *hasher.finalize().as_bytes(),
+                doc_hash,
                 statements,
                 atomic,
             })

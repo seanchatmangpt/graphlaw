@@ -24,6 +24,7 @@
 
 use graphlaw::duckdb_eval::{GraphLawDuckDB, admitted_statement_hash, canonical_ast_graph_bytes};
 use graphlaw::sql_ast::{SqlLiteral, compile_turtle};
+use sha2::{Digest, Sha512};
 
 /// The §7 analytical MERGE graph (rec §7), identical bytes on every call.
 fn section7_merge_graph() -> String {
@@ -113,10 +114,10 @@ fn tc_legal_01_hash_stability_10k_identical_folds() {
         }
         // Fold the iteration hash into a running chain so the loop cannot be
         // optimized into a constant (the chain result is asserted at the end).
-        let mut hasher = blake3::Hasher::new();
+        let mut hasher = Sha512::new();
         hasher.update(&fold);
         hasher.update(&h);
-        fold = *hasher.finalize().as_bytes();
+        fold = hasher.finalize()[..32].try_into().unwrap();
     }
     assert_eq!(
         identical, HASH_ITERATIONS,
@@ -183,11 +184,11 @@ fn tc_epoch_reserved_three_term_formula_compatibility() {
     let h2 = admitted_statement_hash(&canon, &params);
 
     // Reserved three-term derivation, epoch as u64 little-endian.
-    let h3 = |epoch: u64| {
-        let mut hasher = blake3::Hasher::new();
+    let h3 = |epoch: u64| -> [u8; 32] {
+        let mut hasher = Sha512::new();
         hasher.update(&h2);
         hasher.update(&epoch.to_le_bytes());
-        *hasher.finalize().as_bytes()
+        hasher.finalize()[..32].try_into().unwrap()
     };
 
     // Algebraic compatibility: the zero-epoch term is a pure deterministic
@@ -229,9 +230,9 @@ fn tc_epoch_reserved_three_term_formula_compatibility() {
     // The epoch input must actually flow into the digest (anti-vacuity: a
     // mutation that drops the epoch update cannot pass — H³ would then be
     // constant across epochs and the assertions above would flip).
-    let mut hasher = blake3::Hasher::new();
+    let mut hasher = Sha512::new();
     hasher.update(&h2);
-    let h_no_epoch = *hasher.finalize().as_bytes();
+    let h_no_epoch: [u8; 32] = hasher.finalize()[..32].try_into().unwrap();
     assert_ne!(
         h_no_epoch,
         h3(0),

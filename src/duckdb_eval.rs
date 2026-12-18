@@ -13,6 +13,8 @@ use std::fmt;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Instant;
 
+use sha2::{Digest, Sha512};
+
 // ---------------------------------------------------------------------------
 // CoarseClock (lane A02): low-latency monotonic timestamp source for the
 // admission/eval hot path. `Instant::now()` measures ~20 ns throughput /
@@ -514,23 +516,21 @@ impl<'de> serde::Deserialize<'de> for ExecutionReceipt {
 /// it at exactly one site ([`seal_receipt_v2`]).
 pub fn receipt_v2_state_sentinel() -> &'static [u8; 32] {
     static SENTINEL: std::sync::OnceLock<[u8; 32]> = std::sync::OnceLock::new();
-    SENTINEL.get_or_init(|| *blake3::hash(b"GLAW_RECEIPT_V2_STATE_SENTINEL_V1").as_bytes())
+    SENTINEL.get_or_init(|| crate::canon::sha512_32(b"GLAW_RECEIPT_V2_STATE_SENTINEL_V1"))
 }
 
-/// OQ-2 fast-path `H_triples`: BLAKE3 over the SerTerm canonical encoding of
-/// `triples` — the serde (SerTerm shadow codec) JSON array, streamed
-/// directly into the BLAKE3 hasher. No N-Triples text render is involved
-/// (ADR baseline: N-Triples render 9.246 ms / 10k rows vs ~992 µs digest
-/// proxy). Deterministic: struct-field-order JSON, row order preserved.
-/// The empty slice encodes as the canonical empty array `b"[]"` — a real
-/// digest of the empty encoding, not a sentinel.
+/// OQ-2 fast-path `H_triples`: SHA-512 (truncated to 32 bytes) over the SerTerm
+/// canonical encoding of `triples` — the serde (SerTerm shadow codec) JSON
+/// array. No N-Triples text render is involved (ADR baseline: N-Triples render
+/// 9.246 ms / 10k rows vs ~992 µs digest proxy). Deterministic:
+/// struct-field-order JSON, row order preserved. The empty slice encodes as the
+/// canonical empty array `b"[]"` — a real digest of the empty encoding, not a
+/// sentinel.
 pub fn h_triples_serterm(triples: &[RdfTriple]) -> [u8; 32] {
-    let mut hasher = blake3::Hasher::new();
-    // blake3::Hasher implements io::Write, so the canonical bytes stream
-    // into the fold with no intermediate whole-document buffer.
-    serde_json::to_writer(&mut hasher, &triples)
+    let mut buf = Vec::new();
+    serde_json::to_writer(&mut buf, &triples)
         .expect("SerTerm canonical encode of plain-data triples is infallible");
-    *hasher.finalize().as_bytes()
+    crate::canon::sha512_32(&buf)
 }
 
 /// Phase 3 `H_columnar` arm. ADR §3.1: `H_columnar_empty =
@@ -560,17 +560,17 @@ pub fn h_columnar_canon(triples: &[RdfTriple]) -> [u8; 32] {
         }
         columns.entry(t.predicate.as_str()).or_default().push(t);
     }
-    let mut hasher = blake3::Hasher::new();
+    let mut hasher = Sha512::new();
     for pred in &order {
         let column = &columns[pred.as_str()];
         // Length-prefix each column so the concatenation is unambiguous.
         let mut buf = Vec::new();
         serde_json::to_writer(&mut buf, &column)
             .expect("SerTerm canonical encode of plain-data triples is infallible");
-        hasher.update(&(buf.len() as u64).to_le_bytes());
+        hasher.update((buf.len() as u64).to_le_bytes());
         hasher.update(&buf);
     }
-    *hasher.finalize().as_bytes()
+    hasher.finalize()[..32].try_into().unwrap()
 }
 
 /// Seals the ADR-CANONARROW Phase 3 dual-witness envelope onto `receipt`:
@@ -694,7 +694,7 @@ struct StmtCacheSeam {
 fn stmt_cache_key(compiled: &crate::sql_ast::CompiledQuery) -> [u8; 32] {
     match compiled.receipt_state {
         Some(h_ast) => h_ast,
-        None => *blake3::hash(compiled.sql.as_bytes()).as_bytes(),
+        None => crate::canon::sha512_32(compiled.sql.as_bytes()),
     }
 }
 
@@ -720,7 +720,7 @@ pub fn canonical_ast_graph_bytes(turtle: &str) -> Result<Vec<u8>, EvaluatorError
 ///
 /// Public so bench/lane code (e.g. `benches/tc_hot_01.rs`) folds the REAL
 /// receipt encoding rather than duplicating it. Encoding law is unchanged.
-pub fn hash_param_buffer(hasher: &mut blake3::Hasher, params: &[SqlLiteral]) {
+pub fn hash_param_buffer(hasher: &mut Sha512, params: &[SqlLiteral]) {
     for param in params {
         match param {
             SqlLiteral::String(s) => {
@@ -817,9 +817,9 @@ impl ParamBytes {
             }
         }
         if overflow {
-            let mut h = blake3::Hasher::new();
+            let mut h = Sha512::new();
             hash_param_buffer(&mut h, params);
-            ParamBytes::Digest(*h.finalize().as_bytes())
+            ParamBytes::Digest(h.finalize()[..32].try_into().unwrap())
         } else {
             ParamBytes::Inline { buf, len }
         }
@@ -832,7 +832,7 @@ impl ParamBytes {
 
     /// Folds this encoding into `hasher` as one update (inline branch) or
     /// one fixed 32-byte node (digest branch).
-    pub fn fold(&self, hasher: &mut blake3::Hasher) {
+    pub fn fold(&self, hasher: &mut Sha512) {
         match self {
             ParamBytes::Inline { buf, len } => hasher.update(&buf[..*len]),
             ParamBytes::Digest(d) => hasher.update(d.as_slice()),
@@ -841,14 +841,14 @@ impl ParamBytes {
 }
 
 /// Anchor-path parameter integration (charter A03): `H_query =
-/// BLAKE3(h_ast || P_params)`. Inline (<= 64B encoded) params are copied
+/// SHA-512-32(h_ast || P_params)`. Inline (<= 64B encoded) params are copied
 /// with `h_ast` into one stack buffer and absorbed with one `Hasher::update`.
 /// The bytes are the typed `P_params` encoding, so the digest matches
-/// [`admitted_statement_hash`] by BLAKE3 streaming. Above the inline budget
+/// [`admitted_statement_hash`] by SHA-512 streaming. Above the inline budget
 /// the reference [`hash_param_buffer`] fold keeps the receipt law-stable.
 pub fn fold_params_anchored(h_ast: &[u8; 32], params: &[SqlLiteral]) -> [u8; 32] {
     let encoded = ParamBytes::encode(params);
-    let mut hasher = blake3::Hasher::new();
+    let mut hasher = Sha512::new();
     match encoded {
         ParamBytes::Inline { buf, len } => {
             let mut joined = [0u8; 32 + PARAM_BYTES_INLINE];
@@ -863,23 +863,23 @@ pub fn fold_params_anchored(h_ast: &[u8; 32], params: &[SqlLiteral]) -> [u8; 32]
             hash_param_buffer(&mut hasher, params);
         }
     }
-    *hasher.finalize().as_bytes()
+    hasher.finalize()[..32].try_into().unwrap()
 }
 
 /// Computes the admitted-statement receipt, in the TC-HOT-01 two-node form:
-/// `h_ast = BLAKE3(Canon(G_AST))`, then
-/// `H_query = BLAKE3(h_ast || P_params)`
+/// `h_ast = SHA-512-32(Canon(G_AST))`, then
+/// `H_query = SHA-512-32(h_ast || P_params)`
 /// (sql-rdf Recommendation, section 1.4, first formula). `canonical_graph`
 /// is the output of [`canonical_ast_graph_bytes`]; the parameter buffer is
 /// the typed encoding (one type tag byte + little-endian value bytes per
 /// parameter) in bind order. One fresh hasher + the reference param updates
 /// + finalize — no streaming absorb of `Canon(G_AST)` bytes per receipt.
 pub fn admitted_statement_hash(canonical_graph: &[u8], params: &[SqlLiteral]) -> [u8; 32] {
-    let h_ast = *blake3::hash(canonical_graph).as_bytes();
-    let mut hasher = blake3::Hasher::new();
+    let h_ast = crate::canon::sha512_32(canonical_graph);
+    let mut hasher = Sha512::new();
     hasher.update(h_ast.as_slice());
     hash_param_buffer(&mut hasher, params);
-    *hasher.finalize().as_bytes()
+    hasher.finalize()[..32].try_into().unwrap()
 }
 
 /// C1: true when the SQL text is a stored-data mutation (DML, ATTACH/DETACH,
@@ -1000,13 +1000,13 @@ fn copy_to_path(sql: &str) -> Option<String> {
     None
 }
 
-/// SQLRDF-22 G3: stream a file through BLAKE3 in 8 KiB chunks, returning the
-/// hex digest and byte count. I/O failure is a typed `String` warning for
-/// [`ExecutionReceipt::artifact_warning`], never a panic.
+/// SQLRDF-22 G3: stream a file through SHA-512 in 8 KiB chunks, returning the
+/// 64-char hex digest (first 32 bytes) and byte count. I/O failure is a typed
+/// `String` warning for [`ExecutionReceipt::artifact_warning`], never a panic.
 fn hash_file_blake3(path: &str) -> Result<(String, u64), String> {
     use std::io::Read;
     let mut file = std::fs::File::open(path).map_err(|e| format!("artifact open failed: {e}"))?;
-    let mut hasher = blake3::Hasher::new();
+    let mut hasher = Sha512::new();
     let mut buf = [0u8; 8192];
     let mut total = 0u64;
     loop {
@@ -1019,7 +1019,8 @@ fn hash_file_blake3(path: &str) -> Result<(String, u64), String> {
         hasher.update(&buf[..n]);
         total = total.saturating_add(n as u64);
     }
-    Ok((hasher.finalize().to_hex().to_string(), total))
+    let d = hasher.finalize();
+    Ok((hex::encode(&d[..32]), total))
 }
 
 /// RDF literal from a projected cell. `datatype` is a full XSD IRI.
@@ -2112,9 +2113,9 @@ mod tests {
                 .collect();
             // Reference: two-node admitted_statement_hash.
             let reference = admitted_statement_hash(&canon, &params);
-            // Shipped fold: pin h_ast = BLAKE3(canon) once, then
+            // Shipped fold: pin h_ast = SHA-512-32(canon) once, then
             // fold_params_anchored (one stack-buffer update).
-            let h_ast = *blake3::hash(&canon).as_bytes();
+            let h_ast = crate::canon::sha512_32(&canon);
             let clone_path = fold_params_anchored(&h_ast, &params);
             assert_eq!(
                 clone_path, reference,
@@ -2170,7 +2171,7 @@ mod tests {
                     _ => SqlLiteral::Null,
                 })
                 .collect();
-            let h_ast = *blake3::hash(&canon_key(&mut next)).as_bytes();
+            let h_ast = crate::canon::sha512_32(&canon_key(&mut next));
 
             // Inline branch must fold exactly the reference bytes.
             let encoded = ParamBytes::encode(&params);
@@ -2191,10 +2192,10 @@ mod tests {
             );
 
             let fast = fold_params_anchored(&h_ast, &params);
-            let mut h_ref = blake3::Hasher::new();
+            let mut h_ref = Sha512::new();
             h_ref.update(&h_ast);
             hash_param_buffer(&mut h_ref, &params);
-            let reference = *h_ref.finalize().as_bytes();
+            let reference: [u8; 32] = h_ref.finalize()[..32].try_into().unwrap();
             assert_eq!(
                 fast, reference,
                 "fold_params_anchored must be bit-identical to the reference fold (inline_total={inline_total})"
@@ -2223,15 +2224,15 @@ mod tests {
         );
         assert!(!db.is_inline());
         // Digest branch: deterministic, and folds through ParamBytes::fold.
-        let fold_once = {
-            let mut h = blake3::Hasher::new();
+        let fold_once: [u8; 32] = {
+            let mut h = Sha512::new();
             da.fold(&mut h);
-            *h.finalize().as_bytes()
+            h.finalize()[..32].try_into().unwrap()
         };
-        let fold_twice = {
-            let mut h = blake3::Hasher::new();
+        let fold_twice: [u8; 32] = {
+            let mut h = Sha512::new();
             da.fold(&mut h);
-            *h.finalize().as_bytes()
+            h.finalize()[..32].try_into().unwrap()
         };
         assert_eq!(fold_once, fold_twice, "digest fold must be deterministic");
         assert_ne!(
@@ -2239,10 +2240,13 @@ mod tests {
             ParamBytes::encode(&big_b),
             "distinct large vectors must produce distinct digests"
         );
-        // Digest equals BLAKE3 of the full reference encoding.
-        let mut h = blake3::Hasher::new();
+        // Digest equals SHA-512-32 of the full reference encoding.
+        let mut h = Sha512::new();
         hash_param_buffer(&mut h, &big_a);
-        assert_eq!(da, ParamBytes::Digest(*h.finalize().as_bytes()));
+        assert_eq!(
+            da,
+            ParamBytes::Digest(h.finalize()[..32].try_into().unwrap())
+        );
         let _ = &small;
     }
 
@@ -2875,10 +2879,10 @@ _:mergeStatement a sql:MergeIntoStatement ;
         assert!(receipt.artifact_warning.is_none(), "no warning on success");
         // Independent readback: raw bytes via std::fs, hashed separately.
         let raw = std::fs::read(&path).expect("independent file read");
-        let expected = blake3::hash(&raw).to_hex().to_string();
+        let expected = crate::canon::sha512_hex32(&raw);
         assert_eq!(
             digest, expected,
-            "receipt digest matches independent BLAKE3"
+            "receipt digest matches independent SHA-512"
         );
         assert_eq!(bytes, raw.len() as u64, "byte count matches file size");
         // Table readback: the receipt carries the SQL that produced it.

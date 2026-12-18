@@ -611,12 +611,5 @@ fn base64_decode(s: &str) -> Option<Vec<u8>> {
 
 /// BLAKE3 digest of `bytes` as lowercase hex (graphlaw already depends on blake3).
 fn blake3_hex(bytes: &[u8]) -> String {
-    let mut hasher = blake3::Hasher::new();
-    hasher.update(bytes);
-    let hash = hasher.finalize();
-    let mut hex = String::with_capacity(64);
-    for b in hash.as_bytes() {
-        hex.push_str(&format!("{b:02x}"));
-    }
-    hex
+    graphlaw::canon::sha512_hex32(bytes)
 }

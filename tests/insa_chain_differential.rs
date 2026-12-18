@@ -17,9 +17,9 @@
 //! shared PROPERTIES: determinism and truncation monotonicity. This is not a
 //! unification claim.
 
-use blake3::Hasher;
 use graphlaw::receipt_chain::frame::DenialPolarity;
 use graphlaw::receipt_chain::{Andon, ReceiptMeta, build_admission_frame, chain_from_frame};
+use sha2::{Digest, Sha512};
 
 // ---------------------------------------------------------------------------
 // Shared fixture (provenance: insa-proof/tests/sync_as_replay.rs `fixture()`)
@@ -73,12 +73,15 @@ fn ocel_top_byte(w: u64) -> u8 {
 
 #[inline]
 fn insa_step(h: [u8; 32], pn: u64, ocel: u64) -> [u8; 32] {
-    let mut hasher = Hasher::new();
+    let mut hasher = Sha512::new();
     hasher.update(&h);
     hasher.update(&pn.to_be_bytes());
     hasher.update(&ocel.to_be_bytes());
     hasher.update(&u64::from(ocel_top_byte(ocel)).to_be_bytes());
-    *hasher.finalize().as_bytes()
+    let digest = hasher.finalize();
+    let mut out = [0u8; 32];
+    out.copy_from_slice(&digest[..32]);
+    out
 }
 
 fn insa_fold(entries: &[(u64, u64)]) -> [u8; 32] {
@@ -100,13 +103,12 @@ fn graphlaw_fold(entries: &[(u64, u64)]) -> [u8; 32] {
         // payload commitment = blake3(pn_be || ocel_be); meta fields derived
         // from the entry index and words. Deterministic by construction — no
         // wall clock (ts_ns passed explicitly to build_admission_frame).
-        let payload_hash = *blake3::hash(&{
+        let payload_hash = graphlaw::canon::sha512_32(&{
             let mut b = Vec::with_capacity(16);
             b.extend_from_slice(&pn.to_be_bytes());
             b.extend_from_slice(&ocel.to_be_bytes());
             b
-        })
-        .as_bytes();
+        });
 
         let meta = ReceiptMeta {
             instruction_id: pn,

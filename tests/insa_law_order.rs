@@ -85,10 +85,7 @@ fn require_ontology() -> bool {
 
 fn pinned_ontology() -> LawState {
     let bytes = ontology_bytes();
-    let mut h = blake3::Hasher::new();
-    h.update(&bytes);
-    let digest: [u8; 32] = *h.finalize().as_bytes();
-    let got: String = digest.iter().map(|b| format!("{b:02x}")).collect();
+    let got = graphlaw::canon::sha512_hex32(&bytes);
     assert_eq!(
         got, ONTOLOGY_BLAKE3,
         "insa-law-pack ontology.ttl drifted from the pinned blake3"

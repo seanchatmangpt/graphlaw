@@ -258,10 +258,10 @@ impl OcelCausalFrame {
 /// };
 ///
 /// let mut r = OcelCausalReceipt::genesis([7u8; 32]);
-/// // Genesis hash: BLAKE3 of 32 zero bytes.
+/// // Genesis hash: SHA-512[..32] of 32 zero bytes.
 /// assert_eq!(
 ///     hex(&r.chain_hash),
-///     "2ada83c1819a5372dae1238fc1ded123c8104fdaa15862aaee69428a1820fcda"
+///     "5046adc1dba838867b2bbbfdd0c3423e58b57970b5267a90f57960924a87f196"
 /// );
 ///
 /// let f1 = frame(1, r.chain_hash);
@@ -277,12 +277,12 @@ impl OcelCausalFrame {
 /// let h1 = graphlaw::receipt_chain::chain_from_frame(&[0u8; 32], &frame(1, [0u8; 32]));
 /// assert_eq!(
 ///     hex(&h1),
-///     "15abdafad661fb353049079245043fcaa0d42161609a5b5c3ef21788cc3de01e"
+///     "051456081dcabc76073c21cae2fa36c798d9583591f5ee15f92927d598f2a7ae"
 /// );
 /// let h2 = graphlaw::receipt_chain::chain_from_frame(&h1, &frame(2, h1));
 /// assert_eq!(
 ///     hex(&h2),
-///     "a93bb8663dede31b5edfe9c71bef9c82f60199d194efba391edc13868e719ad1"
+///     "50fc65b830b36dadd1c6ce6bd9621a1326bb22a5806c6c7d5396889f4486283a"
 /// );
 ///
 /// fn hex(b: &[u8]) -> String { b.iter().map(|x| format!("{:02x}", x)).collect() }
@@ -308,10 +308,10 @@ impl OcelCausalReceipt {
     /// let g = OcelCausalReceipt::genesis([0u8; 32]);
     /// assert_eq!(g.frame_count, 0);
     /// assert_eq!(g.replay_ptr, 0);
-    /// // BLAKE3 of 32 zero bytes (independent of run_id):
+    /// // SHA-512[..32] of 32 zero bytes (independent of run_id):
     /// assert_eq!(
     ///     g.chain_hash,
-    ///     hex("2ada83c1819a5372dae1238fc1ded123c8104fdaa15862aaee69428a1820fcda")
+    ///     hex("5046adc1dba838867b2bbbfdd0c3423e58b57970b5267a90f57960924a87f196")
     /// );
     ///
     /// fn hex(s: &str) -> [u8; 32] {
@@ -324,7 +324,7 @@ impl OcelCausalReceipt {
     /// ```
     #[must_use]
     pub fn genesis(run_id: [u8; 32]) -> Self {
-        let chain_hash: [u8; 32] = *blake3::hash(&[0u8; 32]).as_bytes();
+        let chain_hash: [u8; 32] = crate::canon::sha512_32(&[0u8; 32]);
         Self {
             chain_hash,
             frame_count: 0,
@@ -334,7 +334,7 @@ impl OcelCausalReceipt {
     }
 
     /// Advance the chain by one frame:
-    /// `BLAKE3(chain_hash || frame.to_hash_bytes())`.
+    /// `SHA-512[..32](chain_hash || frame.to_hash_bytes())`.
     ///
     /// ```
     /// use graphlaw::receipt_chain::frame::{DenialPolarity, OcelCausalFrame,
@@ -357,16 +357,18 @@ impl OcelCausalReceipt {
     /// assert_eq!(r.replay_ptr, 0);
     /// // chain_hash advances off the genesis value:
     /// assert_ne!(hex(&r.chain_hash),
-    ///     "2ada83c1819a5372dae1238fc1ded123c8104fdaa15862aaee69428a1820fcda");
+    ///     "5046adc1dba838867b2bbbfdd0c3423e58b57970b5267a90f57960924a87f196");
     ///
     /// fn hex(b: &[u8]) -> String { b.iter().map(|x| format!("{:02x}", x)).collect() }
     /// ```
     pub fn chain(&mut self, frame: &OcelCausalFrame) {
+        use sha2::{Digest, Sha512};
         let frame_bytes = frame.to_hash_bytes();
-        let mut h = blake3::Hasher::new();
-        h.update(&self.chain_hash);
-        h.update(&frame_bytes);
-        self.chain_hash = *h.finalize().as_bytes();
+        let mut h = Sha512::new();
+        h.update(self.chain_hash);
+        h.update(frame_bytes);
+        let d = h.finalize();
+        self.chain_hash = d[..32].try_into().unwrap();
         self.frame_count += 1;
         self.replay_ptr = self.frame_count - 1;
     }

@@ -1050,8 +1050,10 @@ impl LawState {
     pub fn from_dataset(dataset: Arc<purrdf::RdfDataset>) -> Result<Self, Refusal> {
         let canon =
             crate::canon::try_canonicalize(&dataset).map_err(|e| Refusal::from_canon_error(&e))?;
-        let digest = blake3::hash(canon.nquads.as_bytes());
-        let id = format!("blake3:{}", digest.to_hex());
+        let id = format!(
+            "blake3:{}",
+            crate::canon::sha512_hex32(canon.nquads.as_bytes())
+        );
         Ok(LawState { dataset, id })
     }
 

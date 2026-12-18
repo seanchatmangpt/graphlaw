@@ -257,10 +257,11 @@ fn encode_line(seq: u64, kind: &str, body: &str, parent: &str) -> (String, Strin
         line,
         "{{\"seq\":{seq},\"kind\":\"{kind}\",{body}\"parent\":\"{parent}\""
     );
-    let mut h = blake3::Hasher::new();
+    use sha2::{Digest, Sha512};
+    let mut h = Sha512::new();
     h.update(parent.as_bytes());
     h.update(line.as_bytes());
-    let child = hex(h.finalize().as_bytes());
+    let child = hex(&h.finalize()[..32]);
     line.push_str(",\"child\":\"");
     line.push_str(&child);
     line.push_str("\"}\n");
@@ -1016,10 +1017,11 @@ impl ChainState {
                 detail: format!("line {line_no}: parent is not the chain head"),
             });
         }
-        let mut h = blake3::Hasher::new();
+        use sha2::{Digest, Sha512};
+        let mut h = Sha512::new();
         h.update(self.parent.as_bytes());
         h.update(p.body.as_bytes());
-        if hex(h.finalize().as_bytes()) != p.child {
+        if hex(&h.finalize()[..32]) != p.child {
             return Err(RingError::BrokenChain {
                 detail: format!("line {line_no}: child digest mismatch"),
             });

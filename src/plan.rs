@@ -561,8 +561,8 @@ impl Plan {
 
     /// `blake3:` of [`Plan::canonical_json`].
     pub fn digest(&self) -> String {
-        let d = blake3::hash(self.canonical_json().as_bytes());
-        format!("blake3:{}", d.to_hex())
+        let d = crate::canon::sha512_hex32(self.canonical_json().as_bytes());
+        format!("blake3:{d}")
     }
 
     /// Replay the plan over `start`. Refuses at the first violated

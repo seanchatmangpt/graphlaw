@@ -142,17 +142,13 @@ fn manifest_text() -> String {
         String::from("# blake3  bytes  dialect  path   (regenerate: UPDATE_ASSET_MANIFEST=1)\n");
     for p in all_files() {
         let bytes = fs::read(&p).unwrap();
-        let digest = blake3::hash(&bytes);
+        let digest = graphlaw::canon::sha512_hex32(&bytes);
         let dialect = if is_semantic(&p) {
             sniff(&bytes, Some(ext(&p))).map_or_else(|_| "refused".into(), |d| format!("{d:?}"))
         } else {
             "-".into()
         };
-        let hex: String = digest.as_bytes().iter().fold(String::new(), |mut s, b| {
-            write!(s, "{b:02x}").unwrap();
-            s
-        });
-        writeln!(out, "{hex}  {}  {dialect}  {}", bytes.len(), rel(&p)).unwrap();
+        writeln!(out, "{digest}  {}  {dialect}  {}", bytes.len(), rel(&p)).unwrap();
     }
     out
 }

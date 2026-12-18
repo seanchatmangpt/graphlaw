@@ -20,7 +20,6 @@
 //! (A `graphlaw_version` bump is such a change — the version lives inside the
 //! digest on purpose: provenance changes must be receipted, not silent.)
 
-use blake3::Hasher;
 use std::path::PathBuf;
 use std::process::Command;
 
@@ -77,9 +76,7 @@ fn normalize(bytes: &[u8]) -> Vec<u8> {
 }
 
 fn hash(bytes: &[u8]) -> String {
-    let mut h = Hasher::new();
-    h.update(bytes);
-    h.finalize().to_string()
+    graphlaw::canon::sha512_hex32(bytes)
 }
 
 #[test]

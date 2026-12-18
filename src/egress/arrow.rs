@@ -163,15 +163,13 @@ pub enum ArrowEgressHeaderError {
     ReservedNotZero,
 }
 
-/// Domain null digest: `H_columnar_empty = BLAKE3(b"CANON_ARROW_EMPTY_V1")`
+/// Domain null digest: `H_columnar_empty = SHA-512-32(b"CANON_ARROW_EMPTY_V1")`
 /// for non-tabular results (ADR §3.1).
 ///
-/// `blake3::hash` is not `const fn`, so this is a `OnceLock` rather than a
-/// `const`/`static` — the value is computed exactly once per process and
-/// never recomputed.
+/// Computed via `OnceLock` exactly once per process and never recomputed.
 pub fn canon_arrow_empty_v1() -> &'static [u8; 32] {
     static DIGEST: std::sync::OnceLock<[u8; 32]> = std::sync::OnceLock::new();
-    DIGEST.get_or_init(|| *blake3::hash(b"CANON_ARROW_EMPTY_V1").as_bytes())
+    DIGEST.get_or_init(|| crate::canon::sha512_32(b"CANON_ARROW_EMPTY_V1"))
 }
 
 #[cfg(test)]

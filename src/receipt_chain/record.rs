@@ -369,7 +369,7 @@ impl Default for ReceiptMeta {
 /// let h = chain_from_frame(&[0u8; 32], &f);
 /// assert_eq!(
 ///     h.iter().map(|x| format!("{:02x}", x)).collect::<String>(),
-///     "387676fe1a45fca52eeb3cbe5d9f0ec48c79a2eab43c0a9e0b89b50428024567"
+///     "3d0dded45e1ab667db9eac924befee46577a25acdcc28535b3473492de7579fc"
 /// );
 /// ```
 pub fn build_admission_frame(
@@ -383,7 +383,7 @@ pub fn build_admission_frame(
     let mut combined = Vec::with_capacity(32 + meta_json.len());
     combined.extend_from_slice(payload_hash);
     combined.extend_from_slice(&meta_json);
-    let mixed_hash = *blake3::hash(&combined).as_bytes();
+    let mixed_hash = crate::canon::sha512_32(&combined);
 
     let mut obj_refs = [PackedObjRef::default(); 8];
     for (i, word) in mixed_hash.as_chunks::<4>().0.iter().enumerate() {
@@ -435,7 +435,7 @@ pub fn build_admission_frame(
 /// let h1 = chain_from_frame(&[0u8; 32], &frame([0u8; 32]));
 /// assert_eq!(
 ///     h1.iter().map(|x| format!("{:02x}", x)).collect::<String>(),
-///     "15abdafad661fb353049079245043fcaa0d42161609a5b5c3ef21788cc3de01e"
+///     "051456081dcabc76073c21cae2fa36c798d9583591f5ee15f92927d598f2a7ae"
 /// );
 ///
 /// // Determinism: same inputs, same hash.
@@ -844,5 +844,5 @@ fn fold_in_v2_epoch(
     combined.extend_from_slice(&base);
     combined.extend_from_slice(schema.as_bytes());
     combined.extend_from_slice(&epoch_bytes);
-    Ok(*blake3::hash(&combined).as_bytes())
+    Ok(crate::canon::sha512_32(&combined))
 }

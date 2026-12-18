@@ -5154,39 +5154,39 @@
   "receipt_surface": {
     "files": [
       {
-        "blake3": "blake3:29ae77ede964fadffb201b10474f3fa959dbfa9ce11d6667f2306a86bb336329",
-        "bytes": 148024,
+        "blake3": "blake3:2f954b3acbd95c611bd8d3aabe350a072b70ea0f4f8d68ff8687ef2733cebf07",
+        "bytes": 148017,
         "path": "src/duckdb_eval.rs"
       },
       {
-        "blake3": "blake3:38671d460b2087edf210b09e42df221b3166ecdc2b94f4e16fabeb69c259a07d",
-        "bytes": 239499,
+        "blake3": "blake3:5c8e4150713ba15cd21294178130f976b2e068c12fba15683088e4add05a7b24",
+        "bytes": 239583,
         "path": "src/sql_ast.rs"
       },
       {
-        "blake3": "blake3:1c228986d292b0b3564d0a1f809c5decfa83494ce8e503634f93651c307419ac",
-        "bytes": 32482,
+        "blake3": "blake3:56589a2c184243aa0cd930022b4b2ab376b0e2966c3e2c49b5cc15de4d58f121",
+        "bytes": 32521,
         "path": "src/sql_ast/ast.rs"
       },
       {
-        "blake3": "blake3:c70c4408c8ca7b39d374ae54fb40d89fd78e687342e35ca3e2a530ee84008fb6",
+        "blake3": "blake3:0d2057a575c75a78aa1e14be7dc82881d91aaf2689a6dbda79f65fc12361c078",
         "bytes": 45093,
         "path": "src/sql_ast/refusals.rs"
       },
       {
-        "blake3": "blake3:055a37f72198a4e263f126e8e58acebd169ad624585c411af5a401b745fa6d22",
+        "blake3": "blake3:8538f6d5ccc739b0cb4ea15cefa2535bf3dc0b3a8aadd1c2c06115c92f6dcf95",
         "bytes": 23424,
         "path": "src/sql_ast/serializer.rs"
       },
       {
-        "blake3": "blake3:b01f78f8be1e8fa7baffab6f307ba5b9edf019c81f1d3918af8a07add525c8f0",
+        "blake3": "blake3:dabb716b6a7b0b24e3b588d76dd67206700b9a6fdcbfafe282ceae78d34e2636",
         "bytes": 44716,
         "path": "ontologies/sql-ast.ttl"
       }
     ],
     "schema": "graphlaw.receipt-surface/1"
   },
-  "receipt_surface_blake3": "blake3:8b3262ea0d0e76ad7f640107707942da85bb6b9f9b9690835af8c64c67572252",
+  "receipt_surface_blake3": "blake3:8b0e9853bbd8ab0d0ebe9bc8b5329cb10f94b48442ceba10f456ea542c024c82",
   "refusal_codes": [
     {
       "code": "Refused",
@@ -5822,7 +5822,7 @@
     "owl-rl",
     "d"
   ],
-  "registry_blake3": "blake3:bbc37aa27054badac3f745fd2202edbda5a8cf503c52d2a899c44b40cc63b6c2",
+  "registry_blake3": "blake3:0186ce83ba977b6c7b9a0a224ce69e44a2943d088baadcb856da6c70525dc87e",
   "schema": "graphlaw.capability-registry/1",
-  "surface_blake3": "blake3:50bded026b7952505b4f4dbd9a937c5f01efcd5a27255bccec911afa5b67be8b"
+  "surface_blake3": "blake3:cf9cdf23f14bf1fff7b090a8d365e8742f435b088e6f1f1ddc13cbab104760a4"
 }

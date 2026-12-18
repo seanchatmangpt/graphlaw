@@ -124,7 +124,7 @@ fn project_then_read_round_trips_and_manifest_matches_bytes() {
         assert_eq!(t["bytes"].as_u64(), Some(bytes.len() as u64), "{t}");
         assert_eq!(
             t["blake3"].as_str(),
-            Some(blake3::hash(&bytes).to_hex().as_str()),
+            Some(graphlaw::canon::sha512_hex32(&bytes).as_str()),
             "{t}"
         );
         assert_eq!(&bytes[..4], b"PAR1", "{t}");

@@ -16,10 +16,10 @@
 # historical pin (superseded 2026-10-28 v26.10.28 release re-mint): wasm 348c97fd826f0fe93d353690ea09976be500f31955e526b1ae2e36ca4ec2bb1e 74097211 graphlaw_wasm.wasm
 # historical pin (superseded 2026-10-29 GL28-13 ICU-root-removal relink; wrap-fcntl shim recipe): wasm c38b1fdb97ba462dc96000301d7ddf6a5109a7208c68a52f5ddd63ccbd6fda2c 74097211 graphlaw_wasm.wasm
 wasm 66369e37ad71d8c19817951565aad669379aa9b97ef5dacf7dda403f304cb117 62909469 graphlaw_wasm.wasm
-registry blake3:bbc37aa27054badac3f745fd2202edbda5a8cf503c52d2a899c44b40cc63b6c2 - capability-registry.json
-surface blake3:50bded026b7952505b4f4dbd9a937c5f01efcd5a27255bccec911afa5b67be8b - capability-registry.json
-receipt-surface blake3:8b3262ea0d0e76ad7f640107707942da85bb6b9f9b9690835af8c64c67572252 - src/duckdb_eval.rs+src/sql_ast.rs
-mcp-manifest blake3:ed0b14764e88b5238ff8c47244bf52b4b8ac2ba70e33bf73702b8edeb29cff64 - registry/mcp-manifest.json
+registry blake3:0186ce83ba977b6c7b9a0a224ce69e44a2943d088baadcb856da6c70525dc87e - capability-registry.json
+surface blake3:cf9cdf23f14bf1fff7b090a8d365e8742f435b088e6f1f1ddc13cbab104760a4 - capability-registry.json
+receipt-surface blake3:8b0e9853bbd8ab0d0ebe9bc8b5329cb10f94b48442ceba10f456ea542c024c82 - src/duckdb_eval.rs+src/sql_ast.rs
+mcp-manifest blake3:d4b420da49e306185a391af11af8afbcf24e54a2ad197fdc126ad63e33fd2ea9 - registry/mcp-manifest.json
 # receipt-surface: blake3 of the canonical graphlaw.receipt-surface/1 document
 #   (per-file blake3+bytes for src/duckdb_eval.rs and src/sql_ast.rs, the receipt-minting
 #   surface); recomputed by graphlaw::registry::receipt_surface_blake3(). Re-pin via

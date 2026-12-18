@@ -7,6 +7,7 @@ use graphlaw::receipt_chain::frame::{
 };
 use graphlaw::sql_ast::{SqlLiteral, compile_turtle};
 use graphlaw::sql_statement_kinds::SQL_STATEMENTS;
+use sha2::{Digest, Sha512};
 
 const KEY: &str = "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAt9+KeDkWJa7SiBb7AMdXAPV2qpRunztoC2c7DtRmN9+Lq2YQm4rMQmmAQcwyxTxcK8vwPKOiE4mLMwmQMvTty9tL+buREfvg5KJ+FY3Bv05cZYsf7VuYgUDcw41zSEE5W1thh5PiafcrMn7CPF0jN0oFfVvAHB/fAM0yaZGPKs3WYqnHAHa6v/cVMeiWZ/lQORCBqqL2hii1fEiuIqw6AOEoZVsN0/lqm7GfnD899zrzLOPRuP4YFg46drL1UyNdg+4TquJ2OV9kR4CAfdGRexqHFWLmoxkTfnUxJ4yL+gkV57K1H+smEdKrDhDX68pEFM/34E2eVKZoRU/0paxDZQIDAQAB";
 
@@ -152,7 +153,7 @@ fn state_receipt(kind: &str) -> [u8; 32] {
         .unwrap()
         .map(|r| r.unwrap())
         .collect();
-    let mut hasher = blake3::Hasher::new();
+    let mut hasher = Sha512::new();
     hasher.update(sql.as_bytes());
     hasher.update(&[0xff]);
     for (id, name) in &rows {
@@ -160,7 +161,7 @@ fn state_receipt(kind: &str) -> [u8; 32] {
         hasher.update(name.as_bytes());
         hasher.update(&[0]);
     }
-    *hasher.finalize().as_bytes()
+    hasher.finalize()[..32].try_into().unwrap()
 }
 
 #[test]
@@ -288,11 +289,11 @@ fn params_buffer(params: &[SqlLiteral]) -> Vec<u8> {
 fn h_query(turtle: &str, params: &[SqlLiteral]) -> [u8; 32] {
     // TC-HOT-01 two-node reference: h_ast = BLAKE3(Canon(G_AST)), then
     // H_query = BLAKE3(h_ast || P_params) (rec section 1.4 first formula).
-    let h_ast = *blake3::hash(&canon_bytes(turtle)).as_bytes();
-    let mut hasher = blake3::Hasher::new();
+    let h_ast = graphlaw::canon::sha512_32(&canon_bytes(turtle));
+    let mut hasher = Sha512::new();
     hasher.update(&h_ast);
     hasher.update(&params_buffer(params));
-    *hasher.finalize().as_bytes()
+    hasher.finalize()[..32].try_into().unwrap()
 }
 
 /// Seeds the two real tables the §7 MERGE reads and writes.
@@ -398,17 +399,18 @@ fn merge_receipt_is_blake3_of_canonical_graph_and_params_not_sql_text() {
     // Hashing the SQL text alone FAILS the court (rec §1.4).
     assert_ne!(
         receipt.query_hash,
-        *blake3::hash(receipt.sql_statement.as_bytes()).as_bytes(),
+        graphlaw::canon::sha512_32(receipt.sql_statement.as_bytes()),
         "query_hash must not be a hash of the SQL text"
     );
 
     // The state readback witness (SQL + table readback) stays a SEPARATE digest
     // from H_query — SQLRDF-09 keeps both witnesses distinct.
     assert_ne!(receipt.query_hash, {
-        let mut hasher = blake3::Hasher::new();
+        let mut hasher = Sha512::new();
         hasher.update(receipt.sql_statement.as_bytes());
         hasher.update(&[0xff]);
-        *hasher.finalize().as_bytes()
+        let out: [u8; 32] = hasher.finalize()[..32].try_into().unwrap();
+        out
     });
 }
 
@@ -489,8 +491,7 @@ fn process_scope_in_select_list_is_refusal_03_but_view_scope_executes() {
 }
 
 fn object_refs(object: &str) -> [PackedObjRef; 8] {
-    let digest = blake3::hash(object.as_bytes());
-    let bytes = digest.as_bytes();
+    let bytes = graphlaw::canon::sha512_32(object.as_bytes());
     let mut refs = [PackedObjRef(0); 8];
     for i in 0..8 {
         let word = u32::from_le_bytes(bytes[i * 4..i * 4 + 4].try_into().unwrap());

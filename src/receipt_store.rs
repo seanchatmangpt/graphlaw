@@ -143,6 +143,7 @@ pub struct ReceiptStore {
     dir: PathBuf,
 }
 
+#[cfg(test)]
 fn hex(bytes: &[u8]) -> String {
     const T: &[u8; 16] = b"0123456789abcdef";
     let mut s = String::with_capacity(bytes.len() * 2);
@@ -154,7 +155,7 @@ fn hex(bytes: &[u8]) -> String {
 }
 
 fn digest_of(bytes: &[u8]) -> String {
-    hex(blake3::hash(bytes).as_bytes())
+    crate::canon::sha512_hex32(bytes)
 }
 
 fn esc(s: &str) -> String {

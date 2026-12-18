@@ -74,7 +74,6 @@ ed25519-dalek = { version = "=2.2.0", default-features = false, features = ["std
 # into src/receipt_chain.rs::frame from bcinr-powl-receipt 26.7.28 — the
 # crates.io dep itself pulls bcinr-powl -> wasm4pm-compat, which is
 # nightly-only and cannot build under graphlaw's pinned stable toolchain.
-blake3 = "1"
 sha2 = { version = "0.10", default-features = false }
 hex = "0.4"
 serde = { version = "1", features = ["derive"] }

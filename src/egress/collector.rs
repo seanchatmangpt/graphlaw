@@ -3,7 +3,7 @@
 //! §3.3 deterministic normalization; Phase 2 of §5).
 //!
 //! Design constraints (all court-pinned in `tests/canonarrow_collector_court.rs`):
-//! - **NO arrow-rs re-import**: this module depends on `blake3` + `std` only —
+//! - **NO arrow-rs re-import**: this module depends on `sha2` + `std` only —
 //!   the Arrow IPC stream bytes (schema message, record-batch messages, EOS)
 //!   and their FlatBuffers metadata are written by hand in [`fb`]. Code-size
 //!   guard: `cargo tree` must not gain an arrow edge for the egress surface.
@@ -12,10 +12,10 @@
 //!   offset 128 — is 64-byte aligned within the full egress bytes), zero-filled
 //!   validity bitmaps (trailing bits 0b0), zero-filled inter-buffer padding,
 //!   declaration-order schema, declaration-order cell feed.
-//! - **Streaming BLAKE3**: each emitted message (schema, every batch) and the
-//!   end-of-stream marker are fed into one running `blake3::Hasher` as they are
+//! - **Streaming SHA-512**: each emitted message (schema, every batch) and the
+//!   end-of-stream marker are fed into one running `sha2::Sha512` as they are
 //!   produced; [`CanonArrowCollector::finish`] seals it as the payload-region
-//!   `columnar_digest` (ADR §3.2: BLAKE3 over the payload region).
+//!   `columnar_digest` (ADR §3.2: SHA-512 over the payload region).
 //! - **`FLAG_STRICT_PROJECTION_ORDER` is always set**; the field order is the
 //!   caller's declared order — lexicographic reordering is prohibited (ADR §3.3
 //!   rule 1). The eval seam feeds the schema verbatim from
@@ -28,6 +28,8 @@
 //!   non-tabular arm is wired here.
 
 use std::fmt;
+
+use sha2::{Digest, Sha512};
 
 use super::arrow::{
     ArrowEgressHeader, FLAG_HAS_NULLS, FLAG_STRICT_PROJECTION_ORDER,
@@ -275,7 +277,7 @@ pub struct CanonArrowCollector {
     /// Payload region bytes (schema message + batch messages + EOS).
     payload: Vec<u8>,
     /// Running payload-region hash, fed per message as emitted.
-    hasher: blake3::Hasher,
+    hasher: Sha512,
     /// Sealed record batches.
     batches: u32,
     /// Any null cell seen in any sealed batch (FLAG_HAS_NULLS witness).
@@ -291,7 +293,7 @@ impl CanonArrowCollector {
             schema,
             columns,
             payload: Vec::new(),
-            hasher: blake3::Hasher::new(),
+            hasher: Sha512::new(),
         } // field-count mismatch sentinel
         if !this.schema.is_empty() {
             let msg = fb::schema_message(&this.schema);

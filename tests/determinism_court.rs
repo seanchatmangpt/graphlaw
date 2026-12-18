@@ -76,6 +76,7 @@ use graphlaw::receipt_chain::validator::{Clock, FixedClock, ReceiptValidator, Sy
 use graphlaw::receipt_chain::{Andon, RECEIPT_RECORD_VERSION, ReceiptRecord};
 use graphlaw::sql_ast::{CompiledQuery, SqlLiteral, compile_turtle};
 use purrdf::TermValue;
+use sha2::{Digest, Sha512};
 
 // ---------------------------------------------------------------------------
 // Shared constants
@@ -224,9 +225,9 @@ fn chain_record(
         ts_ns,
         duration_ms: None,
         origin: None,
-        payload_hash_hex: hex::encode(
-            blake3::hash(format!("P04-RECORD-{instruction_id}").as_bytes()).as_bytes(),
-        ),
+        payload_hash_hex: hex::encode(graphlaw::canon::sha512_32(
+            format!("P04-RECORD-{instruction_id}").as_bytes(),
+        )),
         prev_chain_hash_hex: hex::encode(prev),
         chain_hash_hex: String::new(),
         andon: Andon::Green,
@@ -311,14 +312,14 @@ fn pure_lib_payload(param_tag: &str) -> PureLibPayload {
     let attest_att_json = att.to_json();
 
     // Composite fold (fixed-size inputs + the two variable strings; unambiguous).
-    let mut h = blake3::Hasher::new();
+    let mut h = Sha512::new();
     h.update(b"P04-PROBE-V1");
     h.update(&h_query);
     h.update(&v2_empty);
     h.update(&chain_head);
     h.update(attest_payload.as_bytes());
     h.update(attest_att_json.as_bytes());
-    let composite = *h.finalize().as_bytes();
+    let composite: [u8; 32] = h.finalize()[..32].try_into().unwrap();
 
     PureLibPayload {
         h_query,
@@ -408,10 +409,10 @@ fn p04_leg1_seal_stability_100_fresh_engines() {
         }
 
         // BLAKE3 fold-chain over every seal (anti-vacuity witness).
-        let mut hasher = blake3::Hasher::new();
+        let mut hasher = Sha512::new();
         hasher.update(&fold);
         hasher.update(&hex_decode(&v2).expect("v2 hex decodes"));
-        fold = *hasher.finalize().as_bytes();
+        fold = hasher.finalize()[..32].try_into().unwrap();
         if i == 0 {
             fold_0 = Some(fold);
         }

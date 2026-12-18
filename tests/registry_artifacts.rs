@@ -111,11 +111,7 @@ fn canonical(v: &Value, out: &mut String) {
 fn blake3_of(v: &Value) -> String {
     let mut s = String::new();
     canonical(v, &mut s);
-    format!("blake3:{}", hex(blake3::hash(s.as_bytes()).as_bytes()))
-}
-
-fn hex(bytes: &[u8]) -> String {
-    bytes.iter().map(|b| format!("{b:02x}")).collect()
+    format!("blake3:{}", graphlaw::canon::sha512_hex32(s.as_bytes()))
 }
 
 /// Pretty form required of the committed file: sorted keys, 2-space indent, LF.
@@ -666,7 +662,7 @@ fn artifacts_pin_file_carries_the_live_registry_and_surface_digests() {
         let path = std::env::var("GRAPHLAW_WASM").expect("GRAPHLAW_WASM set with the pin check");
         let bytes = std::fs::read(path).expect("wasm readable");
         assert_eq!(
-            hex(blake3::hash(&bytes).as_bytes()),
+            graphlaw::canon::sha512_hex32(&bytes),
             wasm[1],
             "wasm pin is stale"
         );
@@ -1052,7 +1048,7 @@ fn receipt_surface_pin_matches_live_files_and_refuses_drift() {
             .unwrap_or_else(|e| panic!("{path} readable: {e}"));
         assert_eq!(
             f["blake3"],
-            json!(format!("blake3:{}", hex(blake3::hash(&bytes).as_bytes()))),
+            json!(format!("blake3:{}", graphlaw::canon::sha512_hex32(&bytes))),
             "{path} per-file digest"
         );
         assert_eq!(f["bytes"], json!(bytes.len()), "{path} byte count");
@@ -1060,7 +1056,7 @@ fn receipt_surface_pin_matches_live_files_and_refuses_drift() {
         let mut mutated = bytes.clone();
         mutated[0] ^= 0xFF;
         assert_ne!(
-            hex(blake3::hash(&mutated).as_bytes()),
+            graphlaw::canon::sha512_hex32(&mutated),
             f["blake3"].as_str().unwrap().trim_start_matches("blake3:"),
             "{path} drift control"
         );

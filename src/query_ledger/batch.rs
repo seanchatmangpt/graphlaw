@@ -193,7 +193,7 @@ fn hex(bytes: &[u8]) -> String {
 }
 
 pub(super) fn digest_of(bytes: &[u8]) -> String {
-    hex(blake3::hash(bytes).as_bytes())
+    crate::canon::sha512_hex32(bytes)
 }
 
 // Hand-rolled escaper, mirroring src/receipt_store.rs conventions verbatim.

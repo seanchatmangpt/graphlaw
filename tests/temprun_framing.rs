@@ -44,12 +44,7 @@ fn load_pinned_ontology() -> LawState {
         b.push('\n');
         b
     };
-    let digest = blake3::hash(body.as_bytes());
-    let hex: String = digest
-        .as_bytes()
-        .iter()
-        .map(|b| format!("{b:02x}"))
-        .collect();
+    let hex = graphlaw::canon::sha512_hex32(body.as_bytes());
     assert_eq!(
         hex, PIN_BLAKE3,
         "pinned ontology body drifted from the documented blake3"

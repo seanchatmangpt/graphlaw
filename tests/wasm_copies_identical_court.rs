@@ -7,6 +7,7 @@
 //! the dependent check prints a loud `SKIP` with its reason, and
 //! `GRAPHLAW_REQUIRE_SIBLINGS=1` turns that skip into a hard failure.
 
+use sha2::{Digest, Sha512};
 use std::fs::{self, File};
 use std::io::Read;
 use std::path::{Path, PathBuf};
@@ -32,7 +33,7 @@ struct Fingerprint {
 /// Streaming length + blake3 of one file (the wasm is ~60 MB; never hold two at once).
 fn fingerprint(path: &Path) -> Result<Fingerprint, String> {
     let mut f = File::open(path).map_err(|e| format!("{}: open failed: {e}", path.display()))?;
-    let mut hasher = blake3::Hasher::new();
+    let mut hasher = Sha512::new();
     let mut buf = vec![0u8; 1 << 20];
     let mut len = 0u64;
     loop {
@@ -45,9 +46,11 @@ fn fingerprint(path: &Path) -> Result<Fingerprint, String> {
         hasher.update(&buf[..n]);
         len += n as u64;
     }
+    let digest = hasher.finalize();
+    let hex32: String = digest[..32].iter().map(|b| format!("{b:02x}")).collect();
     Ok(Fingerprint {
         len,
-        blake3_hex: hasher.finalize().to_hex().to_string(),
+        blake3_hex: hex32,
     })
 }
 

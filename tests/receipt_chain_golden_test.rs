@@ -28,7 +28,7 @@ const FIXTURE_PATH: &str = "tests/fixtures/fm_chain_009.json";
 fn fixture_bytes() -> Vec<u8> {
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(FIXTURE_PATH);
     let bytes = std::fs::read(&path).expect("fixture file readable");
-    let got = hex::encode(blake3::hash(&bytes).as_bytes());
+    let got = graphlaw::canon::sha512_hex32(&bytes);
     assert_eq!(
         got, FIXTURE_BLAKE3,
         "fixture drift: {FIXTURE_PATH} changed; if intentional, re-pin FIXTURE_BLAKE3 AND mirror the byte-identical copy in affidavit-core/tests/fixtures/fm_chain_009.json"
@@ -48,7 +48,7 @@ fn fixture_pin_detects_one_sided_edits() {
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(FIXTURE_PATH);
     let bytes = std::fs::read(&path).expect("fixture file readable");
     assert_eq!(
-        hex::encode(blake3::hash(&bytes).as_bytes()),
+        graphlaw::canon::sha512_hex32(&bytes),
         FIXTURE_BLAKE3,
         "FM-CHAIN-009 fixture edited without re-pinning in both repos"
     );

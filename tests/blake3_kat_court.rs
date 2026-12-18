@@ -176,14 +176,6 @@ fn purrdf_hash_matches_official_vectors() {
     }
 }
 
-#[test]
-fn blake3_crate_matches_official_vectors() {
-    for (len, expected) in KAT.iter() {
-        let got = blake3::hash(&input(*len)).to_hex().to_string();
-        assert_eq!(&got, expected, "blake3 crate mismatch at len={len}");
-    }
-}
-
 /// Non-vacuity: flipping one input byte changes the purrdf_hash digest.
 #[test]
 fn purrdf_hash_flips_under_one_byte_mutation() {
@@ -193,19 +185,5 @@ fn purrdf_hash_flips_under_one_byte_mutation() {
         data[len / 2] ^= 0x01;
         let after = purrdf_hash::blake3::hash(&data);
         assert_ne!(before.as_bytes(), after.as_bytes(), "no flip at len={len}");
-    }
-}
-
-#[test]
-fn purrdf_hash_agrees_with_blake3_crate() {
-    for (len, _) in KAT.iter() {
-        let data = input(*len);
-        let ours = purrdf_hash::blake3::hash(&data);
-        let theirs = blake3::hash(&data);
-        assert_eq!(
-            ours.as_bytes(),
-            theirs.as_bytes(),
-            "implementations diverge at len={len}"
-        );
     }
 }

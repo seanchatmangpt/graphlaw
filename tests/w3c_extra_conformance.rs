@@ -623,7 +623,7 @@ fn run_suite(suite: &str) -> Option<Report> {
                 println!(
                     "PROVENANCE {suite} {} blake3={}",
                     f.display(),
-                    blake3::hash(&bytes).to_hex()
+                    graphlaw::canon::sha512_hex32(&bytes)
                 );
             }
         }

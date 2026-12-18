@@ -707,19 +707,20 @@ impl CompiledQuery {
     }
 
     fn compute_seal(&self) -> [u8; 32] {
-        let mut h = blake3::Hasher::new();
+        use sha2::{Digest, Sha512};
+        let mut h = Sha512::new();
         h.update(self.sql.as_bytes());
-        h.update(&[self.cacheable as u8]);
-        h.update(&self.receipt_state.unwrap_or([0u8; 32]));
+        h.update([self.cacheable as u8]);
+        h.update(self.receipt_state.unwrap_or([0u8; 32]));
         if let Some(canon) = &self.canon_graph_bytes {
             h.update(canon);
         }
         // Presence-flag bytes: receipt_state present, canon bytes present.
-        h.update(&[
+        h.update([
             self.receipt_state.is_some() as u8,
             self.canon_graph_bytes.is_some() as u8,
         ]);
-        *h.finalize().as_bytes()
+        h.finalize()[..32].try_into().unwrap()
     }
 
     /// True exactly when the query still carries a valid admission seal,

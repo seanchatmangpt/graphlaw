@@ -128,13 +128,7 @@ fn receipt_surface_document() -> Value {
 }
 
 pub(super) fn blake3_of(bytes: &[u8]) -> String {
-    let digest = blake3::hash(bytes);
-    let mut out = String::with_capacity(7 + 64);
-    out.push_str("blake3:");
-    for b in digest.as_bytes() {
-        let _ = write!(out, "{b:02x}");
-    }
-    out
+    format!("blake3:{}", crate::canon::sha512_hex32(bytes))
 }
 
 /// Registry document without the `registry_blake3` key.

@@ -42,7 +42,10 @@ fn parse(ttl: &str) -> std::sync::Arc<RdfDataset> {
 
 fn blake3_identity(graph: &RdfDataset) -> String {
     let canon = try_canonicalize(graph).expect("canonicalize");
-    format!("blake3:{}", blake3::hash(canon.nquads.as_bytes()).to_hex())
+    format!(
+        "blake3:{}",
+        graphlaw::canon::sha512_hex32(canon.nquads.as_bytes())
+    )
 }
 
 #[test]

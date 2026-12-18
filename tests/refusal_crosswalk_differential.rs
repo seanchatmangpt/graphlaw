@@ -84,13 +84,7 @@ fn fixture_path(rel: &str) -> String {
 }
 
 fn blake3_hex(bytes: &[u8]) -> String {
-    let mut h = blake3::Hasher::new();
-    h.update(bytes);
-    h.finalize()
-        .as_bytes()
-        .iter()
-        .map(|b| format!("{b:02x}"))
-        .collect()
+    graphlaw::canon::sha512_hex32(bytes)
 }
 
 /// Verify pinned bytes match manifest.blake3 before any evaluation runs.

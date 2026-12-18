@@ -748,7 +748,7 @@ fn emit_conformance_report() {
         // BLAKE3 of the table text binds the report to the producing binary:
         // the hash is computed from the exact rows this binary rendered, plus
         // the crate version of the binary that produced them.
-        let binding = blake3::hash(
+        let binding = graphlaw::canon::sha512_hex32(
             format!("graphlaw v{} || {}", env!("CARGO_PKG_VERSION"), table).as_bytes(),
         );
         let body = format!(
@@ -758,7 +758,7 @@ fn emit_conformance_report() {
              Producer: graphlaw v{} (tests/sql_rdf_conformance.rs)\n\n\
              {table}{totals}\nTable BLAKE3: `{}`\n",
             env!("CARGO_PKG_VERSION"),
-            binding.to_hex(),
+            binding,
         );
         if let Some(parent) = std::path::Path::new(&path).parent() {
             let _ = std::fs::create_dir_all(parent);

@@ -529,7 +529,7 @@ fn court_d_legacy_pin_shipped_artifact_refuses_duckdb_op() {
             return;
         }
     };
-    let digest = blake3::Hasher::new().update(&bytes).finalize().to_string();
+    let digest = graphlaw::canon::sha512_hex32(&bytes);
     if digest != LEGACY_DIGEST {
         if std::env::var("GRAPHLAW_REQUIRE_WASM").as_deref() == Ok("1") {
             panic!(

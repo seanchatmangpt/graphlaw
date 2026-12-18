@@ -108,7 +108,7 @@ pub fn hex_decode(s: &str) -> Option<Vec<u8>> {
 }
 
 fn blake3_hex(bytes: &[u8]) -> String {
-    hex_encode(blake3::hash(bytes).as_bytes())
+    crate::canon::sha512_hex32(bytes)
 }
 
 fn malformed(m: impl Into<String>) -> AttestError {
@@ -706,18 +706,20 @@ pub mod receipt_fold {
         h_triples: &[u8; 32],
         epoch: u64,
     ) -> [u8; 32] {
-        let mut h = blake3::Hasher::new();
+        use sha2::{Digest, Sha512};
+        let mut h = Sha512::new();
         h.update(h_query);
         h.update(h_pre);
         h.update(h_post);
         h.update(h_triples);
-        h.update(&epoch.to_le_bytes());
-        *h.finalize().as_bytes()
+        h.update(epoch.to_le_bytes());
+        let d = h.finalize();
+        d[..32].try_into().unwrap()
     }
 
     /// The v2 dual-witness receipt fold (ADR §3.1):
-    /// `BLAKE3("GLAW_RECEIPT_V2" ∥ H_query ∥ H_pre ∥ H_post ∥ H_triples ∥
-    ///  H_columnar ∥ epoch)`. `receipt_v1` verifiers are untouched: this is
+    /// `SHA-512("GLAW_RECEIPT_V2" ∥ H_query ∥ H_pre ∥ H_post ∥ H_triples ∥
+    ///  H_columnar ∥ epoch)[..32]`. `receipt_v1` verifiers are untouched: this is
     /// a new constructor, not a modification of [`receipt_v1`].
     pub fn receipt_v2(
         h_query: &[u8; 32],
@@ -727,15 +729,17 @@ pub mod receipt_fold {
         h_columnar: &[u8; 32],
         epoch: u64,
     ) -> [u8; 32] {
-        let mut h = blake3::Hasher::new();
+        use sha2::{Digest, Sha512};
+        let mut h = Sha512::new();
         h.update(GLAW_RECEIPT_V2);
         h.update(h_query);
         h.update(h_pre);
         h.update(h_post);
         h.update(h_triples);
         h.update(h_columnar);
-        h.update(&epoch.to_le_bytes());
-        *h.finalize().as_bytes()
+        h.update(epoch.to_le_bytes());
+        let d = h.finalize();
+        d[..32].try_into().unwrap()
     }
 
     #[cfg(test)]
@@ -745,7 +749,7 @@ pub mod receipt_fold {
 
         /// Deterministic 32-byte test input from a counter.
         fn test_digest(seed: u8) -> [u8; 32] {
-            *blake3::hash(&[seed]).as_bytes()
+            crate::canon::sha512_32(&[seed])
         }
 
         /// Preservation proof: the v1 fold output is pinned to a golden
@@ -759,12 +763,12 @@ pub mod receipt_fold {
             let h_post = test_digest(3);
             let h_triples = test_digest(4);
             let d = receipt_v1(&h_query, &h_pre, &h_post, &h_triples, 7);
-            // Golden minted at introduction with b3sum over the exact fold
-            // input BLAKE3(0x01) ∥ BLAKE3(0x02) ∥ BLAKE3(0x03) ∥ BLAKE3(0x04)
-            // ∥ epoch=7u64_le.
+            // Golden computed with SHA-512[..32] over the exact fold input
+            // SHA-512[..32](0x01) ∥ SHA-512[..32](0x02) ∥ SHA-512[..32](0x03) ∥
+            // SHA-512[..32](0x04) ∥ epoch=7u64_le.
             assert_eq!(
                 hex_encode(&d),
-                "63bff90dee1c16beb2881e11664a1e8c0b6942abe39ba5726d9ce1f9708a8ffe"
+                "7cc2ce61c9ce2138ce8a27e1751911f69fe11d24f11760696d9fa074064da715"
             );
         }
 
@@ -797,11 +801,11 @@ pub mod receipt_fold {
                 test_digest(4),
             );
             let empty = canon_arrow_empty_v1();
-            // CANON_ARROW_EMPTY_V1 itself is pinned (minted with b3sum over
+            // CANON_ARROW_EMPTY_V1 itself is pinned (SHA-512[..32] over
             // the literal bytes b"CANON_ARROW_EMPTY_V1").
             assert_eq!(
                 hex_encode(&empty),
-                "db2da6fc6ec068a661a7028f220524ea6fad4b3cbf7f72df336dd99fd44f7b0c"
+                "da4dee21e0ba638571a21e8e06e418628eb9a57b4aca552c343362584103d7ea"
             );
             let sealed = receipt_v2(&a, &b, &c, &d, &empty, 0);
             let again = receipt_v2(&a, &b, &c, &d, &empty, 0);
@@ -809,7 +813,7 @@ pub mod receipt_fold {
             // Full v2 golden over the same pinned inputs, epoch = 0.
             assert_eq!(
                 hex_encode(&sealed),
-                "f67aa8f58af1bb1c0927db5906e1133e95b4f816f5b2dc4d1c2997d5e65d5060"
+                "5c5ff65fc9f913bbdd8fd460527bdeb0890fa5735daa8498740db5e3389de400"
             );
             // and a different epoch flips it (the fold is injective enough
             // on its inputs that a single flipped byte shows separation)

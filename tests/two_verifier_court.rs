@@ -102,7 +102,7 @@ fn wo08_two_verifiers_agree_on_h_query() {
         .clone()
         .expect("graph-backed compile carries canon bytes");
     // B re-derives h_ast from the canonical bytes themselves.
-    let h_ast_b = *blake3::hash(&canon_b).as_bytes();
+    let h_ast_b = graphlaw::canon::sha512_32(&canon_b);
     let h_b = fold_params_anchored(&h_ast_b, &compiled_a.params);
     assert_eq!(
         h_a, h_b,
@@ -183,13 +183,12 @@ fn wo08_one_mutated_param_makes_digests_diverge() {
     );
 
     // Fold-path divergence with a fresh hasher on B's side.
-    let h_ast = *blake3::hash(
+    let h_ast = graphlaw::canon::sha512_32(
         compiled_b
             .canon_graph_bytes
             .as_deref()
             .expect("canon bytes present"),
-    )
-    .as_bytes();
+    );
     let h_b_fold = fold_params_anchored(&h_ast, &compiled_b.params);
     assert_ne!(
         h_a, h_b_fold,
@@ -227,7 +226,7 @@ fn wo08_formula_consistency_inline_and_large_param_branches() {
         .canon_graph_bytes
         .clone()
         .expect("graph-backed compile carries canon bytes");
-    let h_ast = *blake3::hash(&canon).as_bytes();
+    let h_ast = graphlaw::canon::sha512_32(&canon);
 
     // Inline branch: the document's own single short-string param.
     let h_inline = fold_params_anchored(&h_ast, &compiled.params);

@@ -18,7 +18,7 @@ fn fresh_dir(tag: &str) -> PathBuf {
 /// typed error (if any) and the digest naming the file.
 fn open_over(tag: &str, body: &[u8]) -> (Result<(), LedgerError>, String) {
     let dir = fresh_dir(tag);
-    let digest = blake3::hash(body).to_hex().to_string();
+    let digest = graphlaw::canon::sha512_hex32(body);
     std::fs::write(dir.join(format!("{digest}.json")), body).unwrap();
     let r = QueryLedger::open(&dir).map(drop);
     let _ = std::fs::remove_dir_all(&dir);

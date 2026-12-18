@@ -29,6 +29,7 @@ use graphlaw::duckdb_eval::{
 };
 use graphlaw::sql_ast::compile_turtle;
 use purrdf::TermValue;
+use sha2::{Digest, Sha512};
 
 /// Independent hex helper (the `hex` crate is not a dev-dependency).
 fn hex(bytes: &[u8]) -> String {
@@ -78,14 +79,14 @@ fn independent_h_columnar(triples: &[RdfTriple]) -> [u8; 32] {
         }
         columns.entry(t.predicate.clone()).or_default().push(t);
     }
-    let mut hasher = blake3::Hasher::new();
+    let mut hasher = Sha512::new();
     for pred in &order {
         let column = columns[pred].clone();
         let buf = serde_json::to_vec(&column).expect("plain-data serialize");
         hasher.update(&(buf.len() as u64).to_le_bytes());
         hasher.update(&buf);
     }
-    *hasher.finalize().as_bytes()
+    hasher.finalize()[..32].try_into().unwrap()
 }
 
 /// Fully independent `receipt_v2` fold: hand-built byte concatenation
@@ -100,7 +101,7 @@ fn independent_v2_fold(
     h_columnar: &[u8; 32],
     epoch: u64,
 ) -> [u8; 32] {
-    let mut h = blake3::Hasher::new();
+    let mut h = Sha512::new();
     h.update(b"GLAW_RECEIPT_V2");
     h.update(h_query);
     h.update(h_pre);
@@ -108,7 +109,7 @@ fn independent_v2_fold(
     h.update(h_triples);
     h.update(h_columnar);
     h.update(&epoch.to_le_bytes());
-    *h.finalize().as_bytes()
+    h.finalize()[..32].try_into().unwrap()
 }
 
 /// Independent `H_triples` recomputation: BLAKE3 over the whole SerTerm
@@ -116,7 +117,7 @@ fn independent_v2_fold(
 /// path from the streamed `h_triples_serterm`).
 fn independent_h_triples(triples: &[RdfTriple]) -> [u8; 32] {
     let buf = serde_json::to_vec(&triples).expect("plain-data serialize");
-    *blake3::hash(&buf).as_bytes()
+    graphlaw::canon::sha512_32(&buf)
 }
 
 /// Verify the Phase 3 fields on `receipt` against a fully independent

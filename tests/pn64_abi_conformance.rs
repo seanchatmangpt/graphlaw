@@ -64,7 +64,7 @@ fn read_pack_file(rel: &str) -> String {
 
 fn assert_pinned(rel: &str, bytes: &[u8], want: &str) {
     assert!(!want.is_empty(), "{rel} pin is deliberately unset");
-    let got = hex(blake3::hash(bytes).as_bytes());
+    let got = hex(&graphlaw::canon::sha512_32(bytes));
     assert_eq!(
         got, want,
         "{rel} drifted from its pinned blake3; re-pin the court"

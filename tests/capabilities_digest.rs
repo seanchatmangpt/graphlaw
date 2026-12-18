@@ -63,11 +63,10 @@ fn canonical(v: &Value) -> String {
 }
 
 fn blake3(v: &Value) -> String {
-    let mut h = blake3::Hasher::new();
-    h.update(canonical(v).as_bytes());
-    let d = h.finalize();
-    let hex: String = d.as_bytes().iter().map(|b| format!("{b:02x}")).collect();
-    format!("blake3:{hex}")
+    format!(
+        "blake3:{}",
+        graphlaw::canon::sha512_hex32(canonical(v).as_bytes())
+    )
 }
 
 fn surface_of(caps: &Value) -> Value {

@@ -1390,17 +1390,19 @@ pub fn enforce_attach_policy_with(sql: &str, roots: Option<&str>) -> Result<(), 
     Err(outside(&raw))
 }
 
-/// Mint an opaque cursor id (BLAKE3 over a process-local counter, the query
-/// hash and the row count; never from caller-supplied strings alone).
+/// Mint an opaque cursor id (SHA-512 truncated to 32 bytes / 64 hex chars over
+/// a process-local counter, the query hash and the row count; never from
+/// caller-supplied strings alone).
 fn cursor_id(query_hash: &[u8; 32], rows: usize) -> String {
+    use sha2::{Digest, Sha512};
     static COUNTER: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
     let n = COUNTER.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    let mut h = blake3::Hasher::new();
+    let mut h = Sha512::new();
     h.update(b"graphlaw.duckdb.cursor.v1");
     h.update(query_hash);
-    h.update(&rows.to_le_bytes());
-    h.update(&n.to_le_bytes());
-    hex::encode(h.finalize().as_bytes())
+    h.update(rows.to_le_bytes());
+    h.update(n.to_le_bytes());
+    hex::encode(&h.finalize()[..32])
 }
 
 /// The ABI surface of op-15; called from `src/abi.rs::dispatch`.

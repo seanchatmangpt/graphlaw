@@ -163,7 +163,7 @@ fn provenance_covers_every_fixture_and_pins_old_generator() {
                 .unwrap_or_else(|e| panic!("{file} unreadable: {e}"));
             assert_eq!(
                 recorded,
-                &blake3::hash(&bytes).to_hex().to_string(),
+                &graphlaw::canon::sha512_hex32(&bytes),
                 "{file}: blake3 differs from PROVENANCE; regenerate only with rev 2223f89"
             );
         }

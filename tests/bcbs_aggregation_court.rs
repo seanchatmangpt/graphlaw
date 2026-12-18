@@ -135,7 +135,7 @@ fn seal_child(
     response_bytes: &[u8],
     subsidiary: &str,
 ) -> ReceiptRecord {
-    let payload_hash = blake3::hash(response_bytes);
+    let payload_hash = graphlaw::canon::sha512_hex32(response_bytes);
     let mut record = ReceiptRecord {
         version: RECEIPT_RECORD_VERSION,
         instruction_id,
@@ -145,7 +145,7 @@ fn seal_child(
         ts_ns,
         duration_ms: None,
         origin: None,
-        payload_hash_hex: payload_hash.to_string(),
+        payload_hash_hex: payload_hash,
         prev_chain_hash_hex: hex::encode(prev_chain),
         chain_hash_hex: String::new(),
         andon: Andon::Green,
