@@ -11,7 +11,7 @@ use std::time::Instant;
 
 use graphlaw::abi::call_json;
 use graphlaw::admission::capacity_court::{self, CapacityRefusal, CapacitySignal};
-use graphlaw::policy::{Entry, Outcome, PolicyRefusalKind, Problem, admit_parsed};
+use graphlaw::policy::{Entry, Outcome, PolicyRefusalKind, Problem, admit, admit_parsed};
 use graphlaw::qualification::{self, Observation, Standing};
 use serde_json::{Value, json};
 
@@ -239,13 +239,269 @@ fn cell_capacity_valid_admitted() {
     assert_eq!(capacity_court::admit(1_000, 4, Some(&sig)), Ok(4));
 }
 
+fn cell_policy_u64_overflow_refused() {
+    let mut problem = base_problem();
+    problem
+        .transitions
+        .insert(("go".to_string(), "s0".to_string(), "s0".to_string()));
+    let policy = [Entry {
+        state: "s0".to_string(),
+        action: "go".to_string(),
+        // Under wrapping u64 addition, u64::MAX + 1_000_001 == 1_000_000!
+        outcomes: vec![
+            Outcome {
+                state: "s1".to_string(),
+                probability_ppm: u64::MAX,
+            },
+            Outcome {
+                state: "s0".to_string(),
+                probability_ppm: 1_000_001,
+            },
+        ],
+    }];
+    let err = admit_parsed(&problem, &policy).expect_err("u64 overflow must refuse");
+    assert_eq!(err.kind, PolicyRefusalKind::BadMass);
+    assert!(
+        err.message.contains("overflows u64"),
+        "unexpected refusal message: {}",
+        err.message
+    );
+}
+
+fn cell_policy_duplicate_outcome_refused() {
+    let problem = base_problem();
+    let policy = [Entry {
+        state: "s0".to_string(),
+        action: "go".to_string(),
+        outcomes: vec![
+            Outcome {
+                state: "s1".to_string(),
+                probability_ppm: 500_000,
+            },
+            Outcome {
+                state: "s1".to_string(),
+                probability_ppm: 500_000,
+            },
+        ],
+    }];
+    let err = admit_parsed(&problem, &policy).expect_err("duplicate outcome must refuse");
+    assert_eq!(err.kind, PolicyRefusalKind::Malformed);
+    assert!(
+        err.message.contains("duplicate outcome"),
+        "unexpected refusal message: {}",
+        err.message
+    );
+}
+
+fn cell_policy_empty_outcomes_refused() {
+    let problem = base_problem();
+    let policy = [Entry {
+        state: "s0".to_string(),
+        action: "go".to_string(),
+        outcomes: vec![],
+    }];
+    let err = admit_parsed(&problem, &policy).expect_err("empty outcomes must refuse");
+    assert_eq!(err.kind, PolicyRefusalKind::BadMass);
+}
+
+fn cell_policy_undeclared_outcome_state_refused() {
+    let mut problem = base_problem();
+    problem
+        .transitions
+        .insert(("go".to_string(), "s0".to_string(), "ghost".to_string()));
+    problem
+        .transitions
+        .insert(("escape".to_string(), "ghost".to_string(), "s1".to_string()));
+    let policy = [
+        Entry {
+            state: "s0".to_string(),
+            action: "go".to_string(),
+            outcomes: vec![Outcome {
+                state: "ghost".to_string(),
+                probability_ppm: 1_000_000,
+            }],
+        },
+        Entry {
+            state: "ghost".to_string(),
+            action: "escape".to_string(),
+            outcomes: vec![Outcome {
+                state: "s1".to_string(),
+                probability_ppm: 1_000_000,
+            }],
+        },
+    ];
+    let err = admit_parsed(&problem, &policy).expect_err("undeclared outcome state must refuse");
+    assert_eq!(err.kind, PolicyRefusalKind::Malformed);
+    assert!(
+        err.message.contains("not declared in problem.states"),
+        "unexpected refusal message: {}",
+        err.message
+    );
+}
+
+fn cell_policy_duplicate_initial_state_refused() {
+    let mut problem = base_problem();
+    problem.initial = vec!["s0".to_string(), "s0".to_string()];
+    let policy = [Entry {
+        state: "s0".to_string(),
+        action: "go".to_string(),
+        outcomes: vec![Outcome {
+            state: "s1".to_string(),
+            probability_ppm: 1_000_000,
+        }],
+    }];
+    let err = admit_parsed(&problem, &policy).expect_err("duplicate initial state must refuse");
+    assert_eq!(err.kind, PolicyRefusalKind::Malformed);
+    assert!(
+        err.message.contains("duplicate initial state"),
+        "unexpected refusal message: {}",
+        err.message
+    );
+}
+
+fn cell_policy_bad_ppm_json_types_refused() {
+    let problem = json!({
+        "states": [
+            {"id": "s0", "facts": ["start"]},
+            {"id": "s1", "facts": ["done"]}
+        ],
+        "initial_states": ["s0"],
+        "goal": {"facts": ["done"]},
+        "transitions": [{"action": "go", "from": "s0", "to": "s1"}]
+    })
+    .to_string();
+    let bad_ppms = [
+        "-1",
+        "1000000.0",
+        "0.5",
+        "\"1000000\"",
+        "true",
+        "null",
+        "18446744073709551616",
+    ];
+    for ppm in bad_ppms {
+        let policy = format!(
+            r#"[{{"state":"s0","action":"go","outcomes":[{{"state":"s1","probability_ppm":{ppm}}}]}}]"#
+        );
+        let err = admit(&problem, &policy)
+            .unwrap_err_or_else(|| panic!("bad probability_ppm {ppm} must refuse"));
+        assert_eq!(
+            err.kind,
+            PolicyRefusalKind::Malformed,
+            "ppm={ppm} gave {err:?}"
+        );
+    }
+}
+
+trait UnwrapErrOrElse<E> {
+    fn unwrap_err_or_else(self, f: impl FnOnce() -> E) -> E;
+}
+
+impl<T, E> UnwrapErrOrElse<E> for Result<T, E> {
+    fn unwrap_err_or_else(self, f: impl FnOnce() -> E) -> E {
+        match self {
+            Err(e) => e,
+            Ok(_) => f(),
+        }
+    }
+}
+
+fn cell_policy_non_object_problem_and_goal_refused() {
+    let policy =
+        r#"[{"state":"s0","action":"go","outcomes":[{"state":"s1","probability_ppm":1000000}]}]"#;
+    for bad in ["[]", "\"problem\"", "null", "42"] {
+        let err = admit(bad, policy).expect_err("non-object problem must refuse");
+        assert_eq!(err.kind, PolicyRefusalKind::Malformed);
+        assert!(
+            err.message.contains("expected JSON object"),
+            "bad={bad}: {}",
+            err.message
+        );
+    }
+    let bad_goal = r#"{"states":[{"id":"s0","facts":["start"]},{"id":"s1","facts":["done"]}],"initial_states":["s0"],"goal":["done"],"transitions":[{"action":"go","from":"s0","to":"s1"}]}"#;
+    let err = admit(bad_goal, policy).expect_err("non-object goal must refuse");
+    assert_eq!(err.kind, PolicyRefusalKind::Malformed);
+    assert!(
+        err.message.contains("`goal` must be a JSON object"),
+        "msg={}",
+        err.message
+    );
+}
+
+fn cell_policy_unsafe_state_reachable_refused() {
+    let mut problem = base_problem();
+    problem.unsafe_states.insert("s1".to_string());
+    let policy = [Entry {
+        state: "s0".to_string(),
+        action: "go".to_string(),
+        outcomes: vec![Outcome {
+            state: "s1".to_string(),
+            probability_ppm: 1_000_000,
+        }],
+    }];
+    let err = admit_parsed(&problem, &policy).expect_err("unsafe reachable state must refuse");
+    assert_eq!(err.kind, PolicyRefusalKind::DeadEnd);
+}
+
+fn cell_policy_bad_mass_sum_refused() {
+    let problem = base_problem();
+    for bad in [999_999u64, 1_000_001u64] {
+        let policy = [Entry {
+            state: "s0".to_string(),
+            action: "go".to_string(),
+            outcomes: vec![Outcome {
+                state: "s1".to_string(),
+                probability_ppm: bad,
+            }],
+        }];
+        let err = admit_parsed(&problem, &policy).expect_err("bad mass sum must refuse");
+        assert_eq!(err.kind, PolicyRefusalKind::BadMass);
+    }
+}
+
 #[test]
 fn jtbd_policy_plan_qual_matrix() {
-    let matrix: [(&'static str, fn()); 9] = [
+    let matrix: [(&'static str, fn()); 18] = [
         ("policy_valid", cell_policy_valid),
         ("policy_zero_ppm_refused", cell_policy_zero_ppm_refused),
         ("policy_empty_goal_refused", cell_policy_empty_goal_refused),
         ("policy_dup_state_refused", cell_policy_dup_state_refused),
+        (
+            "policy_u64_overflow_refused",
+            cell_policy_u64_overflow_refused,
+        ),
+        (
+            "policy_duplicate_outcome_refused",
+            cell_policy_duplicate_outcome_refused,
+        ),
+        (
+            "policy_empty_outcomes_refused",
+            cell_policy_empty_outcomes_refused,
+        ),
+        (
+            "policy_undeclared_outcome_state_refused",
+            cell_policy_undeclared_outcome_state_refused,
+        ),
+        (
+            "policy_duplicate_initial_state_refused",
+            cell_policy_duplicate_initial_state_refused,
+        ),
+        (
+            "policy_bad_ppm_json_types_refused",
+            cell_policy_bad_ppm_json_types_refused,
+        ),
+        (
+            "policy_non_object_problem_and_goal_refused",
+            cell_policy_non_object_problem_and_goal_refused,
+        ),
+        (
+            "policy_unsafe_state_reachable_refused",
+            cell_policy_unsafe_state_reachable_refused,
+        ),
+        (
+            "policy_bad_mass_sum_refused",
+            cell_policy_bad_mass_sum_refused,
+        ),
         (
             "op_policy_invalid_json_refused",
             cell_op_policy_invalid_json_refused,
@@ -267,7 +523,7 @@ fn jtbd_policy_plan_qual_matrix() {
         .map(|(name, f)| run_cell(name, f))
         .collect();
 
-    assert_eq!(results.len(), 9);
+    assert_eq!(results.len(), 18);
     for r in &results {
         println!("jtbd_cell={} elapsed_us={}", r.name, r.elapsed_us);
     }

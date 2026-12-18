@@ -76,7 +76,12 @@ fn split_statements(sql: &str) -> Result<Vec<String>, DdlRefusal> {
             Some(q) => {
                 cur.push(c);
                 if c == q {
-                    quote = None;
+                    if chars.peek() == Some(&q) {
+                        // Doubled quote escape ('' or "") stays inside the literal/identifier.
+                        cur.push(chars.next().unwrap());
+                    } else {
+                        quote = None;
+                    }
                 }
             }
             None => match c {
@@ -87,6 +92,13 @@ fn split_statements(sql: &str) -> Result<Vec<String>, DdlRefusal> {
                 '-' if chars.peek() == Some(&'-') => {
                     for n in chars.by_ref() {
                         if n == '\n' {
+                            cur.push('\n');
+                            break;
+                        }
+                        if n == '\r' {
+                            if chars.peek() == Some(&'\n') {
+                                chars.next();
+                            }
                             cur.push('\n');
                             break;
                         }
@@ -126,6 +138,12 @@ fn split_statements(sql: &str) -> Result<Vec<String>, DdlRefusal> {
             },
         }
     }
+    if let Some(q) = quote {
+        return Err(refuse(
+            "MALFORMED-DDL",
+            format!("unterminated quote ({q}) in DDL"),
+        ));
+    }
     out.push(cur);
     Ok(out.into_iter().filter(|s| !s.trim().is_empty()).collect())
 }
@@ -157,6 +175,11 @@ fn is_create_table(stmt: &str) -> bool {
         let b = bytes[i];
         if let Some(q) = quote {
             if b as char == q {
+                if i + 1 < bytes.len() && bytes[i + 1] as char == q {
+                    // Skip doubled quote escape ('' or "") inside literal/identifier.
+                    i += 2;
+                    continue;
+                }
                 quote = None;
             }
             i += 1;
@@ -200,6 +223,12 @@ pub fn from_sql_ddl(sql: &str) -> Result<String, DdlRefusal> {
         return Err(DdlRefusal::ResourceLimit {
             limit: "MAX_DDL_INPUT_BYTES",
         });
+    }
+    if sql.contains('\0') {
+        return Err(refuse(
+            "MALFORMED-DDL",
+            "input SQL contains NUL byte".to_string(),
+        ));
     }
     let stmts = split_statements(sql)?;
     if stmts.len() > MAX_DDL_STATEMENTS {

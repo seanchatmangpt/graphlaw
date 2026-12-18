@@ -288,7 +288,10 @@ fn is_message_delimiter(line: &str) -> bool {
 }
 
 fn normalize_turtle_directive(line: &str, upper: &str, n3: &str) -> Result<String> {
-    let rest = if line.len() >= upper.len() && line[..upper.len()].eq_ignore_ascii_case(upper) {
+    let rest = if line
+        .get(..upper.len())
+        .is_some_and(|prefix| prefix.eq_ignore_ascii_case(upper))
+    {
         line[upper.len()..].trim()
     } else {
         return Err(EyeronError::new(format!("expected {} directive", upper)));

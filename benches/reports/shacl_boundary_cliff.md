@@ -1,13 +1,25 @@
 # shacl_boundary_cliff
 
-As of 2026-11-09: **all timing and pass-count figures below are from the
-2026-10-26 run and were not re-run in this pass.** Re-verified against sources:
-the four caps equal the constants in `src/shacl_guard.rs` (`MAX_SHACL_SHAPES_BYTES`
-= 128 * 1024, `MAX_SHACL_QUADS` = 16_384, `MAX_SHACL_DEGREE` = 128,
-`MAX_SHACL_VALIDATION_DEPTH` = 16); `tests/shacl_boundary_cliff_court.rs` (8
-`#[test]` fns) and `tests/shacl_depth_guard_court.rs` (6) exist; the bench
-`benches/shacl_boundary_cliff.rs` is registered in `Cargo.toml`. The "Not my
-diff" section is a 2026-10-26 lane classification, kept as history.
+As of 2026-12-18 (Skeptic J5 audit): **all timing and pass-count figures below
+are historical from the 2026-10-26 run and were not re-run in this pass.**
+Re-verified against sources on 2026-12-18:
+- The four caps equal the constants in `src/shacl_guard.rs`
+  (`MAX_SHACL_SHAPES_BYTES` = 128 * 1024, `MAX_SHACL_QUADS` = 16_384,
+  `MAX_SHACL_DEGREE` = 128, `MAX_SHACL_VALIDATION_DEPTH` = 16).
+- Canonical surface size: `ontologies/sql-ast.ttl` (44,716 B) + `"\n"` (1 B) +
+  `ggen/sql-dialect/statement_classes.ttl` (21,465 B) = 66,182 B (matches
+  this report; note the doc comment at `src/shacl_guard.rs:62` says 66,181 B,
+  omitting the joining newline).
+- Test counts: `tests/shacl_boundary_cliff_court.rs` (8 `#[test]` fns) and
+  `tests/shacl_depth_guard_court.rs` (6 `#[test]` fns) exist; the bench
+  `benches/shacl_boundary_cliff.rs` is registered in `Cargo.toml`.
+- Known discrepancy (un-re-run): line 101 below cites 3,320 quads for the
+  64 KiB blob cell, whereas `src/shacl_guard.rs:82` cites 3,325 quads.
+- Bench repairs applied 2026-12-18 in `benches/shacl_boundary_cliff.rs`:
+  fixed `row()` emitting 10 columns under 9-column Sweep D/G/S headers, and
+  replaced silent `.unwrap_or(usize::MAX)` quad-count error swallowing with
+  fail-fast `count_quads()`.
+- The "Not my diff" section is a 2026-10-26 lane classification, kept as history.
 
 WP P07 (hard SHACL caps): measured boundary cliff, the four caps pinned
 from those measurements, and the boundary-court receipts. Every number

@@ -271,3 +271,233 @@ fn jtbd_datalog_evidence_matrix() {
     }
     assert_eq!(timings.len(), cells.len());
 }
+
+#[test]
+fn jtbd_datalog_evidence_adversarial_refusals() {
+    let cases: Vec<(&str, Value, &str, &str)> = vec![
+        (
+            "negated_head_evidence",
+            json!({
+                "op": "datalog_evidence",
+                "rules": [{"head": {"not": ["?x", Q, "?y"]}, "body": [["?x", P, "?y"]]}],
+                "facts": [[N0, P, N1]],
+            }),
+            "Unsupported",
+            "rule head may not be negated",
+        ),
+        (
+            "negated_head_strata",
+            json!({
+                "op": "datalog_strata",
+                "rules": [{"head": {"not": ["?x", Q, "?y"]}, "body": [["?x", P, "?y"]]}],
+            }),
+            "Unsupported",
+            "rule head may not be negated",
+        ),
+        (
+            "negated_head_check",
+            json!({
+                "op": "datalog_check",
+                "rules": [{"head": {"not": ["?x", Q, "?y"]}, "body": [["?x", P, "?y"]]}],
+                "facts": [[N0, P, N1]],
+                "goal": [N0, Q, N1],
+            }),
+            "Unsupported",
+            "rule head may not be negated",
+        ),
+        (
+            "negated_fact_check",
+            json!({
+                "op": "datalog_check",
+                "rules": [],
+                "facts": [{"not": [N0, P, N1]}],
+                "goal": [N0, P, N1],
+            }),
+            "Unsupported",
+            "fact may not be negated",
+        ),
+        (
+            "negated_goal_check",
+            json!({
+                "op": "datalog_check",
+                "rules": [],
+                "facts": [[N0, P, N1]],
+                "goal": {"not": [N0, P, N1]},
+            }),
+            "Unsupported",
+            "goal may not be negated",
+        ),
+        (
+            "var_predicate_evidence",
+            json!({
+                "op": "datalog_evidence",
+                "rules": [{"head": ["?x", Q, "?y"], "body": [["?x", "?p", "?y"]]}],
+                "facts": [[N0, P, N1]],
+            }),
+            "Unsupported",
+            "non-empty IRI string",
+        ),
+        (
+            "empty_predicate_evidence",
+            json!({
+                "op": "datalog_evidence",
+                "rules": [{"head": ["?x", "", "?y"], "body": [["?x", P, "?y"]]}],
+                "facts": [[N0, P, N1]],
+            }),
+            "Unsupported",
+            "non-empty IRI string",
+        ),
+        (
+            "literal_predicate_evidence",
+            json!({
+                "op": "datalog_evidence",
+                "rules": [{"head": ["?x", Q, "?y"], "body": [["?x", "\"p\"", "?y"]]}],
+                "facts": [[N0, P, N1]],
+            }),
+            "Unsupported",
+            "non-empty IRI string",
+        ),
+        (
+            "var_term_in_fact_evidence",
+            json!({
+                "op": "datalog_evidence",
+                "rules": [{"head": ["?x", Q, "?y"], "body": [["?x", P, "?y"]]}],
+                "facts": [["?x", P, N1]],
+            }),
+            "Unsupported",
+            "fact term may not be a variable",
+        ),
+        (
+            "empty_term_in_fact_evidence",
+            json!({
+                "op": "datalog_evidence",
+                "rules": [{"head": ["?x", Q, "?y"], "body": [["?x", P, "?y"]]}],
+                "facts": [["", P, N1]],
+            }),
+            "Unsupported",
+            "fact term must not be empty",
+        ),
+        (
+            "extra_key_in_not_evidence",
+            json!({
+                "op": "datalog_evidence",
+                "rules": [{"head": ["?x", Q, "?y"], "body": [["?x", P, "?y"], {"not": ["?x", B, "?y"], "extra": 123}]}],
+                "facts": [[N0, P, N1]],
+            }),
+            "Unsupported",
+            "datalog atom must be",
+        ),
+        (
+            "bare_question_mark_var",
+            json!({
+                "op": "datalog_evidence",
+                "rules": [{"head": ["?", Q, "?y"], "body": [["?", P, "?y"]]}],
+                "facts": [[N0, P, N1]],
+            }),
+            "Unsupported",
+            "variable name must not be empty",
+        ),
+        (
+            "self_loop_neg_evidence",
+            json!({
+                "op": "datalog_evidence",
+                "rules": [{"head": ["?x", Q, "?y"], "body": [["?x", P, "?y"], {"not": ["?x", Q, "?y"]}]}],
+                "facts": [[N0, P, N1]],
+            }),
+            "EngineRejected",
+            "NonStratifiable",
+        ),
+        (
+            "self_loop_neg_strata",
+            json!({
+                "op": "datalog_strata",
+                "rules": [{"head": ["?x", Q, "?y"], "body": [["?x", P, "?y"], {"not": ["?x", Q, "?y"]}]}],
+            }),
+            "Unsupported",
+            "not stratifiable",
+        ),
+        (
+            "self_loop_neg_check",
+            json!({
+                "op": "datalog_check",
+                "rules": [{"head": ["?x", Q, "?y"], "body": [["?x", P, "?y"], {"not": ["?x", Q, "?y"]}]}],
+                "facts": [[N0, P, N1]],
+                "goal": [N0, Q, N1],
+            }),
+            "EngineRejected",
+            "NonStratifiable",
+        ),
+        (
+            "unstratified_cycle_check",
+            json!({
+                "op": "datalog_check",
+                "rules": [
+                    {"head": ["?x", Q, "?y"], "body": [["?x", P, "?y"], {"not": ["?x", T, "?y"]}]},
+                    {"head": ["?x", T, "?y"], "body": [["?x", P, "?y"], {"not": ["?x", Q, "?y"]}]},
+                ],
+                "facts": [[N0, P, N1]],
+                "goal": [N0, Q, N1],
+            }),
+            "EngineRejected",
+            "NonStratifiable",
+        ),
+    ];
+
+    for (name, req, expected_kind, needle) in cases {
+        let resp = call_json(&req);
+        assert_eq!(
+            resp["ok"], false,
+            "{name}: expected refusal (ok=false), got {resp}"
+        );
+        assert_eq!(
+            resp["error"]["kind"], expected_kind,
+            "{name}: expected error.kind={expected_kind}, got {resp}"
+        );
+        let msg = resp["error"]["message"]
+            .as_str()
+            .expect("error.message string");
+        assert!(
+            msg.contains(needle),
+            "{name}: expected error.message containing `{needle}`, got {resp}"
+        );
+    }
+}
+
+#[test]
+fn jtbd_datalog_evidence_unclosed_negation_counts_honestly() {
+    let rules = json!([
+        {"head": ["?x", Q, "?y"], "body": [["?x", P, "?y"], {"not": ["?x", B, "?y"]}]},
+    ]);
+    let facts = json!([[N0, P, N1], [N1, P, N2], [N1, B, N2]]);
+
+    // closure_declared=false: 3 seed rows complete, 2 derived Q rows undetermined.
+    let unclosed = call_json(&json!({
+        "op": "datalog_evidence",
+        "rules": rules,
+        "facts": facts,
+        "completeness": "complete",
+        "closure_declared": false,
+    }));
+    assert_eq!(unclosed["ok"], true, "{unclosed}");
+    assert_eq!(unclosed["count"], 5, "{unclosed}");
+    assert_eq!(unclosed["evidence"]["rows"], 5, "{unclosed}");
+    assert_eq!(unclosed["evidence"]["complete"], 3, "{unclosed}");
+    assert_eq!(unclosed["evidence"]["undetermined"], 2, "{unclosed}");
+    assert_eq!(unclosed["evidence"]["not_evaluated"], 0, "{unclosed}");
+
+    // completeness="not_evaluated": 3 seed rows complete, 2 derived Q rows not_evaluated.
+    let not_eval = call_json(&json!({
+        "op": "datalog_evidence",
+        "rules": rules,
+        "facts": facts,
+        "completeness": "not_evaluated",
+        "closure_declared": true,
+    }));
+    assert_eq!(not_eval["ok"], true, "{not_eval}");
+    assert_eq!(not_eval["count"], 5, "{not_eval}");
+    assert_eq!(not_eval["evidence"]["rows"], 5, "{not_eval}");
+    assert_eq!(not_eval["evidence"]["complete"], 3, "{not_eval}");
+    assert_eq!(not_eval["evidence"]["undetermined"], 0, "{not_eval}");
+    assert_eq!(not_eval["evidence"]["not_evaluated"], 2, "{not_eval}");
+    assert_eq!(not_eval["evidence"]["scope"], "not_evaluated", "{not_eval}");
+}

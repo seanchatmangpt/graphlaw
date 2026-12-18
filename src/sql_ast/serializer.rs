@@ -116,6 +116,13 @@ impl SelectStatement {
                 Ok(())
             }
             SelectItem::Columns(pattern) => {
+                if pattern.contains('\0') {
+                    return Err(AstError::new(
+                        RefusalCode::MalformedAst,
+                        refusal_arm::COLUMNS_PATTERN,
+                    )
+                    .with_ident(pattern));
+                }
                 sql.push_str("COLUMNS('");
                 sql.push_str(&pattern.replace('\'', "''"));
                 sql.push_str("')");

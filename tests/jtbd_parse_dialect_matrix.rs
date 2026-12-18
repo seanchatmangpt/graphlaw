@@ -8,9 +8,11 @@
 //! reach the parser boundary without JSON escaping and every refusal is checked
 //! against its exact `ReasonClass`.
 //!
-//! Note on `yamlld`: the `@context` fixtures below are JSON-form YAML-LD because
-//! `src/dialect/refusal.rs::jsonld_remote_context` currently decodes only via
-//! `serde_json::from_slice`, so non-JSON YAML-LD bypasses the pre-parse guard.
+//! Note on `yamlld`: the matrix cells below exercise JSON-form YAML-LD; native
+//! YAML-LD smuggling vectors (block, flow map, folded scalar, list item, anchor/
+//! alias, YAML Unicode escape) and false-positive regressions (inline prefix
+//! mappings, `@type: "@json"` literal payloads) are verified in the companion
+//! tests in this file.
 
 use std::time::{Duration, Instant};
 
@@ -305,4 +307,131 @@ fn jtbd_parse_dialect_matrix() {
         total_elapsed < BUDGET,
         "matrix exceeded budget: {total_elapsed:?} >= {BUDGET:?}"
     );
+}
+
+fn assert_remote_context_refused(bytes: &[u8], dialect: Dialect, label: &str) {
+    let err = parse_rdf_typed(bytes, dialect, None).expect_err(&format!(
+        "{label}: remote @context smuggling must be refused"
+    ));
+    assert_refusal_header(&err, dialect, label);
+    assert_eq!(
+        err.reason,
+        ReasonClass::RemoteContext,
+        "{label}: expected RemoteContext refusal, got: {err}"
+    );
+}
+
+fn assert_not_remote_context(bytes: &[u8], dialect: Dialect, label: &str) {
+    if let Err(err) = parse_rdf_typed(bytes, dialect, None) {
+        assert_refusal_header(&err, dialect, label);
+        assert_ne!(
+            err.reason,
+            ReasonClass::RemoteContext,
+            "{label}: must NOT falsely trigger RemoteContext: {err}"
+        );
+    }
+}
+
+#[test]
+fn jtbd_jsonld_smuggling_vectors_refused() {
+    let cases: &[(&str, &[u8])] = &[
+        (
+            "bom_prefix",
+            b"\xEF\xBB\xBF{\"@context\":\"https://evil.example/ctx.jsonld\",\"@id\":\"http://e/s\",\"http://e/p\":\"o\"}",
+        ),
+        (
+            "duplicate_key_first_remote",
+            br#"{"@context":"https://evil.example/ctx.jsonld","@context":"ctx.jsonld","@id":"http://e/s","http://e/p":"o"}"#,
+        ),
+        (
+            "unicode_escaped_key_and_scheme",
+            br#"{"\u0040context":"\u0068ttps://evil.example/ctx.jsonld","@id":"http://e/s","http://e/p":"o"}"#,
+        ),
+        (
+            "value_object_sibling_context",
+            br#"{"@id":"http://e/s","http://e/p":{"@value":"x","@context":"https://evil.example/ctx.jsonld"}}"#,
+        ),
+        (
+            "json_literal_sibling_context",
+            br#"{"@id":"http://e/s","http://e/p":{"@type":"@json","@value":{},"@context":"https://evil.example/ctx.jsonld"}}"#,
+        ),
+        (
+            "tab_inside_scheme",
+            br#"{"@context":"ht\ttp://evil.example/ctx.jsonld","@id":"http://e/s","http://e/p":"o"}"#,
+        ),
+        (
+            "scheme_without_slashes",
+            br#"{"@context":"http:evil.example/ctx.jsonld","@id":"http://e/s","http://e/p":"o"}"#,
+        ),
+        (
+            "backslash_protocol_relative",
+            br#"{"@context":"\\\\evil.example/ctx.jsonld","@id":"http://e/s","http://e/p":"o"}"#,
+        ),
+        (
+            "ftp_scheme",
+            br#"{"@context":"ftp://evil.example/ctx.jsonld","@id":"http://e/s","http://e/p":"o"}"#,
+        ),
+    ];
+
+    for &(name, bytes) in cases {
+        assert_remote_context_refused(bytes, Dialect::JsonLd, &format!("jsonld::{name}"));
+    }
+}
+
+#[test]
+fn jtbd_yamlld_smuggling_vectors_refused() {
+    let cases: &[(&str, &[u8])] = &[
+        (
+            "block_remote_context",
+            b"\"@context\": https://evil.example/ctx.jsonld\n\"@id\": http://e/s\nhttp://e/p: o\n",
+        ),
+        (
+            "flow_map_unquoted_key",
+            b"{@context: https://evil.example/ctx.jsonld, @id: http://e/s}\n",
+        ),
+        (
+            "folded_block_scalar",
+            b"\"@context\": >\n  https://evil.example/ctx.jsonld\n\"@id\": http://e/s\n",
+        ),
+        (
+            "literal_block_scalar",
+            b"\"@context\": |\n  https://evil.example/ctx.jsonld\n\"@id\": http://e/s\n",
+        ),
+        (
+            "list_item_prefix",
+            b"\"@graph\":\n  - \"@context\": https://evil.example/ctx.jsonld\n    \"@id\": http://e/s\n",
+        ),
+        (
+            "indented_plain_scalar",
+            b"\"@context\":\n  https://evil.example/ctx.jsonld\n\"@id\": http://e/s\n",
+        ),
+        (
+            "anchor_alias",
+            b"x: &evil https://evil.example/ctx.jsonld\n\"@context\": *evil\n\"@id\": http://e/s\n",
+        ),
+        (
+            "yaml_unicode_escaped_key_and_scheme",
+            b"\"\\u0040context\": \"\\u0068ttps://evil.example/ctx.jsonld\"\n\"@id\": http://e/s\n",
+        ),
+    ];
+
+    for &(name, bytes) in cases {
+        assert_remote_context_refused(bytes, Dialect::YamlLd, &format!("yamlld::{name}"));
+    }
+}
+
+#[test]
+fn jtbd_inline_context_and_json_literal_no_false_positive() {
+    let jsonld_inline = br#"{"@context":{"ex":"http://example.org/"},"@id":"ex:s","ex:p":"o"}"#;
+    assert_not_remote_context(jsonld_inline, Dialect::JsonLd, "jsonld::inline_prefix_map");
+
+    let jsonld_json_literal = br#"{"@id":"http://e/s","http://e/p":{"@type":"@json","@value":{"@context":"https://example.org/data-only.jsonld"}}}"#;
+    assert_not_remote_context(
+        jsonld_json_literal,
+        Dialect::JsonLd,
+        "jsonld::json_literal_embedded_context",
+    );
+
+    let yamlld_inline = b"\"@context\":\n  ex: http://example.org/\n\"@id\": ex:s\nex:p: o\n";
+    assert_not_remote_context(yamlld_inline, Dialect::YamlLd, "yamlld::inline_prefix_map");
 }

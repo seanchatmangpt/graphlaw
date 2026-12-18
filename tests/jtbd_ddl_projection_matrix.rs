@@ -14,6 +14,8 @@
 //!   - `dm_ctas_refused`                  (`#[cfg(feature = "duckdb")]`)
 //!   - `dm_block_comment_refused`         (`#[cfg(feature = "duckdb")]`)
 //!   - `dm_dollar_quote_refused`          (`#[cfg(feature = "duckdb")]`)
+//!   - `dm_cr_comment_nul_unterminated_refused` (`#[cfg(feature = "duckdb")]`)
+//!   - `duplicate_and_empty_table_refused`      (`#[cfg(feature = "duckdb")]`)
 //!
 //! Note: `direct_mapping` and `storage_duckdb` are gated by `#[cfg(feature = "duckdb")]`
 //! in `src/ddl/mod.rs`, and `direct_mapping::split_statements` is private; pure
@@ -337,6 +339,12 @@ fn jtbd_ddl_projection_matrix() {
                 "CREATE TABLE t AS SELECT 1;",
                 "CREATE TABLE t AS(SELECT 1);",
                 "CREATE TABLE evil AS SELECT 1 AS id;",
+                "CREATE TABLE IF NOT EXISTS t AS SELECT 1;",
+                "CREATE TEMP TABLE t AS SELECT 1;",
+                "CREATE TEMPORARY TABLE t AS SELECT 1;",
+                "CREATE OR REPLACE TABLE t AS SELECT 1;",
+                "CREATE TABLE t AS WITH x AS (SELECT 1) SELECT * FROM x;",
+                "CREATE TABLE t (id INTEGER) AS SELECT 1;",
             ] {
                 let err = direct_mapping::from_sql_ddl(ctas).expect_err("CTAS must be refused");
                 assert_eq!(err.code(), "DDL-REFUSAL-01");
@@ -348,41 +356,139 @@ fn jtbd_ddl_projection_matrix() {
                     other => panic!("expected Unsupported for CTAS {ctas:?}, got {other:?}"),
                 }
             }
-            ("REFUSED", "DDL-REFUSAL-01 (CTAS variants)".into())
+            ("REFUSED", "DDL-REFUSAL-01 (9 CTAS variants)".into())
         }));
 
         // 6. dm_block_comment_refused
         results.push(record_cell("dm_block_comment_refused", || {
-            let err =
-                direct_mapping::from_sql_ddl("CREATE TABLE t (id INTEGER) /* ; DROP TABLE t */;")
-                    .expect_err("block comment must be refused");
-            assert_eq!(err.code(), "DDL-REFUSAL-01");
-            match &err {
-                DdlRefusal::Unsupported { construct } => assert_eq!(
-                    construct, "block comments (/* ... */) are not allowed",
-                    "unexpected block comment refusal construct: {construct:?}"
-                ),
-                other => panic!("expected Unsupported for block comment, got {other:?}"),
+            for sql in [
+                "CREATE TABLE t (id INTEGER) /* ; DROP TABLE t */;",
+                "CREATE TABLE t (id INTEGER) /* /* inner */ ; DROP TABLE t */;",
+            ] {
+                let err =
+                    direct_mapping::from_sql_ddl(sql).expect_err("block comment must be refused");
+                assert_eq!(err.code(), "DDL-REFUSAL-01");
+                match &err {
+                    DdlRefusal::Unsupported { construct } => assert_eq!(
+                        construct, "block comments (/* ... */) are not allowed",
+                        "unexpected block comment refusal construct for {sql:?}: {construct:?}"
+                    ),
+                    other => panic!("expected Unsupported for block comment, got {other:?}"),
+                }
             }
-            ("REFUSED", "DDL-REFUSAL-01 (block comment)".into())
+            ("REFUSED", "DDL-REFUSAL-01 (flat & nested)".into())
         }));
 
         // 7. dm_dollar_quote_refused
         results.push(record_cell("dm_dollar_quote_refused", || {
-            let err = direct_mapping::from_sql_ddl(
+            for sql in [
                 "CREATE TABLE t (id INTEGER DEFAULT $$1; DROP TABLE t$$);",
-            )
-            .expect_err("dollar-quote must be refused");
-            assert_eq!(err.code(), "DDL-REFUSAL-01");
-            match &err {
-                DdlRefusal::Unsupported { construct } => assert_eq!(
-                    construct,
-                    "dollar-quoted strings ($$ ... $$ or $tag$ ... $tag$) are not allowed",
-                    "unexpected dollar-quote refusal construct: {construct:?}"
-                ),
-                other => panic!("expected Unsupported for dollar-quote, got {other:?}"),
+                "CREATE TABLE t (id INTEGER DEFAULT $tag$1; DROP TABLE t$tag$);",
+                "CREATE TABLE t (id INTEGER DEFAULT $MixEd_1$1; DROP TABLE t$MixEd_1$);",
+            ] {
+                let err =
+                    direct_mapping::from_sql_ddl(sql).expect_err("dollar-quote must be refused");
+                assert_eq!(err.code(), "DDL-REFUSAL-01");
+                match &err {
+                    DdlRefusal::Unsupported { construct } => assert_eq!(
+                        construct,
+                        "dollar-quoted strings ($$ ... $$ or $tag$ ... $tag$) are not allowed",
+                        "unexpected dollar-quote refusal construct for {sql:?}: {construct:?}"
+                    ),
+                    other => panic!("expected Unsupported for dollar-quote, got {other:?}"),
+                }
             }
-            ("REFUSED", "DDL-REFUSAL-01 (dollar-quote)".into())
+            ("REFUSED", "DDL-REFUSAL-01 ($$, $tag$, $MixEd_1$)".into())
+        }));
+
+        // 8. dm_cr_comment_nul_unterminated_refused
+        results.push(record_cell(
+            "dm_cr_comment_nul_unterminated_refused",
+            || {
+                // Lone CR terminates `--` comment so the trailing `;DROP TABLE t;` cannot hide.
+                let err_cr = direct_mapping::from_sql_ddl(
+                    "CREATE TABLE t (id INTEGER) -- c\r;DROP TABLE t;",
+                )
+                .expect_err("CR-terminated comment hiding DROP TABLE must refuse");
+                assert_eq!(err_cr.code(), "DDL-REFUSAL-01");
+
+                // NUL byte in input SQL must be refused before DuckDB C API sees it.
+                let err_nul =
+                    direct_mapping::from_sql_ddl("CREATE TABLE t (id INTEGER);\0DROP TABLE t;")
+                        .expect_err("NUL byte in SQL input must refuse");
+                assert_eq!(err_nul.code(), "DDL-REFUSAL-02");
+                match &err_nul {
+                    DdlRefusal::Malformed { detail } => {
+                        assert_eq!(detail, "input SQL contains NUL byte")
+                    }
+                    other => panic!("expected Malformed for NUL SQL, got {other:?}"),
+                }
+
+                // Unterminated quote must be refused upfront.
+                let err_q = direct_mapping::from_sql_ddl(
+                    "CREATE TABLE t (id INTEGER, note VARCHAR DEFAULT 'unterminated);",
+                )
+                .expect_err("unterminated quote must refuse");
+                assert_eq!(err_q.code(), "DDL-REFUSAL-02");
+                match &err_q {
+                    DdlRefusal::Malformed { detail } => {
+                        assert!(detail.contains("unterminated quote"), "got {detail:?}")
+                    }
+                    other => panic!("expected Malformed for unterminated quote, got {other:?}"),
+                }
+
+                // Doubled quotes inside a literal containing ';' must lift cleanly.
+                let ttl = direct_mapping::from_sql_ddl(
+                    "CREATE TABLE t (id INTEGER PRIMARY KEY, note VARCHAR DEFAULT 'it''s; ok');",
+                )
+                .expect("doubled-quote literal with semicolon must lift");
+                assert!(ttl.contains("db:t_note a ddl:Column"));
+
+                (
+                    "REFUSED",
+                    "CR comment, NUL, unterminated refused; doubled quote ok".into(),
+                )
+            },
+        ));
+
+        // 9. duplicate_and_empty_table_refused
+        results.push(record_cell("duplicate_and_empty_table_refused", || {
+            let mut dup_col = valid_model("dup_col");
+            dup_col.tables[1]
+                .columns
+                .push(col("name", "string", false, false, None));
+            assert_eq!(
+                storage_sql::emit(&dup_col).unwrap_err().code(),
+                "DDL-REFUSAL-02"
+            );
+            assert_eq!(
+                storage_duckdb::emit(&dup_col).unwrap_err().code(),
+                "DDL-REFUSAL-02"
+            );
+
+            let mut dup_tbl = valid_model("dup_tbl");
+            let copy = dup_tbl.tables[1].clone();
+            dup_tbl.tables.push(copy);
+            assert_eq!(
+                storage_sql::emit(&dup_tbl).unwrap_err().code(),
+                "DDL-REFUSAL-02"
+            );
+            assert_eq!(
+                storage_duckdb::emit(&dup_tbl).unwrap_err().code(),
+                "DDL-REFUSAL-02"
+            );
+
+            let mut empty_tbl = valid_model("empty_tbl");
+            empty_tbl.tables[1].columns.clear();
+            assert_eq!(
+                storage_sql::emit(&empty_tbl).unwrap_err().code(),
+                "DDL-REFUSAL-02"
+            );
+            assert_eq!(
+                storage_duckdb::emit(&empty_tbl).unwrap_err().code(),
+                "DDL-REFUSAL-02"
+            );
+            ("REFUSED", "DDL-REFUSAL-02 (dup col/tbl, empty tbl)".into())
         }));
     }
 

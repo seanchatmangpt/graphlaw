@@ -224,6 +224,9 @@ pub fn admit_parsed(problem: &Problem, policy: &[Entry]) -> Result<PolicyAdmitte
     let cap = POLICY_CAP;
     for (what, n) in [
         ("states", problem.states.len()),
+        ("initial states", problem.initial.len()),
+        ("goal facts", problem.goal_facts.len()),
+        ("unsafe states", problem.unsafe_states.len()),
         ("transitions", problem.transitions.len()),
         ("policy entries", policy.len()),
     ] {
@@ -237,9 +240,13 @@ pub fn admit_parsed(problem: &Problem, policy: &[Entry]) -> Result<PolicyAdmitte
     if problem.goal_facts.is_empty() {
         return Err(malformed("problem has no goal facts".into()));
     }
+    let mut seen_initial: BTreeSet<&str> = BTreeSet::new();
     for s in &problem.initial {
         if !problem.states.contains_key(s) {
             return Err(malformed(format!("initial state `{s}` is not declared")));
+        }
+        if !seen_initial.insert(s.as_str()) {
+            return Err(malformed(format!("duplicate initial state `{s}`")));
         }
     }
     let mut by_state: BTreeMap<&str, &Entry> = BTreeMap::new();
@@ -300,6 +307,17 @@ pub fn admit_parsed(problem: &Problem, policy: &[Entry]) -> Result<PolicyAdmitte
                     &e.action,
                     format!(
                         "duplicate outcome state `{}` for `{s}`/`{}`",
+                        o.state, e.action
+                    ),
+                ));
+            }
+            if !problem.states.contains_key(&o.state) {
+                return Err(PolicyRefused::new(
+                    PolicyRefusalKind::Malformed,
+                    &s,
+                    &e.action,
+                    format!(
+                        "outcome state `{}` of action `{}` from `{s}` is not declared in problem.states",
                         o.state, e.action
                     ),
                 ));
@@ -425,8 +443,14 @@ mod json {
     fn parse_problem(text: &str) -> Result<Problem, PolicyRefused> {
         let v: Value =
             serde_json::from_str(text).map_err(|e| malformed(format!("problem: {e}")))?;
+        if !v.is_object() {
+            return Err(malformed("problem: expected JSON object".into()));
+        }
         let mut p = Problem::default();
         for s in req_arr(&v, "states", "problem")? {
+            if !s.is_object() {
+                return Err(malformed("state: expected JSON object".into()));
+            }
             let id = str_field(s, "id", "state")?;
             let mut facts = BTreeSet::new();
             for f in opt_arr(s, "facts", &format!("state `{id}`"))? {
@@ -450,6 +474,9 @@ mod json {
         let goal = v
             .get("goal")
             .ok_or_else(|| malformed("problem: missing `goal`".into()))?;
+        if !goal.is_object() {
+            return Err(malformed("problem: `goal` must be a JSON object".into()));
+        }
         for f in req_arr(goal, "facts", "goal")? {
             p.goal_facts.insert(
                 f.as_str()
@@ -465,6 +492,9 @@ mod json {
             );
         }
         for t in req_arr(&v, "transitions", "problem")? {
+            if !t.is_object() {
+                return Err(malformed("transition: expected JSON object".into()));
+            }
             p.transitions.insert((
                 str_field(t, "action", "transition")?.to_string(),
                 str_field(t, "from", "transition")?.to_string(),

@@ -196,7 +196,8 @@ fn cell(n: usize, reduce_iters: usize, raw_iters: usize, refuse_iters: usize) ->
     ));
 
     // Leg 2 — reduce warm-stmt: bump the C1 epoch (entry stale) so the eval
-    // re-executes on the warm prepared statement.
+    // re-executes on the warm prepared statement. Note: `bump()` is inside the
+    // timed closure (atomic epoch increment).
     let warm_iri = format!("urn:sieve:reduce-warm-{n}");
     let mut lg = Leg::new();
     lg.time(reduce_iters, || {
@@ -204,6 +205,7 @@ fn cell(n: usize, reduce_iters: usize, raw_iters: usize, refuse_iters: usize) ->
         let r = db
             .eval_ast_query(&warm_iri, &reduce, SUBJECT, VOCAB)
             .expect("warm-stmt reduction inside envelope");
+        assert!(!r.cached, "warm-stmt leg must be a C1 miss after bump");
         std::hint::black_box(r.rows_emitted);
     });
     let (p50, p95) = lg.stats();
@@ -213,20 +215,17 @@ fn cell(n: usize, reduce_iters: usize, raw_iters: usize, refuse_iters: usize) ->
         fmt_ms(p95)
     ));
 
-    // Leg 3 — reduce warm-cache: the last warm-stmt iteration stored a fresh
-    // entry; a plain re-eval consults without the engine.
-    let cache_iri = format!("urn:sieve:reduce-cache-{n}");
+    // Leg 3 — reduce warm-cache: reuse `warm_iri`, which the last warm-stmt
+    // iteration populated, so every timed iteration is a true C1 consult hit
+    // without touching the engine.
     let mut lg = Leg::new();
     lg.time(reduce_iters, || {
         let r = db
-            .eval_ast_query(&cache_iri, &reduce, SUBJECT, VOCAB)
+            .eval_ast_query(&warm_iri, &reduce, SUBJECT, VOCAB)
             .expect("warm-cache consult");
+        assert!(r.cached, "warm-cache leg must be a consult hit");
         std::hint::black_box(&r);
     });
-    let hit = db
-        .eval_ast_query(&cache_iri, &reduce, SUBJECT, VOCAB)
-        .expect("warm-cache consult");
-    assert!(hit.cached, "warm-cache leg must be a consult hit");
     let (p50, p95) = lg.stats();
     rows.push(format!(
         "| {n} | reduce warm-cache (consult hit) | 64 | {} | {} |",

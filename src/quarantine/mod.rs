@@ -257,10 +257,11 @@ fn shacl_vacuity(shapes: &str, data: &purrdf::RdfDataset) -> Option<String> {
                 }
             }
         } else if p == format!("{SH_NS}deactivated") {
-            if let purrdf::TermValue::Literal { lexical_form, .. } = &o
-                && (lexical_form == "true" || lexical_form == "1")
-            {
-                deactivated.insert(q.s);
+            if let purrdf::TermValue::Literal { lexical_form, .. } = &o {
+                let lex = lexical_form.trim();
+                if lex == "true" || lex == "1" {
+                    deactivated.insert(q.s);
+                }
             }
         } else if let Some(local) = p.strip_prefix(SH_NS) {
             if local == "property" {
@@ -357,7 +358,16 @@ fn shape_map_fixed_nodes(map: &str) -> Vec<String> {
             && let Some(rel) = map[i + 1..].find('>')
         {
             let end = i + 1 + rel;
-            let rest = map[end + 1..].trim_start();
+            let mut rest = map[end + 1..].trim_start();
+            while rest.starts_with('#') {
+                match rest.find('\n') {
+                    Some(nl) => rest = rest[nl + 1..].trim_start(),
+                    None => {
+                        rest = "";
+                        break;
+                    }
+                }
+            }
             if rest.starts_with('@') {
                 out.push(map[i + 1..end].to_string());
             }

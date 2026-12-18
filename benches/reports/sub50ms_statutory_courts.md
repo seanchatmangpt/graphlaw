@@ -1,14 +1,26 @@
 # sub50ms_statutory_courts
 
-As of 2026-11-09: **the timing figures below are from the 2026-10-26 run and were
-not re-run in this pass.** Re-verified against sources on this date: ceilings
-(500 us / 5 ms / 30 ms, 40 ms budget, 50 ms strict) and iteration counts (full run
-SHACL 2,000, N3 400; `--quick` 400 / 100) match `benches/statutory_boundary_50ms.rs`
-(lines 21, 132-133, 227-244); the `[[bench]]` entry exists in `Cargo.toml`.
+As of 2026-12-18: **the timing figures below are historical (from the 2026-10-26
+run) and were not re-run in this pass.** Re-verified against sources on this
+date: ceilings (500 µs / 5 ms / 30 ms, 40 ms budget, 50 ms strict) and iteration
+counts (full run SHACL 2,000, N3 400; `--quick` 400 / 100) match
+`benches/statutory_boundary_50ms.rs` (lines 21, 138-141, 250-267); the
+`[[bench]]` entry exists in `Cargo.toml`.
+
+Corrections applied 2026-12-18 after source audit:
+- Hash primitive is **SHA-512-32** (`sha2::Sha512`, truncated to 32 bytes in
+  `src/duckdb_eval.rs`), NOT BLAKE3.
+- N3 leg runs the vendored **`graphlaw::n3`** engine with
+  `ReasonerOptions { proof: true, ..ReasonerOptions::default() }`, NOT
+  `purrdf::n3` and NOT `src/law.rs::reason_n3_bounded`'s stricter ABI `N3_MAX_*`
+  caps.
+- `benches/statutory_boundary_50ms.rs` now wraps receipt inputs/outputs in
+  `std::hint::black_box` inside the loop and calls `std::process::exit(1)` on
+  gate failure (previously it only printed `GATE FAILURE` and exited 0).
 
 Statutory boundary benchmark report: the 80/20 EU-AI-Act operational envelope
 (Art. 12 logging, Art. 14 fail-closed oversight, Art. 15 deductive
-traceability), measured on the real `graphlaw` pipeline — real BLAKE3 receipt
+traceability), measured on the real `graphlaw` pipeline — real SHA-512-32 receipt
 folds, real SHACL validation over a real candidate state, real bounded N3
 derivation with proofs over quarantined `{ ... }` formulas. No mocks, no
 sleeps; every leg asserts on real output state and every gate can fail
@@ -22,8 +34,8 @@ sleeps; every leg asserts on real output state and every gate can fail
   a 4 KiB canonical statement + 3 params; SHACL over a ≤ 64-quad candidate
   state (degree ≤ 8) against a depth ≤ 2 closed shape (id/acct/qty cardinality
   + datatype + IRI nodeKind); N3 over a policy program with two formula
-  rules (threshold + halt) and a `math:greaterThan` builtin gate, budgeted
-  exactly as `src/law.rs` wires `Step::DeriveN3`.
+  rules (threshold + halt) and a `math:greaterThan` builtin gate via vendored
+  `graphlaw::n3` with `ReasonerOptions { proof: true, ..ReasonerOptions::default() }`.
 - Fail-closed legs assert the invariant, not the timing: the conforming
   candidate must conform 400/400 (2,000/2,000 full) and the violating
   candidate (undeclared `ex:ghost` property under `sh:closed`) must be
@@ -32,7 +44,7 @@ sleeps; every leg asserts on real output state and every gate can fail
   iters, macOS aarch64, `cargo bench --bench statutory_boundary_50ms`
   (profile `bench`, optimized).
 
-## Measured results (this tree, this run)
+## Historical measured results (2026-10-26 run; NOT re-measured on 2026-12-18)
 
 | Gate | Leg | p50 | p95 | p99 | Ceiling | Verdict |
 |---|---|---|---|---|---|---|
@@ -63,7 +75,7 @@ run's measured numbers.
 
 | Statutory invariant | Incumbent graph DBs (Stardog, GraphDB) | Frontier-AI / wrapper stacks | Sovereign substrate (`graphlaw_wasm`) |
 |---|---|---|---|
-| Art. 12 wire receipt | Narrative `explain` diagnostics; no sealed artifact | Ephemeral prompt logs; LLM-as-judge (probabilistic) | **Measured 125 ns p99** anchored BLAKE3 fold; seal at the boundary |
+| Art. 12 wire receipt | Narrative `explain` diagnostics; no sealed artifact | Ephemeral prompt logs; LLM-as-judge (probabilistic) | **Historical 125 ns p99 (2026-10-26)** anchored SHA-512-32 fold; seal at the boundary |
 | Art. 14 oversight halt | Server-side; no in-process fail-closed sandbox halt | Cloud round-trip; async tool-call timeouts | **Measured 82 µs p99** halt: candidate state → non-conformance → stop, in-process |
 | Art. 15 proof search | Cost-based planners; derivation path not sealed | Stochastic steps; no closed derivation object | **Measured 38 µs p99** bounded derivation, proofs emitted, fail-closed on incompleteness |
 | Portability & footprint | JVM/Lisp server runtimes; server-only | Cloud REST; data leaves the perimeter | **Measured 60,880,445 B single wasm32-wasip1 module**, zero network |

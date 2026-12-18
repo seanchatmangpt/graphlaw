@@ -1,31 +1,30 @@
 //! Divan benchmarks for the sql-rdf admission hot path (v26.10.22).
 //!
 //! Paths measured, all REAL APIs (no mocks — Chicago law):
-//! 1. `blake3::hash` over the raw Turtle bytes — the floor any receipt
-//!    hash can beat against.
+//! 1. `graphlaw::canon::sha512_32` over the raw Turtle bytes — the floor any
+//!    receipt hash can beat against.
 //! 2. `graphlaw::sql_ast::compile_turtle` — SHACL admission + compile,
 //!    one call (`src/sql_ast.rs`). This is the hot path under benchmark.
 //! 3. `graphlaw::duckdb_eval::canonical_ast_graph_bytes` — RDFC-1.0
 //!    canonicalization cost, measured separately from full admission so
 //!    the canon share of the compile is visible.
 //! 4. `graphlaw::duckdb_eval::fold_params_anchored` — receipt anchor fold
-//!    `H_query = BLAKE3(h_ast || P_params)` on the REAL compiled params
+//!    `H_query = SHA-512[..32](h_ast || P_params)` on the REAL compiled params
 //!    (`CompiledQuery::params`), the per-receipt steady state.
 //!
 //! Point-query Turtle uses the ADMITTED shape: root `sql:SelectStatement`
 //! with `sql:statementIndex`, `sql:fromTable`, `sql:selectList` of column
-//! nodes, and the bounded-WHERE pair `sql:whereColumn` + `sql:whereValue`
-//! (tests/sql_rdf_dialect.rs:1391 shape). Labeled blank nodes (`_:b`),
-//! per the purrdf anonymous-collection refusal.
+//! nodes, and a `sql:whereClause` comparison (labeled blank nodes `_:b`,
+//! per the purrdf anonymous-collection refusal).
 
 use divan::Bencher;
 
 #[divan::bench]
-fn raw_blake3_turtle_bytes(bencher: Bencher) {
+fn raw_sha512_32_turtle_bytes(bencher: Bencher) {
     bencher
         .counter(divan::counter::BytesCount::new(POINT_QUERY.len()))
         .bench(|| {
-            let h = blake3::hash(POINT_QUERY.as_bytes());
+            let h = graphlaw::canon::sha512_32(POINT_QUERY.as_bytes());
             std::hint::black_box(h);
         });
 }
@@ -95,11 +94,9 @@ fn main() {
 }
 
 // ---------------------------------------------------------------------------
-// libtest-mode timing (runs TODAY, before the coordinator adds the
-// `[[bench]] sql_rdf_admission / harness = false` manifest entry, which is
-// coordinator-owned). These exercise the identical benchmark bodies and
-// print real wall-clock numbers; once the manifest entry lands and the
-// divan harness runs, they remain as admission smoke tests.
+// libtest-mode smoke timing (the `[[bench]] sql_rdf_admission` entry with
+// `harness = false` lives in Cargo.toml, so `cargo bench` runs `main()` and
+// ignores `#[test]` below; `cargo test --bench sql_rdf_admission` runs it).
 // ---------------------------------------------------------------------------
 
 /// Iterations per timing sample; small N because compile_turtle is ~ms-class.
@@ -123,9 +120,9 @@ fn admission_hot_path_timings() {
 
     let bytes = POINT_QUERY.len() as f64;
 
-    // 1. Raw BLAKE3 over the Turtle bytes (floor).
-    let blake3_ns = time_ns(|| {
-        std::hint::black_box(blake3::hash(POINT_QUERY.as_bytes()));
+    // 1. Raw SHA-512[..32] over the Turtle bytes (floor).
+    let hash_ns = time_ns(|| {
+        std::hint::black_box(graphlaw::canon::sha512_32(POINT_QUERY.as_bytes()));
     });
 
     // 2. Full compile_turtle admission (SHACL + parse + compile + seal).
@@ -155,12 +152,12 @@ fn admission_hot_path_timings() {
 
     // Ordered-sanity guard: admission must dominate the raw-hash floor.
     assert!(
-        compile_ns > blake3_ns,
-        "compile_turtle admission must cost more than raw BLAKE3 over the same bytes"
+        compile_ns > hash_ns,
+        "compile_turtle admission must cost more than raw SHA-512[..32] over the same bytes"
     );
 
     println!("\nsql-rdf admission hot path ({LIBTEST_ITERS} iters, {bytes:.0} Turtle bytes):");
-    println!("  raw_blake3_turtle_bytes        {:>12.0} ns", blake3_ns);
+    println!("  raw_sha512_32_turtle_bytes     {:>12.0} ns", hash_ns);
     println!("  compile_turtle_admission       {:>12.0} ns", compile_ns);
     println!("  canonical_ast_graph_bytes      {:>12.0} ns", canon_ns);
     println!("  fold_params_anchored_compiled  {:>12.0} ns", fold_ns);

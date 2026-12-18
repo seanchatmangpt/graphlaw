@@ -11,7 +11,7 @@
 
 use std::time::Instant;
 
-use graphlaw::abi::{self, ABI_VERSION, MAX_JSON_DEPTH, MAX_REQUEST_BYTES};
+use graphlaw::abi::{self, ABI_VERSION, MAX_JSON_DEPTH, MAX_NUMBER_DIGITS, MAX_REQUEST_BYTES};
 use serde_json::{Value, json};
 
 #[derive(Debug)]
@@ -256,10 +256,8 @@ fn jtbd_abi_matrix() {
     }
 
     // 5. parse_bad_dialect_type
-    // NOTE: Must use valid RDF `text` so a refusal cannot happen vacuously on
-    // sniff/parse failure. Currently exposes a real bug in `src/abi.rs:313`
-    // (`spec_dialect` calls `opt_str(spec, "dialect")`, silently treating a
-    // non-string `dialect` like `123` as `None` and falling back to `sniff`).
+    // Must use valid RDF `text` so a refusal cannot happen vacuously on
+    // sniff/parse failure.
     {
         let req = json!({
             "op": "parse",
@@ -373,7 +371,277 @@ fn jtbd_abi_matrix() {
         });
     }
 
-    assert_eq!(reports.len(), 8);
+    // 9. parse_bad_hint_type
+    {
+        let req = json!({
+            "op": "parse",
+            "text": "<https://example.org/s> <https://example.org/p> <https://example.org/o> .",
+            "hint": 123
+        })
+        .to_string();
+        let (resp, elapsed_us) = call_timed(req.as_bytes());
+        assert_typed_refusal(&resp, "parse_bad_hint_type");
+        let msg = resp
+            .pointer("/error/message")
+            .and_then(Value::as_str)
+            .unwrap_or("");
+        assert!(
+            msg.contains("hint"),
+            "parse_bad_hint_type: expected refusal about `hint`, got {resp}"
+        );
+        assert!(!resp.to_string().contains("blake3:"));
+        reports.push(CellReport {
+            cell: "parse_bad_hint_type",
+            elapsed_us,
+        });
+    }
+
+    // 10. state_bad_base_type (exercises `src/abi.rs::state_of` via `sparql.data.base`)
+    {
+        let req = json!({
+            "op": "sparql",
+            "data": {
+                "text": "<https://example.org/s> <https://example.org/p> <https://example.org/o> .",
+                "base": true
+            },
+            "query": "ASK { ?s ?p ?o }"
+        })
+        .to_string();
+        let (resp, elapsed_us) = call_timed(req.as_bytes());
+        assert_typed_refusal(&resp, "state_bad_base_type");
+        let msg = resp
+            .pointer("/error/message")
+            .and_then(Value::as_str)
+            .unwrap_or("");
+        assert!(
+            msg.contains("base"),
+            "state_bad_base_type: expected refusal about `base`, got {resp}"
+        );
+        assert!(!resp.to_string().contains("blake3:"));
+        reports.push(CellReport {
+            cell: "state_bad_base_type",
+            elapsed_us,
+        });
+    }
+
+    // 11. sparql_bad_data_type
+    {
+        let req = json!({
+            "op": "sparql",
+            "data": 123,
+            "query": "ASK { ?s ?p ?o }"
+        })
+        .to_string();
+        let (resp, elapsed_us) = call_timed(req.as_bytes());
+        assert_typed_refusal(&resp, "sparql_bad_data_type");
+        let msg = resp
+            .pointer("/error/message")
+            .and_then(Value::as_str)
+            .unwrap_or("");
+        assert!(
+            msg.contains("data spec object"),
+            "sparql_bad_data_type: expected data spec object refusal, got {resp}"
+        );
+        reports.push(CellReport {
+            cell: "sparql_bad_data_type",
+            elapsed_us,
+        });
+    }
+
+    // 12. sparql_bad_base_type
+    {
+        let req = json!({
+            "op": "sparql",
+            "data": {"text": "<https://example.org/s> <https://example.org/p> <https://example.org/o> ."},
+            "query": "ASK { ?s ?p ?o }",
+            "base": 123
+        })
+        .to_string();
+        let (resp, elapsed_us) = call_timed(req.as_bytes());
+        assert_typed_refusal(&resp, "sparql_bad_base_type");
+        let msg = resp
+            .pointer("/error/message")
+            .and_then(Value::as_str)
+            .unwrap_or("");
+        assert!(
+            msg.contains("base"),
+            "sparql_bad_base_type: expected refusal about `base`, got {resp}"
+        );
+        reports.push(CellReport {
+            cell: "sparql_bad_base_type",
+            elapsed_us,
+        });
+    }
+
+    // 13. shacl_bad_base_type
+    {
+        let req = json!({
+            "op": "shacl",
+            "data": {"text": "<https://example.org/s> <https://example.org/p> <https://example.org/o> ."},
+            "shapes": "",
+            "base": []
+        })
+        .to_string();
+        let (resp, elapsed_us) = call_timed(req.as_bytes());
+        assert_typed_refusal(&resp, "shacl_bad_base_type");
+        let msg = resp
+            .pointer("/error/message")
+            .and_then(Value::as_str)
+            .unwrap_or("");
+        assert!(
+            msg.contains("base"),
+            "shacl_bad_base_type: expected refusal about `base`, got {resp}"
+        );
+        reports.push(CellReport {
+            cell: "shacl_bad_base_type",
+            elapsed_us,
+        });
+    }
+
+    // 14. shex_bad_schema_dialect_type
+    {
+        let req = json!({
+            "op": "shex",
+            "data": {"text": "<https://example.org/s> <https://example.org/p> <https://example.org/o> ."},
+            "schema": "<https://example.org/S> {}",
+            "map": "<https://example.org/s>@<https://example.org/S>",
+            "schema_dialect": 123
+        })
+        .to_string();
+        let (resp, elapsed_us) = call_timed(req.as_bytes());
+        assert_typed_refusal(&resp, "shex_bad_schema_dialect_type");
+        let msg = resp
+            .pointer("/error/message")
+            .and_then(Value::as_str)
+            .unwrap_or("");
+        assert!(
+            msg.contains("schema_dialect"),
+            "shex_bad_schema_dialect_type: expected refusal about `schema_dialect`, got {resp}"
+        );
+        reports.push(CellReport {
+            cell: "shex_bad_schema_dialect_type",
+            elapsed_us,
+        });
+    }
+
+    // 15. shex_bad_base_type
+    {
+        let req = json!({
+            "op": "shex",
+            "data": {"text": "<https://example.org/s> <https://example.org/p> <https://example.org/o> ."},
+            "schema": "<https://example.org/S> {}",
+            "map": "<https://example.org/s>@<https://example.org/S>",
+            "base": false
+        })
+        .to_string();
+        let (resp, elapsed_us) = call_timed(req.as_bytes());
+        assert_typed_refusal(&resp, "shex_bad_base_type");
+        let msg = resp
+            .pointer("/error/message")
+            .and_then(Value::as_str)
+            .unwrap_or("");
+        assert!(
+            msg.contains("base"),
+            "shex_bad_base_type: expected refusal about `base`, got {resp}"
+        );
+        reports.push(CellReport {
+            cell: "shex_bad_base_type",
+            elapsed_us,
+        });
+    }
+
+    // 16. invalid_utf8_refused
+    {
+        let (resp, elapsed_us) = call_timed(&[0xff, 0xfe, b'{', b'}']);
+        assert_typed_refusal(&resp, "invalid_utf8_refused");
+        assert_eq!(
+            resp.pointer("/error/kind").and_then(Value::as_str),
+            Some("Unsupported")
+        );
+        reports.push(CellReport {
+            cell: "invalid_utf8_refused",
+            elapsed_us,
+        });
+    }
+
+    // 17. embedded_null_byte_refused
+    {
+        let (resp, elapsed_us) = call_timed(b"{\"op\":\"capabilities\0\"}");
+        assert_typed_refusal(&resp, "embedded_null_byte_refused");
+        assert_eq!(
+            resp.pointer("/error/kind").and_then(Value::as_str),
+            Some("Unsupported")
+        );
+        reports.push(CellReport {
+            cell: "embedded_null_byte_refused",
+            elapsed_us,
+        });
+    }
+
+    // 18. number_digits_limit_refused
+    {
+        let digits = "9".repeat(MAX_NUMBER_DIGITS + 1);
+        let req = format!("{{\"op\":\"capabilities\",\"n\":{digits}}}");
+        let (resp, elapsed_us) = call_timed(req.as_bytes());
+        assert_typed_refusal(&resp, "number_digits_limit_refused");
+        assert_eq!(
+            resp.pointer("/error/kind").and_then(Value::as_str),
+            Some("ResourceLimit")
+        );
+        assert_eq!(
+            resp.pointer("/error/details/limit").and_then(Value::as_str),
+            Some("number_digits")
+        );
+        reports.push(CellReport {
+            cell: "number_digits_limit_refused",
+            elapsed_us,
+        });
+    }
+
+    // 19. unknown_op_refused
+    {
+        let req = json!({"op": "nonexistent_op_probe"}).to_string();
+        let (resp, elapsed_us) = call_timed(req.as_bytes());
+        assert_typed_refusal(&resp, "unknown_op_refused");
+        assert!(
+            resp.pointer("/error/message")
+                .and_then(Value::as_str)
+                .is_some_and(|m| m.contains("unknown op")),
+            "unknown_op_refused: unexpected message in {resp}"
+        );
+        assert!(
+            !resp.to_string().contains("blake3:"),
+            "unexpected `blake3:` inside unknown_op_refused response: {resp}"
+        );
+        reports.push(CellReport {
+            cell: "unknown_op_refused",
+            elapsed_us,
+        });
+    }
+
+    // 20. shex_depth_513_refused
+    {
+        let schema = format!("{}{}", "{".repeat(513), "}".repeat(513));
+        let req = json!({
+            "op": "shex",
+            "data": {"text": "<https://example.org/s> <https://example.org/p> <https://example.org/o> ."},
+            "schema": schema,
+            "map": "<https://example.org/s>@<https://example.org/S>"
+        })
+        .to_string();
+        let (resp, elapsed_us) = call_timed(req.as_bytes());
+        assert_typed_refusal(&resp, "shex_depth_513_refused");
+        assert_eq!(
+            resp.pointer("/error/details/limit").and_then(Value::as_str),
+            Some("shex_schema_depth")
+        );
+        reports.push(CellReport {
+            cell: "shex_depth_513_refused",
+            elapsed_us,
+        });
+    }
+
+    assert_eq!(reports.len(), 20);
     for r in &reports {
         eprintln!("jtbd_abi_matrix | {:<28} | {:>8} us", r.cell, r.elapsed_us);
     }

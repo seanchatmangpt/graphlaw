@@ -1,6 +1,14 @@
 # Capability-surface benchmark
 
-Measure-lane census of every registered ABI capability plus the native
+> **STALE HISTORICAL SNAPSHOT (`26.10.28`)**: This report records an older run
+> covering **14** registry ops + 4 `duckdb` modes (18 legs). The current crate
+> (`Cargo.toml` version `26.12.18`) advertises **39** registry ops; the 25
+> expansion ops (`carrier_project` through `sparql_update`) are **not**
+> measured in this snapshot. `benches/capability_surface.rs` now reads
+> `graphlaw::registry::op_names()` dynamically (all 39 ops); re-run the command
+> below to refresh these numbers.
+
+Measure-lane census of registered ABI capabilities plus the native
 `duckdb` modes. Chicago: real `graphlaw::abi::call`, positive-control
 workloads from `registry/op-examples.json`, no mocks.
 

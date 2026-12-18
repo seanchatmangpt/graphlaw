@@ -3,8 +3,8 @@ use serde_json::{Value, json};
 
 use super::super::{
     Fail, MAX_DATALOG_DERIVED_FACTS, MAX_DATALOG_FACTS, MAX_DATALOG_JOIN_STEPS,
-    MAX_DATALOG_OUTPUT_BYTES, MAX_DATALOG_RULES, Res, bad, check_limit, limit, nquads_of, opt_str,
-    state_field, str_field, term_json,
+    MAX_DATALOG_OUTPUT_BYTES, MAX_DATALOG_RULES, Res, bad, check_limit, limit, nquads_of,
+    opt_str_strict, state_field, str_field, term_json,
 };
 use crate::dialect::{Dialect, Engine, Refusal, RefusalKind};
 
@@ -144,7 +144,7 @@ pub(in crate::abi) fn op_sparql(v: &Value) -> Res<Value> {
             data.dataset(),
             SparqlRequest {
                 query,
-                base_iri: opt_str(v, "base"),
+                base_iri: opt_str_strict(v, "base")?,
                 substitutions: &subs,
             },
         )
@@ -268,14 +268,14 @@ pub(in crate::abi) fn op_shacl(v: &Value) -> Res<Value> {
     // recurses (see law.rs Step::AdmitShacl for the same guard, rendered
     // there as a SHACL result); here it surfaces as the typed ResourceLimit
     // refusal.
-    if let Err(over) =
-        crate::shacl_guard::check_shape_limits_with_base(shapes_text, opt_str(v, "base"))
-            .or_else(|e| if e.is_parse_failure() { Ok(()) } else { Err(e) })
+    let base = opt_str_strict(v, "base")?;
+    if let Err(over) = crate::shacl_guard::check_shape_limits_with_base(shapes_text, base)
+        .or_else(|e| if e.is_parse_failure() { Ok(()) } else { Err(e) })
     {
         return Err(limit(over.limit_name(), over.observed(), over.cap()));
     }
-    let shapes = crate::law::parse_shapes_selecting_recursion(shapes_text, opt_str(v, "base"))
-        .map_err(|e| match e {
+    let shapes =
+        crate::law::parse_shapes_selecting_recursion(shapes_text, base).map_err(|e| match e {
             purrdf::shapes::ShapesError::ShaclJs(js) => super::super::fail_with_details(
                 Refusal {
                     kind: RefusalKind::ShaclJs,
@@ -391,8 +391,8 @@ pub(in crate::abi) fn op_shex(v: &Value) -> Res<Value> {
     .unwrap_or(MAX_SHEX_MATCHER_STATES);
     let max_entries = opt_capped(v, "max_entries", "shex_entries_request", MAX_SHEX_ENTRIES)?
         .unwrap_or(MAX_SHEX_ENTRIES);
-    let base = opt_str(v, "base");
-    let (dialect, schema) = match opt_str(v, "schema_dialect").unwrap_or("shexc") {
+    let base = opt_str_strict(v, "base")?;
+    let (dialect, schema) = match opt_str_strict(v, "schema_dialect")?.unwrap_or("shexc") {
         "shexc" => (Dialect::ShExC, crate::shex::parse_shexc(text, base)),
         "shexj" => (Dialect::ShExJ, crate::shex::parse_shexj(text, base)),
         other => return Err(bad(format!("unknown schema_dialect `{other}`"))),

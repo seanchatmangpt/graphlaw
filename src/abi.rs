@@ -289,6 +289,14 @@ fn opt_str<'a>(v: &'a Value, k: &str) -> Option<&'a str> {
     v.get(k).and_then(Value::as_str)
 }
 
+pub(in crate::abi) fn opt_str_strict<'a>(v: &'a Value, k: &str) -> Res<Option<&'a str>> {
+    match v.get(k) {
+        None | Some(Value::Null) => Ok(None),
+        Some(Value::String(s)) => Ok(Some(s.as_str())),
+        Some(_) => Err(bad(format!("`{k}` must be a string"))),
+    }
+}
+
 /// Dialect names accepted on the wire.
 pub fn dialect_by_name(name: &str) -> Result<Dialect, Refusal> {
     Ok(match name.to_ascii_lowercase().as_str() {
@@ -315,7 +323,7 @@ fn spec_dialect(spec: &Value) -> Res<Dialect> {
         Some(Value::String(name)) => Ok(dialect_by_name(name)?),
         None | Some(Value::Null) => Ok(sniff(
             str_field(spec, "text")?.as_bytes(),
-            opt_str(spec, "hint"),
+            opt_str_strict(spec, "hint")?,
         )?),
         Some(_) => Err(bad("`dialect` must be a string")),
     }
@@ -324,10 +332,10 @@ fn spec_dialect(spec: &Value) -> Res<Dialect> {
 fn spec_of<'a>(v: &'a Value, k: &str) -> Res<&'a Value> {
     match v.get(k) {
         Some(s) if s.is_object() => Ok(s),
-        Some(Value::String(_)) => Err(bad(format!(
+        None | Some(Value::Null) => Err(bad(format!("missing data spec `{k}`"))),
+        Some(_) => Err(bad(format!(
             "`{k}` must be a data spec object {{\"text\": ...}}"
         ))),
-        _ => Err(bad(format!("missing data spec `{k}`"))),
     }
 }
 
@@ -336,7 +344,7 @@ fn state_of(spec: &Value) -> Res<LawState> {
     Ok(LawState::parse(
         str_field(spec, "text")?.as_bytes(),
         dialect,
-        opt_str(spec, "base"),
+        opt_str_strict(spec, "base")?,
     )?)
 }
 

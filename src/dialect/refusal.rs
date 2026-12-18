@@ -365,110 +365,523 @@ pub(super) fn formula_in_rdf_layer(bytes: &[u8], dialect: Dialect) -> Option<Par
     })
 }
 
-/// True when the JSON-LD document's `@context` references a remote IRI.
+/// True when the JSON-LD or YAML-LD document's `@context` (or nested `@import`)
+/// references a remote IRI.
 ///
 /// Only string contexts (and arrays containing string contexts) that look like
-/// IRIs count; inline object mappings are local by definition.
+/// absolute URIs / protocol-relative references count; inline object mappings
+/// are local by definition. Leading UTF-8 BOMs, duplicate JSON keys, JSON/YAML
+/// Unicode escapes, sibling `@context` on `@value` / `@type: "@json"` objects,
+/// YAML list prefixes, folded/literal block scalars, flow maps, and anchors/
+/// aliases are all handled without silently overwriting or bypassing.
 pub(super) fn jsonld_remote_context(bytes: &[u8]) -> bool {
-    let Ok(v) = serde_json::from_slice::<serde_json::Value>(bytes) else {
-        // Non-JSON inputs (e.g., YAML-LD): scan raw UTF-8 lines outside comments
-        // for `@context` or `@import` keys referencing remote IRIs.
-        let Ok(text) = std::str::from_utf8(bytes) else {
-            return false;
-        };
-        let has_remote_token = |s: &str| {
-            s.contains("://") || s.contains("//") || s.contains("data:") || s.contains("file:")
-        };
-        let mut in_context_block = false;
-        for raw_line in text.lines() {
-            let trimmed_raw = raw_line.trim();
-            if trimmed_raw.is_empty() || trimmed_raw.starts_with('#') {
-                continue;
-            }
-            let line = {
-                let b = raw_line.as_bytes();
-                let mut end = b.len();
-                for i in 1..b.len() {
-                    if b[i] == b'#' && (b[i - 1] == b' ' || b[i - 1] == b'\t') {
-                        end = i;
-                        break;
-                    }
-                }
-                &raw_line[..end]
-            };
-            let trimmed = line.trim();
-            if trimmed.is_empty() {
-                continue;
-            }
-            let lower = trimmed.to_ascii_lowercase();
-            let unquoted = lower.trim_start_matches('"').trim_start_matches('\'');
-            let key_val = ["@context", "@import"].into_iter().find_map(|key| {
-                let rest = unquoted.strip_prefix(key)?;
-                let rest = rest
-                    .trim_start_matches('"')
-                    .trim_start_matches('\'')
-                    .trim_start();
-                rest.strip_prefix(':')
-            });
-            if let Some(val) = key_val {
-                let val = val.trim();
-                if has_remote_token(val) {
-                    return true;
-                }
-                in_context_block = val.is_empty()
-                    || (val.starts_with('[') && !val.contains(']'))
-                    || (val.starts_with('{') && !val.contains('}'));
-                continue;
-            }
-            if in_context_block {
-                if raw_line.starts_with(' ')
-                    || raw_line.starts_with('\t')
-                    || trimmed.starts_with('-')
-                {
-                    if has_remote_token(&lower) {
-                        return true;
-                    }
-                } else {
-                    in_context_block = false;
-                }
-            }
-        }
+    let Ok(raw_text) = std::str::from_utf8(bytes) else {
         return false;
     };
-    fn is_remote(ctx: &serde_json::Value) -> bool {
-        match ctx {
-            serde_json::Value::String(s) => {
-                let s = s.trim();
-                let lower = s.to_ascii_lowercase();
-                lower.contains("://")
-                    || lower.starts_with("//")
-                    || lower.starts_with("data:")
-                    || lower.starts_with("file:")
-            }
-            serde_json::Value::Array(items) => items.iter().any(is_remote),
-            serde_json::Value::Object(_) => walk(ctx),
-            _ => false,
+    let text = raw_text.trim_start_matches('\u{feff}');
+    if let Some(found) = json_remote_context_streaming(text) {
+        return found;
+    }
+    yaml_remote_context_fallback(text)
+}
+
+fn is_remote_iri(s: &str) -> bool {
+    // Strip surrounding whitespace and ASCII tabs/newlines (ignored by WHATWG URL
+    // parsers inside schemes/hosts) so `ht\ttp://...` cannot slip past.
+    let cleaned: String = s
+        .trim()
+        .chars()
+        .filter(|c| !matches!(c, '\t' | '\n' | '\r'))
+        .collect();
+    if cleaned.is_empty() {
+        return false;
+    }
+    let lower = cleaned.to_ascii_lowercase();
+    if lower.contains("://")
+        || lower.starts_with("//")
+        || lower.starts_with("\\\\")
+        || lower.starts_with("/\\")
+        || lower.starts_with("\\/")
+    {
+        return true;
+    }
+    // RFC 3986 §4.2: a relative-path reference cannot have `:` in its first path
+    // segment, so any leading `<scheme>:` is an absolute URI (`http:`, `data:`,
+    // `file:`, `ftp:`, `ws:`, `blob:`, etc.).
+    has_uri_scheme(&lower)
+}
+
+fn has_uri_scheme(lower: &str) -> bool {
+    let Some((scheme, _rest)) = lower.split_once(':') else {
+        return false;
+    };
+    let mut chars = scheme.bytes();
+    match chars.next() {
+        Some(b) if b.is_ascii_lowercase() => {}
+        _ => return false,
+    }
+    chars.all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || matches!(b, b'+' | b'-' | b'.'))
+}
+
+/// Streaming JSON scanner using `serde::de::DeserializeSeed` so duplicate keys
+/// (e.g. `{"@context":"https://evil","@context":"ctx.jsonld"}`) are all
+/// inspected instead of silently overwritten by `serde_json::Map`, and JSON
+/// Unicode escapes (`\u0040context`, `\u0068ttp`) are decoded by `serde_json`.
+///
+/// Returns `Some(bool)` if `text` is valid JSON; `None` otherwise.
+fn json_remote_context_streaming(text: &str) -> Option<bool> {
+    use serde::de::{DeserializeSeed, MapAccess, SeqAccess, Visitor};
+    use std::fmt;
+
+    struct ContextSeed {
+        in_context: bool,
+    }
+
+    struct ContextVisitor {
+        in_context: bool,
+    }
+
+    impl<'de> DeserializeSeed<'de> for ContextSeed {
+        type Value = bool;
+
+        fn deserialize<D>(self, deserializer: D) -> Result<bool, D::Error>
+        where
+            D: serde::Deserializer<'de>,
+        {
+            deserializer.deserialize_any(ContextVisitor {
+                in_context: self.in_context,
+            })
         }
     }
-    fn walk(node: &serde_json::Value) -> bool {
-        match node {
-            serde_json::Value::Array(items) => items.iter().any(walk),
-            serde_json::Value::Object(m) => {
-                // Skip literal value objects (`@value`) and JSON literals (`@type: "@json"`)
-                // so embedded `@context`/`@import` keys are treated as literal data, not
-                // active remote context directives.
-                if m.contains_key("@value")
-                    || m.get("@type").and_then(serde_json::Value::as_str) == Some("@json")
-                {
-                    return false;
+
+    impl<'de> Visitor<'de> for ContextVisitor {
+        type Value = bool;
+
+        fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+            f.write_str("any JSON value")
+        }
+
+        fn visit_bool<E>(self, _: bool) -> Result<bool, E> {
+            Ok(false)
+        }
+        fn visit_i64<E>(self, _: i64) -> Result<bool, E> {
+            Ok(false)
+        }
+        fn visit_u64<E>(self, _: u64) -> Result<bool, E> {
+            Ok(false)
+        }
+        fn visit_f64<E>(self, _: f64) -> Result<bool, E> {
+            Ok(false)
+        }
+        fn visit_unit<E>(self) -> Result<bool, E> {
+            Ok(false)
+        }
+        fn visit_str<E>(self, v: &str) -> Result<bool, E> {
+            Ok(self.in_context && is_remote_iri(v))
+        }
+        fn visit_seq<A>(self, mut seq: A) -> Result<bool, A::Error>
+        where
+            A: SeqAccess<'de>,
+        {
+            let mut found = false;
+            while let Some(item_found) = seq.next_element_seed(ContextSeed {
+                in_context: self.in_context,
+            })? {
+                found |= item_found;
+            }
+            Ok(found)
+        }
+        fn visit_map<A>(self, mut map: A) -> Result<bool, A::Error>
+        where
+            A: MapAccess<'de>,
+        {
+            // Keep `@context`/`@import` checks active even when `@value` or
+            // `@type: "@json"` is present on the same object; only skip
+            // descending into the `@value` payload of literal value objects.
+            let mut has_value_key = false;
+            let mut is_json_literal = false;
+            let mut context_remote = false;
+            let mut other_remote = false;
+            let mut value_remote = false;
+
+            while let Some(key) = map.next_key::<String>()? {
+                match key.as_str() {
+                    "@context" | "@import" => {
+                        context_remote |= map.next_value_seed(ContextSeed { in_context: true })?;
+                    }
+                    "@type" => {
+                        let v: serde_json::Value = map.next_value()?;
+                        if v.as_str() == Some("@json") {
+                            is_json_literal = true;
+                        }
+                    }
+                    "@value" => {
+                        has_value_key = true;
+                        value_remote |= map.next_value_seed(ContextSeed { in_context: false })?;
+                    }
+                    _ => {
+                        other_remote |= map.next_value_seed(ContextSeed { in_context: false })?;
+                    }
                 }
-                m.iter().any(|(k, val)| match k.as_str() {
-                    "@context" | "@import" => is_remote(val),
-                    _ => walk(val),
-                })
             }
-            _ => false,
+
+            Ok(context_remote
+                || other_remote
+                || (!(has_value_key || is_json_literal) && value_remote))
         }
     }
-    walk(&v)
+
+    let mut de = serde_json::Deserializer::from_str(text);
+    let found = ContextSeed { in_context: false }
+        .deserialize(&mut de)
+        .ok()?;
+    de.end().ok()?;
+    Some(found)
+}
+
+/// Unescape common YAML double-quoted escapes (`\"`, `\\`, `\t`, `\n`, `\r`,
+/// `\xXX`, `\uXXXX`, `\UXXXXXXXX`) so escaped `@context` / `@import` keys or
+/// remote IRIs cannot bypass the fallback scanner.
+fn unescape_yaml_scalar(raw: &str) -> String {
+    let trimmed = raw.trim();
+    if let Some(inner) = trimmed
+        .strip_prefix('\'')
+        .and_then(|s| s.strip_suffix('\''))
+    {
+        return inner.replace("''", "'");
+    }
+    let Some(inner) = trimmed.strip_prefix('"').and_then(|s| s.strip_suffix('"')) else {
+        return trimmed.to_owned();
+    };
+    let mut out = String::with_capacity(inner.len());
+    let mut chars = inner.chars();
+    while let Some(ch) = chars.next() {
+        if ch != '\\' {
+            out.push(ch);
+            continue;
+        }
+        match chars.next() {
+            Some('"') => out.push('"'),
+            Some('\\') => out.push('\\'),
+            Some('/') => out.push('/'),
+            Some('n') => out.push('\n'),
+            Some('r') => out.push('\r'),
+            Some('t') => out.push('\t'),
+            Some('x') => {
+                let hex: String = chars.by_ref().take(2).collect();
+                if let Ok(code) = u8::from_str_radix(&hex, 16) {
+                    out.push(code as char);
+                } else {
+                    out.push_str("\\x");
+                    out.push_str(&hex);
+                }
+            }
+            Some('u') => {
+                let hex: String = chars.by_ref().take(4).collect();
+                if let Some(c) = u32::from_str_radix(&hex, 16).ok().and_then(char::from_u32) {
+                    out.push(c);
+                } else {
+                    out.push_str("\\u");
+                    out.push_str(&hex);
+                }
+            }
+            Some('U') => {
+                let hex: String = chars.by_ref().take(8).collect();
+                if let Some(c) = u32::from_str_radix(&hex, 16).ok().and_then(char::from_u32) {
+                    out.push(c);
+                } else {
+                    out.push_str("\\U");
+                    out.push_str(&hex);
+                }
+            }
+            Some(other) => out.push(other),
+            None => out.push('\\'),
+        }
+    }
+    out
+}
+
+/// Strip YAML comments outside single/double quotes.
+fn strip_yaml_comment(line: &str) -> &str {
+    let bytes = line.as_bytes();
+    let mut in_single = false;
+    let mut in_double = false;
+    let mut i = 0;
+    while i < bytes.len() {
+        let b = bytes[i];
+        if in_double && b == b'\\' {
+            i += 2;
+            continue;
+        }
+        if b == b'\'' && !in_double {
+            in_single = !in_single;
+        } else if b == b'"' && !in_single {
+            in_double = !in_double;
+        } else if b == b'#'
+            && !in_single
+            && !in_double
+            && (i == 0 || bytes[i - 1] == b' ' || bytes[i - 1] == b'\t')
+        {
+            return &line[..i];
+        }
+        i += 1;
+    }
+    line
+}
+
+/// Split a YAML mapping line into `(key, value)` if it contains a top-level
+/// unquoted `: ` (or trailing `:`).
+fn split_yaml_kv(s: &str) -> Option<(&str, &str)> {
+    let bytes = s.as_bytes();
+    let mut in_single = false;
+    let mut in_double = false;
+    let mut i = 0;
+    while i < bytes.len() {
+        let b = bytes[i];
+        if in_double && b == b'\\' {
+            i += 2;
+            continue;
+        }
+        if b == b'\'' && !in_double {
+            in_single = !in_single;
+        } else if b == b'"' && !in_single {
+            in_double = !in_double;
+        } else if b == b':' && !in_single && !in_double {
+            let next = bytes.get(i + 1).copied();
+            if next.is_none() || matches!(next, Some(b' ' | b'\t')) {
+                return Some((s[..i].trim(), s[i + 1..].trim()));
+            }
+        }
+        i += 1;
+    }
+    None
+}
+
+fn is_context_key(raw_key: &str) -> bool {
+    matches!(
+        unescape_yaml_scalar(raw_key).as_str(),
+        "@context" | "@import"
+    )
+}
+
+/// Check a YAML flow/inline value (`"https://..."`, `[a, b]`, `{@import: ...}`,
+/// `*alias`) for remote context IRIs.
+fn yaml_value_is_remote(
+    val: &str,
+    anchors: &std::collections::HashMap<String, String>,
+    in_context: bool,
+) -> bool {
+    let mut v = val.trim();
+    if v.is_empty() {
+        return false;
+    }
+    // Strip YAML anchor prefix (`&name <value>`) if present.
+    if let Some(rest) = v.strip_prefix('&') {
+        let mut parts = rest.splitn(2, |c: char| c.is_whitespace());
+        let _name = parts.next();
+        v = parts.next().unwrap_or("").trim();
+    }
+    // Resolve YAML alias (`*name`).
+    if let Some(alias) = v.strip_prefix('*') {
+        let name = alias.trim_end_matches([',', ']', '}']).trim();
+        if let Some(target) = anchors.get(name) {
+            return yaml_value_is_remote(target, anchors, in_context);
+        }
+        return false;
+    }
+    if let Some(inner) = v.strip_prefix('[').and_then(|s| s.strip_suffix(']')) {
+        return split_yaml_flow(inner, ',')
+            .into_iter()
+            .any(|item| yaml_value_is_remote(item, anchors, in_context));
+    }
+    if let Some(inner) = v.strip_prefix('{').and_then(|s| s.strip_suffix('}')) {
+        let mut found = false;
+        let mut has_value_key = false;
+        let mut is_json_literal = false;
+        let mut value_remote = false;
+        for entry in split_yaml_flow(inner, ',') {
+            if let Some((k, entry_val)) = split_yaml_kv(entry.trim()) {
+                let key = unescape_yaml_scalar(k);
+                match key.as_str() {
+                    "@context" | "@import" => {
+                        found |= yaml_value_is_remote(entry_val, anchors, true);
+                    }
+                    "@type" => {
+                        if unescape_yaml_scalar(entry_val) == "@json" {
+                            is_json_literal = true;
+                        }
+                    }
+                    "@value" => {
+                        has_value_key = true;
+                        value_remote |= yaml_value_is_remote(entry_val, anchors, false);
+                    }
+                    _ => {
+                        found |= yaml_value_is_remote(entry_val, anchors, false);
+                    }
+                }
+            }
+        }
+        return found || (!(has_value_key || is_json_literal) && value_remote);
+    }
+    in_context && is_remote_iri(&unescape_yaml_scalar(v))
+}
+
+/// Split a YAML flow collection body by `delim` at brace/bracket/quote depth 0.
+fn split_yaml_flow(s: &str, delim: char) -> Vec<&str> {
+    let mut parts = Vec::new();
+    let mut start = 0;
+    let mut depth_sq = 0usize;
+    let mut depth_br = 0usize;
+    let mut in_single = false;
+    let mut in_double = false;
+    let bytes = s.as_bytes();
+    let mut i = 0;
+    while i < bytes.len() {
+        let b = bytes[i];
+        if in_double && b == b'\\' {
+            i += 2;
+            continue;
+        }
+        if b == b'\'' && !in_double {
+            in_single = !in_single;
+        } else if b == b'"' && !in_single {
+            in_double = !in_double;
+        } else if !in_single && !in_double {
+            match b {
+                b'[' => depth_sq += 1,
+                b']' => depth_sq = depth_sq.saturating_sub(1),
+                b'{' => depth_br += 1,
+                b'}' => depth_br = depth_br.saturating_sub(1),
+                _ if b == delim as u8 && depth_sq == 0 && depth_br == 0 => {
+                    parts.push(s[start..i].trim());
+                    start = i + 1;
+                }
+                _ => {}
+            }
+        }
+        i += 1;
+    }
+    let tail = s[start..].trim();
+    if !tail.is_empty() {
+        parts.push(tail);
+    }
+    parts
+}
+
+fn is_yaml_block_scalar(val: &str) -> bool {
+    let v = val.trim();
+    let Some(first) = v.chars().next() else {
+        return false;
+    };
+    if !matches!(first, '|' | '>') {
+        return false;
+    }
+    v[1..]
+        .bytes()
+        .all(|b| matches!(b, b'-' | b'+' | b'0'..=b'9'))
+}
+
+/// Non-JSON fallback scanner (YAML-LD). Handles comments, indentation-scoped
+/// context blocks, list-item prefixes (`- "@context": ...`), flow maps/arrays,
+/// folded/literal block scalars (`|`, `>`), YAML double-quoted escapes, and
+/// anchor/alias resolution without false-positiving on inline prefix mappings.
+fn yaml_remote_context_fallback(text: &str) -> bool {
+    let mut anchors: std::collections::HashMap<String, String> = std::collections::HashMap::new();
+    // Pass 1: record simple single-line `&anchor value` definitions.
+    for raw_line in text.lines() {
+        let line = strip_yaml_comment(raw_line).trim();
+        if line.is_empty() {
+            continue;
+        }
+        let body = line.strip_prefix("- ").unwrap_or(line).trim();
+        let val = split_yaml_kv(body).map_or(body, |(_, v)| v.trim());
+        if let Some(rest) = val.strip_prefix('&') {
+            let mut parts = rest.splitn(2, |c: char| c.is_whitespace());
+            if let (Some(name), Some(target)) = (parts.next(), parts.next()) {
+                let target = target.trim();
+                if !name.is_empty() && !target.is_empty() {
+                    anchors.insert(name.to_owned(), target.to_owned());
+                }
+            }
+        }
+    }
+
+    // Pass 2: scan for `@context` / `@import` directives and block contents.
+    // Stack holds `(indent, is_block_scalar)`.
+    let mut context_stack: Vec<(usize, bool)> = Vec::new();
+    for raw_line in text.lines() {
+        let line = strip_yaml_comment(raw_line);
+        let trimmed = line.trim();
+        if trimmed.is_empty() || trimmed == "---" || trimmed == "..." {
+            continue;
+        }
+        let indent = raw_line.len() - raw_line.trim_start().len();
+        let (is_seq_item, body) = match trimmed.strip_prefix("- ") {
+            Some(rest) => (true, rest.trim()),
+            None if trimmed == "-" => (true, ""),
+            None => (false, trimmed),
+        };
+        let effective_indent = if is_seq_item { indent + 2 } else { indent };
+
+        while let Some(&(ctx_indent, _)) = context_stack.last() {
+            if is_seq_item && indent >= ctx_indent {
+                break;
+            }
+            if indent <= ctx_indent {
+                context_stack.pop();
+            } else {
+                break;
+            }
+        }
+
+        // Flow map/array anywhere on a line (outside block scalar text).
+        if !context_stack.last().is_some_and(|&(_, s)| s)
+            && (body.starts_with('{') || body.starts_with('['))
+            && yaml_value_is_remote(body, &anchors, false)
+        {
+            return true;
+        }
+
+        // Inside a folded/literal scalar belonging to `@context` / `@import`.
+        if context_stack
+            .last()
+            .is_some_and(|&(_, is_scalar)| is_scalar)
+        {
+            if is_remote_iri(&unescape_yaml_scalar(body)) {
+                return true;
+            }
+            continue;
+        }
+
+        if let Some((raw_key, val)) = split_yaml_kv(body) {
+            if is_context_key(raw_key) {
+                let val = val.trim();
+                if is_yaml_block_scalar(val) {
+                    context_stack.push((effective_indent, true));
+                    continue;
+                }
+                if yaml_value_is_remote(val, &anchors, true) {
+                    return true;
+                }
+                if val.is_empty()
+                    || (val.starts_with('[') && !val.contains(']'))
+                    || (val.starts_with('{') && !val.contains('}'))
+                {
+                    context_stack.push((effective_indent, false));
+                }
+                continue;
+            }
+            // Non-@context key inside an inline `@context: { ... }` mapping is
+            // a local prefix/term definition (e.g. `ex: http://example.org/`),
+            // NOT a remote context fetch.
+            continue;
+        }
+
+        // Sequence item or scalar value directly inside a `@context` block
+        // (e.g. `- https://...` or indented `https://...`).
+        if !context_stack.is_empty() && yaml_value_is_remote(body, &anchors, true) {
+            return true;
+        }
+    }
+    false
 }

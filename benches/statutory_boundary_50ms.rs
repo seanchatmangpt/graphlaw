@@ -4,7 +4,8 @@
 //! Three gates over real collaborators (Chicago: no mocks, no sleeps, assert
 //! on real output state):
 //!
-//! - Art. 12 (traceable logging): BLAKE3 derivation-receipt issuance —
+//! - Art. 12 (traceable logging): SHA-512-32 derivation-receipt issuance
+//!   (`sha2::Sha512` truncated to 32 bytes) —
 //!   `admitted_statement_hash` (full re-absorb baseline) and
 //!   `fold_params_anchored` (anchored fold). Ceiling 500 µs; the in-tree
 //!   TC-HOT-01 reference budget for the anchored leg is 250 ns p99.
@@ -13,9 +14,10 @@
 //!   fail-closed halt leg (violating candidate → non-conformance → halt).
 //!   Ceiling 5 ms.
 //! - Art. 15 (deductive traceability): real bounded N3 derivation with proofs
-//!   over quarantined `{ ... }` formulas via purrdf::n3, budget-capped
-//!   (iterations/closure facts/match steps) exactly as `src/law.rs` wires
-//!   `Step::DeriveN3`. Ceiling 30 ms. An incomplete fixpoint is a gate
+//!   over quarantined `{ ... }` formulas via the vendored `graphlaw::n3`
+//!   engine using `ReasonerOptions { proof: true, ..ReasonerOptions::default() }`.
+//!   (Note: this uses the engine defaults rather than `src/law.rs::reason_n3_bounded`'s
+//!   stricter ABI `N3_MAX_*` caps.) Ceiling 30 ms. An incomplete fixpoint is a gate
 //!   FAILURE, never a pass.
 //!
 //! End-to-end budget: sum of the gate p99s < 40 ms (strict ceiling 50 ms).
@@ -160,13 +162,14 @@ fn main() {
     let mut sink: u64 = 0;
     let mut receipt_baseline = Legs::new("art12 admitted_statement_hash");
     receipt_baseline.time(n_receipt, || {
-        let h = admitted_statement_hash(&canon, &params);
-        sink = sink.wrapping_add(h[0] as u64);
+        let h =
+            admitted_statement_hash(std::hint::black_box(&canon), std::hint::black_box(&params));
+        sink = sink.wrapping_add(std::hint::black_box(h)[0] as u64);
     });
     let mut receipt_anchored = Legs::new("art12 fold_params_anchored");
     receipt_anchored.time(n_receipt, || {
-        let h = fold_params_anchored(&h_ast, &params);
-        sink = sink.wrapping_add(h[0] as u64);
+        let h = fold_params_anchored(std::hint::black_box(&h_ast), std::hint::black_box(&params));
+        sink = sink.wrapping_add(std::hint::black_box(h)[0] as u64);
     });
     std::hint::black_box(sink);
 
@@ -252,18 +255,23 @@ fn main() {
     ok_all &= n3_leg.report(30_000.0, &mut report);
 
     let e2e = p99_us(&receipt_anchored) + p99_us(&shacl_ok) + p99_us(&shacl_halt) + p99_us(&n3_leg);
+    let e2e_ok = e2e < 40_000.0 && e2e < 50_000.0;
+    let passed = ok_all && e2e_ok;
     report.push_str(&format!(
         "\n== END-TO-END (sum of gate p99s): {:.1} us | budget 40000 us (strict 50000 us) | {}\n",
         e2e,
-        if e2e < 40_000.0 { "PASS" } else { "FAIL" }
+        if e2e_ok { "PASS" } else { "FAIL" }
     ));
     report.push_str(&format!(
         "overall: {}\n",
-        if ok_all && e2e < 40_000.0 {
+        if passed {
             "ALL GATES PASS"
         } else {
             "GATE FAILURE"
         }
     ));
     println!("{}", report);
+    if !passed {
+        std::process::exit(1);
+    }
 }

@@ -10,7 +10,7 @@ use sha2::{Digest, Sha512};
 /// Canonical form of a dataset (the N-Quads text receipts hash).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Canon {
-    /// Canonical N-Quads, every line `'\n'`-terminated.
+    /// Canonical N-Quads (empty for an empty dataset; otherwise every line `'\n'`-terminated).
     pub nquads: String,
 }
 
@@ -26,7 +26,13 @@ pub fn try_canonicalize(ds: &RdfDataset) -> Result<Canon, CanonError> {
 /// Encode bytes as unpadded Base64url (RFC 4648 §5).
 pub fn base64url_no_pad(bytes: &[u8]) -> String {
     const TABLE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
-    let mut out = String::with_capacity((bytes.len() * 4).div_ceil(3));
+    let cap = (bytes.len() / 3) * 4
+        + match bytes.len() % 3 {
+            0 => 0,
+            1 => 2,
+            _ => 3,
+        };
+    let mut out = String::with_capacity(cap);
     let mut i = 0;
     while i < bytes.len() {
         let b0 = bytes[i];

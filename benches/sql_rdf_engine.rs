@@ -9,16 +9,17 @@
 //! 2. `c1_hit_eval` — repeat `eval_ast_query` of the SAME compiled query on
 //!    the same connection: the C1 prepared-statement cache HIT path (the P1
 //!    floor the compiled-plan cache defends).
-//! 3. `fresh_connection_eval` — fresh `GraphLawDuckDB::open_in_memory` +
-//!    minimal seed + eval per iteration: fresh-connection cost.
+//! 3. `fresh_connection_eval` — pre-compiled query on a fresh
+//!    `GraphLawDuckDB::open_in_memory` + minimal seed + eval per iteration:
+//!    fresh-connection cost without `compile_turtle`.
 //! 4. `raw_engine_prepared` — raw `frozen_duckdb::Connection::prepare_cached`
 //!    + query of the equivalent SQL string: engine-internal prepared cost.
 //!
 //! ENGINE_LOCK: the frozen engine segfaults under concurrent engine-heavy
 //! threads (witnessed; see tests/duckdb_statement_kinds.rs:11). Divan benches
-//! in one process share the lock, so it is taken ONCE at setup via a
-//! `LazyLock` that holds the guard for the process lifetime — never
-//! per-iteration, or the benchmark would measure lock contention.
+//! in one process share the lock, so it is taken ONCE in `main` via
+//! `Mutex::lock` + `std::mem::forget` — never per-iteration, or the
+//! benchmark would measure lock contention.
 
 use std::hint::black_box;
 use std::sync::Mutex;
@@ -154,20 +155,23 @@ fn c1_hit_eval(bencher: divan::Bencher) {
     });
 }
 
-// Leg 3 — fresh-connection cost: open + seed + eval per iteration.
+// Leg 3 — fresh-connection cost: open + seed + eval per iteration with a
+// pre-compiled query (isolates connection/seed/eval from `compile_turtle`).
 #[divan::bench]
-fn fresh_connection_eval() {
-    let db = open_seeded();
+fn fresh_connection_eval(bencher: divan::Bencher) {
     let compiled = compiled_select();
-    let receipt = db
-        .eval_ast_query(
-            "http://example.org/bench/fresh",
-            black_box(&compiled),
-            "urn:r:",
-            "urn:p:",
-        )
-        .expect("fresh eval must succeed");
-    black_box(receipt.rows_emitted);
+    bencher.bench_local(|| {
+        let db = open_seeded();
+        let receipt = db
+            .eval_ast_query(
+                "http://example.org/bench/fresh",
+                black_box(&compiled),
+                "urn:r:",
+                "urn:p:",
+            )
+            .expect("fresh eval must succeed");
+        black_box(receipt.rows_emitted)
+    });
 }
 
 // Leg 4 — engine-internal floor: the raw frozen-duckdb connection with

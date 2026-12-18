@@ -256,11 +256,11 @@ fn cell(shapes: &str, iters: usize) -> CellResult {
 
     let mut lg = Leg::new("guard");
     lg.time(iters, || {
-        let _ = std::hint::black_box(guard(shapes));
+        let _ = std::hint::black_box(guard(std::hint::black_box(shapes)));
     });
     let mut le = Leg::new("engine");
     le.time(iters, || {
-        let shapes = parse_shapes(shapes, None).expect("parse_shapes");
+        let shapes = parse_shapes(std::hint::black_box(shapes), None).expect("parse_shapes");
         let report = validate_dataset(&data, &shapes).expect("validate");
         std::hint::black_box(report.conforms);
     });
@@ -272,9 +272,16 @@ fn cell(shapes: &str, iters: usize) -> CellResult {
     }
 }
 
-fn row(name: &str, bytes: usize, extra: &str, r: &CellResult) -> String {
+fn count_quads(shapes: &str) -> usize {
+    purrdf::parse_dataset(shapes.as_bytes(), "text/turtle", None)
+        .expect("shacl_boundary_cliff: shapes must parse to count quads")
+        .quads()
+        .count()
+}
+
+fn row(name: &str, metric: usize, r: &CellResult) -> String {
     format!(
-        "| {name} | {bytes} | {extra} | {} | {} | {} | {} | {} | {} | {} |",
+        "| {name} | {metric} | {} | {} | {} | {} | {} | {} | {} |",
         r.verdict,
         fmt_ns(r.guard.0),
         fmt_ns(r.guard.1),
@@ -299,7 +306,7 @@ fn sweep_depth(iters: usize) -> Vec<String> {
         } else {
             assert_eq!(r.verdict, "admit", "cliff bench depth {d} must admit");
         }
-        rows.push(row(&format!("depth {d}"), shapes.len(), "", &r));
+        rows.push(row(&format!("depth {d}"), shapes.len(), &r));
     }
     rows
 }
@@ -319,7 +326,7 @@ fn sweep_degree(iters_small: usize, iters_big: usize) -> Vec<String> {
         } else {
             assert_eq!(r.verdict, "admit", "cliff bench degree {deg} must admit");
         }
-        rows.push(row(&format!("degree {deg}"), shapes.len(), "", &r));
+        rows.push(row(&format!("degree {deg}"), shapes.len(), &r));
     }
     rows
 }
@@ -362,10 +369,8 @@ fn sweep_targets(iters_small: usize, iters_mid: usize, iters_big: usize) -> Vec<
                 shapes.len()
             );
         }
-        let quads = purrdf::parse_dataset(shapes.as_bytes(), "text/turtle", None)
-            .map(|ds| ds.quads().count())
-            .unwrap_or(usize::MAX);
-        rows.push(row(&fmt_bytes(shapes.len()), quads, "quads", &r));
+        let quads = count_quads(&shapes);
+        rows.push(row(&fmt_bytes(shapes.len()), quads, &r));
     }
     rows
 }
@@ -379,9 +384,7 @@ fn worst_case_at_caps(it_mid: usize, it_huge: usize) -> Vec<(String, usize, usiz
 
     // Canonical trusted surface (compile_turtle feeds exactly these bytes).
     let canon = CANONICAL_SHAPES;
-    let canon_quads = purrdf::parse_dataset(canon.as_bytes(), "text/turtle", None)
-        .map(|ds| ds.quads().count())
-        .unwrap_or(usize::MAX);
+    let canon_quads = count_quads(canon);
     let r = cell(canon, it_mid);
     assert_eq!(
         r.verdict,
@@ -398,9 +401,7 @@ fn worst_case_at_caps(it_mid: usize, it_huge: usize) -> Vec<(String, usize, usiz
 
     // Bytes at cap, independent blob.
     let blob = byte_blob(cap_b - 1);
-    let quads = purrdf::parse_dataset(blob.as_bytes(), "text/turtle", None)
-        .map(|ds| ds.quads().count())
-        .unwrap_or(usize::MAX);
+    let quads = count_quads(&blob);
     let r = cell(&blob, it_huge);
     assert_eq!(r.verdict, "admit", "bytes-at-cap blob must admit");
     out.push((
@@ -412,9 +413,7 @@ fn worst_case_at_caps(it_mid: usize, it_huge: usize) -> Vec<(String, usize, usiz
 
     // Bytes at cap, every shape on one focus node.
     let worst = byte_blob_worst(cap_b - 1);
-    let quads = purrdf::parse_dataset(worst.as_bytes(), "text/turtle", None)
-        .map(|ds| ds.quads().count())
-        .unwrap_or(usize::MAX);
+    let quads = count_quads(&worst);
     let r = cell(&worst, it_huge);
     assert_eq!(
         r.verdict, "admit",
@@ -429,9 +428,7 @@ fn worst_case_at_caps(it_mid: usize, it_huge: usize) -> Vec<(String, usize, usiz
 
     // Degree at cap (star).
     let star = degree_star(cap_d);
-    let quads = purrdf::parse_dataset(star.as_bytes(), "text/turtle", None)
-        .map(|ds| ds.quads().count())
-        .unwrap_or(usize::MAX);
+    let quads = count_quads(&star);
     let r = cell(&star, it_mid);
     assert_eq!(r.verdict, "admit", "degree-at-cap star must admit");
     out.push((
@@ -443,9 +440,7 @@ fn worst_case_at_caps(it_mid: usize, it_huge: usize) -> Vec<(String, usize, usiz
 
     // Depth at cap (chain).
     let chain = node_chain(graphlaw::shacl_guard::MAX_SHACL_VALIDATION_DEPTH);
-    let quads = purrdf::parse_dataset(chain.as_bytes(), "text/turtle", None)
-        .map(|ds| ds.quads().count())
-        .unwrap_or(usize::MAX);
+    let quads = count_quads(&chain);
     let r = cell(&chain, it_mid);
     assert_eq!(r.verdict, "admit", "depth-at-cap chain must admit");
     out.push((
@@ -457,9 +452,7 @@ fn worst_case_at_caps(it_mid: usize, it_huge: usize) -> Vec<(String, usize, usiz
 
     // All-caps composite.
     let comp = composite_worst(cap_b - 1);
-    let quads = purrdf::parse_dataset(comp.as_bytes(), "text/turtle", None)
-        .map(|ds| ds.quads().count())
-        .unwrap_or(usize::MAX);
+    let quads = count_quads(&comp);
     let r = cell(&comp, it_huge);
     assert_eq!(r.verdict, "admit", "all-caps composite must admit");
     assert!(

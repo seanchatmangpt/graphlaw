@@ -524,16 +524,46 @@ pub trait RdfAstGraphReader {
                     })?)
                 }
                 Some("http://www.w3.org/2001/XMLSchema#double") => {
-                    SqlLiteral::Float(val_str.parse().map_err(|_| {
+                    let parsed: f64 = val_str.parse().map_err(|_| {
                         AstError::new(RefusalCode::LiteralNotFloat, 0)
                             .with_ident(&val_str)
                             .with_aux_ident(node)
-                    })?)
+                    })?;
+                    if !parsed.is_finite() {
+                        return Err(AstError::new(RefusalCode::LiteralNotFloat, 0)
+                            .with_ident(&val_str)
+                            .with_aux_ident(node));
+                    }
+                    SqlLiteral::Float(parsed)
                 }
-                Some("http://www.w3.org/2001/XMLSchema#boolean") => {
-                    SqlLiteral::Boolean(val_str == "true" || val_str == "1")
+                Some("http://www.w3.org/2001/XMLSchema#boolean") => match val_str.as_str() {
+                    "true" | "1" => SqlLiteral::Boolean(true),
+                    "false" | "0" => SqlLiteral::Boolean(false),
+                    _ => {
+                        return Err(AstError::new(
+                            RefusalCode::MalformedAst,
+                            refusal_arm::LEGACY_MESSAGE,
+                        )
+                        .with_ident(format!(
+                            "invalid xsd:boolean lexical `{val_str}` on node {node}"
+                        )));
+                    }
+                },
+                Some(d) => {
+                    let d_lower = d.trim().to_ascii_lowercase();
+                    if d_lower.ends_with("integer") {
+                        return Err(AstError::new(RefusalCode::LiteralNotInt, 0)
+                            .with_ident(&val_str)
+                            .with_aux_ident(d));
+                    }
+                    if d_lower.ends_with("double") {
+                        return Err(AstError::new(RefusalCode::LiteralNotFloat, 0)
+                            .with_ident(&val_str)
+                            .with_aux_ident(d));
+                    }
+                    SqlLiteral::String(val_str)
                 }
-                _ => SqlLiteral::String(val_str),
+                None => SqlLiteral::String(val_str),
             };
             return Self::finish_alias(self, node, SqlExpr::Literal(lit), sql_ns, pos);
         }
@@ -2944,23 +2974,24 @@ impl DatasetReader {
             };
             return Some((tok.to_string(), dt));
         }
-        // Find the closing quote honoring backslash escapes.
+        // Find the closing quote honoring backslash escapes while preserving UTF-8.
         let bytes = tok.as_bytes();
         let mut j = 1usize;
-        let mut lex = String::new();
+        let mut lex_bytes = Vec::new();
         while j < bytes.len() {
             match bytes[j] {
                 b'\\' if j + 1 < bytes.len() => {
-                    lex.push(bytes[j + 1] as char);
+                    lex_bytes.push(bytes[j + 1]);
                     j += 2;
                 }
                 b'"' => break,
                 c => {
-                    lex.push(c as char);
+                    lex_bytes.push(c);
                     j += 1;
                 }
             }
         }
+        let lex = String::from_utf8(lex_bytes).ok()?;
         let tail = tok.get(j + 1..).unwrap_or("");
         let dtype = tail.strip_prefix("^^").map(|dt| {
             let dt = dt.trim();
@@ -2986,6 +3017,12 @@ impl DatasetReader {
     fn render_scalar_literal(lex: &str, dtype: Option<&str>) -> Result<String, AstError> {
         const XSD_INT: &str = "http://www.w3.org/2001/XMLSchema#integer";
         const XSD_DOUBLE: &str = "http://www.w3.org/2001/XMLSchema#double";
+        if lex.contains('\0') {
+            return Err(
+                AstError::new(RefusalCode::MalformedAst, refusal_arm::LEGACY_MESSAGE)
+                    .with_ident("NUL byte forbidden in SQL literal"),
+            );
+        }
         if let Some(d) = dtype {
             if d == XSD_INT {
                 lex.parse::<i64>()
@@ -3001,7 +3038,7 @@ impl DatasetReader {
                 }
                 return Ok(lex.to_string());
             }
-            let d_lower = d.to_ascii_lowercase();
+            let d_lower = d.trim().to_ascii_lowercase();
             if d_lower.ends_with("integer") {
                 return Err(AstError::new(RefusalCode::LiteralNotInt, 0)
                     .with_ident(lex)
@@ -3026,13 +3063,12 @@ impl DatasetReader {
             if d.ends_with("decimal") && decimal_lexical {
                 return Ok(lex.to_string());
             }
+            return Ok(format!("'{}'", lex.replace('\'', "''")));
         }
-        // Plain/untyped literal (`dtype == None`): no unit test in
-        // `src/sql_ast.rs` requires unquoted digits here (all integer/decimal
-        // tests carry explicit `xsd:*` datatypes), but the digit-only fast
-        // path is retained for backward compatibility with untyped numeric
-        // tokens (e.g. bare digits). Non-digit strings are always single-quoted
-        // with `'` doubled.
+        // Plain/untyped literal (`dtype == None`): keep the digit-only fast
+        // path for bare numeric tokens. Typed non-numeric datatypes (e.g.
+        // `xsd:string`) always return quoted above so `"42"^^xsd:string` is
+        // never silently promoted to an unquoted SQL integer.
         if !lex.is_empty() && lex.chars().all(|c| c.is_ascii_digit()) {
             Ok(lex.to_string())
         } else {
@@ -3472,10 +3508,23 @@ impl DatasetReader {
             }
             SqlExpr::Literal(lit) => match lit {
                 SqlLiteral::Integer(i) => sql.push_str(&i.to_string()),
-                SqlLiteral::Float(f) => sql.push_str(&f.to_string()),
+                SqlLiteral::Float(f) => {
+                    if !f.is_finite() {
+                        return Err(AstError::new(RefusalCode::LiteralNotFloat, 0)
+                            .with_ident(f.to_string()));
+                    }
+                    sql.push_str(&f.to_string());
+                }
                 SqlLiteral::Boolean(b) => sql.push_str(if *b { "TRUE" } else { "FALSE" }),
                 SqlLiteral::Null => sql.push_str("NULL"),
                 SqlLiteral::String(s) => {
+                    if s.contains('\0') {
+                        return Err(AstError::new(
+                            RefusalCode::MalformedAst,
+                            refusal_arm::LEGACY_MESSAGE,
+                        )
+                        .with_ident("NUL byte forbidden in SQL literal"));
+                    }
                     sql.push('\'');
                     sql.push_str(&s.replace('\'', "''"));
                     sql.push('\'');
@@ -3609,6 +3658,9 @@ impl DatasetReader {
         // compile time, before any engine call. Append-only code; see
         // `src/sql_ast/refusals.rs`.
         if matches!(kind, "UpdateStatement" | "DeleteStatement") {
+            let node_s = node.to_string();
+            let wcol_obj_count = self.object_count(&node_s, wcol);
+            let wval_obj_count = self.object_count(&node_s, wval);
             let wcol_count = self.all_lits(node, wcol).len();
             let wval_count = self.all_lits(node, wval).len();
             if wcol_count == 0 || wval_count == 0 {
@@ -3618,7 +3670,7 @@ impl DatasetReader {
                 )
                 .with_ident(node));
             }
-            if wcol_count > 1 {
+            if wcol_obj_count > 1 || wcol_count > 1 {
                 return Err(AstError::new(
                     RefusalCode::MalformedAst,
                     refusal_arm::DUP_CLAUSE_PREDICATE,
@@ -3626,7 +3678,7 @@ impl DatasetReader {
                 .with_ident(wcol)
                 .with_aux_ident(node));
             }
-            if wval_count > 1 {
+            if wval_obj_count > 1 || wval_count > 1 {
                 return Err(AstError::new(
                     RefusalCode::MalformedAst,
                     refusal_arm::DUP_CLAUSE_PREDICATE,

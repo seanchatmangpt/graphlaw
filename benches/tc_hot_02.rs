@@ -198,8 +198,17 @@ fn main() {
                 .expect("eval_ast_query");
             let el = t0.elapsed();
             eval_total += el;
-            last_rows = receipt.rows_emitted as u64;
+            let rep_rows = receipt.rows_emitted as u64;
+            if eval_index > 0 && rep_rows != last_rows {
+                eprintln!(
+                    "TC-HOT-02 GATE FAIL: non-deterministic row count at rep {eval_index}: {rep_rows} != {last_rows}"
+                );
+                let _ = fs::remove_dir_all(&dir);
+                std::process::exit(1);
+            }
+            last_rows = rep_rows;
             last_hash = receipt.query_hash;
+            std::hint::black_box(&receipt);
             let us = el.as_micros() as u64;
             hist.record(us).expect("record");
             batch_hist.record(us).expect("record");
@@ -276,11 +285,19 @@ fn main() {
     //      total pipeline time     = compiled eval_ast_query min
     //      substrate overhead      = (total - value-add) / value-add.
     let compiled_min_us = hist.min();
-    let overhead_pct = ((compiled_min_us as f64 - raw_min_us as f64) / raw_min_us as f64) * 100.0;
-    let pce_pct = (raw_min_us as f64 / compiled_min_us as f64) * 100.0;
+    let overhead_pct = if raw_min_us > 0 {
+        ((compiled_min_us as f64 - raw_min_us as f64) / raw_min_us as f64) * 100.0
+    } else {
+        f64::NAN
+    };
+    let pce_pct = if compiled_min_us > 0 {
+        (raw_min_us as f64 / compiled_min_us as f64) * 100.0
+    } else {
+        f64::NAN
+    };
     println!("RAW_PREPARED_PATH us: p50={raw_p50} p95={raw_p95} min={raw_min_us} rows={raw_rows}");
     println!(
-        "PCE min_of_{REPS}: value_add_engine_us={raw_min_us} total_pipeline_us={compiled_min_us} pce={pce_pct:.2}% substrate_overhead={overhead_pct:.2}%"
+        "PCE min_compiled_of_{total_evals}_vs_raw_of_{REPS}: value_add_engine_us={raw_min_us} total_pipeline_us={compiled_min_us} pce={pce_pct:.2}% substrate_overhead={overhead_pct:.2}%"
     );
     println!(
         "HONESTY: warm_cache=true (corpus COPY-flushed + warm-up eval before timing); min-of-{REPS} filtering, mean-under-contention not reported as PCE; same-process serial paths (no cross-lane load assumed absent); compiled path includes receipt-hash + triple projection + row materialization, raw prepared path includes none of these; single query shape (WHERE + GROUP BY), not a portfolio average"

@@ -8,13 +8,14 @@
 //! 2. `compile_repeat_same` — full `compile_turtle` on the SAME doc per call
 //!    (Charter-A04 memo hit path, sql_ast.rs AST_COMPILE_MEMO_CAPACITY=256).
 //! 3. `shacl_validate_only` — `validate_ast_shacl` over the same doc.
-//! 4. `canon_blake3_only` — purrdf parse + `try_canonicalize` (RDFC-1.0) +
-//!    BLAKE3, i.e. `Canon(G_AST)` + `h_ast` without SHACL/extract/serialize.
+//! 4. `canon_sha512_32_only` — purrdf parse + `try_canonicalize` (RDFC-1.0) +
+//!    `graphlaw::canon::sha512_32`, i.e. the real `Canon(G_AST)` + `h_ast`
+//!    without SHACL/extract/serialize.
 //! 5. `serialize_only` — hand-built `SelectStatement` (tc05 shape) through the
 //!    public `SelectStatement::compile` serializer entrypoint.
 //!
 //! Parse-only leg: `DatasetReader` is `struct DatasetReader` (private,
-//! sql_ast.rs:1700) and `from_turtle` is not publicly reachable, so that leg
+//! src/sql_ast.rs:2408) and `from_turtle` is not publicly reachable, so that leg
 //! is not measurable from outside the crate — its cost is the residual of
 //! (miss) − (shacl + canon + serialize).
 //!
@@ -41,7 +42,7 @@ ex:stmt1 a sql:SelectStatement ;
         sql:argument [ sql:columnName "balance" ] ] ] ) .
 "#;
 
-/// SHACL shapes exactly as compile_turtle builds them (sql_ast.rs:1420).
+/// SHACL shapes exactly as compile_turtle builds them (src/sql_ast.rs:1975).
 fn shapes() -> String {
     format!(
         "{}\n{}",
@@ -93,14 +94,14 @@ fn shacl_validate_only(b: Bencher) {
     b.bench(|| validate_ast_shacl(TC05_TTL, &shapes).expect("tc05 validates"));
 }
 
-/// Leg 4 — parse + RDFC-1.0 canonicalize + BLAKE3 only (Canon(G_AST), h_ast).
+/// Leg 4 — parse + RDFC-1.0 canonicalize + SHA-512[..32] (`Canon(G_AST)` + real `h_ast`).
 #[divan::bench]
-fn canon_blake3_only(b: Bencher) {
+fn canon_sha512_32_only(b: Bencher) {
     b.bench(|| {
         let dataset =
             purrdf::parse_dataset(TC05_TTL.as_bytes(), "text/turtle", None).expect("parses");
         let canon = graphlaw::canon::try_canonicalize(&dataset).expect("canonicalizes");
-        blake3::hash(canon.nquads.as_bytes())
+        graphlaw::canon::sha512_32(canon.nquads.as_bytes())
     });
 }
 

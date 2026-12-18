@@ -10,10 +10,8 @@
 //! `sha2 = { version = "0.10", default-features = false }`) and
 //! `canon::try_canonicalize_sha512` — no new dependencies.
 
-use crate::canon::try_canonicalize_sha512;
+use crate::canon::{sha512_hex, sha512_ni_digest, try_canonicalize, try_canonicalize_sha512};
 use purrdf::RdfDataset;
-#[cfg(test)]
-use sha2::{Digest, Sha512};
 
 /// Typed failure for the genesis digest path (canonicalization failure only;
 /// the SHA-512 itself is total).
@@ -39,61 +37,25 @@ impl std::error::Error for DigestError {}
 /// `ni:///sha-512;<86-char unpadded base64url>` over the RDFC-1.0 canonical
 /// N-Quads of `graph`.
 pub fn genesis_digest(graph: &RdfDataset) -> Result<String, DigestError> {
-    Ok(genesis_digest_parts(graph)?.0)
+    try_canonicalize_sha512(graph)
+        .map(|(_canon, ni)| ni)
+        .map_err(|source| DigestError { source })
 }
 
 /// Same canonical input, both forms: `(ni:///sha-512;..., lowercase hex)`.
+///
+/// Both encodings are computed directly from the same canonical N-Quads bytes
+/// so there is no base64url decode round-trip, no panic path, and no drift.
 pub fn genesis_digest_parts(graph: &RdfDataset) -> Result<(String, String), DigestError> {
-    let (_canon, ni) = try_canonicalize_sha512(graph).map_err(|source| DigestError { source })?;
-    let hex = hex_form(&ni);
-    Ok((ni, hex))
-}
-
-/// The lowercase hex SHA-512 of the same canonical bytes (recomputed from the
-/// canonical N-Quads, not from the ni string, so the two encodings cannot drift).
-#[cfg(test)]
-fn hex_form_of_canonical(graph: &RdfDataset) -> Result<String, DigestError> {
-    let canon = crate::canon::try_canonicalize(graph).map_err(|source| DigestError { source })?;
-    Ok(hex::encode(Sha512::digest(canon.nquads.as_bytes())))
-}
-
-/// Lowercase hex of the digest whose unpadded-base64url encoding is `ni`.
-fn hex_form(ni: &str) -> String {
-    let b64 = ni
-        .strip_prefix("ni:///sha-512;")
-        .expect("ni prefix from sha512_ni_digest");
-    let bytes = base64url_decode(b64);
-    hex::encode(bytes)
-}
-
-/// Unpadded base64url -> bytes (RFC 4648 §5, strict about the alphabet).
-fn base64url_decode(s: &str) -> Vec<u8> {
-    let mut table = [255u8; 256];
-    const T: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
-    for (i, &c) in T.iter().enumerate() {
-        table[c as usize] = i as u8;
-    }
-    let mut out = Vec::with_capacity(s.len() * 3 / 4);
-    let mut buf = 0u32;
-    let mut bits = 0u32;
-    for &c in s.as_bytes() {
-        let v = table[c as usize];
-        assert!(v != 255, "invalid base64url char in ni digest: {c:?}");
-        buf = (buf << 6) | v as u32;
-        bits += 6;
-        if bits >= 8 {
-            bits -= 8;
-            out.push((buf >> bits) as u8);
-        }
-    }
-    debug_assert_eq!(bits, 4, "86-char base64url of 64 octets leaves 4 bits");
-    debug_assert_eq!(buf & 0xF, 0, "non-zero trailing pad bits");
-    out
+    let canon = try_canonicalize(graph).map_err(|source| DigestError { source })?;
+    let raw = canon.nquads.as_bytes();
+    Ok((sha512_ni_digest(raw), sha512_hex(raw)))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use sha2::{Digest, Sha512};
 
     fn ds(ttl: &str) -> std::sync::Arc<RdfDataset> {
         purrdf::parse_dataset(ttl.as_bytes(), "text/turtle", None).expect("parse")
@@ -102,8 +64,11 @@ mod tests {
     #[test]
     fn parts_agree() {
         let g = ds("<urn:a> <urn:b> <urn:c> .");
-        let (_ni, hex) = genesis_digest_parts(&g).expect("digest");
-        assert_eq!(hex_form_of_canonical(&g).expect("hex"), hex);
+        let (ni, hex) = genesis_digest_parts(&g).expect("digest");
+        let canon = try_canonicalize(&g).expect("canon");
+        let expected_hex = hex::encode(Sha512::digest(canon.nquads.as_bytes()));
+        assert_eq!(expected_hex, hex);
+        assert_eq!(genesis_digest(&g).expect("ni"), ni);
         assert_eq!(hex.len(), 128);
     }
 }

@@ -1,17 +1,25 @@
 //! Joe Armstrong-style JTBD cross-product benchmark court for the Notation3
 //! derive/prove/check ABI surface (`n3`, `n3_prove`, `n3_check`).
 //!
-//! Covers 7 matrix cells through `graphlaw::abi::call_json` (no mocks, no
+//! Covers 15 matrix cells through `graphlaw::abi::call_json` (no mocks, no
 //! direct engine shortcuts):
 //! 1. `modus_ponens_valid` — 1-step modus ponens derives `:Socrates a :Mortal .`, proves, and checks `ok`.
 //! 2. `chain_3_steps` — 3-step inference chain derives all 3 triples, proves, and checks `ok`.
 //! 3. `tampered_conclusion` — mutating only the conclusion (keeping premises intact) fails `C1`.
-//! 4. `empty_rules` — facts-only input derives 0 facts, proves, and checks `ok`.
+//! 4. `empty_rules` — facts-only input derives 0 facts, proves empty proof, and checks `ok` with 0 verified.
 //! 5. `malformed_syntax` — invalid N3 refuses typed (`EngineRejected`, non-`N3-PROOF-INVALID`) on all 3 ops.
 //! 6. `multi_byte_utf8_source_digest` — multi-byte UTF-8 text/label roundtrips AND a mismatched
 //!    multi-byte `pe:sourceDigest` hits `check_fact`'s `.chars().take(12)` path without panicking.
 //! 7. `source_digest_omission_obligation` — stripping `pe:sourceDigest` from a fact step keeps it as
 //!    an `"unverified source digest"` obligation instead of counting it as `verified`.
+//! 8. `swapped_premises` — swapping two `pe:uses` premises on a rule step fails `C1`.
+//! 9. `missing_rule_step` — dropping the `pe:rule` step while keeping claim & facts fails `C4` and `C7`.
+//! 10. `extra_unproven_assertion` — appending an unproven claim fails `C4`.
+//! 11. `duplicate_claim` — claiming the derived triple twice fails `C3`.
+//! 12. `wrong_source_digest_hex` — replacing `pe:sourceDigest` with a wrong hex digest fails `C1`.
+//! 13. `wrong_source_label_with_valid_digest` — changing `pe:fact` label while keeping valid digest fails `C1`.
+//! 14. `forged_rule_index` — replacing `pe:rule 2` with `pe:rule 99` in a 3-step chain fails `C1`.
+//! 15. `forged_binding_mismatch` — tampering a `pe:binding` value on a rule step fails `C1`.
 //!
 //! Each cell measures elapsed microseconds via `std::time::Instant`.
 
@@ -231,6 +239,10 @@ fn cell_empty_rules() -> u128 {
         assert_eq!(proved["ok"], true, "n3_prove failed: {proved}");
         assert_eq!(proved["derived"], 0, "expected 0 derived facts: {proved}");
         let proof = proved["proof"].as_str().expect("proof text");
+        assert!(
+            proof.trim().is_empty(),
+            "facts-only proof must be empty, got: {proof}"
+        );
 
         let checked = call_json(&json!({
             "op": "n3_check",
@@ -239,6 +251,10 @@ fn cell_empty_rules() -> u128 {
         }));
         assert_eq!(checked["ok"], true, "n3_check failed: {checked}");
         assert_eq!(checked["valid"], true, "proof must be valid: {checked}");
+        assert_eq!(
+            checked["verified"], 0,
+            "expected 0 verified steps: {checked}"
+        );
         assert_eq!(checked["failures"], json!([]), "got {checked}");
         assert_eq!(checked["obligations"], json!([]), "got {checked}");
     });
@@ -376,6 +392,198 @@ fn cell_source_digest_omission_obligation() -> u128 {
     us
 }
 
+fn assert_proof_invalid_condition(checked: &Value, expected_condition: &str, needle: &str) {
+    assert_refused(checked, "EngineRejected");
+    assert_eq!(
+        checked["error"]["details"]["code"], "N3-PROOF-INVALID",
+        "expected N3-PROOF-INVALID detail code: {checked}"
+    );
+    assert_eq!(checked["error"]["details"]["valid"], false, "got {checked}");
+    let failures = checked["error"]["details"]["failures"]
+        .as_array()
+        .expect("failures array");
+    assert!(
+        failures.iter().any(|f| {
+            f["condition"] == expected_condition
+                && f["detail"].as_str().is_some_and(|d| d.contains(needle))
+        }),
+        "expected {expected_condition} failure containing `{needle}`, got: {failures:?}"
+    );
+}
+
+fn cell_swapped_premises() -> u128 {
+    let ((), us) = measure("swapped_premises", || {
+        let proved = call_json(&json!({"op": "n3_prove", "text": MODUS_PONENS}));
+        assert_eq!(proved["ok"], true, "baseline n3_prove failed: {proved}");
+        let proof = proved["proof"].as_str().expect("proof text");
+        let p1 = "{ :Socrates a :Human . },";
+        let p2 = "{ :Human rdfs:subClassOf :Mortal . }.";
+        assert!(
+            proof.contains(p1) && proof.contains(p2),
+            "expected both pe:uses lines in proof: {proof}"
+        );
+        let placeholder = "__SWAPPED_PREMISE__";
+        let swapped = proof
+            .replace(p1, placeholder)
+            .replace(p2, "{ :Socrates a :Human . }.")
+            .replace(placeholder, "{ :Human rdfs:subClassOf :Mortal . },");
+        assert_ne!(swapped, proof, "swapping must change proof text");
+
+        let checked = call_json(&json!({
+            "op": "n3_check",
+            "source": MODUS_PONENS,
+            "proof": swapped,
+        }));
+        assert_proof_invalid_condition(&checked, "C1", "premise 1");
+    });
+    us
+}
+
+fn cell_missing_rule_step() -> u128 {
+    let ((), us) = measure("missing_rule_step", || {
+        let proved = call_json(&json!({"op": "n3_prove", "text": MODUS_PONENS}));
+        assert_eq!(proved["ok"], true, "baseline n3_prove failed: {proved}");
+        let proof = proved["proof"].as_str().expect("proof text");
+        // Drop the blank-line-separated block that carries `pe:rule 1`.
+        let blocks: Vec<&str> = proof.split("\n\n").collect();
+        let kept: Vec<&str> = blocks
+            .into_iter()
+            .filter(|b| !b.contains("pe:rule"))
+            .collect();
+        let truncated = format!("{}\n", kept.join("\n\n"));
+        assert_ne!(truncated, proof, "dropping rule step must change proof");
+        assert!(
+            !truncated.contains("pe:rule"),
+            "truncated proof must not contain pe:rule: {truncated}"
+        );
+
+        let checked = call_json(&json!({
+            "op": "n3_check",
+            "source": MODUS_PONENS,
+            "proof": truncated,
+        }));
+        assert_proof_invalid_condition(&checked, "C4", "no step concludes it");
+        assert_proof_invalid_condition(&checked, "C7", "serves no claim");
+    });
+    us
+}
+
+fn cell_extra_unproven_assertion() -> u128 {
+    let ((), us) = measure("extra_unproven_assertion", || {
+        let proved = call_json(&json!({"op": "n3_prove", "text": MODUS_PONENS}));
+        assert_eq!(proved["ok"], true, "baseline n3_prove failed: {proved}");
+        let proof = proved["proof"].as_str().expect("proof text");
+        let forged = format!("{proof}\n:Socrates a :Immortal .\n");
+
+        let checked = call_json(&json!({
+            "op": "n3_check",
+            "source": MODUS_PONENS,
+            "proof": forged,
+        }));
+        assert_proof_invalid_condition(&checked, "C4", "no step concludes it");
+    });
+    us
+}
+
+fn cell_duplicate_claim() -> u128 {
+    let ((), us) = measure("duplicate_claim", || {
+        let proved = call_json(&json!({"op": "n3_prove", "text": MODUS_PONENS}));
+        assert_eq!(proved["ok"], true, "baseline n3_prove failed: {proved}");
+        let proof = proved["proof"].as_str().expect("proof text");
+        let forged = format!("{proof}\n:Socrates a :Mortal .\n");
+
+        let checked = call_json(&json!({
+            "op": "n3_check",
+            "source": MODUS_PONENS,
+            "proof": forged,
+        }));
+        assert_proof_invalid_condition(&checked, "C3", "claimed more than once");
+    });
+    us
+}
+
+fn cell_wrong_source_digest_hex() -> u128 {
+    let ((), us) = measure("wrong_source_digest_hex", || {
+        let proved = call_json(&json!({"op": "n3_prove", "text": MODUS_PONENS}));
+        assert_eq!(proved["ok"], true, "baseline n3_prove failed: {proved}");
+        let proof = proved["proof"].as_str().expect("proof text");
+        let forged = replace_first_source_digest(proof, "deadbeefdeadbeefdeadbeefdeadbeef");
+        assert_ne!(forged, proof, "digest replacement must change proof");
+
+        let checked = call_json(&json!({
+            "op": "n3_check",
+            "source": MODUS_PONENS,
+            "proof": forged,
+        }));
+        assert_proof_invalid_condition(&checked, "C1", "cross-document splice");
+    });
+    us
+}
+
+fn cell_wrong_source_label_with_valid_digest() -> u128 {
+    let ((), us) = measure("wrong_source_label_with_valid_digest", || {
+        let proved = call_json(&json!({
+            "op": "n3_prove",
+            "text": MODUS_PONENS,
+            "label": "real.n3",
+        }));
+        assert_eq!(proved["ok"], true, "baseline n3_prove failed: {proved}");
+        let proof = proved["proof"].as_str().expect("proof text");
+        let forged = proof.replacen("pe:fact \"real.n3\"", "pe:fact \"forged.n3\"", 1);
+        assert_ne!(forged, proof, "label replacement must change proof");
+
+        let checked = call_json(&json!({
+            "op": "n3_check",
+            "source": MODUS_PONENS,
+            "proof": forged,
+            "label": "real.n3",
+        }));
+        assert_proof_invalid_condition(&checked, "C1", "names source \"forged.n3\"");
+    });
+    us
+}
+
+fn cell_forged_rule_index() -> u128 {
+    let ((), us) = measure("forged_rule_index", || {
+        let proved = call_json(&json!({"op": "n3_prove", "text": CHAIN_3_STEPS}));
+        assert_eq!(proved["ok"], true, "baseline n3_prove failed: {proved}");
+        let proof = proved["proof"].as_str().expect("proof text");
+        let forged = proof.replacen("pe:rule 2", "pe:rule 99", 1);
+        assert_ne!(forged, proof, "rule index replacement must change proof");
+
+        let checked = call_json(&json!({
+            "op": "n3_check",
+            "source": CHAIN_3_STEPS,
+            "proof": forged,
+        }));
+        assert_proof_invalid_condition(&checked, "C1", "cites rule 99");
+    });
+    us
+}
+
+fn cell_forged_binding_mismatch() -> u128 {
+    let ((), us) = measure("forged_binding_mismatch", || {
+        let proved = call_json(&json!({"op": "n3_prove", "text": MODUS_PONENS}));
+        assert_eq!(proved["ok"], true, "baseline n3_prove failed: {proved}");
+        let proof = proved["proof"].as_str().expect("proof text");
+        let target = "pe:var \"s\"; pe:value :Socrates";
+        assert!(
+            proof.contains(target),
+            "expected binding `{target}` in proof: {proof}"
+        );
+        let forged = proof.replace(target, "pe:var \"s\"; pe:value :Plato");
+        assert_ne!(forged, proof, "binding tamper must change proof");
+
+        let checked = call_json(&json!({
+            "op": "n3_check",
+            "source": MODUS_PONENS,
+            "proof": forged,
+        }));
+        assert_proof_invalid_condition(&checked, "C1", "premise 1");
+    });
+    us
+}
+
 #[test]
 fn modus_ponens_valid() {
     cell_modus_ponens_valid();
@@ -412,6 +620,46 @@ fn source_digest_omission_obligation() {
 }
 
 #[test]
+fn swapped_premises() {
+    cell_swapped_premises();
+}
+
+#[test]
+fn missing_rule_step() {
+    cell_missing_rule_step();
+}
+
+#[test]
+fn extra_unproven_assertion() {
+    cell_extra_unproven_assertion();
+}
+
+#[test]
+fn duplicate_claim() {
+    cell_duplicate_claim();
+}
+
+#[test]
+fn wrong_source_digest_hex() {
+    cell_wrong_source_digest_hex();
+}
+
+#[test]
+fn wrong_source_label_with_valid_digest() {
+    cell_wrong_source_label_with_valid_digest();
+}
+
+#[test]
+fn forged_rule_index() {
+    cell_forged_rule_index();
+}
+
+#[test]
+fn forged_binding_mismatch() {
+    cell_forged_binding_mismatch();
+}
+
+#[test]
 fn jtbd_n3_proof_matrix_summary() {
     let rows = [
         ("modus_ponens_valid", cell_modus_ponens_valid()),
@@ -427,11 +675,22 @@ fn jtbd_n3_proof_matrix_summary() {
             "source_digest_omission_obligation",
             cell_source_digest_omission_obligation(),
         ),
+        ("swapped_premises", cell_swapped_premises()),
+        ("missing_rule_step", cell_missing_rule_step()),
+        ("extra_unproven_assertion", cell_extra_unproven_assertion()),
+        ("duplicate_claim", cell_duplicate_claim()),
+        ("wrong_source_digest_hex", cell_wrong_source_digest_hex()),
+        (
+            "wrong_source_label_with_valid_digest",
+            cell_wrong_source_label_with_valid_digest(),
+        ),
+        ("forged_rule_index", cell_forged_rule_index()),
+        ("forged_binding_mismatch", cell_forged_binding_mismatch()),
     ];
     let total_us: u128 = rows.iter().map(|(_, us)| *us).sum();
     eprintln!(
         "[jtbd_n3_proof_matrix] cells={} total_us={total_us}",
         rows.len()
     );
-    assert_eq!(rows.len(), 7);
+    assert_eq!(rows.len(), 15);
 }

@@ -22,23 +22,11 @@ use serde_json::{Value, json};
 
 const OP_EXAMPLES: &str = include_str!("../registry/op-examples.json");
 
-/// Registry ops in wire order (must match `capabilities` / registry).
-const REGISTRY_OPS: &[&str] = &[
-    "capabilities",
-    "sniff",
-    "parse",
-    "convert",
-    "canonical",
-    "sparql",
-    "shacl",
-    "shex",
-    "n3",
-    "entail",
-    "datalog",
-    "hooks",
-    "law",
-    "policy",
-];
+/// Registry ops in wire order, sourced directly from `graphlaw::registry::op_names()`
+/// so the benchmark surface can never drift from the declared ABI registry.
+fn registry_ops() -> Vec<&'static str> {
+    graphlaw::registry::op_names()
+}
 
 #[derive(Clone, Debug)]
 struct Leg {
@@ -127,7 +115,7 @@ where
     best
 }
 
-fn load_positive_controls() -> BTreeMap<String, Leg> {
+fn load_positive_controls(ops: &[&str]) -> BTreeMap<String, Leg> {
     let doc: Value = serde_json::from_str(OP_EXAMPLES).expect("op-examples.json");
     assert_eq!(doc["schema"], "graphlaw.op-examples/1");
     let examples = doc["examples"].as_array().expect("examples array");
@@ -137,7 +125,7 @@ fn load_positive_controls() -> BTreeMap<String, Leg> {
         by_op.entry(op).or_default().push(ex);
     }
     let mut out = BTreeMap::new();
-    for op in REGISTRY_OPS {
+    for op in ops {
         let exs = by_op
             .get(*op)
             .unwrap_or_else(|| panic!("op-examples missing op `{op}`"));
@@ -396,8 +384,9 @@ fn main() {
         "[SOURCE] registry/op-examples.json positive_control ok + duckdb open/exec/stream/close"
     );
 
-    let controls = load_positive_controls();
-    let mut legs: Vec<Leg> = REGISTRY_OPS
+    let ops = registry_ops();
+    let controls = load_positive_controls(&ops);
+    let mut legs: Vec<Leg> = ops
         .iter()
         .map(|op| controls.get(*op).expect("loaded").clone())
         .collect();
@@ -406,8 +395,9 @@ fn main() {
     // Coverage gate: every registry op + four duckdb modes present.
     assert_eq!(
         legs.len(),
-        REGISTRY_OPS.len() + 4,
-        "expected 14 registry ops + 4 duckdb modes"
+        ops.len() + 4,
+        "expected {} registry ops + 4 duckdb modes",
+        ops.len()
     );
 
     let mut rows = Vec::with_capacity(legs.len());
@@ -482,8 +472,9 @@ fn main() {
     let fastest = &ranked[0];
     let slowest = ranked.last().unwrap();
     println!(
-        "\n[VERDICT] COVERED {} legs (14 registry ops + 4 duckdb modes); all ok",
-        rows.len()
+        "\n[VERDICT] COVERED {} legs ({} registry ops + 4 duckdb modes); all ok",
+        rows.len(),
+        ops.len()
     );
     println!(
         "[VERDICT] fastest={} ({:.0} ns)  slowest={} ({:.0} ns)  span={:.1}x",

@@ -94,6 +94,126 @@ const MATRIX: &[Cell] = &[
             "<urn:m4> <urn:p> \"e\" .\n",
         ),
     },
+    Cell {
+        name: "language_tagged_literals",
+        media_type: "application/n-quads",
+        input: concat!(
+            "<urn:l1> <urn:lbl> \"hello\"@en .\n",
+            "<urn:l2> <urn:lbl> \"bonjour\"@fr .\n",
+            "<urn:l3> <urn:lbl> \"howdy\"@en-US .\n",
+        ),
+        reordered: concat!(
+            "<urn:l3> <urn:lbl> \"howdy\"@en-US .\n",
+            "<urn:l1> <urn:lbl> \"hello\"@en .\n",
+            "<urn:l2> <urn:lbl> \"bonjour\"@fr .\n",
+        ),
+        mutated: concat!(
+            "<urn:l1> <urn:lbl> \"hello\"@es .\n",
+            "<urn:l2> <urn:lbl> \"bonjour\"@fr .\n",
+            "<urn:l3> <urn:lbl> \"howdy\"@en-US .\n",
+        ),
+    },
+    Cell {
+        name: "typed_literals_escaped",
+        media_type: "application/n-quads",
+        input: concat!(
+            "<urn:t1> <urn:n> \"1\"^^<http://www.w3.org/2001/XMLSchema#integer> .\n",
+            "<urn:t2> <urn:s> \"line1\\nline2\\t\\\"quoted\\\"\\\\end\" .\n",
+        ),
+        reordered: concat!(
+            "<urn:t2> <urn:s> \"line1\\nline2\\t\\\"quoted\\\"\\\\end\" .\n",
+            "<urn:t1> <urn:n> \"1\"^^<http://www.w3.org/2001/XMLSchema#integer> .\n",
+        ),
+        mutated: concat!(
+            "<urn:t1> <urn:n> \"2\"^^<http://www.w3.org/2001/XMLSchema#integer> .\n",
+            "<urn:t2> <urn:s> \"line1\\nline2\\t\\\"quoted\\\"\\\\end\" .\n",
+        ),
+    },
+    Cell {
+        name: "bnode_cycle_with_tail",
+        media_type: "application/n-quads",
+        input: concat!(
+            "_:a <urn:next> _:b .\n",
+            "_:b <urn:next> _:c .\n",
+            "_:c <urn:next> _:a .\n",
+            "_:b <urn:tail> \"t\" .\n",
+        ),
+        reordered: concat!(
+            "_:z <urn:tail> \"t\" .\n",
+            "_:y <urn:next> _:x .\n",
+            "_:z <urn:next> _:y .\n",
+            "_:x <urn:next> _:z .\n",
+        ),
+        mutated: concat!(
+            "_:a <urn:next> _:b .\n",
+            "_:b <urn:next> _:c .\n",
+            "_:c <urn:next> _:a .\n",
+            "_:b <urn:tail> \"u\" .\n",
+        ),
+    },
+    Cell {
+        name: "bnode_twin_2hop",
+        media_type: "application/n-quads",
+        input: concat!(
+            "_:r <urn:p> _:a1 .\n",
+            "_:r <urn:p> _:b1 .\n",
+            "_:a1 <urn:q> _:a2 .\n",
+            "_:b1 <urn:q> _:b2 .\n",
+            "_:a2 <urn:k> \"A\" .\n",
+            "_:b2 <urn:k> \"B\" .\n",
+        ),
+        reordered: concat!(
+            "_:n2 <urn:k> \"B\" .\n",
+            "_:m2 <urn:k> \"A\" .\n",
+            "_:n1 <urn:q> _:n2 .\n",
+            "_:m1 <urn:q> _:m2 .\n",
+            "_:root <urn:p> _:n1 .\n",
+            "_:root <urn:p> _:m1 .\n",
+        ),
+        mutated: concat!(
+            "_:r <urn:p> _:a1 .\n",
+            "_:r <urn:p> _:b1 .\n",
+            "_:a1 <urn:q> _:a2 .\n",
+            "_:b1 <urn:q> _:b2 .\n",
+            "_:a2 <urn:k> \"A\" .\n",
+            "_:b2 <urn:k> \"C\" .\n",
+        ),
+    },
+    Cell {
+        name: "shared_bnode_named_graphs",
+        media_type: "application/n-quads",
+        input: concat!(
+            "_:s <urn:p> \"x\" <urn:g1> .\n",
+            "_:s <urn:p> \"y\" <urn:g2> .\n",
+            "_:s <urn:link> _:t <urn:g1> .\n",
+        ),
+        reordered: concat!(
+            "_:u <urn:link> _:v <urn:g1> .\n",
+            "_:u <urn:p> \"y\" <urn:g2> .\n",
+            "_:u <urn:p> \"x\" <urn:g1> .\n",
+        ),
+        mutated: concat!(
+            "_:s <urn:p> \"x\" <urn:g1> .\n",
+            "_:s <urn:p> \"y\" <urn:g2> .\n",
+            "_:s <urn:link> _:t <urn:g3> .\n",
+        ),
+    },
+    Cell {
+        name: "bnode_graph_name",
+        media_type: "application/n-quads",
+        input: concat!(
+            "<urn:s> <urn:p> \"1\" _:g1 .\n",
+            "_:g1 <urn:meta> \"m\" .\n",
+        ),
+        reordered: concat!(
+            "_:gx <urn:meta> \"m\" .\n",
+            "<urn:s> <urn:p> \"1\" _:gx .\n",
+        ),
+        mutated: concat!(
+            "<urn:s> <urn:p> \"2\" _:g1 .\n",
+            "_:g1 <urn:meta> \"m\" .\n",
+        ),
+    },
 ];
 
 struct DigestBundle {
@@ -490,4 +610,176 @@ fn isomorphic_bnode_renaming_and_base64url_alphabet() {
     assert!(decode_base64url_no_pad_strict("+//+AA").is_err());
     assert!(decode_base64url_no_pad_strict("-__-AA==").is_err());
     assert!(decode_base64url_no_pad_strict("AB").is_err()); // 0x01 has non-zero 4-bit tail
+}
+
+#[test]
+fn duplicate_quads_and_format_equivalence() {
+    let single = "<urn:s1> <urn:p1> \"hello\" .\n";
+    let dup = "<urn:s1> <urn:p1> \"hello\" .\n<urn:s1>  <urn:p1>  \"hello\" .\n";
+    let typed_str = "<urn:s1> <urn:p1> \"hello\"^^<http://www.w3.org/2001/XMLSchema#string> .\n";
+    let ttl = "<urn:s1> <urn:p1> \"hello\" .";
+
+    let b_single = compute_bundle(
+        &parse(single, "application/n-quads", "dup_eq", "single"),
+        "dup_eq",
+        "single",
+    );
+    let b_dup = compute_bundle(
+        &parse(dup, "application/n-quads", "dup_eq", "dup"),
+        "dup_eq",
+        "dup",
+    );
+    let b_typed_str = compute_bundle(
+        &parse(typed_str, "application/n-quads", "dup_eq", "xsd_string"),
+        "dup_eq",
+        "xsd_string",
+    );
+    let b_ttl = compute_bundle(
+        &parse(ttl, "text/turtle", "dup_eq", "turtle"),
+        "dup_eq",
+        "turtle",
+    );
+
+    assert_eq!(
+        b_single.nquads, b_dup.nquads,
+        "duplicate quads must collapse to set semantics"
+    );
+    assert_eq!(b_single.ni, b_dup.ni);
+    assert_eq!(
+        b_single.nquads, b_typed_str.nquads,
+        "plain literal and explicit xsd:string must canonicalize identically in RDF 1.1 / RDFC-1.0"
+    );
+    assert_eq!(b_single.ni, b_typed_str.ni);
+    assert_eq!(
+        b_single.nquads, b_ttl.nquads,
+        "Turtle and N-Quads parses of the same triple must canonicalize identically"
+    );
+    assert_eq!(b_single.ni, b_ttl.ni);
+
+    // Unicode escape \u00E9 vs raw UTF-8 é
+    let raw_utf8 = "<urn:u> <urn:lbl> \"café\" .\n";
+    let escaped = "<urn:u> <urn:lbl> \"caf\\u00E9\" .\n";
+    let b_raw = compute_bundle(
+        &parse(raw_utf8, "application/n-quads", "unicode_esc", "raw"),
+        "unicode_esc",
+        "raw",
+    );
+    let b_esc = compute_bundle(
+        &parse(escaped, "application/n-quads", "unicode_esc", "escaped"),
+        "unicode_esc",
+        "escaped",
+    );
+    assert_eq!(
+        b_raw.nquads, b_esc.nquads,
+        "unicode escape and raw UTF-8 must canonicalize identically"
+    );
+    assert_eq!(b_raw.ni, b_esc.ni);
+
+    // Language tag case-insensitivity (RFC 5646 / RDF 1.1 / RDFC-1.0 lowercases or preserves)
+    let lang_lower = "<urn:l> <urn:lbl> \"café\"@en .\n";
+    let lang_upper = "<urn:l> <urn:lbl> \"café\"@EN .\n";
+    let b_ll = compute_bundle(
+        &parse(lang_lower, "application/n-quads", "lang_case", "lower"),
+        "lang_case",
+        "lower",
+    );
+    let b_lu = compute_bundle(
+        &parse(lang_upper, "application/n-quads", "lang_case", "upper"),
+        "lang_case",
+        "upper",
+    );
+    assert_eq!(
+        b_ll.nquads, b_lu.nquads,
+        "language tags @en and @EN must canonicalize identically"
+    );
+    assert_eq!(b_ll.ni, b_lu.ni);
+}
+
+#[test]
+fn bnode_automorphism_and_c14n_labels() {
+    let c2_a = "_:a <urn:next> _:b .\n_:b <urn:next> _:a .\n";
+    let c2_b = "_:z <urn:next> _:x .\n_:x <urn:next> _:z .\n";
+    let c3 = "_:a <urn:next> _:b .\n_:b <urn:next> _:c .\n_:c <urn:next> _:a .\n";
+
+    let b_c2a = compute_bundle(&parse(c2_a, "application/n-quads", "c2", "a"), "c2", "a");
+    let b_c2b = compute_bundle(&parse(c2_b, "application/n-quads", "c2", "b"), "c2", "b");
+    let b_c3 = compute_bundle(&parse(c3, "application/n-quads", "c3", "a"), "c3", "a");
+
+    assert_eq!(b_c2a.nquads, b_c2b.nquads);
+    assert_eq!(b_c2a.ni, b_c2b.ni);
+    assert_eq!(
+        b_c2a.nquads.lines().count(),
+        2,
+        "2-cycle must emit exactly 2 canonical quads, got:\n{}",
+        b_c2a.nquads
+    );
+    assert!(
+        b_c2a.nquads.contains("_:c14n0") && b_c2a.nquads.contains("_:c14n1"),
+        "2-cycle must use RDFC-1.0 _:c14n0/_:c14n1 labels, got:\n{}",
+        b_c2a.nquads
+    );
+    assert_eq!(b_c3.nquads.lines().count(), 3);
+    assert_ne!(
+        b_c2a.ni, b_c3.ni,
+        "2-cycle and 3-cycle must have distinct digests"
+    );
+
+    // 4-cycle (symmetric automorphism group D4)
+    let c4_a = concat!(
+        "_:a <urn:e> _:b .\n",
+        "_:b <urn:e> _:c .\n",
+        "_:c <urn:e> _:d .\n",
+        "_:d <urn:e> _:a .\n",
+    );
+    let c4_b = concat!(
+        "_:p4 <urn:e> _:p1 .\n",
+        "_:p2 <urn:e> _:p3 .\n",
+        "_:p1 <urn:e> _:p2 .\n",
+        "_:p3 <urn:e> _:p4 .\n",
+    );
+    let b_c4a = compute_bundle(&parse(c4_a, "application/n-quads", "c4", "a"), "c4", "a");
+    let b_c4b = compute_bundle(&parse(c4_b, "application/n-quads", "c4", "b"), "c4", "b");
+    assert_eq!(b_c4a.nquads, b_c4b.nquads);
+    assert_eq!(b_c4a.ni, b_c4b.ni);
+    assert_eq!(b_c4a.nquads.lines().count(), 4);
+    for idx in 0..4 {
+        let label = format!("_:c14n{idx}");
+        assert!(
+            b_c4a.nquads.contains(&label),
+            "4-cycle missing canonical label {label}:\n{}",
+            b_c4a.nquads
+        );
+    }
+}
+
+#[test]
+fn base64url_no_pad_rfc4648_vectors_and_edge_lengths() {
+    // RFC 4648 §10 test vectors with `=` padding stripped
+    let vectors: &[(&[u8], &str)] = &[
+        (b"", ""),
+        (b"f", "Zg"),
+        (b"fo", "Zm8"),
+        (b"foo", "Zm9v"),
+        (b"foob", "Zm9vYg"),
+        (b"fooba", "Zm9vYmE"),
+        (b"foobar", "Zm9vYmFy"),
+    ];
+    for &(input, expected) in vectors {
+        let encoded = base64url_no_pad(input);
+        assert_eq!(encoded, expected, "mismatch for input {input:?}");
+        assert_eq!(
+            decode_base64url_no_pad_strict(&encoded).expect("round-trip"),
+            input
+        );
+    }
+    for len in 0usize..=66 {
+        let buf: Vec<u8> = (0..len).map(|i| ((i * 37 + 0xA5) & 0xFF) as u8).collect();
+        let encoded = base64url_no_pad(&buf);
+        assert!(is_unpadded_base64url(&encoded));
+        assert_eq!(encoded.len(), (len * 4).div_ceil(3));
+        assert_eq!(
+            decode_base64url_no_pad_strict(&encoded).expect("round-trip"),
+            buf
+        );
+    }
 }

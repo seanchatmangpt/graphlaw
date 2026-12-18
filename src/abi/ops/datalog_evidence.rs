@@ -69,7 +69,13 @@ fn resource_stop(name: &str, why: &str) -> Fail {
 
 fn term(t: &Value) -> Res<ClauseTerm> {
     let s = t.as_str().ok_or_else(|| bad("datalog terms are strings"))?;
+    if s.is_empty() {
+        return Err(bad("datalog term must not be empty"));
+    }
     Ok(if let Some(var) = s.strip_prefix('?') {
+        if var.is_empty() {
+            return Err(bad("datalog variable name must not be empty"));
+        }
         ClauseTerm::var(var)
     } else if s.starts_with('"') {
         ClauseTerm::literal(s)
@@ -87,20 +93,39 @@ fn triple(t: &Value) -> Res<[&Value; 3]> {
 
 /// `[s,p,o]` is a positive atom; `{"not": [s,p,o]}` is a negated one.
 fn atom(t: &Value) -> Res<ClauseAtom> {
-    let (inner, negated) = match t.get("not") {
-        Some(n) => (n, true),
+    let (inner, negated) = match t.as_object() {
+        Some(obj) => match (obj.len(), obj.get("not")) {
+            (1, Some(n)) => (n, true),
+            _ => {
+                return Err(bad(
+                    "datalog atom must be a [s, p, o] triple or {\"not\": [s, p, o]}",
+                ));
+            }
+        },
         None => (t, false),
     };
     let [s, p, o] = triple(inner)?;
     let p = p
         .as_str()
         .ok_or_else(|| bad("datalog predicate must be an IRI string"))?;
+    if p.is_empty() || p.starts_with('?') || p.starts_with('"') {
+        return Err(bad("datalog predicate must be a non-empty IRI string"));
+    }
     let (s, o) = (term(s)?, term(o)?);
     Ok(if negated {
         ClauseAtom::negated(s, p, o)
     } else {
         ClauseAtom::positive(s, p, o)
     })
+}
+
+/// Parses an atom that must be positive (rule heads, facts, goals).
+fn positive_atom(t: &Value, what: &str) -> Res<ClauseAtom> {
+    let a = atom(t)?;
+    if a.is_negated() {
+        return Err(bad(format!("{what} may not be negated")));
+    }
+    Ok(a)
 }
 
 fn rules_of(v: &Value) -> Res<Vec<DlClause>> {
@@ -118,7 +143,10 @@ fn rules_of(v: &Value) -> Res<Vec<DlClause>> {
         check_limit("datalog_body_atoms", body.len(), MAX_DATALOG_BODY_ATOMS)?;
         let body = body.iter().map(atom).collect::<Res<Vec<_>>>()?;
         rules.push(DlClause::datalog(
-            atom(r.get("head").ok_or_else(|| bad("rule needs a `head`"))?)?,
+            positive_atom(
+                r.get("head").ok_or_else(|| bad("rule needs a `head`"))?,
+                "rule head",
+            )?,
             body,
         ));
     }
@@ -138,6 +166,12 @@ fn surface(t: &Value) -> Res<String> {
     let s = t
         .as_str()
         .ok_or_else(|| bad("datalog fact terms are strings"))?;
+    if s.is_empty() {
+        return Err(bad("datalog fact term must not be empty"));
+    }
+    if s.starts_with('?') {
+        return Err(bad("datalog fact term may not be a variable"));
+    }
     Ok(if s.starts_with('"') {
         s.to_string()
     } else {
@@ -308,15 +342,24 @@ pub(in crate::abi) fn op_datalog_evidence(v: &Value) -> Res<Value> {
 
 pub(in crate::abi) fn op_datalog_check(v: &Value) -> Res<Value> {
     let mut clauses = rules_of(v)?;
+    if stratify(&clauses).is_none() {
+        return Err(engine_rejected(
+            "datalog_check",
+            &"NonStratifiable: program is not stratifiable (negation inside a cycle)",
+        ));
+    }
     for f in facts_arr(v)? {
-        clauses.push(DlClause::datalog(atom(f)?, Vec::new()));
+        clauses.push(DlClause::datalog(positive_atom(f, "fact")?, Vec::new()));
     }
     check_limit(
         "datalog_clauses",
         clauses.len(),
         MAX_DATALOG_RULES + MAX_DATALOG_FACTS,
     )?;
-    let goal = atom(v.get("goal").ok_or_else(|| bad("missing `goal` triple"))?)?;
+    let goal = positive_atom(
+        v.get("goal").ok_or_else(|| bad("missing `goal` triple"))?,
+        "goal",
+    )?;
     let budget = FolBudget {
         max_steps: MAX_DATALOG_JOIN_STEPS,
     };
