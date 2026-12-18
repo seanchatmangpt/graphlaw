@@ -22,7 +22,7 @@ export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-target-ddlcourt}"
 REQUIRED=(
   ddl_pddl_court ddl_hddl_court ddl_rddl_court ddl_powl_court
   ddl_storage_court ddl_cross_identity_court ddl_direct_mapping_court
-  ddl_closure_pruning_court ddl_receipt_court
+  ddl_closure_pruning_court chicago_ddl_receipt_refusal_court
 )
 
 # Required set plus any additional tests/ddl_*.rs found on disk (deduped).

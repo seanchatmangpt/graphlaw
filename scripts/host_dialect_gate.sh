@@ -17,10 +17,10 @@ export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-target-hostgate}"
 TESTS=(
   host_dialect_matrix host_sparql_court host_shex_court
   host_n3_shacl_hooks_prompt_court host_shacl_extensions_court
-  host_nondataset_dialect_court host_hostile_dialect_inputs_court
+  host_nondataset_dialect_court chicago_sniff_dialect_court
   canonical_cross_dialect parser_capability_probe rdf_star_probe_court
   rdf12_direction_court jsonld_remote_context_court shacl_js_refusal_court
-  shacl_gfp_budget_court hooks_blank_node_binding_court hooks_guard_court
+  chicago_refusal_budget_smon_court chicago_hooks_wasm_host_court
   hooks_budget_boundaries_court hooks_single_trigger_court w3c_conformance
   w3c_extra_conformance abi_manifest_court registry_artifacts registry_limits
   wire_completeness_court

@@ -28,7 +28,7 @@ case "${1:-}" in -h|--help) awk 'NR>1 && /^#/ {print; next} NR>1 {exit}' "$0"; e
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 TARGET="${CARGO_TARGET_DIR:-target-countgate}"
-ALLOW="sql_rdf_dialect chicago_validation trust_attest duckdb_statement_kinds query_cache_court query_ledger_court evidentiary_ring_court"
+ALLOW="sql_rdf_dialect chicago_validation trust_attest duckdb_statement_kinds query_cache_court chicago_query_ledger_court evidentiary_ring_court"
 TMP=$(mktemp); trap 'rm -f "$TMP"' EXIT
 shopt -s globstar nullglob
 for f in docs/**/*.md; do

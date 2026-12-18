@@ -8,7 +8,7 @@ authors = ["Sean Chatman"]
 license = "MIT"
 description = "GraphLaw: library-backed RDF law-state composition over PurRDF"
 readme = "README.md"
-include = ["/src/**", "/Cargo.toml", "/README.md", "/LICENSE*", "/NOTICE", "/MIGRATION.md", "/CHANGELOG.md", "/SECURITY.md", "/CONTRIBUTING.md", "/third_party/**", "/docs/*.md", "/benches/*.rs", "/registry/**", "/examples/**", "/ggen/**", "/ontologies/sql-ast.ttl", "/ontologies/graphlaw-elixir.ttl", "/tests/test_edge_sovereign_ingestion.rs", "/tests/common/**", "/tests/gws4_ipc_injection_court.rs", "/tests/test_parquet_and_builtin_eval.rs", "/tests/test_cold_chain_ocel.rs", "/tests/wasm_duckdb_op.rs"]
+include = ["/src/**", "/Cargo.toml", "/README.md", "/LICENSE*", "/NOTICE", "/MIGRATION.md", "/CHANGELOG.md", "/SECURITY.md", "/CONTRIBUTING.md", "/third_party/**", "/docs/*.md", "/benches/*.rs", "/registry/**", "/examples/**", "/ggen/**", "/ontologies/sql-ast.ttl", "/ontologies/graphlaw-elixir.ttl", "/tests/test_edge_sovereign_ingestion.rs", "/tests/common/**", "/tests/gws4_ipc_injection_court.rs", "/tests/test_parquet_and_builtin_eval.rs", "/tests/chicago_duckdb_columnar_ocel_court.rs", "/tests/wasm_duckdb_op.rs"]
 repository = "https://github.com/seanchatmangpt/graphlaw"
 keywords = ["rdf", "n3", "datalog", "shacl", "shex"]
 categories = ["data-structures", "parser-implementations"]
@@ -321,8 +321,8 @@ path = "tests/test_parquet_and_builtin_eval.rs"
 required-features = ["duckdb"]
 
 [[test]]
-name = "test_cold_chain_ocel"
-path = "tests/test_cold_chain_ocel.rs"
+name = "chicago_duckdb_columnar_ocel_court"
+path = "tests/chicago_duckdb_columnar_ocel_court.rs"
 required-features = ["duckdb"]
 
 [[test]]
@@ -443,11 +443,6 @@ path = "tests/pivot_court.rs"
 required-features = ["duckdb"]
 
 [[test]]
-name = "sql_in_rdf_duckdb_parquet"
-path = "tests/sql_in_rdf_duckdb_parquet.rs"
-required-features = ["duckdb"]
-
-[[test]]
 name = "p28_hot_path_bench"
 path = "tests/p28_hot_path_bench.rs"
 required-features = ["duckdb"]
@@ -463,9 +458,9 @@ path = "tests/two_verifier_court.rs"
 required-features = ["duckdb"]
 
 [[test]]
-name = "sql_ast_refusal_shape_court"
-path = "tests/sql_ast_refusal_shape_court.rs"
-required-features = ["duckdb"]
+name = "chicago_refusal_budget_smon_court"
+path = "tests/chicago_refusal_budget_smon_court.rs"
+required-features = ["abi", "duckdb"]
 
 [[test]]
 name = "sieve_court"
@@ -475,11 +470,6 @@ required-features = ["duckdb"]
 [[test]]
 name = "sql_rdf_conformance"
 path = "tests/sql_rdf_conformance.rs"
-required-features = ["duckdb"]
-
-[[test]]
-name = "purrdf_columnar_duckdb"
-path = "tests/purrdf_columnar_duckdb.rs"
 required-features = ["duckdb"]
 
 [[test]]
