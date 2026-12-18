@@ -37,7 +37,10 @@ fi
 cd "$REPO_ROOT"
 
 # Enumerate all receipt files recursively, sorted, relative to repo root.
-mapfile -t FILES < <(cd "$RECEIPTS_DIR" && find . -type f ! -name 'CHAIN.blake3' -print | sed 's|^\./||' | LC_ALL=C sort | sed 's|^|receipts/|')
+FILES=()
+while IFS= read -r f; do
+  FILES+=("$f")
+done < <(cd "$RECEIPTS_DIR" && find . -type f ! -name 'CHAIN.blake3' -print | sed 's|^\./||' | LC_ALL=C sort | sed 's|^|receipts/|')
 
 if [ "${#FILES[@]}" -eq 0 ]; then
   echo "TAMPER-CHECK-SKIP: no receipt files under $RECEIPTS_DIR" >&2
@@ -60,6 +63,26 @@ verify_against_chain() {
     return 1
   fi
   local drifted=0
+  local chain_body chain_head_computed
+  chain_body="$(grep -v '^chain_head ' "$CHAIN" || true)"
+  chain_head_computed="$(printf '%s' "$chain_body" | b3sum | awk '{print $1}')"
+  if [ "$existing_head" != "$chain_head_computed" ]; then
+    echo "TAMPER-DETECTED: chain_head mismatch (chain=$existing_head computed=$chain_head_computed)" >&2
+    drifted=1
+  elif [ "$MODE" = "--check" ] && [ "$existing_head" != "$CURRENT_HEAD" ]; then
+    echo "TAMPER-DETECTED: chain_head mismatch (chain=$existing_head current=$CURRENT_HEAD)" >&2
+    drifted=1
+  fi
+  if [ "$MODE" = "--check" ]; then
+    local unlisted
+    unlisted="$(LC_ALL=C comm -23 <(printf '%s\n' "${FILES[@]}") <(awk 'NF>=2 && $1!="chain_head"{print $2}' "$CHAIN" | LC_ALL=C sort))"
+    if [ -n "$unlisted" ]; then
+      while IFS= read -r f; do
+        echo "TAMPER-DETECTED: $f (unlisted file not in chain)" >&2
+      done <<< "$unlisted"
+      drifted=1
+    fi
+  fi
   # Verify each receipt file listed in the existing chain against its recorded digest.
   while read -r digest relpath; do
     [ "$digest" = "chain_head" ] && continue

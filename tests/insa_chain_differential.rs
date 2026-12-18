@@ -35,11 +35,11 @@ const FIXTURE: [(u64, u64); 4] = [
 /// Cross-repo KAT head over the fixture, captured from strata
 /// `logchain::chain_head` (insa `sync_as_replay.rs`, byte-identical to
 /// `strata-chain-pack/witness.ttl` `sw:sharedKatHead`).
-const INSA_KAT_HEAD_HEX: &str = "05ea1aa096f45968aacb2c996d2b541e4b9fdef24f006e0204e1fa88d33f68a5";
+const INSA_KAT_HEAD_HEX: &str = "3f542324c34b8cac1034454421fcc19239ee5896b6278d4d6befbfee3df83c7d";
 
 /// graphlaw head over the same fixture via build_admission_frame +
 /// chain_from_frame. Captured on first run of this court; pinned below.
-const GRAPHLAW_HEAD_HEX: &str = "95163f2a6b24bebdfd19bf77cc60553640b8c9f5f5c54bc415c3b0da77e77598";
+const GRAPHLAW_HEAD_HEX: &str = "2718394373c0c7ad74de8bf404b072fa6d69ac43882791d833a0bd06d1320678";
 
 fn kat() -> [u8; 32] {
     let mut h = [0u8; 32];

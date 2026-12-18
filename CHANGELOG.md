@@ -10,10 +10,10 @@ crates.io 5.1.0; the workspace stays on calendar versioning.
 ## [v26.12.18] - 2026-12-18
 
 Rolls forward the unreleased `v26.12.1` window (purrdf 5.1.0 migration + 25-op ABI
-expansion) plus the 14 commits on `main` (`a544220..d0b2361`), local `wasi-sdk-34`
+expansion) plus the 13 commits on `main` (`a544220..d0b2361`), local `wasi-sdk-34`
 DuckDB `wasm32-wasip1` rebuild, `cargo-deny` advisory refresh, `fmt`/`clippy`
 cleanup, `ASSETS.blake3` & registry regeneration, and triage/repair of 90 of 93
-untracked CACP/statutory Rust courts (3 probe courts remain blocked on co-tenant
+CACP/statutory Rust courts (90 committed + 3 unstaged probe courts blocked on co-tenant
 `../sjira/rules/cacp/` prefix/schema defects).
 
 ### Changed
@@ -45,10 +45,10 @@ untracked CACP/statutory Rust courts (3 probe courts remain blocked on co-tenant
 
 ### Known co-tenant / follow-up items
 
-- 3 untracked probe courts remain blocked on sibling repo `../sjira/rules/cacp/` defects:
-  - `cacp_bank_trace_sha512_e595_probe_court` (`@prefix rdf:` missing)
-  - `cacp_integer_cent_conservation_e593_probe_court` (schema drift vs probe)
-  - `cacp_irc170f8_ack_e594_probe_court` (`@prefix dcat:` missing)
+- 3 unstaged probe courts remain blocked on sibling repo `../sjira/rules/cacp/` defects:
+  - `cacp_bank_trace_sha512_e595_probe_court` (`@prefix rdf:` missing at line 158 and `@prefix dcat:` missing at line 159)
+  - `cacp_integer_cent_conservation_e593_probe_court` (band mismatch: `99999.14.40..44` vs `99999.44.*`)
+  - `cacp_irc170f8_ack_e594_probe_court` (`@prefix dcat:` missing, plus `DEFECT-1` & `DEFECT-2`)
 - `scripts/partition_court.sh` reports 9 structural debt violations (50 unclassified files,
   7 G2 axiom drifts, 41 G3 unadmitted leaks) — requires dedicated partition-manifest refresh.
 

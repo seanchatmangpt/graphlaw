@@ -147,6 +147,28 @@ pub enum PccfRefusal {
         /// Observed version.
         got: u16,
     },
+    /// Header `engine_profile` (`0x20A`) not in `{0x01, 0x02}`.
+    BadEngineProfile {
+        /// Observed engine profile.
+        got: u8,
+    },
+    /// Header `receipt_profile` (`0x20B`) not in `0x01..=0x03`.
+    BadReceiptProfile {
+        /// Observed receipt profile.
+        got: u8,
+    },
+    /// Reserved bits `5..=15` set in `statutory_flags` (`0x20E..0x210`).
+    BadStatutoryFlags {
+        /// Observed statutory flags.
+        got: u16,
+    },
+    /// Deontic timing window inverted (`return_cutoff_epoch_sec < cwa_issued_epoch_sec`).
+    BadTimingWindow {
+        /// Observed `cwa_issued_epoch_sec`.
+        cwa_issued: i64,
+        /// Observed `return_cutoff_epoch_sec`.
+        return_cutoff: i64,
+    },
     /// Line 11 `SHA-512` envelope root digest mismatch (1-bit tamper detected).
     BadRootDigest,
 }
@@ -185,6 +207,54 @@ pub fn verify_pccf_v2(bytes: &[u8]) -> Result<Pccf, PccfRefusal> {
     let version = u16::from_le_bytes([frame.raw[OFF_VERSION], frame.raw[OFF_VERSION + 1]]);
     if version != PCCF_V2_VERSION {
         return Err(PccfRefusal::BadVersion { got: version });
+    }
+    let engine_profile = frame.raw[OFF_ENGINE_PROFILE];
+    if !matches!(
+        engine_profile,
+        ENGINE_1_COMMERCIAL | ENGINE_2_CHARITABLE_DIRECT
+    ) {
+        return Err(PccfRefusal::BadEngineProfile {
+            got: engine_profile,
+        });
+    }
+    let receipt_profile = frame.raw[OFF_RECEIPT_PROFILE];
+    if !matches!(
+        receipt_profile,
+        RECEIPT_PROFILE_SHA512_PHASE0..=RECEIPT_PROFILE_PQC2_EU_NATO_HYBRID
+    ) {
+        return Err(PccfRefusal::BadReceiptProfile {
+            got: receipt_profile,
+        });
+    }
+    let statutory_flags = u16::from_le_bytes([
+        frame.raw[OFF_STATUTORY_FLAGS],
+        frame.raw[OFF_STATUTORY_FLAGS + 1],
+    ]);
+    const DEFINED_FLAGS_MASK: u16 = FLAG_PL119_21_APPLIED
+        | FLAG_CWA_170F8_VALID
+        | FLAG_NON_DAF_VERIFIED
+        | FLAG_ZERO_CUSTODY
+        | FLAG_FORM8283_REQUIRED;
+    if (statutory_flags & !DEFINED_FLAGS_MASK) != 0 {
+        return Err(PccfRefusal::BadStatutoryFlags {
+            got: statutory_flags,
+        });
+    }
+    let cwa_issued = i64::from_le_bytes(
+        frame.raw[OFF_CWA_ISSUED_EPOCH..OFF_CWA_ISSUED_EPOCH + 8]
+            .try_into()
+            .expect("8-byte slice"),
+    );
+    let return_cutoff = i64::from_le_bytes(
+        frame.raw[OFF_RETURN_CUTOFF_EPOCH..OFF_RETURN_CUTOFF_EPOCH + 8]
+            .try_into()
+            .expect("8-byte slice"),
+    );
+    if return_cutoff < cwa_issued {
+        return Err(PccfRefusal::BadTimingWindow {
+            cwa_issued,
+            return_cutoff,
+        });
     }
     let expected = Sha512::digest(&frame.raw[..OFF_ROOT_SEAL]);
     let mut diff = 0u8;

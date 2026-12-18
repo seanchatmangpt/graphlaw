@@ -1003,7 +1003,7 @@ fn copy_to_path(sql: &str) -> Option<String> {
 /// SQLRDF-22 G3: stream a file through SHA-512 in 8 KiB chunks, returning the
 /// 64-char hex digest (first 32 bytes) and byte count. I/O failure is a typed
 /// `String` warning for [`ExecutionReceipt::artifact_warning`], never a panic.
-fn hash_file_blake3(path: &str) -> Result<(String, u64), String> {
+fn hash_file_sha512_32(path: &str) -> Result<(String, u64), String> {
     use std::io::Read;
     let mut file = std::fs::File::open(path).map_err(|e| format!("artifact open failed: {e}"))?;
     let mut hasher = Sha512::new();
@@ -1421,11 +1421,12 @@ impl GraphLawDuckDB {
                     members.push(receipt);
                 }
                 Err(source) => {
-                    if run_in_transaction {
-                        // Atomic abort: undo every member effect. A rollback
-                        // failure (engine-internal, near-unreachable) must
-                        // not mask the typed member-failure envelope.
-                        let _ = self.conn.execute_batch("ROLLBACK");
+                    if run_in_transaction
+                        && let Err(rollback_err) = self.conn.execute_batch("ROLLBACK")
+                    {
+                        return Err(EvaluatorError::ReceiptError(format!(
+                            "atomic batch member {index} failed ({source}); ROLLBACK also failed: {rollback_err}"
+                        )));
                     }
                     return Err(EvaluatorError::BatchMemberFailed {
                         index,
@@ -1786,13 +1787,23 @@ impl GraphLawDuckDB {
                         | frozen_duckdb::duckdb::types::ValueRef::Map(..)
                         | frozen_duckdb::duckdb::types::ValueRef::Union(..)
                         | frozen_duckdb::duckdb::types::ValueRef::Variant(..),
-                    ) => row
-                        .get::<_, String>(col_idx)
-                        .ok()
-                        .map(|val| xsd_cell(val, "http://www.w3.org/2001/XMLSchema#string")),
-                    // A cell the engine could not read is a null projection,
-                    // not a string of the error.
-                    Err(_) => None,
+                    ) => {
+                        let val = row.get::<_, String>(col_idx).map_err(|e| {
+                            EvaluatorError::ConversionError {
+                                column: col_name.to_string(),
+                                row: row_index,
+                                details: e.to_string(),
+                            }
+                        })?;
+                        Some(xsd_cell(val, "http://www.w3.org/2001/XMLSchema#string"))
+                    }
+                    Err(e) => {
+                        return Err(EvaluatorError::ConversionError {
+                            column: col_name.to_string(),
+                            row: row_index,
+                            details: e.to_string(),
+                        });
+                    }
                 };
 
                 if let Some(object_term) = term {
@@ -1873,7 +1884,7 @@ impl GraphLawDuckDB {
                     "COPY TO statement with no single-quoted destination path".to_string()
                 })
                 .and_then(|path| {
-                    hash_file_blake3(&path).map(|(digest, bytes)| (Some(digest), Some(bytes)))
+                    hash_file_sha512_32(&path).map(|(digest, bytes)| (Some(digest), Some(bytes)))
                 }) {
                 Ok((digest, bytes)) => {
                     artifact_digest_hex = digest;

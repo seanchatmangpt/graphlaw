@@ -61,8 +61,8 @@ num-traits = "0.2"
 # (sha2 = "0.10", exact-pinned per GOALS.md invariant 3); the purrdf family
 # (crates.io 5.1.0) hashes with first-party purrdf-hash and signs with first-party
 # purrdf-ed25519; it depends on neither sha2 nor ed25519-dalek.
-# graphlaw itself hashes exclusively with BLAKE3; it does not depend on sha2
-# directly, and the transitive sha2 pins come in via wasmtime/ed25519-dalek.
+# graphlaw hashes directly with `sha2 = "0.10"` (`Sha512`); the transitive
+# sha2 pins also come in via wasmtime/ed25519-dalek.
 # Revisit if wasmtime or ed25519-dalek publishes sha2-0.11-compatible releases.
 # Verified via: cargo tree -i sha2@0.10.9
 # Ed25519 receipt/lease attestations (BSD-3-Clause). Exact pin per GOALS.md invariant 3;
@@ -239,7 +239,6 @@ divan = "0.1"
 # DuckDB-linked artifact under wasmtime 48 with new W3C exceptions.
 wasmtime = { version = "48.0.10", features = ["runtime"] }
 wasmtime-wasi = "48.0.10"
-serde_json = "1"
 hdrhistogram = "7"
 
 # Line tables are enough for backtraces; full debuginfo made each of the many

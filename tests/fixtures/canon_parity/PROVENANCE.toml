@@ -4,17 +4,17 @@ generator_profile = "purrdf::parse_dataset(application/trig)+try_canonicalize"
 canon_profile = "rdfc12 Sha256 RDFC_V2_CORPUS_POLICY"
 
 [fixture.bnode_shared]
-trig_blake3 = "b16727dfa7aefc42fdb3766ebdf17aca6ee89071f345439e3bed31ab4d567351"
-expected_nq_blake3 = "8e1acc39d83f8852f1e28f03e543ae9240ca15232a2a901c6f164a489388d95f"
+trig_blake3 = "5a58dd1f99f1fff60fe26619b11c4191d9f5d872b8f12f3a0b11190d8add5c3a"
+expected_nq_blake3 = "902580a6e06498e552125b6beb712dc024a759c2889de6e3d2f7a357dee59314"
 
 [fixture.named_graph]
-trig_blake3 = "cc8f4ad99f6dcbc293ba8b3f27668cc8a362e451d48b3104da383e7c2453e3b2"
-expected_nq_blake3 = "dbadf469a8af4f118ff698dc43fcf0ee06c586e08928843eed6f690965d820c3"
+trig_blake3 = "42acea21cb9af51c56d750e65a68fe04bc06230bc6667145cac9e0aa0e9a67e3"
+expected_nq_blake3 = "f8bfeb5b0e12583d59fd70727ff75c3a8daf05bd07bdb008afab671b8f81e877"
 
 [fixture.noncharacters]
-trig_blake3 = "49bb6276e31a617b39924be6dd7a600b914d49f12dacd14bc37a795ccb97a11d"
-expected_nq_blake3 = "7564a27acb5412d8e7c509a7350253eafd62503d96298e8cc2db45fe925bfdae"
+trig_blake3 = "bdfbcc8e06693a2c777fa942f36f876810ff18f1f3b12ab73d9ab671cac6666d"
+expected_nq_blake3 = "cffaaed9b11d145bd482e4cf315e6c093ecdf196e2d30c38d01bd7592bc658af"
 
 [fixture.reifier_annotation]
-trig_blake3 = "06784bf2983f19ce798618b5155482b064a806909debe233523ed9604117aacb"
-expected_nq_blake3 = "1cf5bfe7fdbc093dbe2c626206b9bec1d7fd1adefd2ad2353dac52f23ff8cade"
+trig_blake3 = "08a9427d81634b956c703a28d9af537544c6f943eef3f81e3801a2ae157972ab"
+expected_nq_blake3 = "5514f79adb1f2c3f94b8d68c86d000368bf53538d966ca8e9599f60874f588b9"

@@ -52,21 +52,37 @@ int __wrap_openat(int dirfd, const char *path, int flags, ...) {
 extern int __real_fcntl(int fd, int cmd, ...);
 
 int __wrap_fcntl(int fd, int cmd, ...) {
-    if (cmd == F_SETLK || cmd == F_SETLKW) return 0;
-    if (cmd == F_GETLK) {
+    /* R1-01: a va_list must never be passed as a variadic argument (UB); fcntl has no
+       v-variant, so dispatch by cmd and extract only the argument type each command uses. */
+    switch (cmd) {
+    case F_SETLK:
+    case F_SETLKW:
+        return 0;
+    case F_GETLK: {
         va_list ap; va_start(ap, cmd);
         struct flock *l = va_arg(ap, struct flock *);
         va_end(ap);
         if (l) l->l_type = F_UNLCK;
         return 0;
     }
-    /* R1-01: a va_list must never be passed as a variadic argument (UB); fcntl has no
-       v-variant, so extract the single optional third argument and forward by value.
-       On wasm32 int and pointer variadic slots are both 4 bytes. */
-    va_list ap; va_start(ap, cmd);
-    void *arg = va_arg(ap, void *);
-    va_end(ap);
-    return __real_fcntl(fd, cmd, arg);
+    case F_GETFD:
+    case F_GETFL:
+        return __real_fcntl(fd, cmd);
+    case F_DUPFD:
+#ifdef F_DUPFD_CLOEXEC
+    case F_DUPFD_CLOEXEC:
+#endif
+    case F_SETFD:
+    case F_SETFL: {
+        va_list ap; va_start(ap, cmd);
+        int arg = va_arg(ap, int);
+        va_end(ap);
+        return __real_fcntl(fd, cmd, arg);
+    }
+    default:
+        errno = EINVAL;
+        return -1;
+    }
 }
 
 int flock(int fd, int operation) { (void)fd; (void)operation; return 0; }

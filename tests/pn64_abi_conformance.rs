@@ -41,7 +41,7 @@ const PACK_DIR: &str = concat!(
 /// Prior pins: 5feaf382… (sha256, pre-blake3-migration; re-pinned for
 /// ggen-marketplace 8a9949c49, itself re-pinned 2026-10-13, lane L147, from
 /// e3b4caa8…).
-const ONTOLOGY_BLAKE3: &str = "b3dbbc7c945a7883a75933dfc12699af393dac5fe711009bb5f4d694a2ac399b";
+const ONTOLOGY_BLAKE3: &str = "8c4d92daa25eda0e9e47a9db5158096d2b67e93df32abd4ed76cf73fa5d8740b";
 
 /// The generated projection subject carries NO digest pin.
 ///

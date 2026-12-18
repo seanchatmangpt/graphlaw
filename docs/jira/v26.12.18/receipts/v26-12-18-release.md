@@ -2,7 +2,7 @@
 
 Standing: VERIFIED (local release cut; no `git push`, no `cargo publish`).
 Date: 2026-12-18
-Base commit before release commit: `d0b236172c5e42305bc1b1dcb4ece277b75ffe29`
+Base commit before release commit: `d0b236172c5e42305bc1b1dcb4ece277b75ffe29` (13 commits on `main` in `a544220..d0b2361`; commit `930c03d` migrated `graphlaw` off the `blake3` crate onto `sha2::Sha512`)
 
 ## fmt
 
@@ -18,16 +18,16 @@ Base commit before release commit: `d0b236172c5e42305bc1b1dcb4ece277b75ffe29`
 - output: `Finished dev profile [unoptimized + debuginfo] target(s) in 4.70s` (0 warnings after fixing 4 lints in `src/quarantine/mod.rs`)
 - standing: VERIFIED
 
-## test (lib + untracked CACP/statutory courts)
+## test (lib + CACP/statutory courts)
 
 - command: `cargo test --lib registry && cargo test --lib genesis_digest`
 - exit: `0`
 - output: `registry`: `14 passed; 0 failed`; `genesis_digest`: `1 passed; 0 failed`
-- untracked courts: **90/93** `tests/*.rs` pass (28 initial + 6 delimiter fixes + 3 neuter fixes + 41 batch fixes + 12 tail fixes), **5/5** `courts/cacp_*/court.py` pass.
-- 3 co-tenant blocked probe courts (unedited; blocked on sibling repo `../sjira/rules/cacp/`):
-  - `cacp_bank_trace_sha512_e595_probe_court` (`@prefix rdf:` missing in `../sjira/rules/cacp/cacp_bank_trace_sha512.shacl.ttl`)
-  - `cacp_integer_cent_conservation_e593_probe_court` (schema drift vs probe)
-  - `cacp_irc170f8_ack_e594_probe_court` (`@prefix dcat:` missing in `../sjira/rules/cacp/cacp_irc170f8_ack.shacl.ttl`)
+- CACP/statutory courts: **90/93** `tests/*.rs` pass (**90 committed + 3 unstaged**; 28 initial + 6 delimiter fixes + 3 neuter fixes + 41 batch fixes + 12 tail fixes), **5/5** `courts/cacp_*/court.py` pass.
+- 3 co-tenant blocked probe courts (unstaged, unedited; blocked on sibling repo `../sjira/rules/cacp/`):
+  - `cacp_bank_trace_sha512_e595_probe_court` (`@prefix rdf:` missing at line 158 and `@prefix dcat:` missing at line 159 in `../sjira/rules/cacp/cacp_bank_trace_sha512.shacl.ttl`)
+  - `cacp_integer_cent_conservation_e593_probe_court` (band mismatch: `99999.14.40..44` vs `99999.44.*`)
+  - `cacp_irc170f8_ack_e594_probe_court` (`@prefix dcat:` missing in `../sjira/rules/cacp/cacp_irc170f8_ack.shacl.ttl`, plus `DEFECT-1` & `DEFECT-2`)
 - standing: VERIFIED (3 co-tenant blocked)
 
 ## registry & asset pins

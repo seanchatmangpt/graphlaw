@@ -749,7 +749,9 @@ fn drain_loop(
         // hostage past close (Drop obligation).
         let stopping = shutdown.load(Ordering::Relaxed);
         if paused.load(Ordering::Relaxed) && !stopping {
-            let _ = out.flush();
+            if let Err(e) = out.flush() {
+                record_write_error(write_error, format!("ndjson pause flush failed: {e}"));
+            }
             std::thread::sleep(Duration::from_millis(EMPTY_PARK_MS)); // SLEEP-CLASS: SCHEDULING
             continue;
         }
@@ -827,8 +829,13 @@ fn drain_loop(
                         committed_parent = parent.clone();
                         covered_seq = expected_seq;
                         flushes += 1;
-                        if flushes.is_multiple_of(FSYNC_EVERY) {
-                            let _ = out.get_ref().sync_data();
+                        if flushes.is_multiple_of(FSYNC_EVERY)
+                            && let Err(e) = out.get_ref().sync_data()
+                        {
+                            record_write_error(
+                                write_error,
+                                format!("ndjson batch sync_data failed: {e}"),
+                            );
                         }
                     }
                     Err(e) => {
@@ -878,8 +885,12 @@ fn drain_loop(
             );
         }
     }
-    let _ = out.flush();
-    let _ = out.get_ref().sync_data();
+    if let Err(e) = out.flush() {
+        record_write_error(write_error, format!("ndjson final flush failed: {e}"));
+    }
+    if let Err(e) = out.get_ref().sync_data() {
+        record_write_error(write_error, format!("ndjson final sync_data failed: {e}"));
+    }
     if let Some((_, Some(l))) = ledger.as_mut()
         && let Err(e) = l.flush()
     {

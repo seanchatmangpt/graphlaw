@@ -2,7 +2,7 @@
 
 Standing: VERIFIED (with 2 honestly disclosed carry-forward items: `partition` structural debt and 3 co-tenant `../sjira/rules/cacp/` probe courts).
 
-Rolls forward `v26.12.1` (`purrdf 5.1.0` migration + 25-op ABI expansion) plus the 14 commits on `main` (`a544220..d0b2361`), local `wasi-sdk-34` DuckDB `wasm32-wasip1` rebuild, `cargo-deny` refresh, `fmt`/`clippy` cleanup, `ASSETS.blake3` + registry regeneration, and 90 passing CACP/statutory Rust courts + 5 passing `courts/cacp_*/court.py` scripts.
+Rolls forward `v26.12.1` (`purrdf 5.1.0` migration + 25-op ABI expansion) plus the 13 commits on `main` (`a544220..d0b2361`, including `930c03d` migrating `graphlaw` off the `blake3` crate onto `sha2::Sha512`), local `wasi-sdk-34` DuckDB `wasm32-wasip1` rebuild, `cargo-deny` refresh, `fmt`/`clippy` cleanup, `ASSETS.blake3` + registry regeneration, and 90 committed passing CACP/statutory Rust courts (+ 3 unstaged blocked probes) + 5 passing `courts/cacp_*/court.py` scripts.
 
 ## Requirements (carried forward from v26.12.1)
 
@@ -23,7 +23,7 @@ Rolls forward `v26.12.1` (`purrdf 5.1.0` migration + 25-op ABI expansion) plus t
 | fmt | `cargo fmt --check` | exit `0` | VERIFIED |
 | clippy | `cargo clippy --lib --bins -- -D warnings` | exit `0` (0 warnings) | VERIFIED |
 | test (lib registry + genesis_digest) | `cargo test --lib registry && cargo test --lib genesis_digest` | 14/14 + 1/1 ok | VERIFIED |
-| test (untracked CACP/statutory courts) | 93 `tests/*.rs` + 5 `courts/cacp_*/court.py` | 90/93 `.rs` pass, 5/5 `.py` pass (3 blocked on `../sjira/rules/cacp/`) | VERIFIED (3 co-tenant blocked) |
+| test (CACP/statutory courts) | 93 `tests/*.rs` (90 committed + 3 unstaged) + 5 `courts/cacp_*/court.py` | 90/93 `.rs` pass, 5/5 `.py` pass (3 blocked on `../sjira/rules/cacp/`: e595 missing `@prefix rdf:` line 158 & `@prefix dcat:` line 159; e593 band mismatch `99999.14.40..44` vs `99999.44.*`; e594 missing `@prefix dcat:` + `DEFECT-1` & `DEFECT-2`) | VERIFIED (3 co-tenant blocked) |
 | registry | `graphlaw-registry --write && --check` + `corpus_conformance asset_manifest_pins_every_byte` | exit `0`, all pins `ok` | VERIFIED |
 | receipt chain | `/opt/homebrew/bin/bash scripts/receipt_chain_sync.sh --check` | exit `0`, 5649 receipts match `CHAIN.blake3` | VERIFIED |
 | wasm | `bash scripts/wasm_local_build.sh` | exit `0` (`81,454,356` bytes, new EH `try_table=174551 legacy=0`) | VERIFIED |

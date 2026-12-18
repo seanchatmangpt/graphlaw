@@ -458,7 +458,31 @@ impl SqlExpr {
                         walk(end, depth + 1)?;
                     }
                 }
-                _ => {}
+                SqlExpr::Binary { left, right, .. } => {
+                    walk(left, depth + 1)?;
+                    walk(right, depth + 1)?;
+                }
+                SqlExpr::FunctionCall { argument, .. } => {
+                    walk(argument, depth + 1)?;
+                }
+                SqlExpr::WindowFn {
+                    function,
+                    partition_by,
+                    order_by,
+                    ..
+                } => {
+                    walk(function, depth + 1)?;
+                    for expr in partition_by {
+                        walk(expr, depth + 1)?;
+                    }
+                    for term in order_by {
+                        walk(&term.expr, depth + 1)?;
+                    }
+                }
+                SqlExpr::Alias { expr, .. } => {
+                    walk(expr, depth + 1)?;
+                }
+                SqlExpr::ColumnRef { .. } | SqlExpr::Literal(_) => {}
             }
             Ok(())
         }

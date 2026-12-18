@@ -174,7 +174,7 @@ fn base_manifest() -> Value {
             "default_max_skew_secs": DEFAULT_MAX_SKEW_SECS,
         },
         "ops": ops,
-        "notes": "op `duckdb` (op-15) dispatches inside the module on every target; the gates that compiled that dispatch arm out of wasm32 are removed. It is unadvertised from `capabilities.ops` (and stays off the hashed 14-op table) by digest-stability choice, so `registry_blake3` does not move until an explicit digest bump — not because the op is host-only. The wasm `capabilities.authorities` list now includes `frozen-duckdb` (as the host list already did). Absence from `capabilities.ops` is not a SQL refusal and is not REFUSAL-04. SQL-in-RDF admits inside the module through `compile_turtle`. Bounds enforced in src/duckdb_op.rs: DuckDB memory_limit=32MiB and threads=1 compile-time pragmas (GAP-2), chunk rows <= 10000 and chunk bytes <= 16 MiB typed ResourceLimit refusals (GAP-4), MAX_OUTSTANDING_ALLOC_BYTES is 16 MiB on every target (GAP-1; target-uniform per src/abi.rs)",
+        "notes": "op `duckdb` (gated on `#[cfg(feature = \"duckdb\")]`) retains historical `abi_op_number: 15` in `HIDDEN_OPS`, while `carrier_project` occupies `order: 15` in the advertised 39-op table. It is unadvertised from `capabilities.ops` (and stays off the hashed 39-op table) by digest-stability choice, so `registry_blake3` does not move until an explicit digest bump — not because the op is host-only. The wasm `capabilities.authorities` list now includes `frozen-duckdb` (as the host list already did). Absence from `capabilities.ops` is not a SQL refusal and is not REFUSAL-04. SQL-in-RDF admits inside the module through `compile_turtle`. Bounds enforced in src/duckdb_op.rs: DuckDB memory_limit=32MiB and threads=1 compile-time pragmas (GAP-2), chunk rows <= 10000 and chunk bytes <= 16 MiB typed ResourceLimit refusals (GAP-4), MAX_OUTSTANDING_ALLOC_BYTES is 16 MiB on every target (GAP-1; target-uniform per src/abi.rs)",
         "response_envelope": {
             "success": {"ok": true, "extra": "op-specific fields"},
             "refusal": {"ok": false, "error": {
@@ -190,7 +190,7 @@ fn base_manifest() -> Value {
             "hash_bytes_len": 99,
             "hash_input": "to_hash_bytes() little-endian field table",
             "fields": frame_fields,
-            "prior_hash_semantics": "BLAKE3 of the preceding frame's to_hash_bytes; genesis is BLAKE3 of 32 zero bytes",
+            "prior_hash_semantics": "SHA-512[..32] of the preceding frame's to_hash_bytes; genesis is SHA-512[..32] of 32 zero bytes",
         },
     })
 }

@@ -138,7 +138,7 @@ impl SelectStatement {
     pub fn compile(&self) -> Result<CompiledQuery, AstError> {
         let mut params = Vec::new();
         let mut sql = String::with_capacity(256);
-        self.compile_into(&mut sql, &mut params)?;
+        self.compile_into(&mut sql, &mut params, 0)?;
         Ok(CompiledQuery::raw_compiled(sql, params))
     }
 
@@ -148,7 +148,15 @@ impl SelectStatement {
     /// placeholder from `params.len()` at push time, so a CTE's literals
     /// occupy the lowest indices and the outer body continues after them —
     /// exactly DuckDB's global positional-prepared numbering.
-    fn compile_into(&self, sql: &mut String, params: &mut Vec<SqlLiteral>) -> Result<(), AstError> {
+    fn compile_into(
+        &self,
+        sql: &mut String,
+        params: &mut Vec<SqlLiteral>,
+        depth: usize,
+    ) -> Result<(), AstError> {
+        if depth > Self::MAX_DEPTH {
+            return Err(AstError::RecursionLimitObserved(depth, Self::MAX_DEPTH));
+        }
         if !self.ctes.is_empty() {
             sql.push_str("WITH ");
             if self.ctes.iter().any(|cte| cte.recursive) {
@@ -172,7 +180,7 @@ impl SelectStatement {
                     sql.push(')');
                 }
                 sql.push_str(" AS (");
-                cte.query.compile_into(sql, params)?;
+                cte.query.compile_into(sql, params, depth + 1)?;
                 sql.push(')');
             }
             sql.push(' ');
@@ -551,7 +559,7 @@ impl SetOperationStatement {
         let mut params = Vec::new();
         let mut sql = String::with_capacity(256);
         sql.push('(');
-        self.left.compile_into(&mut sql, &mut params)?;
+        self.left.compile_into(&mut sql, &mut params, 0)?;
         sql.push(')');
         sql.push(' ');
         sql.push_str(self.kind.as_sql());
@@ -563,7 +571,7 @@ impl SetOperationStatement {
         }
         sql.push(' ');
         sql.push('(');
-        self.right.compile_into(&mut sql, &mut params)?;
+        self.right.compile_into(&mut sql, &mut params, 0)?;
         sql.push(')');
         sql.push(';');
         // C1-a classification: composite statement arm, never cacheable.

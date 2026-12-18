@@ -234,7 +234,7 @@ fn map_eval_error(err: crate::duckdb_eval::EvaluatorError) -> Fail {
 fn open_connection() -> Result<GraphLawDuckDB, Fail> {
     let conn = frozen_duckdb::Connection::open_in_memory().map_err(duckdb_fail)?;
     conn.execute_batch(&format!(
-        "SET memory_limit='{}MiB'; SET threads={}; SET preserve_insertion_order=false;",
+        "SET memory_limit='{}MiB'; SET threads={}; SET preserve_insertion_order=false; SET autoinstall_known_extensions=false; SET autoload_known_extensions=false;",
         conn_memory_limit_mib(cfg!(target_arch = "wasm32")),
         DUCKDB_THREADS
     ))
@@ -590,7 +590,9 @@ fn enforce_purrdf_dir_policy(dir: &std::path::Path) -> Result<(), Fail> {
 
 #[cfg(target_arch = "wasm32")]
 fn enforce_purrdf_dir_policy(_dir: &std::path::Path) -> Result<(), Fail> {
-    Ok(())
+    Err(duckdb_fail(
+        "purrdf directory access is not permitted on wasm32",
+    ))
 }
 
 /// True when `target` lies lexically under `base` and no component below
@@ -621,7 +623,9 @@ fn enforce_path_policy(path: &str, allow_missing_leaf: bool) -> Result<(), Fail>
     #[cfg(target_arch = "wasm32")]
     {
         let _ = (path, allow_missing_leaf);
-        Ok(())
+        Err(duckdb_fail(
+            "external path access is not permitted on wasm32",
+        ))
     }
     #[cfg(not(target_arch = "wasm32"))]
     {

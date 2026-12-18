@@ -217,6 +217,9 @@ pub fn prune_with_budget(m: &Model, derived_fact_budget: usize) -> Result<Model,
             total += 1;
         }
     }
+    if total > derived_fact_budget {
+        return Err(limit("MAX_DATALOG_DERIVED_FACTS"));
+    }
     let mut fired_actions: BTreeSet<&str> = BTreeSet::new();
 
     loop {

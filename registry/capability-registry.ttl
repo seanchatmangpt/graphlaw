@@ -6344,8 +6344,8 @@
     gac:dialectCount 14 ;
     gac:graphlawVersion "26.12.18" ;
     gac:opCount 39 ;
-    gac:receiptSurfaceBlake3 "blake3:8b0e9853bbd8ab0d0ebe9bc8b5329cb10f94b48442ceba10f456ea542c024c82" ;
-    gac:registryBlake3 "blake3:0186ce83ba977b6c7b9a0a224ce69e44a2943d088baadcb856da6c70525dc87e" ;
+    gac:receiptSurfaceBlake3 "blake3:7e2b1665b4f86fe6565805bd98deb34ec6818dc51108c52a22ed840ba49e8715" ;
+    gac:registryBlake3 "blake3:773197ef961e8faa85f7dcb31cdec643bb7ac3e6f202c828fa373c5a56d88fd8" ;
     gac:schemaId "graphlaw.capability-registry/1" ;
     gac:surfaceBlake3 "blake3:cf9cdf23f14bf1fff7b090a8d365e8742f435b088e6f1f1ddc13cbab104760a4" .
 

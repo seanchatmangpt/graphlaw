@@ -29,23 +29,23 @@ pub(in crate::abi) fn capabilities_with(v: &Value) -> Value {
         // Gap markers are counted read-only from the ledger's `gaps/` dir; a
         // full QueryLedger::open here would re-verify the chain under the
         // drainer's exclusive handle (racy), so we only read_dir the markers.
-        let gaps = ring
-            .and_then(|r| r.ledger_dir().map(<std::path::Path>::to_path_buf))
-            .and_then(|d| {
-                std::fs::read_dir(d.join("gaps"))
-                    .ok()?
-                    .filter_map(|e| e.ok())
-                    .map(|e| e.file_name().to_string_lossy().into_owned())
-                    .try_fold(0u64, |n, name| {
+        let gaps: Option<u64> = match ring.and_then(|r| r.ledger_dir()) {
+            None => Some(0),
+            Some(d) => match std::fs::read_dir(d.join("gaps")) {
+                Ok(mut entries) => entries
+                    .try_fold(0u64, |n, entry| {
+                        let name = entry?.file_name().to_string_lossy().into_owned();
                         if name.starts_with("gap-") && name.ends_with(".json") {
                             Ok::<_, std::io::Error>(n + 1)
                         } else {
                             Ok(n)
                         }
                     })
-                    .ok()
-            })
-            .unwrap_or(0);
+                    .ok(),
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => Some(0),
+                Err(_) => None,
+            },
+        };
         json!({
             "evidentiary_ring_dropped": dropped,
             "evidentiary_ledger_gaps": gaps,

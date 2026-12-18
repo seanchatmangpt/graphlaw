@@ -1149,6 +1149,17 @@ pub trait RdfAstGraphReader {
         &self,
         query_node: &Self::Node,
     ) -> Result<SelectStatement, AstError> {
+        self.extract_select_statement_with_depth(query_node, 0)
+    }
+
+    fn extract_select_statement_with_depth(
+        &self,
+        query_node: &Self::Node,
+        depth: usize,
+    ) -> Result<SelectStatement, AstError> {
+        if depth > SQL_AST_MAX_DEPTH {
+            return Err(AstError::RecursionLimitObserved(depth, SQL_AST_MAX_DEPTH));
+        }
         // D1/RUST-7 unknown-predicate gate: every sql:-namespaced predicate on
         // the statement node must be in the closed enum the reader knows how
         // to review. A renamed clause (sql:whereX) must refuse typed
@@ -1457,7 +1468,8 @@ pub trait RdfAstGraphReader {
                         AstError::new(RefusalCode::MalformedAst, refusal_arm::CTE_NO_QUERY)
                             .with_ident(&cte_node)
                     })?;
-                let query = Box::new(self.extract_select_statement(&query_node)?);
+                let query =
+                    Box::new(self.extract_select_statement_with_depth(&query_node, depth + 1)?);
                 let recursive = self
                     .get_datatype_literal(&cte_node, "http://graphlaw.org/sql#recursive")
                     .map(|(r, _)| r == "true")
@@ -2618,7 +2630,7 @@ impl DatasetReader {
         let (lex, dtype) = self
             .get_datatype_literal(&node, pred)
             .ok_or_else(|| AstError::MissingProperty(pred.into(), node))?;
-        Ok(Self::render_scalar_literal(&lex, dtype.as_deref()))
+        Self::render_scalar_literal(&lex, dtype.as_deref())
     }
 
     /// All assign columns in reader order, each a validated identifier.
@@ -2631,7 +2643,7 @@ impl DatasetReader {
 
     /// All assign literals in reader order, each rendered with the same
     /// numeric-vs-quoted discipline as `lit`.
-    fn all_assigns(&self, node: &str, pred: &str) -> Vec<String> {
+    fn all_assigns(&self, node: &str, pred: &str) -> Result<Vec<String>, AstError> {
         self.all_lits(node, pred)
             .iter()
             .map(|(lex, dtype)| Self::render_scalar_literal(lex, dtype.as_deref()))
@@ -2662,14 +2674,14 @@ impl DatasetReader {
             let mut vals = Vec::with_capacity(pairs.len());
             for ((c, _), (v, d)) in pairs {
                 cols.push(validate_identifier(&c).map(str::to_string)?);
-                vals.push(Self::render_scalar_literal(&v, d.as_deref()));
+                vals.push(Self::render_scalar_literal(&v, d.as_deref())?);
             }
             return Ok((cols, vals));
         }
         // Fallback: reader-order pairing (behavior and refusal family
         // unchanged for subjects whose text form cannot be located).
         let cols = self.all_idents(node, col)?;
-        let vals = self.all_assigns(node, val);
+        let vals = self.all_assigns(node, val)?;
         Ok((cols, vals))
     }
 
@@ -2949,27 +2961,53 @@ impl DatasetReader {
     /// decimal-TYPED literal whose lexical is not numeric stays a
     /// quoted string (typed-shape discipline: never fabricated, never
     /// a typed refusal for a well-formed AST).
-    fn render_scalar_literal(lex: &str, dtype: Option<&str>) -> String {
-        let decimal_lexical = {
-            let mut parts = lex.split('.');
-            matches!(
-                (parts.next(), parts.next(), parts.next()),
-                (Some(i), Some(f), None)
-                    if !i.is_empty()
-                        && !f.is_empty()
-                        && i.chars().all(|c| c.is_ascii_digit())
-                        && f.chars().all(|c| c.is_ascii_digit())
-            )
-        };
-        let numeric = dtype.is_some_and(|d| {
-            d.ends_with("integer")
-                || d.ends_with("double")
-                || (d.ends_with("decimal") && decimal_lexical)
-        }) || lex.chars().all(|c| c.is_ascii_digit());
-        if numeric {
-            lex.to_string()
+    fn render_scalar_literal(lex: &str, dtype: Option<&str>) -> Result<String, AstError> {
+        const XSD_INT: &str = "http://www.w3.org/2001/XMLSchema#integer";
+        const XSD_DOUBLE: &str = "http://www.w3.org/2001/XMLSchema#double";
+        if let Some(d) = dtype {
+            if d == XSD_INT {
+                lex.parse::<i64>()
+                    .map_err(|_| AstError::new(RefusalCode::LiteralNotInt, 0).with_ident(lex))?;
+                return Ok(lex.to_string());
+            }
+            if d == XSD_DOUBLE {
+                let parsed = lex
+                    .parse::<f64>()
+                    .map_err(|_| AstError::new(RefusalCode::LiteralNotFloat, 0).with_ident(lex))?;
+                if !parsed.is_finite() {
+                    return Err(AstError::new(RefusalCode::LiteralNotFloat, 0).with_ident(lex));
+                }
+                return Ok(lex.to_string());
+            }
+            if d.ends_with("integer") {
+                return Err(AstError::new(RefusalCode::LiteralNotInt, 0)
+                    .with_ident(lex)
+                    .with_aux_ident(d));
+            }
+            if d.ends_with("double") {
+                return Err(AstError::new(RefusalCode::LiteralNotFloat, 0)
+                    .with_ident(lex)
+                    .with_aux_ident(d));
+            }
+            let decimal_lexical = {
+                let mut parts = lex.split('.');
+                matches!(
+                    (parts.next(), parts.next(), parts.next()),
+                    (Some(i), Some(f), None)
+                        if !i.is_empty()
+                            && !f.is_empty()
+                            && i.chars().all(|c| c.is_ascii_digit())
+                            && f.chars().all(|c| c.is_ascii_digit())
+                )
+            };
+            if d.ends_with("decimal") && decimal_lexical {
+                return Ok(lex.to_string());
+            }
+        }
+        if !lex.is_empty() && lex.chars().all(|c| c.is_ascii_digit()) {
+            Ok(lex.to_string())
         } else {
-            format!("'{}'", lex.replace('\'', "''"))
+            Ok(format!("'{}'", lex.replace('\'', "''")))
         }
     }
 
@@ -3541,15 +3579,32 @@ impl DatasetReader {
         // emit WHERE from whereColumn alone — unbounded SQL). Refuse at
         // compile time, before any engine call. Append-only code; see
         // `src/sql_ast/refusals.rs`.
-        if matches!(kind, "UpdateStatement" | "DeleteStatement")
-            && (self.get_datatype_literal(&node.to_string(), wcol).is_none()
-                || self.get_datatype_literal(&node.to_string(), wval).is_none())
-        {
-            return Err(AstError::new(
-                RefusalCode::UnboundedMutation,
-                refusal_arm::UNBOUNDED_MUTATION,
-            )
-            .with_ident(node));
+        if matches!(kind, "UpdateStatement" | "DeleteStatement") {
+            let wcol_count = self.all_lits(node, wcol).len();
+            let wval_count = self.all_lits(node, wval).len();
+            if wcol_count == 0 || wval_count == 0 {
+                return Err(AstError::new(
+                    RefusalCode::UnboundedMutation,
+                    refusal_arm::UNBOUNDED_MUTATION,
+                )
+                .with_ident(node));
+            }
+            if wcol_count > 1 {
+                return Err(AstError::new(
+                    RefusalCode::MalformedAst,
+                    refusal_arm::DUP_CLAUSE_PREDICATE,
+                )
+                .with_ident(wcol)
+                .with_aux_ident(node));
+            }
+            if wval_count > 1 {
+                return Err(AstError::new(
+                    RefusalCode::MalformedAst,
+                    refusal_arm::DUP_CLAUSE_PREDICATE,
+                )
+                .with_ident(wval)
+                .with_aux_ident(node));
+            }
         }
         let sql = match kind {
             // SQLRDF-22 G4: ALL sql:assignColumn/sql:assignValue literals
@@ -3591,31 +3646,21 @@ impl DatasetReader {
                     .zip(vals.iter())
                     .map(|(c, v)| format!("{c} = {v}"))
                     .collect();
-                let mut sql = format!(
-                    "UPDATE {} SET {}",
+                format!(
+                    "UPDATE {} SET {} WHERE {} = {}",
                     self.ident(node, table)?,
-                    assigns.join(", ")
-                );
-                if self.get_datatype_literal(&node.to_string(), wcol).is_some() {
-                    sql.push_str(&format!(
-                        " WHERE {} = {}",
-                        self.ident(node, wcol)?,
-                        self.lit(node, wval)?
-                    ));
-                }
-                sql
+                    assigns.join(", "),
+                    self.ident(node, wcol)?,
+                    self.lit(node, wval)?
+                )
             }
             "DeleteStatement" => {
                 let t = self.ident(node, table)?;
-                if self.get_datatype_literal(&node.to_string(), wcol).is_some() {
-                    format!(
-                        "DELETE FROM {t} WHERE {} = {}",
-                        self.ident(node, wcol)?,
-                        self.lit(node, wval)?
-                    )
-                } else {
-                    format!("DELETE FROM {t}")
-                }
+                format!(
+                    "DELETE FROM {t} WHERE {} = {}",
+                    self.ident(node, wcol)?,
+                    self.lit(node, wval)?
+                )
             }
             "CreateStatement" => format!(
                 "CREATE TABLE {} ({} INTEGER)",

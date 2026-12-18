@@ -143,17 +143,6 @@ pub struct ReceiptStore {
     dir: PathBuf,
 }
 
-#[cfg(test)]
-fn hex(bytes: &[u8]) -> String {
-    const T: &[u8; 16] = b"0123456789abcdef";
-    let mut s = String::with_capacity(bytes.len() * 2);
-    for &b in bytes {
-        s.push(T[(b >> 4) as usize] as char);
-        s.push(T[(b & 15) as usize] as char);
-    }
-    s
-}
-
 fn digest_of(bytes: &[u8]) -> String {
     crate::canon::sha512_hex32(bytes)
 }
@@ -711,15 +700,4 @@ fn chain(rs: Vec<Receipt>) -> Result<Vec<Receipt>, StoreError> {
         return Err(broken("receipts do not form one linear chain"));
     }
     Ok(order.into_iter().map(|i| rs[i].clone()).collect())
-}
-
-#[cfg(test)]
-mod hex_table_tests {
-    #[test]
-    fn hex_matches_format_reference() {
-        let bytes: Vec<u8> = (0..=255u8).collect();
-        let reference: String = bytes.iter().map(|b| format!("{b:02x}")).collect();
-        assert_eq!(super::hex(&bytes), reference);
-        assert_eq!(super::hex(&[]), "");
-    }
 }

@@ -12,6 +12,10 @@ use std::fmt::Write as _;
 pub const DM_BASE: &str = "https://graphlaw.dev/db/";
 /// `ddl:` vocabulary namespace.
 pub const DDL_NS: &str = "https://graphlaw.dev/ddl#";
+/// Maximum input SQL size accepted by [`from_sql_ddl`] (bytes).
+pub const MAX_DDL_INPUT_BYTES: usize = 1_048_576;
+/// Maximum number of `CREATE TABLE` statements accepted by [`from_sql_ddl`].
+pub const MAX_DDL_STATEMENTS: usize = 1_024;
 
 // Single seam to the lane-owned refusal type.
 fn refuse(code: &'static str, detail: String) -> DdlRefusal {
@@ -62,7 +66,7 @@ fn xsd_of(table: &str, col: &str, ty: &str) -> Result<&'static str, DdlRefusal> 
 
 /// Splits DDL into statements on top-level `;`, honouring quotes and `--` comments.
 /// Returns each statement with comments removed.
-fn split_statements(sql: &str) -> Vec<String> {
+fn split_statements(sql: &str) -> Result<Vec<String>, DdlRefusal> {
     let mut out = Vec::new();
     let mut cur = String::new();
     let mut quote: Option<char> = None;
@@ -88,6 +92,18 @@ fn split_statements(sql: &str) -> Vec<String> {
                         }
                     }
                 }
+                '/' if chars.peek() == Some(&'*') => {
+                    return Err(refuse(
+                        "UNSUPPORTED-STATEMENT",
+                        "block comments (/* ... */) are not allowed".to_string(),
+                    ));
+                }
+                '$' if chars.peek() == Some(&'$') => {
+                    return Err(refuse(
+                        "UNSUPPORTED-STATEMENT",
+                        "dollar-quoted strings ($$ ... $$) are not allowed".to_string(),
+                    ));
+                }
                 ';' => {
                     out.push(std::mem::take(&mut cur));
                 }
@@ -96,17 +112,38 @@ fn split_statements(sql: &str) -> Vec<String> {
         }
     }
     out.push(cur);
-    out.into_iter().filter(|s| !s.trim().is_empty()).collect()
+    Ok(out.into_iter().filter(|s| !s.trim().is_empty()).collect())
 }
 
 fn is_create_table(stmt: &str) -> bool {
     let mut it = stmt.split_whitespace().map(|w| w.to_ascii_uppercase());
-    it.next().as_deref() == Some("CREATE") && it.next().as_deref() == Some("TABLE")
+    if it.next().as_deref() != Some("CREATE") || it.next().as_deref() != Some("TABLE") {
+        return false;
+    }
+    for tok in it {
+        if tok == "AS" || tok.starts_with("AS(") {
+            return false;
+        }
+        if tok.contains('(') {
+            return true;
+        }
+    }
+    false
 }
 
 /// Lifts `CREATE TABLE` statements to Turtle (Direct Mapping + `ddl:` vocabulary).
 pub fn from_sql_ddl(sql: &str) -> Result<String, DdlRefusal> {
-    let stmts = split_statements(sql);
+    if sql.len() > MAX_DDL_INPUT_BYTES {
+        return Err(DdlRefusal::ResourceLimit {
+            limit: "MAX_DDL_INPUT_BYTES",
+        });
+    }
+    let stmts = split_statements(sql)?;
+    if stmts.len() > MAX_DDL_STATEMENTS {
+        return Err(DdlRefusal::ResourceLimit {
+            limit: "MAX_DDL_STATEMENTS",
+        });
+    }
     if stmts.is_empty() {
         return Err(refuse("MALFORMED-DDL", "no statements".to_string()));
     }

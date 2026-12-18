@@ -1035,9 +1035,9 @@ impl N3Proof {
                             return Err(format!(
                                 "records source digest {}…, but {} carries {}… for this fact: a \
                                  cross-document splice",
-                                &recorded[..recorded.len().min(12)],
+                                recorded.chars().take(12).collect::<String>(),
                                 step.fact_label.as_deref().unwrap_or("the source"),
-                                &source_digest[..source_digest.len().min(12)]
+                                source_digest.chars().take(12).collect::<String>()
                             ));
                         }
                         if let Some(label) = &step.fact_label {
@@ -1068,21 +1068,10 @@ impl N3Proof {
                             .to_string(),
                     );
                 }
-                // A step that NAMES the digest-carrying source without
-                // recording its digest stays a visible obligation; a step
-                // whose label names some other document (the "<unknown>"
-                // label of an unlabeled emission) claims no such
-                // provenance and falls through to the source's own
-                // givenness check.
-                (None, Some(source))
-                    if source.digest.is_some()
-                        && step.fact_label.as_deref().is_some_and(|label| {
-                            crate::n3_engine::proof_writer::source_label_for_proof(label)
-                                == crate::n3_engine::proof_writer::source_label_for_proof(
-                                    source.label.as_str(),
-                                )
-                        }) =>
-                {
+                // Any fact anchored in a digest-carrying source without
+                // recording its digest stays a visible obligation, regardless
+                // of the step's label.
+                (None, Some(source)) if source.digest.is_some() => {
                     return Ok(Checked::Trusted("unverified source digest"));
                 }
                 _ => {}

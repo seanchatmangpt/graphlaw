@@ -42,7 +42,7 @@ fn ontology_path() -> String {
 
 /// blake3 of packs/insa-law-pack/ontology.ttl (raw file bytes), computed at
 /// pin time from the canonical file.
-const ONTOLOGY_BLAKE3: &str = "19d9ec90cb861e8b1e320ef01e5e0d8a54022b19357f2b4856f379417dcc79d7";
+const ONTOLOGY_BLAKE3: &str = "0cd8241cdb5f052f247cc2696084bd4c3cd6d84548146ccbc9574be1cb07991b";
 
 /// Vow chain edges in lawful order (ontology ordinals 1..8).
 const LAWFUL_EDGES: [&str; 8] = [

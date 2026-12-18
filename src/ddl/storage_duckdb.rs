@@ -51,9 +51,18 @@ fn find_table<'a>(model: &'a Model, name: &str) -> Option<&'a Table> {
 }
 
 fn validate(model: &Model) -> Result<(), DdlRefusal> {
+    if model.name.chars().any(|c| matches!(c, '\n' | '\r' | '\0')) {
+        return Err(refuse(
+            "model",
+            "model name contains control character (\\n, \\r, or \\0)".into(),
+        ));
+    }
     for (i, t) in model.tables.iter().enumerate() {
         if t.name.is_empty() {
             return Err(refuse("table", "empty table name".into()));
+        }
+        if t.name.contains('\0') {
+            return Err(refuse("table", "table name contains NUL byte".into()));
         }
         if model.tables[..i].iter().any(|o| o.name == t.name) {
             return Err(refuse("table", format!("duplicate table {}", t.name)));
@@ -64,6 +73,12 @@ fn validate(model: &Model) -> Result<(), DdlRefusal> {
         for (j, c) in t.columns.iter().enumerate() {
             if c.name.is_empty() {
                 return Err(refuse("column", format!("empty column name in {}", t.name)));
+            }
+            if c.name.contains('\0') {
+                return Err(refuse(
+                    "column",
+                    format!("column name in {} contains NUL byte", t.name),
+                ));
             }
             if t.columns[..j].iter().any(|o| o.name == c.name) {
                 return Err(refuse(
@@ -97,6 +112,15 @@ fn validate(model: &Model) -> Result<(), DdlRefusal> {
                         format!(
                             "{}.{} references {}.{}, which is not the sole primary key",
                             t.name, c.name, rt, rc
+                        ),
+                    ));
+                }
+                if duck_type(&c.xsd) != duck_type(&pk_cols[0].xsd) {
+                    return Err(refuse(
+                        "foreign-key",
+                        format!(
+                            "{}.{} (xsd:{}) references {}.{} (xsd:{}) with incompatible DuckDB type",
+                            t.name, c.name, c.xsd, rt, rc, pk_cols[0].xsd
                         ),
                     ));
                 }

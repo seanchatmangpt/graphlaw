@@ -178,10 +178,43 @@ pub(in crate::abi) fn op_sparql(v: &Value) -> Res<Value> {
 }
 
 /// Bracket nesting depth (`{`, `(`, `[`) of `text`; decrements saturate at zero.
+/// Skips string literals (single/double quoted, honoring backslash escapes) and
+/// `#` line comments so unbalanced brackets inside them do not perturb depth.
 fn bracket_depth(text: &str) -> usize {
-    let (mut d, mut max) = (0usize, 0usize);
-    for b in text.bytes() {
-        match b {
+    let bytes = text.as_bytes();
+    let (mut i, mut d, mut max) = (0usize, 0usize, 0usize);
+    while i < bytes.len() {
+        match bytes[i] {
+            b'#' => {
+                while i < bytes.len() && bytes[i] != b'\n' {
+                    i += 1;
+                }
+            }
+            quote @ (b'"' | b'\'') => {
+                let triple = i + 2 < bytes.len() && bytes[i + 1] == quote && bytes[i + 2] == quote;
+                i += if triple { 3 } else { 1 };
+                while i < bytes.len() {
+                    if bytes[i] == b'\\' {
+                        i += 2;
+                        continue;
+                    }
+                    if triple {
+                        if i + 2 < bytes.len()
+                            && bytes[i] == quote
+                            && bytes[i + 1] == quote
+                            && bytes[i + 2] == quote
+                        {
+                            i += 3;
+                            break;
+                        }
+                    } else if bytes[i] == quote {
+                        i += 1;
+                        break;
+                    }
+                    i += 1;
+                }
+                continue;
+            }
             b'{' | b'(' | b'[' => {
                 d += 1;
                 max = max.max(d);
@@ -189,6 +222,7 @@ fn bracket_depth(text: &str) -> usize {
             b'}' | b')' | b']' => d = d.saturating_sub(1),
             _ => {}
         }
+        i += 1;
     }
     max
 }

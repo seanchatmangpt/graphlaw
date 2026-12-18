@@ -387,7 +387,8 @@ pub fn check_typed(
     if let Some(r) = refusal::formula_in_rdf_layer(bytes, dialect) {
         return Err(Box::new(r));
     }
-    if dialect == Dialect::JsonLd && refusal::jsonld_remote_context(bytes) {
+    if matches!(dialect, Dialect::JsonLd | Dialect::YamlLd) && refusal::jsonld_remote_context(bytes)
+    {
         return Err(Box::new(ParseRefusal {
             dialect,
             engine: dialect.engine(),
@@ -553,7 +554,8 @@ pub fn parse_rdf_typed(
             message: "input is not UTF-8 text".into(),
         }));
     }
-    if dialect == Dialect::JsonLd && refusal::jsonld_remote_context(bytes) {
+    if matches!(dialect, Dialect::JsonLd | Dialect::YamlLd) && refusal::jsonld_remote_context(bytes)
+    {
         return Err(Box::new(ParseRefusal {
             dialect,
             engine: dialect.engine(),
@@ -596,7 +598,7 @@ pub fn parse_rdf_typed(
         // forms are lossless in N-Quads, so a 0-quad explicit-form document is
         // admitted; the 0-quad case alone no longer refuses.
         let shorthand = shorthand_quoted_triples(text, dialect) > 0;
-        let lost = shorthand || lines.is_some_and(|n| n < ds.quad_count() + rows);
+        let lost = shorthand || lines.is_none_or(|n| n < ds.quad_count() + rows);
         if lost {
             return Err(Box::new(ParseRefusal {
                 dialect,

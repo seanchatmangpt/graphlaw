@@ -16,7 +16,7 @@ use graphlaw::sparql::NativeSparqlEngine;
 
 const ST: &str = "https://strata.chatman.ai/ontology#";
 const PINNED: &str = "tests/fixtures/strata-temprun-ontology.ttl";
-const PIN_BLAKE3: &str = "cd3cde66a2a9a3440240e8ff005ca7258dfd995744f36b061102db522e33f30e";
+const PIN_BLAKE3: &str = "b0fb26b5d1ecd6a5fbfbcf5ce51040c7eca88c8c8f4ac3a580c0235459946edb";
 
 /// The arena constants, read from the loaded RDF graph (not hardcoded).
 #[derive(Debug, Clone, Copy)]

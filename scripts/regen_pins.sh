@@ -21,8 +21,8 @@ fi
 wasm_check() {
   local art="${CARGO_TARGET_DIR:-target-wasm}/wasm32-wasip1/wasm/graphlaw_wasm.wasm"
   [ -f "$art" ] || art="target-wasm/wasm32-wasip1/wasm/graphlaw_wasm.wasm"
-  [ -f "$art" ] || { echo "SKIP(wasm-pin-check): no built artifact at $art (run scripts/wasm_local_build.sh); NOT verified" >&2; return 0; }
-  command -v b3sum >/dev/null 2>&1 || { echo "SKIP(wasm-pin-check): b3sum absent; NOT verified" >&2; return 0; }
+  [ -f "$art" ] || { echo "SKIP(wasm-pin-check): no built artifact at $art (run scripts/wasm_local_build.sh); NOT verified" >&2; return 2; }
+  command -v b3sum >/dev/null 2>&1 || { echo "SKIP(wasm-pin-check): b3sum absent; NOT verified" >&2; return 2; }
   local want got
   want="$(awk '$1=="wasm" && $4=="graphlaw_wasm.wasm" {print $2}' registry/ARTIFACTS.blake3 | tail -n 1)"
   [ -n "$want" ] || { echo "wasm-pin-check: no wasm row in registry/ARTIFACTS.blake3" >&2; return 1; }

@@ -2,7 +2,7 @@
 # Preflight: the two preconditions that otherwise surface as misleading failures.
 # Authoritative errors remain the harness's typed BLOCKED-* refusals (tests/common/mod.rs).
 set -u
-free_gib=$(df -g "$HOME" | awk 'NR==2{print $4}')
+free_gib=$(df -Pk "$HOME" | awk 'NR==2{printf "%d", $4/1048576}')
 [ "${free_gib:-0}" -ge 20 ] || { echo "PREFLIGHT-REFUSED(disk): ${free_gib} GiB free under ~ (need >= 20)" >&2; exit 1; }
 : "${WASI_SDK_PATH:=/Users/sac/wasi-sdks/wasi-sdk-34}"
 [ -x "$WASI_SDK_PATH/bin/clang" ] && [ -f "$WASI_SDK_PATH/share/cmake/wasi-sdk-p1.cmake" ] \

@@ -375,25 +375,28 @@ pub(super) fn jsonld_remote_context(bytes: &[u8]) -> bool {
     };
     fn is_remote(ctx: &serde_json::Value) -> bool {
         match ctx {
-            serde_json::Value::String(s) => s.contains("://"),
+            serde_json::Value::String(s) => {
+                let s = s.trim();
+                let lower = s.to_ascii_lowercase();
+                lower.contains("://")
+                    || lower.starts_with("//")
+                    || lower.starts_with("data:")
+                    || lower.starts_with("file:")
+            }
             serde_json::Value::Array(items) => items.iter().any(is_remote),
-            // Object contexts: only `@import` and nested scoped `@context`
-            // positions are references; other values are term-definition IRIs
-            // (legal vocabulary) and are not inspected.
+            serde_json::Value::Object(_) => walk(ctx),
+            _ => false,
+        }
+    }
+    fn walk(node: &serde_json::Value) -> bool {
+        match node {
+            serde_json::Value::Array(items) => items.iter().any(walk),
             serde_json::Value::Object(m) => m.iter().any(|(k, val)| match k.as_str() {
-                "@import" => val.as_str().is_some_and(|s| s.contains("://")),
-                "@context" => is_remote(val),
-                _ => val
-                    .as_object()
-                    .is_some_and(|d| d.get("@context").is_some_and(is_remote)),
+                "@context" | "@import" => is_remote(val),
+                _ => walk(val),
             }),
             _ => false,
         }
     }
-    match &v {
-        serde_json::Value::Array(nodes) => nodes
-            .iter()
-            .any(|n| n.get("@context").is_some_and(is_remote)),
-        _ => v.get("@context").is_some_and(is_remote),
-    }
+    walk(&v)
 }
