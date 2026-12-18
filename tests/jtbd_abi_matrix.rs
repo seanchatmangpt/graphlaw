@@ -641,7 +641,31 @@ fn jtbd_abi_matrix() {
         });
     }
 
-    assert_eq!(reports.len(), 20);
+    // 21. parse_bad_base_type
+    {
+        let req = json!({
+            "op": "parse",
+            "text": "<https://example.org/s> <https://example.org/p> <https://example.org/o> .",
+            "base": true
+        })
+        .to_string();
+        let (resp, elapsed_us) = call_timed(req.as_bytes());
+        assert_typed_refusal(&resp, "parse_bad_base_type");
+        let msg = resp
+            .pointer("/error/message")
+            .and_then(Value::as_str)
+            .unwrap_or("");
+        assert!(
+            msg.contains("base"),
+            "parse_bad_base_type: expected refusal about `base`, got {resp}"
+        );
+        reports.push(CellReport {
+            cell: "parse_bad_base_type",
+            elapsed_us,
+        });
+    }
+
+    assert_eq!(reports.len(), 21);
     for r in &reports {
         eprintln!("jtbd_abi_matrix | {:<28} | {:>8} us", r.cell, r.elapsed_us);
     }

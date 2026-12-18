@@ -10,7 +10,9 @@ use std::collections::{BTreeMap, BTreeSet, HashSet};
 
 use serde_json::{Value, json};
 
-use super::super::{Res, bad, check_limit, nquads_of, opt_str, state_field, state_of, str_field};
+use super::super::{
+    Res, bad, check_limit, nquads_of, opt_str_strict, state_field, state_of, str_field,
+};
 use crate::dialect::{Engine, Refusal, RefusalKind};
 
 /// Most input quads accepted by `describe`, `dataset_statistics` and each
@@ -203,8 +205,8 @@ fn str_map(v: Option<&Value>, what: &str) -> Res<BTreeMap<String, String>> {
         .collect()
 }
 
-fn opt_owned(v: &Value, k: &str) -> Option<String> {
-    opt_str(v, k).map(str::to_owned)
+fn opt_owned(v: &Value, k: &str) -> Res<Option<String>> {
+    Ok(opt_str_strict(v, k)?.map(str::to_owned))
 }
 
 fn req_owned(v: &Value, k: &str) -> Res<String> {
@@ -225,13 +227,13 @@ pub(in crate::abi) fn op_sssom_serialize(v: &Value) -> Res<Value> {
         Some(_) => return Err(bad("`meta` must be an object")),
     };
     let meta = SssomMeta {
-        mapping_set_id: opt_owned(meta_v, "mapping_set_id"),
-        mapping_set_version: opt_owned(meta_v, "mapping_set_version"),
-        license: opt_owned(meta_v, "license"),
-        mapping_tool: opt_owned(meta_v, "mapping_tool"),
-        mapping_tool_version: opt_owned(meta_v, "mapping_tool_version"),
-        mapping_date: opt_owned(meta_v, "mapping_date"),
-        comment: opt_owned(meta_v, "comment"),
+        mapping_set_id: opt_owned(meta_v, "mapping_set_id")?,
+        mapping_set_version: opt_owned(meta_v, "mapping_set_version")?,
+        license: opt_owned(meta_v, "license")?,
+        mapping_tool: opt_owned(meta_v, "mapping_tool")?,
+        mapping_tool_version: opt_owned(meta_v, "mapping_tool_version")?,
+        mapping_date: opt_owned(meta_v, "mapping_date")?,
+        comment: opt_owned(meta_v, "comment")?,
         curie_map: str_map(meta_v.get("curie_map"), "meta.curie_map")?,
         extra: str_map(meta_v.get("extra"), "meta.extra")?,
     };
@@ -239,10 +241,10 @@ pub(in crate::abi) fn op_sssom_serialize(v: &Value) -> Res<Value> {
     for m in arr {
         mappings.push(SssomMapping {
             subject_id: req_owned(m, "subject_id")?,
-            subject_label: opt_owned(m, "subject_label"),
+            subject_label: opt_owned(m, "subject_label")?,
             predicate_id: req_owned(m, "predicate_id")?,
             object_id: req_owned(m, "object_id")?,
-            object_label: opt_owned(m, "object_label"),
+            object_label: opt_owned(m, "object_label")?,
             mapping_justification: req_owned(m, "mapping_justification")?,
             confidence: match m.get("confidence") {
                 None | Some(Value::Null) => None,
@@ -251,7 +253,7 @@ pub(in crate::abi) fn op_sssom_serialize(v: &Value) -> Res<Value> {
                         .ok_or_else(|| bad("`confidence` must be a number"))?,
                 ),
             },
-            comment: opt_owned(m, "comment"),
+            comment: opt_owned(m, "comment")?,
             extras: str_map(m.get("extras"), "extras")?,
         });
     }

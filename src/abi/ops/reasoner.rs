@@ -28,7 +28,7 @@ use purrdf::entail::{
 use serde_json::{Value, json};
 
 use super::super::{
-    Fail, Res, bad, check_limit, fail_with_details, limit, opt_str, state_field, str_field,
+    Fail, Res, bad, check_limit, fail_with_details, limit, opt_str_strict, state_field, str_field,
     term_json,
 };
 use crate::datalog::seminaive::EvalOptions;
@@ -491,7 +491,7 @@ pub(in crate::abi) fn op_entail_explain(v: &Value) -> Res<Value> {
         iri_field(v, "predicate")?,
         iri_field(v, "object")?,
     );
-    let graph = match opt_str(v, "graph") {
+    let graph = match opt_str_strict(v, "graph")? {
         Some(g) => {
             check_limit("reasoner_iri_bytes", g.len(), MAX_REASONER_IRI_BYTES)?;
             Some(TermValue::iri(g))

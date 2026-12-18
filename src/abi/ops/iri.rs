@@ -15,7 +15,7 @@
 use purrdf::iri::{self as piri, PrefixMap};
 use serde_json::{Map, Value, json};
 
-use super::super::{Res, bad, check_limit, opt_str, str_field};
+use super::super::{Res, bad, check_limit, opt_str_strict, str_field};
 
 /// Maximum number of inputs in one batch.
 pub const MAX_IRI_INPUTS: usize = 10_000;
@@ -176,7 +176,7 @@ pub(in crate::abi) fn op_iri(v: &Value) -> Res<Value> {
         total = total.saturating_add(s.len());
         strs.push(s);
     }
-    let base = opt_str(v, "base");
+    let base = opt_str_strict(v, "base")?;
     if let Some(b) = base {
         check_limit("iri_item_bytes", b.len(), MAX_IRI_ITEM_BYTES)?;
         total = total.saturating_add(b.len());

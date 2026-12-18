@@ -80,24 +80,27 @@ fn ground(arg: &str, binding: &BTreeMap<String, String>) -> String {
     binding.get(arg).cloned().unwrap_or_else(|| arg.to_string())
 }
 
-/// Join the positive preconditions of `a` against `facts`, then enumerate any parameter
-/// still free over its typed objects; push every ground positive effect into `out`.
-#[allow(clippy::too_many_arguments)]
+struct SolveCtx<'a> {
+    a: &'a Action,
+    pos: &'a [&'a Lit],
+    facts: &'a BTreeMap<String, BTreeSet<Vec<String>>>,
+    out: &'a mut BTreeSet<Fact>,
+    fired: &'a mut bool,
+}
+
+/// Join the positive preconditions of `s.a` against `s.facts`, then enumerate any parameter
+/// still free over its typed objects; push every ground positive effect into `s.out`.
 fn solve(
     ctx: &mut Ctx<'_>,
-    a: &Action,
-    pos: &[&Lit],
+    s: &mut SolveCtx<'_>,
     i: usize,
     binding: &mut BTreeMap<String, String>,
-    facts: &BTreeMap<String, BTreeSet<Vec<String>>>,
-    out: &mut BTreeSet<Fact>,
-    fired: &mut bool,
 ) -> Result<(), DdlRefusal> {
-    if i == pos.len() {
-        return bind_free(ctx, a, 0, binding, out, fired);
+    if i == s.pos.len() {
+        return bind_free(ctx, s.a, 0, binding, s.out, s.fired);
     }
-    let lit = pos[i];
-    let Some(rows) = facts.get(&lit.pred) else {
+    let lit = s.pos[i];
+    let Some(rows) = s.facts.get(&lit.pred) else {
         return Ok(());
     };
     for row in rows {
@@ -108,7 +111,7 @@ fn solve(
         let mut newly: Vec<&str> = Vec::new();
         let mut ok = true;
         for (arg, val) in lit.args.iter().zip(row.iter()) {
-            if let Some((_, ty)) = a.params.iter().find(|(n, _)| n == arg) {
+            if let Some((_, ty)) = s.a.params.iter().find(|(n, _)| n == arg) {
                 match binding.get(arg) {
                     Some(b) => {
                         if b != val {
@@ -131,7 +134,7 @@ fn solve(
             }
         }
         if ok {
-            solve(ctx, a, pos, i + 1, binding, facts, out, fired)?;
+            solve(ctx, s, i + 1, binding)?;
         }
         for n in newly {
             binding.remove(n);
@@ -240,16 +243,14 @@ pub fn prune_with_budget(m: &Model, derived_fact_budget: usize) -> Result<Model,
             let pos: Vec<&Lit> = a.pre.iter().filter(|l| !l.neg).collect();
             let mut fired = false;
             let mut binding = BTreeMap::new();
-            solve(
-                &mut ctx,
+            let mut s = SolveCtx {
                 a,
-                &pos,
-                0,
-                &mut binding,
-                &facts,
-                &mut new_facts,
-                &mut fired,
-            )?;
+                pos: &pos,
+                facts: &facts,
+                out: &mut new_facts,
+                fired: &mut fired,
+            };
+            solve(&mut ctx, &mut s, 0, &mut binding)?;
             if fired {
                 fired_actions.insert(a.name.as_str());
             }

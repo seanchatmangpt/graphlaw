@@ -58,5 +58,17 @@ fn malformed_direction_token_is_a_typed_deserialize_error() {
     assert!(serde_json::from_str::<RdfTriple>(nested).is_err());
 
     let good = r#"{"subject":"s","predicate":"p","object":{"Literal":{"lexical_form":"a","datatype":"d","language":"en","direction":"Rtl"}}}"#;
-    assert!(serde_json::from_str::<RdfTriple>(good).is_ok());
+    let parsed: RdfTriple =
+        serde_json::from_str(good).expect("valid Rtl direction token must deserialize");
+    assert_eq!(parsed.subject, "s");
+    assert_eq!(parsed.predicate, "p");
+    assert_eq!(
+        parsed.object,
+        purrdf::TermValue::Literal {
+            lexical_form: "a".into(),
+            datatype: "d".into(),
+            language: Some("en".into()),
+            direction: Some(purrdf::RdfTextDirection::Rtl),
+        }
+    );
 }

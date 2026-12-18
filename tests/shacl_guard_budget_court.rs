@@ -59,7 +59,13 @@ fn budget_exhaustion_renders_through_law_with_typed_component() {
 #[test]
 fn shallow_layered_dag_under_budget_is_admitted() {
     // 4 layers x width 3 = 27 paths: well inside the budget.
-    assert!(shacl_guard::check_shape_limits(&layered_dag(4, 3)).is_ok());
+    let ttl = layered_dag(4, 3);
+    assert_eq!(shacl_guard::check_shape_limits(&ttl), Ok(()));
+    let state = LawState::parse(b"", Dialect::NTriples, None).expect("empty state parses");
+    let (_child, receipt) = state
+        .transition(&graphlaw::law::Step::AdmitShacl { shapes_ttl: &ttl })
+        .expect("shallow layered DAG must be admitted through LawState");
+    assert_eq!(receipt.step, "admit:shacl");
 }
 
 #[test]

@@ -17,7 +17,7 @@ use purrdf::shapes::{
 use serde_json::{Value, json};
 
 use super::super::{
-    Fail, Res, bad, check_limit, fail_with_details, limit, opt_str, state_field, str_field,
+    Fail, Res, bad, check_limit, fail_with_details, limit, opt_str_strict, state_field, str_field,
 };
 use crate::dialect::{Dialect, Refusal, RefusalKind};
 
@@ -81,7 +81,7 @@ fn guard_shapes(text: &str, base: Option<&str>) -> Res<()> {
 pub(in crate::abi) fn op_shapes_lint(v: &Value) -> Res<Value> {
     let text = str_field(v, "shapes")?;
     check_limit("shapes_lint_bytes", text.len(), MAX_SHAPES_LINT_BYTES)?;
-    let base = opt_str(v, "base");
+    let base = opt_str_strict(v, "base")?;
     let state = turtle_state(text, base)?;
     check_limit(
         "shapes_lint_quads",
@@ -165,7 +165,7 @@ fn purpose_by_name(name: &str) -> Res<QueryPurpose> {
 }
 
 pub(in crate::abi) fn op_shapes_profile(v: &Value) -> Res<Value> {
-    let profile = match opt_str(v, "profile") {
+    let profile = match opt_str_strict(v, "profile")? {
         Some(id) => ShaclProfile::from_id(id).map_err(|e| bad(e.to_string()))?,
         None => ShaclProfile::LEGACY,
     };
@@ -175,7 +175,7 @@ pub(in crate::abi) fn op_shapes_profile(v: &Value) -> Res<Value> {
         "admitted": Value::Null,
         "refusal": Value::Null,
     });
-    let Some(query) = opt_str(v, "query") else {
+    let Some(query) = opt_str_strict(v, "query")? else {
         return Ok(out);
     };
     check_limit(
@@ -304,7 +304,7 @@ pub(in crate::abi) fn op_shapes_rules(v: &Value) -> Res<Value> {
             MAX_SHAPES_RULES_JOIN_STEPS,
         )?),
     };
-    let base = opt_str(v, "base");
+    let base = opt_str_strict(v, "base")?;
     guard_shapes(text, base)?;
     let shapes = crate::law::parse_shapes_selecting_recursion(text, base)
         .map_err(|e| Refusal::engine(Dialect::Turtle, e))?;

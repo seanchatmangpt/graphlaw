@@ -236,12 +236,17 @@ fn run() -> Result<ExitCode, RunError> {
 
     // Same resolution ladder as graphlaw_run.rs / scripts/wasm_audit.sh:
     // --wasm, then GRAPHLAW_WASM, then the working-tree build artifact.
-    let path = wasm
-        .or_else(|| std::env::var_os("GRAPHLAW_WASM").map(PathBuf::from))
-        .unwrap_or_else(|| {
-            PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-                .join("target/wasm32-wasip1/wasm/graphlaw_wasm.wasm")
-        });
+    let path = match wasm {
+        Some(p) => p,
+        None => match std::env::var_os("GRAPHLAW_WASM") {
+            Some(v) if v.is_empty() => {
+                return Err(RunError::Usage("GRAPHLAW_WASM must not be empty".into()));
+            }
+            Some(v) => PathBuf::from(v),
+            None => PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+                .join("target/wasm32-wasip1/wasm/graphlaw_wasm.wasm"),
+        },
+    };
 
     let bytes = std::fs::read(&path).map_err(|e| {
         RunError::Usage(format!("cannot read wasm artifact {}: {e}", path.display()))
@@ -470,13 +475,19 @@ fn abi_fault(op: &str, e: wasmtime::Error, epoch_ticks: u64) -> RunError {
 }
 
 /// Reads one packet-4 frame: 4-byte BE length prefix + body. Returns None on a
-/// clean EOF at a frame boundary.
+/// clean EOF at a frame boundary, and `FrameEof` on a truncated length prefix
+/// or body.
 fn read_frame(stdin: &mut impl Read) -> Result<Option<Vec<u8>>, RunError> {
     let mut len_buf = [0u8; 4];
-    match stdin.read_exact(&mut len_buf) {
-        Ok(()) => {}
-        Err(e) if e.kind() == std::io::ErrorKind::UnexpectedEof => return Ok(None),
-        Err(e) => return Err(RunError::StdinRead(e)),
+    let mut got = 0;
+    while got < len_buf.len() {
+        match stdin.read(&mut len_buf[got..]) {
+            Ok(0) if got == 0 => return Ok(None),
+            Ok(0) => return Err(RunError::FrameEof),
+            Ok(n) => got += n,
+            Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
+            Err(e) => return Err(RunError::StdinRead(e)),
+        }
     }
     let len = u32::from_be_bytes(len_buf) as usize;
     // Bound the untrusted prefix BEFORE any body allocation: a 0xFFFFFFFF

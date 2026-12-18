@@ -26,7 +26,9 @@ fn source_has_no_admit_stub() {
 fn parse_exact_768_is_ok_and_64b_aligned() {
     assert_eq!(core::mem::size_of::<Pccf>(), 768);
     assert_eq!(core::mem::align_of::<Pccf>(), PCCF_CACHE_LINE);
-    assert!(parse_pccf(&[0u8; PCCF_LEN]).is_ok());
+    let parsed = parse_pccf(&[0u8; PCCF_LEN]).expect("exact 768-byte buffer must parse");
+    assert_eq!(parsed.raw.len(), PCCF_LEN);
+    assert_eq!(parsed, Pccf::default());
 }
 
 #[test]

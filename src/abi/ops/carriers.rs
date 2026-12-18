@@ -18,8 +18,8 @@ use purrdf::RdfDataset;
 use serde_json::{Value, json};
 
 use super::super::{
-    Fail, Res, bad, check_limit, fail_with_details, nquads_of, opt_str, spec_of, state_field,
-    str_field,
+    Fail, Res, bad, check_limit, fail_with_details, nquads_of, opt_str_strict, spec_of,
+    state_field, str_field,
 };
 use crate::dialect::{Dialect, Engine, Refusal, RefusalKind};
 use crate::law::LawState;
@@ -330,7 +330,7 @@ pub(in crate::abi) fn op_carrier_project(v: &Value) -> Res<Value> {
     let codec = codec_of(v)?;
     let text = str_field(v, "text")?;
     check_limit("carrier_source_bytes", text.len(), source_cap(v)?)?;
-    let source = opt_str(v, "source").unwrap_or(DEFAULT_SOURCE);
+    let source = opt_str_strict(v, "source")?.unwrap_or(DEFAULT_SOURCE);
     let cover = cover_of(codec, text, source)?;
     if cover.decoded != text {
         return Err(fail_with_details(

@@ -3077,7 +3077,7 @@ fn aggregate_waits_for_sibling_binding(
     match iri.as_str() {
         LOG_COLLECT_ALL_IN if matches!(&subject, Term::List(parts) if parts.len() == 3) => {
             let Term::List(parts) = &subject else {
-                unreachable!()
+                unreachable!("guarded by matches!(&subject, Term::List(_)) above")
             };
             if let Term::Formula(clause) = &parts[1] {
                 for triple in clause {
@@ -3087,7 +3087,7 @@ fn aggregate_waits_for_sibling_binding(
         }
         LOG_FOR_ALL_IN if matches!(&subject, Term::List(parts) if parts.len() == 2) => {
             let Term::List(parts) = &subject else {
-                unreachable!()
+                unreachable!("guarded by matches!(&subject, Term::List(_)) above")
             };
             for part in parts {
                 if let Term::Formula(clause) = part {
@@ -9225,7 +9225,9 @@ fn instantiate_graph_term(
         .iter()
         .map(|name| match &blanks[name] {
             Term::Blank(n) => n.clone(),
-            _ => unreachable!(),
+            _ => unreachable!(
+                "blanks entries for graph.existentials are only inserted as Term::Blank"
+            ),
         })
         .collect();
     result

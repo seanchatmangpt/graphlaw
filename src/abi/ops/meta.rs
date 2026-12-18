@@ -1,6 +1,6 @@
 use serde_json::{Value, json};
 
-use super::super::{ABI_VERSION, Res, bad, opt_str, state_field, str_field};
+use super::super::{ABI_VERSION, Res, bad, opt_str, opt_str_strict, state_field, str_field};
 use crate::dialect::{Refusal, RefusalKind, sniff};
 
 /// `frozen-duckdb` is a normal dependency of every target — including the wasm
@@ -75,7 +75,7 @@ pub(in crate::abi) fn capabilities_with(v: &Value) -> Value {
 }
 
 pub(in crate::abi) fn op_sniff(v: &Value) -> Res<Value> {
-    let d = sniff(str_field(v, "text")?.as_bytes(), opt_str(v, "hint"))?;
+    let d = sniff(str_field(v, "text")?.as_bytes(), opt_str_strict(v, "hint")?)?;
     Ok(json!({"dialect": format!("{d:?}"), "engine": format!("{:?}", d.engine())}))
 }
 
@@ -88,7 +88,7 @@ pub(in crate::abi) fn op_canonical(v: &Value) -> Res<Value> {
     };
 
     // Default stays SHA-256 under the corpus policy: receipt bytes unchanged.
-    let (hash, hash_name) = match opt_str(v, "hash") {
+    let (hash, hash_name) = match opt_str_strict(v, "hash")? {
         None => (CanonHash::Sha256, "sha256"),
         Some(h) if h.eq_ignore_ascii_case("sha256") => (CanonHash::Sha256, "sha256"),
         Some(h) if h.eq_ignore_ascii_case("sha384") => (CanonHash::Sha384, "sha384"),
@@ -100,7 +100,9 @@ pub(in crate::abi) fn op_canonical(v: &Value) -> Res<Value> {
     };
     // Nested-refinement labelling is refused by design: receipts hash RDFC-1.0
     // `c14nN` labelling only.
-    if let Some(l) = opt_str(v, "labelling").or_else(|| opt_str(v, "labeling")) {
+    let labelling = opt_str_strict(v, "labelling")?;
+    let labeling = opt_str_strict(v, "labeling")?;
+    if let Some(l) = labelling.or(labeling) {
         let norm = l.to_ascii_lowercase();
         if norm != "rdfc10" && norm != "rdfc-1.0" && norm != "c14n" {
             return Err(bad(format!(

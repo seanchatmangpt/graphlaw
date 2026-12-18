@@ -746,23 +746,23 @@ pub fn hash_param_buffer(hasher: &mut Sha512, params: &[SqlLiteral]) {
     for param in params {
         match param {
             SqlLiteral::String(s) => {
-                hasher.update(&[0x01]);
+                hasher.update([0x01]);
                 hasher.update(s.as_bytes());
             }
             SqlLiteral::Integer(i) => {
-                hasher.update(&[0x02]);
-                hasher.update(&i.to_le_bytes());
+                hasher.update([0x02]);
+                hasher.update(i.to_le_bytes());
             }
             SqlLiteral::Float(f) => {
-                hasher.update(&[0x03]);
-                hasher.update(&f.to_bits().to_le_bytes());
+                hasher.update([0x03]);
+                hasher.update(f.to_bits().to_le_bytes());
             }
             SqlLiteral::Boolean(b) => {
-                hasher.update(&[0x04]);
-                hasher.update(&[*b as u8]);
+                hasher.update([0x04]);
+                hasher.update([*b as u8]);
             }
             SqlLiteral::Null => {
-                hasher.update(&[0x00]);
+                hasher.update([0x00]);
             }
         }
     }
@@ -1229,6 +1229,12 @@ fn base64_encode(input: &[u8]) -> String {
     out
 }
 
+struct MemberOptions {
+    cache_consult: bool,
+    cache_store: bool,
+    max_rows: usize,
+}
+
 impl GraphLawDuckDB {
     /// Creates an in-memory embedded execution instance backed by a real
     /// `frozen-duckdb` connection (statement cache capacity pinned to 256).
@@ -1366,9 +1372,11 @@ impl GraphLawDuckDB {
             compiled,
             subject_iri_prefix,
             predicate_iri_prefix,
-            true,
-            true,
-            max_rows,
+            MemberOptions {
+                cache_consult: true,
+                cache_store: true,
+                max_rows,
+            },
         )
     }
 
@@ -1451,10 +1459,12 @@ impl GraphLawDuckDB {
                 member,
                 subject_iri_prefix,
                 predicate_iri_prefix,
-                // The batch never consults the cache (design section 6).
-                false,
-                all_cacheable,
-                max_rows,
+                MemberOptions {
+                    // The batch never consults the cache (design section 6).
+                    cache_consult: false,
+                    cache_store: all_cacheable,
+                    max_rows,
+                },
             ) {
                 Ok(receipt) => {
                     rows_emitted.push(receipt.rows_emitted);
@@ -1507,21 +1517,24 @@ impl GraphLawDuckDB {
     /// Single-member execution engine shared by
     /// [`GraphLawDuckDB::eval_ast_query`] (consult+store) and
     /// [`GraphLawDuckDB::eval_ast_document`] (never consults; stores only
-    /// under the batch cache law). `cache_consult`/`cache_store` gate the C1
-    /// seams; `max_rows` is the WP P08 result-row envelope (the sieve);
-    /// every other step — seal verify, receipt hash, prepare/bind, execute,
-    /// epoch bump on mutating members — is byte-identical.
-    #[allow(clippy::too_many_arguments)]
+    /// under the batch cache law). `opts.cache_consult`/`opts.cache_store`
+    /// gate the C1 seams; `opts.max_rows` is the WP P08 result-row envelope
+    /// (the sieve); every other step — seal verify, receipt hash,
+    /// prepare/bind, execute, epoch bump on mutating members — is
+    /// byte-identical.
     fn eval_member(
         &self,
         query_iri: &str,
         compiled: &CompiledQuery,
         subject_iri_prefix: &str,
         predicate_iri_prefix: &str,
-        cache_consult: bool,
-        cache_store: bool,
-        max_rows: usize,
+        opts: MemberOptions,
     ) -> Result<ExecutionReceipt, EvaluatorError> {
+        let MemberOptions {
+            cache_consult,
+            cache_store,
+            max_rows,
+        } = opts;
         // Lane A02: coarse monotonic start tick (one relaxed atomic load,
         // <10 ns median) instead of an Instant::now() syscall-class read.
         let start_ns = coarse_now_ns();

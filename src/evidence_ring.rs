@@ -403,16 +403,18 @@ impl EvidenceRing {
                 .spawn(move || {
                     drain_loop(
                         consumer,
-                        &dir,
-                        ledger_dir,
-                        &ledger_error,
-                        &write_error,
-                        &paused,
-                        &shutdown,
-                        &seq,
-                        watermark,
-                        recovered,
-                        clock.as_ref(),
+                        DrainCtx {
+                            dir: &dir,
+                            ledger_dir,
+                            ledger_error: &ledger_error,
+                            write_error: &write_error,
+                            paused: &paused,
+                            shutdown: &shutdown,
+                            seq: &seq,
+                            producer_attempted: watermark,
+                            recovered,
+                            clock: clock.as_ref(),
+                        },
                     )
                 })?
         };
@@ -640,20 +642,32 @@ fn write_batch(out: &mut BufWriter<std::fs::File>, buf: &str) -> std::io::Result
     out.flush()
 }
 
-#[allow(clippy::too_many_arguments)]
-fn drain_loop(
-    mut consumer: Consumer<EvidenceSlot>,
-    dir: &Path,
+struct DrainCtx<'a> {
+    dir: &'a Path,
     ledger_dir: Option<PathBuf>,
-    ledger_error: &Mutex<Option<String>>,
-    write_error: &Mutex<Option<String>>,
-    paused: &AtomicBool,
-    shutdown: &AtomicBool,
-    seq: &AtomicU64,
+    ledger_error: &'a Mutex<Option<String>>,
+    write_error: &'a Mutex<Option<String>>,
+    paused: &'a AtomicBool,
+    shutdown: &'a AtomicBool,
+    seq: &'a AtomicU64,
     producer_attempted: u64,
     recovered: Recovered,
-    clock: &dyn Clock,
-) {
+    clock: &'a dyn Clock,
+}
+
+fn drain_loop(mut consumer: Consumer<EvidenceSlot>, ctx: DrainCtx<'_>) {
+    let DrainCtx {
+        dir,
+        ledger_dir,
+        ledger_error,
+        write_error,
+        paused,
+        shutdown,
+        seq,
+        producer_attempted,
+        recovered,
+        clock,
+    } = ctx;
     let path = dir.join("evidence.ndjson");
     // RUST-4: an unopenable ledger is a typed failure, not a silent no-op
     // drainer — in-memory counters alone would launder the loss.

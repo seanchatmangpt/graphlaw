@@ -166,7 +166,10 @@ fn the_lease_digest_is_third_party_attestable() {
     let mut trusted = TrustedKeys::new();
     trusted.insert(key.verifying_key());
     let attestation = sign_bytes(&key, lease.as_bytes());
-    assert!(verify_bytes(lease.as_bytes(), &attestation, &trusted).is_ok());
+    assert_eq!(
+        verify_bytes(lease.as_bytes(), &attestation, &trusted),
+        Ok(())
+    );
     // A receipt claiming other bytes does not verify.
     assert!(verify_bytes(b"other-bytes", &attestation, &trusted).is_err());
 }

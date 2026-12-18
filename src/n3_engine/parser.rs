@@ -41,68 +41,6 @@ pub fn parse_n3_with_source(
         .parse_document()
 }
 
-/// Parse RDF 1.2 line or block syntaxes through the shared N3 parser (the
-/// wasm surface's `rdf` entry); unused in native builds, where the codec
-/// frontends own these syntaxes.
-#[allow(dead_code)]
-pub(crate) fn parse_rdf12_compat(
-    input: &str,
-    base_iri: Option<&str>,
-    format: RdfFormat,
-) -> Result<Document> {
-    let tokens = lex(input)?;
-    if matches!(format, RdfFormat::NTriples | RdfFormat::NQuads) {
-        validate_rdf_line_versions(input, &tokens)?;
-    }
-    Parser::with_profile(tokens, base_iri, ParserProfile::rdf12(format)).parse_document()
-}
-
-/// Enforce N-Triples/N-Quads case-sensitive `VERSION` spelling; reachable
-/// only through [`parse_rdf12_compat`].
-#[allow(dead_code)]
-fn validate_rdf_line_versions(input: &str, tokens: &[Token]) -> Result<()> {
-    for (idx, directive) in tokens.iter().enumerate() {
-        if !matches!(directive.kind, TokenKind::Version) {
-            continue;
-        }
-        // The shared N3/Turtle lexer folds directive case. Line syntaxes
-        // require the exact uppercase spelling and a double-quoted string.
-        if !input[directive.offset..].starts_with("VERSION") {
-            return Err(EyeronError::at(
-                "N-Triples/N-Quads VERSION is case-sensitive",
-                directive.offset,
-            ));
-        }
-        let value = &tokens[idx + 1];
-        if !matches!(value.kind, TokenKind::String(_)) {
-            return Err(EyeronError::at(
-                "N-Triples/N-Quads VERSION requires a double-quoted short string",
-                value.offset,
-            ));
-        }
-        if !input[directive.offset + "VERSION".len()..value.offset]
-            .chars()
-            .all(|c| matches!(c, ' ' | '\t'))
-        {
-            return Err(EyeronError::at(
-                "VERSION and its value must be on the same line",
-                directive.offset,
-            ));
-        }
-        let next = &tokens[idx + 2];
-        if (idx > 0 && !input[tokens[idx - 1].offset..directive.offset].contains(['\r', '\n']))
-            || (!matches!(next.kind, TokenKind::Eof)
-                && !input[value.offset..next.offset].contains(['\r', '\n']))
-        {
-            return Err(EyeronError::at(
-                "N-Triples/N-Quads VERSION must be on its own line",
-                directive.offset,
-            ));
-        }
-    }
-    Ok(())
-}
-
 fn line_starts(input: &str) -> Vec<usize> {
     let mut starts = vec![0];
     for (idx, ch) in input.char_indices() {
@@ -385,8 +323,6 @@ struct ParserProfile {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum SyntaxProfile {
     N3,
-    #[allow(dead_code)]
-    Rdf12(RdfFormat),
 }
 
 impl ParserProfile {
@@ -396,17 +332,9 @@ impl ParserProfile {
         }
     }
 
-    #[allow(dead_code)]
-    fn rdf12(format: RdfFormat) -> Self {
-        Self {
-            syntax: SyntaxProfile::Rdf12(format),
-        }
-    }
-
     fn rdf_format(&self) -> Option<RdfFormat> {
         match self.syntax {
             SyntaxProfile::N3 => None,
-            SyntaxProfile::Rdf12(format) => Some(format),
         }
     }
 

@@ -9,7 +9,7 @@
 //! against a FULLY INDEPENDENT recomputation: the court re-derives every
 //! fold input from the receipt's own public fields, rebuilds the byte
 //! concatenation by hand (bypassing `attest::receipt_fold::receipt_v2`
-//! entirely), and compares. B3sum-minted pins are out-of-band witnesses.
+//! entirely), and compares. SHA-512[..32] pins are out-of-band witnesses.
 //!
 //! Court responsibilities:
 //! 1. v1 byte-preservation: pre-Phase-3 receipts serialize to exactly the
@@ -46,18 +46,17 @@ fn d32(s: &str) -> [u8; 32] {
     out
 }
 
-// --- Pinned out-of-band vectors (b3sum, 2026-10-24) --------------------------
+// --- Pinned out-of-band vectors (SHA-512[..32]) ------------------------------
 
-/// BLAKE3(b"GLAW_RECEIPT_V2_STATE_SENTINEL_V1") — b3sum over the literal
-/// 32-byte string. The OQ-1(a) state sentinel folded as H_pre/H_post.
-const SENTINEL_PIN: &str = "7ac44b45bd8c91a1ee1a1035ba43494bd08054231a4ea6dcb9175d8cdfc04593";
-/// BLAKE3(b"[]") — b3sum over the two-byte canonical empty-array encoding.
+/// SHA-512[..32](b"GLAW_RECEIPT_V2_STATE_SENTINEL_V1") over the literal
+/// 33-byte string. The OQ-1(a) state sentinel folded as H_pre/H_post.
+const SENTINEL_PIN: &str = "b594fb2705dedc602bfa393f79b7fae3013d21f32492a4fabc0691ee9362db50";
+/// SHA-512[..32](b"[]") over the two-byte canonical empty-array encoding.
 /// The OQ-2 H_triples arm on non-tabular results (real digest of the empty
 /// SerTerm canonical encoding, not a sentinel).
-const EMPTY_TRIPLES_PIN: &str = "d53d18c23212ea7b6300594bb89bce60218f6eff2b9d628b8cc42d3e79bbd5ab";
-/// BLAKE3(b"CANON_ARROW_EMPTY_V1") — same settled b3sum pin as
-/// tests/receipt_v2_court.rs (ADR §3.1 domain null digest).
-const EMPTY_COLUMNAR_PIN: &str = "db2da6fc6ec068a661a7028f220524ea6fad4b3cbf7f72df336dd99fd44f7b0c";
+const EMPTY_TRIPLES_PIN: &str = "b25b294cb4deb69ea00a4c3cf3113904801b6015e5956bd019a8570b1fe1d604";
+/// SHA-512[..32](b"CANON_ARROW_EMPTY_V1") — ADR §3.1 domain null digest.
+const EMPTY_COLUMNAR_PIN: &str = "da4dee21e0ba638571a21e8e06e418628eb9a57b4aca552c343362584103d7ea";
 
 // --- Independent recomputation helpers ---------------------------------------
 
@@ -112,7 +111,7 @@ fn independent_v2_fold(
     h.finalize()[..32].try_into().unwrap()
 }
 
-/// Independent `H_triples` recomputation: BLAKE3 over the whole SerTerm
+/// Independent `H_triples` recomputation: SHA-512[..32] over the whole SerTerm
 /// canonical JSON array, built and hashed in one buffer (a different code
 /// path from the streamed `h_triples_serterm`).
 fn independent_h_triples(triples: &[RdfTriple]) -> [u8; 32] {
@@ -384,7 +383,7 @@ fn v2_is_deterministic_across_independent_engines() {
 /// Non-tabular result (SELECT over a real empty table): the columnar arm
 /// rides the ADR §3.1 domain null digest `CANON_ARROW_EMPTY_V1`, the
 /// triples arm is the real digest of the empty canonical encoding
-/// (`BLAKE3(b"[]")`), and the v2 seal self-verifies over those sentinel
+/// (`SHA-512[..32](b"[]")`), and the v2 seal self-verifies over those sentinel
 /// arms.
 #[test]
 fn sentinel_arms_on_non_tabular_results() {
@@ -405,7 +404,7 @@ fn sentinel_arms_on_non_tabular_results() {
         Some(EMPTY_COLUMNAR_PIN),
         "non-tabular columnar arm must be CANON_ARROW_EMPTY_V1"
     );
-    // The empty-encoding triples arm is the pinned BLAKE3(b"[]").
+    // The empty-encoding triples arm is the pinned SHA-512[..32](b"[]").
     assert_eq!(hex(&h_triples_serterm(&[])), EMPTY_TRIPLES_PIN);
     // Full self-verification over the sentinel arms (independent fold).
     assert_self_verifying(&receipt, epoch_pre);
@@ -453,8 +452,8 @@ fn divergent_graph_override_reseals_v2() {
         .ast_graph_turtle
         .clone()
         .expect("graph-backed compile");
-    // Divergent document: a comment-bearing variant canonicalizes to a
-    // DIFFERENT graph (extra triple), so the override arm fires.
+    // Divergent document: an extra triple canonicalizes to a DIFFERENT graph,
+    // so the override arm fires.
     let divergent = format!("{same_doc}\nex:q sql:annotationNote \"divergent\" .\n");
     assert_ne!(same_doc, divergent);
     let epoch_pre = db.shared_cache().epoch();
@@ -494,7 +493,7 @@ fn sentinel_digest_is_pinned_and_domain_separated() {
     assert_ne!(got, &[0u8; 32], "sentinel must be non-trivial");
 }
 
-/// The OQ-2 empty-encoding triples arm is the pinned BLAKE3(b"[]") — a real
+/// The OQ-2 empty-encoding triples arm is the pinned SHA-512[..32](b"[]") — a real
 /// digest of the empty SerTerm canonical form (distinct from both the state
 /// sentinel and the columnar null digest).
 #[test]

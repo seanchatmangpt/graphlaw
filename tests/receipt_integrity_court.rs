@@ -50,6 +50,21 @@ fn is_path_byte(c: u8) -> bool {
     PATH_CLASS.contains(&c)
 }
 
+/// Structural check: a cited log subpath must contain only normal path
+/// components (no `..`, `.`, or root prefix) and carry a `.log` extension
+/// (rejecting bare `.log` dotfiles as well as non-log files).
+fn is_valid_log_subpath(rel: &str) -> bool {
+    let p = Path::new(rel);
+    let mut has_normal = false;
+    for comp in p.components() {
+        match comp {
+            std::path::Component::Normal(_) => has_normal = true,
+            _ => return false,
+        }
+    }
+    has_normal && p.extension().and_then(|e| e.to_str()) == Some("log")
+}
+
 /// Every `receipts/logs/<name>.log EXIT=<n>` citation in a receipt text.
 fn find_citations(_receipt: &str, text: &str) -> Vec<Citation> {
     let mut out = Vec::new();
@@ -63,18 +78,23 @@ fn find_citations(_receipt: &str, text: &str) -> Vec<Citation> {
                 end += 1;
             }
             let path = &line[path_start..end];
-            if path.ends_with(".log") {
+            if is_valid_log_subpath(path) {
                 // Convention: the claimed exit sits on the same line as the
-                // citation — `receipts/logs/<name>.log EXIT=<n>` — so the
-                // first `EXIT=` token on the line carries the claim.
-                let claimed_exit = line.find("EXIT=").and_then(|e| {
-                    line[e + 5..]
-                        .chars()
-                        .take_while(|c| c.is_ascii_digit())
-                        .collect::<String>()
-                        .parse::<u32>()
-                        .ok()
-                });
+                // citation — `receipts/logs/<name>.log EXIT=<n>`. Prefer the
+                // first `EXIT=` token after this citation path so multiple
+                // citations on one line bind to their own claimed exit.
+                let claimed_exit = line[end..]
+                    .find("EXIT=")
+                    .map(|e| end + e)
+                    .or_else(|| line.find("EXIT="))
+                    .and_then(|e| {
+                        line[e + 5..]
+                            .chars()
+                            .take_while(|c| c.is_ascii_digit())
+                            .collect::<String>()
+                            .parse::<u32>()
+                            .ok()
+                    });
                 out.push(Citation {
                     line: i + 1,
                     log_rel: format!("{LOG_PREFIX}{path}"),
@@ -298,6 +318,32 @@ fn leg1c_log_without_exit_tail_flags() {
     );
     eprintln!("G1 leg1c: log without EXIT tail flagged");
     fs::remove_dir_all(&dir).ok();
+}
+
+/// Structural citation control: traversal (`../`), bare `.log`, and root-prefixed
+/// paths are rejected; multiple citations on one line bind to their own EXIT=.
+#[test]
+fn leg1d_structural_log_subpath_and_per_citation_exit() {
+    assert!(is_valid_log_subpath("run.log"));
+    assert!(is_valid_log_subpath("sub/run.log"));
+    assert!(!is_valid_log_subpath(".log"));
+    assert!(!is_valid_log_subpath("../run.log"));
+    assert!(!is_valid_log_subpath("/run.log"));
+    assert!(!is_valid_log_subpath("run.log.txt"));
+    assert!(!is_valid_log_subpath(""));
+
+    let line = "see receipts/logs/../evil.log EXIT=0 and receipts/logs/.log EXIT=0 \
+                plus receipts/logs/a.log EXIT=0 and receipts/logs/b.log EXIT=2\n";
+    let cites = find_citations("<fixture-d>", line);
+    assert_eq!(
+        cites.len(),
+        2,
+        "traversal/bare .log must be ignored, got: {cites:?}"
+    );
+    assert_eq!(cites[0].log_rel, "receipts/logs/a.log");
+    assert_eq!(cites[0].claimed_exit, Some(0));
+    assert_eq!(cites[1].log_rel, "receipts/logs/b.log");
+    assert_eq!(cites[1].claimed_exit, Some(2));
 }
 
 // ------------------------------------------------------------------- Leg 2

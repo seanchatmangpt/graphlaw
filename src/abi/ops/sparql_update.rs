@@ -21,7 +21,7 @@ use purrdf::{RdfDataset, SparqlRequest};
 use serde_json::{Value, json};
 
 use super::super::{
-    Res, check_limit, fail_with_details, nquads_of, opt_str, state_field, str_field,
+    Res, check_limit, fail_with_details, nquads_of, opt_str_strict, state_field, str_field,
 };
 use crate::dialect::{Dialect, Refusal, RefusalKind};
 
@@ -144,7 +144,7 @@ pub(in crate::abi) fn op_sparql_update(v: &Value) -> Res<Value> {
         data.quad_count(),
         MAX_SPARQL_UPDATE_INPUT_QUADS,
     )?;
-    let base = opt_str(v, "base");
+    let base = opt_str_strict(v, "base")?;
 
     let mut parser = SparqlParser::new();
     if let Some(b) = base {

@@ -30,7 +30,10 @@ fn run(p: Value) -> Result<graphlaw::policy::PolicyAdmitted, graphlaw::policy::P
 
 #[test]
 fn all_string_lists_admit() {
-    assert!(run(problem(json!(["a"]), json!(["nowhere"]))).is_ok());
+    let a = run(problem(json!(["a"]), json!(["nowhere"]))).expect("all-string lists admitted");
+    assert_eq!(a.reachable, vec!["g", "s0"]);
+    assert_eq!(a.goal_states, vec!["g"]);
+    assert_eq!(a.entries, vec![("s0".to_string(), "flip".to_string())]);
 }
 
 #[test]

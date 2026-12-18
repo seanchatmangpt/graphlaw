@@ -142,7 +142,6 @@ impl Refusal {
     }
 
     /// Engine refusal from a `Display` error: the human-readable text, bounded.
-    #[allow(dead_code)]
     pub(crate) fn engine_display(dialect: Dialect, message: impl std::fmt::Display) -> Self {
         Refusal {
             kind: RefusalKind::EngineRejected,

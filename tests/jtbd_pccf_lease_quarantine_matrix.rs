@@ -409,7 +409,9 @@ fn pccf_semantic_boundaries_and_overflow_safe_timing() {
     let mut e1 = build_valid_pccf();
     e1.raw[OFF_ENGINE_PROFILE] = ENGINE_1_COMMERCIAL;
     seal_pccf_v2(&mut e1);
-    assert!(verify_pccf_v2(&e1.raw).is_ok());
+    let verified = verify_pccf_v2(&e1.raw).expect("valid Engine 1 frame must verify");
+    assert_eq!(verified, e1);
+    assert_eq!(verified.raw[OFF_ENGINE_PROFILE], ENGINE_1_COMMERCIAL);
 
     // Invalid engine_profile values when re-sealed.
     for bad_engine in [0x00u8, 0x03, 0xFF] {
@@ -468,7 +470,16 @@ fn pccf_semantic_boundaries_and_overflow_safe_timing() {
     equal.raw[OFF_RETURN_CUTOFF_EPOCH..OFF_RETURN_CUTOFF_EPOCH + 8]
         .copy_from_slice(&1_700_000_000_i64.to_le_bytes());
     seal_pccf_v2(&mut equal);
-    assert!(verify_pccf_v2(&equal.raw).is_ok());
+    let verified = verify_pccf_v2(&equal.raw).expect("zero-duration timing window must verify");
+    assert_eq!(verified, equal);
+    assert_eq!(
+        &verified.raw[OFF_CWA_ISSUED_EPOCH..OFF_CWA_ISSUED_EPOCH + 8],
+        &1_700_000_000_i64.to_le_bytes()
+    );
+    assert_eq!(
+        &verified.raw[OFF_RETURN_CUTOFF_EPOCH..OFF_RETURN_CUTOFF_EPOCH + 8],
+        &1_700_000_000_i64.to_le_bytes()
+    );
 }
 
 #[test]

@@ -311,17 +311,6 @@ pub fn admit_parsed(problem: &Problem, policy: &[Entry]) -> Result<PolicyAdmitte
                     ),
                 ));
             }
-            if !problem.states.contains_key(&o.state) {
-                return Err(PolicyRefused::new(
-                    PolicyRefusalKind::Malformed,
-                    &s,
-                    &e.action,
-                    format!(
-                        "outcome state `{}` of action `{}` from `{s}` is not declared in problem.states",
-                        o.state, e.action
-                    ),
-                ));
-            }
             let key = (e.action.clone(), s.clone(), o.state.clone());
             if !problem.transitions.contains(&key) {
                 return Err(PolicyRefused::new(
@@ -330,6 +319,17 @@ pub fn admit_parsed(problem: &Problem, policy: &[Entry]) -> Result<PolicyAdmitte
                     &e.action,
                     format!(
                         "outcome `{}` of action `{}` from `{s}` is not a transition of the problem",
+                        o.state, e.action
+                    ),
+                ));
+            }
+            if !problem.states.contains_key(&o.state) {
+                return Err(PolicyRefused::new(
+                    PolicyRefusalKind::Malformed,
+                    &s,
+                    &e.action,
+                    format!(
+                        "outcome state `{}` of action `{}` from `{s}` is not declared in problem.states",
                         o.state, e.action
                     ),
                 ));

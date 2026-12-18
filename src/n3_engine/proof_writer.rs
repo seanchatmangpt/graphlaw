@@ -512,7 +512,7 @@ fn instantiate_derivation(proof: &DerivedFact, target: &Triple) -> Option<Derive
         .collect();
     for (variable, value) in &mapping {
         let Term::Var(name) = variable else {
-            unreachable!()
+            unreachable!("mapping keys are all constructed via Term::var above")
         };
         recorded
             .entry(name.clone())

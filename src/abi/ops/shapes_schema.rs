@@ -19,7 +19,9 @@ use purrdf::shapes::{
 };
 use serde_json::{Map, Value, json};
 
-use super::super::{Fail, Res, bad, check_limit, fail_with_details, limit, opt_str, str_field};
+use super::super::{
+    Fail, Res, bad, check_limit, fail_with_details, limit, opt_str_strict, str_field,
+};
 use crate::dialect::{Dialect, Refusal};
 use crate::law::LawState;
 
@@ -125,7 +127,7 @@ fn compile_inner(v: &Value, want_class_expressions: bool) -> Res<Compiled> {
     let primary = str_field(v, "primary_prefix")?;
     let ns = Namespaces::new(primary, &prefix_pairs(v, "prefixes")?)
         .map_err(|e| refuse(CODE_NAMESPACE, format!("{e:?}")))?;
-    let mode = match opt_str(v, "mode").unwrap_or("shaped_only") {
+    let mode = match opt_str_strict(v, "mode")?.unwrap_or("shaped_only") {
         "shaped_only" => SchemaSurfaceMode::ShapedOnly,
         "ontology_complete" => SchemaSurfaceMode::OntologyComplete,
         other => return Err(bad(format!("unknown mode `{other}`"))),
@@ -145,8 +147,9 @@ fn compile_inner(v: &Value, want_class_expressions: bool) -> Res<Compiled> {
         MAX_SHAPES_SCHEMA_ONTOLOGY_QUADS,
     )?;
     // The SHACL-JS refusal and every parse failure stay typed.
-    let shapes = crate::law::parse_shapes_selecting_recursion(shapes_text, opt_str(v, "base"))
-        .map_err(|e| refuse(CODE_SHAPES, format!("{e:?}")))?;
+    let shapes =
+        crate::law::parse_shapes_selecting_recursion(shapes_text, opt_str_strict(v, "base")?)
+            .map_err(|e| refuse(CODE_SHAPES, format!("{e:?}")))?;
     let request = SchemaCompileRequest::new(&shapes, &ns, ontology.dataset().as_ref(), mode);
     let mut control =
         purrdf::CanonicalizationControl::new(purrdf::rdfc12::RDFC_V2_CORPUS_POLICY, None);
@@ -214,7 +217,7 @@ pub(in crate::abi) fn op_shapes_emit(v: &Value) -> Res<Value> {
     }
     let name = str_field(v, "name")?;
     let docstring = str_field(v, "docstring")?;
-    let module_doc = opt_str(v, "module_docstring").unwrap_or(docstring);
+    let module_doc = opt_str_strict(v, "module_docstring")?.unwrap_or(docstring);
     let c = compile_inner(v, false)?;
     let compiled = &c.compilation.compiled;
     let emit = |e: &dyn std::fmt::Display| refuse(CODE_EMIT, e);
@@ -238,7 +241,7 @@ pub(in crate::abi) fn op_shapes_emit(v: &Value) -> Res<Value> {
             )
         }
         "graphql" => {
-            let fallback = opt_str(v, "fallback_scalar").unwrap_or("JSON");
+            let fallback = opt_str_strict(v, "fallback_scalar")?.unwrap_or("JSON");
             let cfg =
                 GraphqlConfig::new(name, docstring, module_doc, fallback).map_err(|e| emit(&e))?;
             let p = emit_graphql(compiled, &cfg).map_err(|e| emit(&e))?;

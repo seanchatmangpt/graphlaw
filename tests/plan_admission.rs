@@ -111,5 +111,10 @@ fn step_plan_transition_matches_admit() {
 fn deleting_an_absent_triple_is_a_no_op() {
     let mut p = plan();
     p.actions[0].del.push_str(&t("ghost", "nowhere"));
-    assert!(p.admit(&start()).is_ok());
+    let admitted = p
+        .admit(&start())
+        .expect("deleting an absent triple is a no-op");
+    let baseline = plan().admit(&start()).expect("baseline plan is valid");
+    assert_eq!(admitted.state.id(), baseline.state.id());
+    assert_eq!(admitted.receipts.len(), baseline.receipts.len());
 }

@@ -129,6 +129,8 @@ fn digest_error_is_typed_not_panic() {
     // Exercise via a dataset that canonicalizes fine, and assert the Ok path shape;
     // the Err path is reachable only through CanonError, so assert Display carries it.
     let g = parse(A);
-    let err = std::panic::catch_unwind(|| genesis_digest(&g).expect("digest"));
-    assert!(err.is_ok());
+    let ni = std::panic::catch_unwind(|| genesis_digest(&g).expect("digest"))
+        .expect("genesis_digest must not panic");
+    assert!(ni.starts_with("ni:///sha-512;"), "got {ni}");
+    assert_eq!(ni.len(), "ni:///sha-512;".len() + 86, "got {ni}");
 }

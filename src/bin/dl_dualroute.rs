@@ -436,12 +436,34 @@ fn emit_vector(case: &Case, _parsed: &Parsed, verdicts: &[bool]) -> Result<Strin
 
 fn main() {
     // Env-derived: $WASM4PM_FIXTURES, else $HOME-relative sibling checkout.
-    let out_dir = std::env::var("WASM4PM_FIXTURES").unwrap_or_else(|_| {
-        format!(
-            "{}/wasm4pm/crates/wasm4pm-cognition/tests/fixtures/graphlaw",
-            std::env::var("HOME").expect("HOME set")
-        )
-    });
+    let out_dir = match std::env::var("WASM4PM_FIXTURES") {
+        Ok(v) if v.trim().is_empty() => {
+            eprintln!("FAIL: WASM4PM_FIXTURES is set but empty");
+            std::process::exit(1);
+        }
+        Ok(v) => v,
+        Err(std::env::VarError::NotUnicode(_)) => {
+            eprintln!("FAIL: WASM4PM_FIXTURES contains invalid UTF-8");
+            std::process::exit(1);
+        }
+        Err(std::env::VarError::NotPresent) => match std::env::var("HOME") {
+            Ok(h) if !h.trim().is_empty() => {
+                format!("{h}/wasm4pm/crates/wasm4pm-cognition/tests/fixtures/graphlaw")
+            }
+            Ok(_) => {
+                eprintln!("FAIL: HOME is set but empty");
+                std::process::exit(1);
+            }
+            Err(std::env::VarError::NotUnicode(_)) => {
+                eprintln!("FAIL: HOME contains invalid UTF-8");
+                std::process::exit(1);
+            }
+            Err(std::env::VarError::NotPresent) => {
+                eprintln!("FAIL: neither WASM4PM_FIXTURES nor HOME is set");
+                std::process::exit(1);
+            }
+        },
+    };
     let paper = [
         ("Pericarditis:HeartDisease", true),
         ("HeartDisease:Pericarditis", false),

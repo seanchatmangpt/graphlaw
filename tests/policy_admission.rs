@@ -51,7 +51,10 @@ fn ferroplan_retry_loop_policy_is_admitted() {
 #[test]
 fn bare_array_policy_is_admitted() {
     let pol = retry_policy()["policy"].clone();
-    assert!(run(&retry_problem(), &pol).is_ok());
+    let a = run(&retry_problem(), &pol).expect("bare array policy admitted");
+    assert_eq!(a.reachable, vec!["g", "s0"]);
+    assert_eq!(a.goal_states, vec!["g"]);
+    assert_eq!(a.entries, vec![("s0".to_string(), "flip".to_string())]);
 }
 
 #[test]

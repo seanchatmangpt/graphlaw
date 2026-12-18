@@ -1592,7 +1592,7 @@ fn read_steps(body: &[Triple]) -> Result<Vec<Step>> {
             continue;
         }
         let Term::Iri(predicate) = &triple.p else {
-            unreachable!()
+            unreachable!("is_proof_vocabulary guarantees Term::Iri with PE prefix")
         };
         match &predicate[PE.len()..] {
             "var" | "value" => {
@@ -1661,7 +1661,7 @@ fn read_steps(body: &[Triple]) -> Result<Vec<Step>> {
         let mut names = BTreeSet::new();
         for triple in &grouped[subject] {
             let Term::Iri(predicate) = &triple.p else {
-                unreachable!()
+                unreachable!("grouped only contains triples passing is_proof_vocabulary")
             };
             let kind = &predicate[PE.len()..];
             if matches!(kind, "rule" | "fact" | "builtin" | "unproven") {
@@ -1754,7 +1754,7 @@ fn read_steps(body: &[Triple]) -> Result<Vec<Step>> {
                     binding.used = true;
                     step.bindings.push((name.to_string(), value.clone()));
                 }
-                _ => unreachable!(),
+                _ => unreachable!("grouped only contains the 7 step predicates matched above"),
             }
         }
         if justifications != 1 {

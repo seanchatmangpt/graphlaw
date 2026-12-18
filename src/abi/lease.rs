@@ -62,24 +62,10 @@ fn effective_policy(v: &Value) -> Res<LeasePolicy> {
     }
 }
 
-/// How the lease in a [`LeaseContext`] was validated.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(in crate::abi) enum LeaseContextKind {
-    /// No lease supplied and policy is `NoneAllowed`: authorization is a no-op.
-    None,
-    /// Ed25519 attestation verified; skew and expiry judged once against the
-    /// module clock at admission.
-    SignedVerified,
-    /// Unsigned (`unverified_lease: true`), pinned to the caller's clock.
-    /// Proves nothing about authority; a typed, loud downgrade.
-    UnverifiedPinned { now_unix: u64 },
-}
-
 /// Validated execution proof. Constructed only by [`LeaseContext::admit`].
 #[derive(Debug, Clone)]
 pub(in crate::abi) struct LeaseContext {
     lease: Option<Lease>,
-    kind: LeaseContextKind,
 }
 
 fn refuse(lease: &Lease, step: &str, reason: LeaseReason) -> LawError {
@@ -111,10 +97,7 @@ impl LeaseContext {
                         details: Some(json!({"code": "LeaseRequired"})),
                     });
                 }
-                Ok(LeaseContext {
-                    lease: None,
-                    kind: LeaseContextKind::None,
-                })
+                Ok(LeaseContext { lease: None })
             }
             (Some(_), Some(_)) => Err(bad("give `signed_lease` or `lease`, not both")),
             (Some(sl), None) => {
@@ -171,7 +154,6 @@ impl LeaseContext {
                 }
                 Ok(LeaseContext {
                     lease: Some(signed.lease),
-                    kind: LeaseContextKind::SignedVerified,
                 })
             }
             (None, Some(l)) => {
@@ -197,10 +179,7 @@ impl LeaseContext {
                         LeaseReason::Expired,
                     )));
                 }
-                Ok(LeaseContext {
-                    lease: Some(lease),
-                    kind: LeaseContextKind::UnverifiedPinned { now_unix: now },
-                })
+                Ok(LeaseContext { lease: Some(lease) })
             }
         }
     }
@@ -208,11 +187,6 @@ impl LeaseContext {
     /// Id of the admitted lease, if any.
     pub(in crate::abi) fn id(&self) -> Option<String> {
         self.lease.as_ref().map(|l| l.id.clone())
-    }
-
-    #[allow(dead_code)]
-    pub(in crate::abi) fn kind(&self) -> LeaseContextKind {
-        self.kind
     }
 
     /// Pure predicate over admitted facts: scope then ceiling. Never checks a

@@ -88,7 +88,9 @@ fn unmet_goal_not_is_refused_after_the_last_action_and_met_is_admitted() {
         other => panic!("expected PlanRefused at <goal>, got {other:?}"),
     }
     p.goal_not = at("a"); // robot left a: absent, admitted
-    assert!(p.admit(&state(&at("a"))).is_ok());
+    let admitted = p.admit(&state(&at("a"))).expect("met goal_not must admit");
+    assert_eq!(admitted.receipts.len(), 1);
+    assert_eq!(admitted.state.id(), state(&at("b")).id());
 }
 
 /// Digest of the positive-only plan `a-b` computed independently from the
@@ -169,7 +171,11 @@ fn a_delete_earlier_makes_a_later_not_precondition_hold() {
         ],
         ..Default::default()
     };
-    assert!(p.admit(&state(&occupied("b"))).is_ok());
+    let admitted = p
+        .admit(&state(&occupied("b")))
+        .expect("prior delete satisfies later pre_not");
+    assert_eq!(admitted.receipts.len(), 2);
+    assert_eq!(admitted.state.id(), state(&at("b")).id());
 }
 
 #[test]

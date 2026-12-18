@@ -27,14 +27,14 @@ fn real_fixture_passes_and_tiny_budget_refuses() {
     .expect("fixture readable");
     let m = extract::extract(&ttl).expect("extract");
     assert!(estimate(&m) > 0);
-    assert!(charge(&m).is_ok());
+    assert_eq!(charge(&m), Ok(()));
     assert_eq!(
         charge_with(&m, estimate(&m) - 1),
         Err(DdlRefusal::ResourceLimit {
             limit: "DDL_EMIT_WORK_ITEMS"
         })
     );
-    assert!(charge_with(&m, estimate(&m)).is_ok());
+    assert_eq!(charge_with(&m, estimate(&m)), Ok(()));
 }
 
 #[test]
@@ -69,5 +69,5 @@ fn anti_vacuity_one_pad_fewer_passes_charge() {
     let big = padded(MAX_EMIT_WORK_ITEMS + 1);
     let ok = padded(MAX_EMIT_WORK_ITEMS);
     assert!(charge(&big).is_err());
-    assert!(charge(&ok).is_ok());
+    assert_eq!(charge(&ok), Ok(()));
 }

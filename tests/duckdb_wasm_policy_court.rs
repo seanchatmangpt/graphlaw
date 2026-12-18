@@ -49,7 +49,10 @@ fn unset_roots_refuse_a_view_glob_even_for_a_real_file() {
     std::fs::write(&f, "x\n1\n").expect("write");
     let glob = format!("{r}/*.csv");
     // The identical glob is admitted under an explicit root...
-    assert!(enforce_path_policy_with(&glob, Some(&r), false).is_ok());
+    assert_eq!(
+        enforce_path_policy_with(&glob, Some(&r), false).map_err(|e| format!("{e:?}")),
+        Ok(())
+    );
     // ...and refused with roots unset (no open default).
     let err = enforce_path_policy_with(&glob, None, false).expect_err("unset refuses glob");
     assert!(format!("{err:?}").contains("GRAPHLAW_ATTACH_ROOTS"));
@@ -73,8 +76,14 @@ fn copy_to_and_from_go_through_the_allowlist() {
     let decoy = format!("COPY (SELECT '{r}/x') TO '/tmp/escape-graphlaw.csv'");
     assert!(enforce_copy_policy_with(&decoy, Some(&r)).is_err());
     // non-COPY statements are untouched; unset roots refuse COPY paths
-    assert!(enforce_copy_policy_with("SELECT 1", Some(&r)).is_ok());
-    assert!(enforce_copy_policy_with("SELECT 1", None).is_ok());
+    assert_eq!(
+        enforce_copy_policy_with("SELECT 1", Some(&r)).map_err(|e| format!("{e:?}")),
+        Ok(())
+    );
+    assert_eq!(
+        enforce_copy_policy_with("SELECT 1", None).map_err(|e| format!("{e:?}")),
+        Ok(())
+    );
     assert!(enforce_copy_policy_with(bad_to, None).is_err());
     assert!(enforce_copy_policy_with(&ok_to, None).is_err());
 }
@@ -177,7 +186,10 @@ fn multi_statement_copy_attach_is_refused() {
     assert!(enforce_copy_policy_with(&sql2, Some(&r)).is_err());
     // a trailing semicolon and a `;` inside a literal stay admitted
     let ok = format!("COPY (SELECT ';') TO '{r}/o3.csv';  ");
-    assert!(enforce_copy_policy_with(&ok, Some(&r)).is_ok());
+    assert_eq!(
+        enforce_copy_policy_with(&ok, Some(&r)).map_err(|e| format!("{e:?}")),
+        Ok(())
+    );
 }
 
 #[test]
@@ -255,7 +267,11 @@ fn e_string_escape_bypasses_are_refused_for_copy_and_attach() {
     let err = enforce_copy_policy_with(&iso_copy, Some(&r)).expect_err("bad_escape");
     assert!(format!("{err:?}").contains("backslash escape"), "{err:?}");
     // Same text without the escape admits.
-    assert!(enforce_attach_policy_with(&format!("ATTACH E'{r}/real.db' AS x"), Some(&r)).is_ok());
+    assert_eq!(
+        enforce_attach_policy_with(&format!("ATTACH E'{r}/real.db' AS x"), Some(&r))
+            .map_err(|e| format!("{e:?}")),
+        Ok(())
+    );
     // Control: E-string with only `\\` / `\'` escapes and a plain in-root path admits.
     let ok = format!("COPY t TO E'{r}/out-ok.csv'");
     assert!(enforce_copy_policy_with(&ok, Some(&r)).is_ok(), "control");
@@ -282,7 +298,10 @@ fn cr_terminated_line_comment_does_not_hide_a_statement() {
         msg(enforce_attach_policy_with(attach, Some(&r))).contains("outside GRAPHLAW_ATTACH_ROOTS")
     );
     // control: comment ended by `\n` is unchanged, and a `;` inside the comment text stays hidden
-    assert!(reject_multi_statement("SELECT 1 -- ; x\r\n").is_ok());
+    assert_eq!(
+        reject_multi_statement("SELECT 1 -- ; x\r\n").map_err(|e| format!("{e:?}")),
+        Ok(())
+    );
 }
 
 #[test]
@@ -302,8 +321,16 @@ fn unicode_escape_path_literals_are_refused() {
     ));
     assert!(m.contains("U& unicode-escape"), "{m}");
     // controls: plain literals with the same text admit
-    assert!(enforce_copy_policy_with(&format!("COPY t TO '{r}/o.csv'"), Some(&r)).is_ok());
-    assert!(enforce_attach_policy_with(&format!("ATTACH '{r}/real.db' AS x"), Some(&r)).is_ok());
+    assert_eq!(
+        enforce_copy_policy_with(&format!("COPY t TO '{r}/o.csv'"), Some(&r))
+            .map_err(|e| format!("{e:?}")),
+        Ok(())
+    );
+    assert_eq!(
+        enforce_attach_policy_with(&format!("ATTACH '{r}/real.db' AS x"), Some(&r))
+            .map_err(|e| format!("{e:?}")),
+        Ok(())
+    );
 }
 
 #[test]
@@ -369,7 +396,11 @@ fn non_literal_copy_target_is_refused() {
         assert!(m.contains("non-literal copy target"), "{bad}: {m}");
     }
     // control: literal target admits
-    assert!(enforce_copy_policy_with(&format!("COPY t TO '{r}/lit.csv'"), Some(&r)).is_ok());
+    assert_eq!(
+        enforce_copy_policy_with(&format!("COPY t TO '{r}/lit.csv'"), Some(&r))
+            .map_err(|e| format!("{e:?}")),
+        Ok(())
+    );
 }
 
 const OUTSIDE: &str = "outside GRAPHLAW_ATTACH_ROOTS allowlist";
@@ -579,8 +610,15 @@ fn w269_pragma_import_database_load_install_are_policy_checked() {
     );
     let ext = format!("{r}/ext.duckdb_extension");
     std::fs::write(&ext, b"").expect("w");
-    assert!(enforce_copy_policy_with(&format!("LOAD '{ext}'"), Some(&r)).is_ok());
-    assert!(enforce_copy_policy_with(&format!("INSTALL '{ext}'"), Some(&r)).is_ok());
+    assert_eq!(
+        enforce_copy_policy_with(&format!("LOAD '{ext}'"), Some(&r)).map_err(|e| format!("{e:?}")),
+        Ok(())
+    );
+    assert_eq!(
+        enforce_copy_policy_with(&format!("INSTALL '{ext}'"), Some(&r))
+            .map_err(|e| format!("{e:?}")),
+        Ok(())
+    );
     // bare extension names carry no path
     assert!(
         enforce_copy_policy_with("LOAD httpfs", None).is_ok(),

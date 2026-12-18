@@ -469,5 +469,14 @@ fn n3_pl119_21_four_statutory_paths_and_pccfv2_seal() {
     frame.raw[OFF_RETURN_CUTOFF_EPOCH..OFF_RETURN_CUTOFF_EPOCH + 8]
         .copy_from_slice(&1_807_747_200i64.to_le_bytes());
     seal_pccf_v2(&mut frame);
-    assert!(verify_pccf_v2(&frame.raw).is_ok());
+    let verified = verify_pccf_v2(&frame.raw).expect("valid GW-C3-02 PccfV2 frame must verify");
+    assert_eq!(verified, frame);
+    assert_eq!(
+        u64::from_le_bytes(
+            verified.raw[OFF_ADMISSIBLE_DEDUCTION_CENTS..OFF_ADMISSIBLE_DEDUCTION_CENTS + 8]
+                .try_into()
+                .expect("8-byte slice")
+        ),
+        250_000_000
+    );
 }

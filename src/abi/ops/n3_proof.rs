@@ -12,7 +12,9 @@
 
 use serde_json::{Value, json};
 
-use super::super::{Fail, Res, bad, check_limit, fail_with_details, limit, opt_str, str_field};
+use super::super::{
+    Fail, Res, bad, check_limit, fail_with_details, limit, opt_str_strict, str_field,
+};
 use crate::dialect::{Dialect, Refusal, RefusalKind};
 use crate::law::{
     N3_MAX_BACKWARD_DEPTH, N3_MAX_BACKWARD_SOLUTIONS_PER_GOAL, N3_MAX_DERIVED_FACTS,
@@ -38,7 +40,7 @@ const DEFAULT_LABEL: &str = "source.n3";
 const CODE_INVALID: &str = "N3-PROOF-INVALID";
 
 fn label_of(v: &Value) -> Res<&str> {
-    let label = opt_str(v, "label").unwrap_or(DEFAULT_LABEL);
+    let label = opt_str_strict(v, "label")?.unwrap_or(DEFAULT_LABEL);
     check_limit(
         "n3_proof_label_bytes",
         label.len(),

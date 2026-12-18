@@ -118,7 +118,7 @@ fn parse_args() -> Result<Args, String> {
                     attestation_path,
                     keys,
                 }),
-                Mode::Pubkey => unreachable!(),
+                Mode::Pubkey => unreachable!("handled in outer match above"),
             }
         }
     }

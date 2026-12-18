@@ -341,6 +341,21 @@ fn mount_view(db: &GraphLawDuckDB, view: &Value) -> Result<(), Fail> {
 /// pure [`enforce_attach_policy_with`]; courts drive the pure seam because
 /// the crate is `#![forbid(unsafe_code)]` and edition-2024 `set_var` is
 /// unsafe.
+/// Read `GRAPHLAW_ATTACH_ROOTS` distinguishing unset (`Ok(None)`) from invalid
+/// UTF-8 (`Err(Fail)`). Unset fails closed at the `*_with` policy seams;
+/// invalid UTF-8 fails closed immediately with an explicit error instead of
+/// being silently collapsed to unset via `.ok()`.
+#[cfg(not(target_arch = "wasm32"))]
+fn read_attach_roots() -> Result<Option<String>, Fail> {
+    match std::env::var("GRAPHLAW_ATTACH_ROOTS") {
+        Ok(s) => Ok(Some(s)),
+        Err(std::env::VarError::NotPresent) => Ok(None),
+        Err(std::env::VarError::NotUnicode(_)) => {
+            Err(duckdb_fail("GRAPHLAW_ATTACH_ROOTS contains invalid UTF-8"))
+        }
+    }
+}
+
 fn enforce_attach_policy(sql: &str) -> Result<(), Fail> {
     // wasm32: ATTACH is refused unconditionally (no env read, no
     // path resolution: the module has no host filesystem authority to widen).
@@ -350,7 +365,7 @@ fn enforce_attach_policy(sql: &str) -> Result<(), Fail> {
     }
     #[cfg(not(target_arch = "wasm32"))]
     {
-        let roots = std::env::var("GRAPHLAW_ATTACH_ROOTS").ok();
+        let roots = read_attach_roots()?;
         enforce_attach_policy_with(sql, roots.as_deref())?;
         enforce_copy_policy_with(sql, roots.as_deref())
     }
@@ -587,7 +602,7 @@ pub fn gate_purrdf_dir_request_with(
 
 #[cfg(not(target_arch = "wasm32"))]
 fn enforce_purrdf_dir_policy(dir: &std::path::Path) -> Result<(), Fail> {
-    let roots = std::env::var("GRAPHLAW_ATTACH_ROOTS").ok();
+    let roots = read_attach_roots()?;
     enforce_purrdf_dir_policy_with(dir, roots.as_deref())
 }
 
@@ -632,7 +647,7 @@ fn enforce_path_policy(path: &str, allow_missing_leaf: bool) -> Result<(), Fail>
     }
     #[cfg(not(target_arch = "wasm32"))]
     {
-        let roots = std::env::var("GRAPHLAW_ATTACH_ROOTS").ok();
+        let roots = read_attach_roots()?;
         enforce_path_policy_with(path, roots.as_deref(), allow_missing_leaf)
     }
 }
@@ -2260,8 +2275,9 @@ ex:C a sql:CreateStatement ;
     /// env unset (test process default) the wire ATTACH refuses typed.
     #[test]
     fn attach_env_unset_refused() {
-        assert!(
-            std::env::var("GRAPHLAW_ATTACH_ROOTS").is_err(),
+        assert_eq!(
+            std::env::var_os("GRAPHLAW_ATTACH_ROOTS"),
+            None,
             "court assumes the env is unset in the test process"
         );
         let open = crate::abi::call_json(&json!({
