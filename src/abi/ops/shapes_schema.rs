@@ -288,7 +288,11 @@ pub(in crate::abi) fn op_shapes_emit(v: &Value) -> Res<Value> {
 
 fn datatype_map(v: &Value) -> Res<SchemaDatatypeMap> {
     const XSD: &str = "http://www.w3.org/2001/XMLSchema#";
-    let dt = v.get("datatypes");
+    let dt = match v.get("datatypes") {
+        None | Some(Value::Null) => None,
+        Some(d @ Value::Object(_)) => Some(d),
+        Some(_) => return Err(bad("`datatypes` must be an object")),
+    };
     let pick = |k: &str, default: &str| -> Res<String> {
         match dt.and_then(|d| d.get(k)) {
             None => Ok(format!("{XSD}{default}")),

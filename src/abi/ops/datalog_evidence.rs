@@ -176,11 +176,15 @@ fn eval_fail<E: std::fmt::Debug>(e: EvalError<E>) -> Fail {
 }
 
 fn completeness_of(v: &Value) -> Res<SearchCompleteness> {
-    Ok(match v.get("completeness").and_then(Value::as_str) {
-        None | Some("complete") => SearchCompleteness::Complete,
-        Some("undetermined") => SearchCompleteness::Undetermined,
-        Some("not_evaluated") => SearchCompleteness::NotEvaluated,
-        Some(other) => return Err(bad(format!("unknown completeness `{other}`"))),
+    Ok(match v.get("completeness") {
+        None | Some(Value::Null) => SearchCompleteness::Complete,
+        Some(Value::String(s)) => match s.as_str() {
+            "complete" => SearchCompleteness::Complete,
+            "undetermined" => SearchCompleteness::Undetermined,
+            "not_evaluated" => SearchCompleteness::NotEvaluated,
+            other => return Err(bad(format!("unknown completeness `{other}`"))),
+        },
+        Some(_) => return Err(bad("`completeness` must be a string or null")),
     })
 }
 
@@ -229,12 +233,14 @@ pub(in crate::abi) fn op_datalog_evidence(v: &Value) -> Res<Value> {
     }
     .identity(&mut Memory::new(&mut Resident))
     .map_err(|e| engine_rejected("datalog evidence reason", &e))?;
+    let closure_declared = match v.get("closure_declared") {
+        None => true,
+        Some(Value::Bool(b)) => *b,
+        Some(_) => return Err(bad("`closure_declared` must be a boolean")),
+    };
     let scope = NegationScope {
         completeness: completeness_of(v)?,
-        closure_declared: v
-            .get("closure_declared")
-            .and_then(Value::as_bool)
-            .unwrap_or(true),
+        closure_declared,
         missing_scope_reason: reason,
     };
 

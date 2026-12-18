@@ -13,7 +13,7 @@
 //! from what the Rust table emits (including the four owned ARTIFACTS rows).
 //! Exit codes: 0 ok, 1 drift, 2 usage or I/O error.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use graphlaw::registry::{
@@ -245,8 +245,47 @@ fn check() -> ExitCode {
     }
 }
 
+fn write_atomic(path: &Path, body: &str) -> std::io::Result<()> {
+    use std::io::Write;
+    let parent = path
+        .parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .unwrap_or_else(|| Path::new("."));
+    let file_name = path
+        .file_name()
+        .map(|n| n.to_string_lossy())
+        .unwrap_or_default();
+    let tmp = parent.join(format!(".{file_name}.tmp.{}", std::process::id()));
+    let res = (|| -> std::io::Result<()> {
+        let mut f = std::fs::File::create(&tmp)?;
+        f.write_all(body.as_bytes())?;
+        f.sync_all()?;
+        drop(f);
+        std::fs::rename(&tmp, path)?;
+        Ok(())
+    })();
+    if let Err(e) = res {
+        let _ = std::fs::remove_file(&tmp);
+        return Err(e);
+    }
+    std::fs::File::open(parent)?.sync_all()?;
+    Ok(())
+}
+
 fn write() -> ExitCode {
     let dir = registry_dir();
+    // Compute and validate ARTIFACTS.blake3 before creating/writing any file.
+    // The wasm row pins a build artifact and is preserved verbatim.
+    let artifacts_path = dir.join(ARTIFACTS_FILE);
+    let existing = match std::fs::read_to_string(&artifacts_path) {
+        Ok(text) => Some(text),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
+        Err(e) => return usage(&format!("cannot read {ARTIFACTS_FILE}: {e}")),
+    };
+    let artifacts_body = match artifacts_repin(existing.as_deref()) {
+        Ok(b) => b,
+        Err(e) => return usage(&e),
+    };
     if let Err(e) = std::fs::create_dir_all(&dir) {
         return usage(&format!("cannot create {}: {e}", dir.display()));
     }
@@ -255,20 +294,13 @@ fn write() -> ExitCode {
         ("capability-registry.ttl", registry_turtle()),
         ("mcp-manifest.json", mcp_manifest_pretty()),
     ] {
-        if let Err(e) = std::fs::write(dir.join(file), body) {
+        let target = dir.join(file);
+        if let Err(e) = write_atomic(&target, &body) {
             return usage(&format!("cannot write {file}: {e}"));
         }
-        println!("wrote {}", dir.join(file).display());
+        println!("wrote {}", target.display());
     }
-    // Re-pin the owned ARTIFACTS.blake3 rows from live computed digests. The wasm
-    // row pins a build artifact and is preserved verbatim (never touched here).
-    let artifacts_path = dir.join(ARTIFACTS_FILE);
-    let existing = std::fs::read_to_string(&artifacts_path).ok();
-    let body = match artifacts_repin(existing.as_deref()) {
-        Ok(b) => b,
-        Err(e) => return usage(&e),
-    };
-    if let Err(e) = std::fs::write(&artifacts_path, &body) {
+    if let Err(e) = write_atomic(&artifacts_path, &artifacts_body) {
         return usage(&format!("cannot write {ARTIFACTS_FILE}: {e}"));
     }
     println!("repinned {}", artifacts_path.display());

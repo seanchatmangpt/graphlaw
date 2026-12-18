@@ -268,34 +268,66 @@ fn write_ocel2_sqlite(trace: &OcelTrace, path: &str) -> Result<usize, String> {
     }
     sql.push_str("COMMIT;\n");
 
+    let dest = std::path::Path::new(path);
+    let parent = dest
+        .parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .unwrap_or_else(|| std::path::Path::new("."));
+    let file_name = dest
+        .file_name()
+        .ok_or_else(|| format!("invalid output path: {path}"))?
+        .to_string_lossy();
+    let tmp = parent.join(format!(".{file_name}.tmp.{}", std::process::id()));
+
     let mut child = Command::new("sqlite3")
-        .arg(path)
+        .arg(&tmp)
         .stdin(std::process::Stdio::piped())
         .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped())
         .spawn()
         .map_err(|e| {
+            let _ = std::fs::remove_file(&tmp);
             format!(
                 "REFUSAL-04 CAPABILITY: cannot execute system sqlite3 CLI ({e}); \
                  OCEL v2 export requires it to write the pm4py-schema database"
             )
         })?;
     use std::io::Write as _;
-    child
+    let write_res = child
         .stdin
         .take()
         .expect("piped stdin")
-        .write_all(sql.as_bytes())
-        .map_err(|e| format!("sqlite3 stdin write failed: {e}"))?;
-    let out = child
-        .wait_with_output()
-        .map_err(|e| format!("sqlite3 wait: {e}"))?;
+        .write_all(sql.as_bytes());
+    if let Err(e) = write_res {
+        let _ = child.kill();
+        let _ = child.wait();
+        let _ = std::fs::remove_file(&tmp);
+        return Err(format!("sqlite3 stdin write failed: {e}"));
+    }
+    let out = child.wait_with_output().map_err(|e| {
+        let _ = std::fs::remove_file(&tmp);
+        format!("sqlite3 wait: {e}")
+    })?;
     if !out.status.success() {
+        let _ = std::fs::remove_file(&tmp);
         return Err(format!(
             "sqlite3 exited {:?}: {}",
             out.status.code(),
             String::from_utf8_lossy(&out.stderr)
         ));
     }
+    let publish = (|| -> std::io::Result<()> {
+        std::fs::File::open(&tmp)?.sync_all()?;
+        std::fs::rename(&tmp, dest)?;
+        Ok(())
+    })();
+    if let Err(e) = publish {
+        let _ = std::fs::remove_file(&tmp);
+        return Err(format!("ocel export publish failed for {path}: {e}"));
+    }
+    std::fs::File::open(parent)
+        .and_then(|d| d.sync_all())
+        .map_err(|e| format!("ocel export parent dir sync failed: {e}"))?;
     Ok(trace.events.len())
 }
 

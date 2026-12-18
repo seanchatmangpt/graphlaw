@@ -681,10 +681,32 @@ struct StmtCacheSeam {
     /// synthesis. Hand-built ASTs without a graph anchor fall back to
     /// BLAKE3 of the (already-carried) SQL string — still digest-keyed,
     /// still synthesis-free. `prepared_hits` counts reuse events. Entries
-    /// are evicted by the LRU beyond capacity and flushed on any stored-
-    /// data mutation so stale plans cannot survive a schema change.
+    /// are evicted FIFO at `PREPARED_STATEMENT_CACHE_CAPACITY` and flushed
+    /// on any stored-data mutation so stale plans cannot survive a schema
+    /// change.
     prepared_keys: std::cell::RefCell<std::collections::HashSet<[u8; 32]>>,
+    prepared_order: std::cell::RefCell<std::collections::VecDeque<[u8; 32]>>,
     prepared_hits: std::cell::Cell<u64>,
+}
+
+impl StmtCacheSeam {
+    fn insert(&self, key: [u8; 32]) {
+        let mut keys = self.prepared_keys.borrow_mut();
+        if keys.insert(key) {
+            let mut order = self.prepared_order.borrow_mut();
+            order.push_back(key);
+            while order.len() > PREPARED_STATEMENT_CACHE_CAPACITY {
+                if let Some(evicted) = order.pop_front() {
+                    keys.remove(&evicted);
+                }
+            }
+        }
+    }
+
+    fn clear(&self) {
+        self.prepared_keys.borrow_mut().clear();
+        self.prepared_order.borrow_mut().clear();
+    }
 }
 
 /// Statement-cache mirror key: the canonical AST digest `h_ast` when the
@@ -1005,6 +1027,19 @@ fn copy_to_path(sql: &str) -> Option<String> {
 /// `String` warning for [`ExecutionReceipt::artifact_warning`], never a panic.
 fn hash_file_sha512_32(path: &str) -> Result<(String, u64), String> {
     use std::io::Read;
+    const MAX_ARTIFACT_BYTES: u64 = 1024 * 1024 * 1024; // 1 GiB
+    let meta = std::fs::symlink_metadata(path).map_err(|e| format!("artifact stat failed: {e}"))?;
+    if !meta.file_type().is_file() {
+        return Err(
+            "artifact path is not a regular file (symlink/FIFO/device refused)".to_string(),
+        );
+    }
+    if meta.len() > MAX_ARTIFACT_BYTES {
+        return Err(format!(
+            "artifact exceeds max hashable size ({} > {MAX_ARTIFACT_BYTES} bytes)",
+            meta.len()
+        ));
+    }
     let mut file = std::fs::File::open(path).map_err(|e| format!("artifact open failed: {e}"))?;
     let mut hasher = Sha512::new();
     let mut buf = [0u8; 8192];
@@ -1016,8 +1051,13 @@ fn hash_file_sha512_32(path: &str) -> Result<(String, u64), String> {
         if n == 0 {
             break;
         }
-        hasher.update(&buf[..n]);
         total = total.saturating_add(n as u64);
+        if total > MAX_ARTIFACT_BYTES {
+            return Err(format!(
+                "artifact exceeds max hashable size (> {MAX_ARTIFACT_BYTES} bytes)"
+            ));
+        }
+        hasher.update(&buf[..n]);
     }
     let d = hasher.finalize();
     Ok((hex::encode(&d[..32]), total))
@@ -1574,7 +1614,7 @@ impl GraphLawDuckDB {
                 .prepared_hits
                 .set(self.stmt_cache.prepared_hits.get() + 1);
         } else {
-            self.stmt_cache.prepared_keys.borrow_mut().insert(stmt_key);
+            self.stmt_cache.insert(stmt_key);
         }
         let duck_params: Vec<Box<dyn frozen_duckdb::ToSql>> = compiled
             .params
@@ -1848,7 +1888,7 @@ impl GraphLawDuckDB {
             // Stored-data mutation: drop prepared handles so no stale plan
             // survives a schema/data change, then bump the C1 plan epoch.
             self.conn.flush_prepared_statement_cache();
-            self.stmt_cache.prepared_keys.borrow_mut().clear();
+            self.stmt_cache.clear();
             self.cache.bump();
         }
 
@@ -2005,7 +2045,7 @@ impl GraphLawDuckDB {
         // any prepared handle compiled against the old one — flush the
         // statement cache so no stale plan survives.
         self.conn.flush_prepared_statement_cache();
-        self.stmt_cache.prepared_keys.borrow_mut().clear();
+        self.stmt_cache.clear();
         self.cache.bump();
         Ok(())
     }
@@ -2030,7 +2070,7 @@ impl GraphLawDuckDB {
         );
         self.conn.execute_batch(&sql)?;
         self.conn.flush_prepared_statement_cache();
-        self.stmt_cache.prepared_keys.borrow_mut().clear();
+        self.stmt_cache.clear();
         self.cache.bump();
         Ok(())
     }
@@ -2056,6 +2096,13 @@ impl GraphLawDuckDB {
 
     /// Verifies zone map pruning by retrieving DuckDB's physical execution plan.
     pub fn explain_ast_query(&self, compiled: &CompiledQuery) -> Result<String, EvaluatorError> {
+        if !compiled.verify_seal() {
+            return Err(EvaluatorError::ReceiptError(
+                "admission seal mismatch in explain_ast_query: CompiledQuery is not in its \
+                 admitted compile state; re-compile via compile_turtle (sole-admission path)"
+                    .to_string(),
+            ));
+        }
         let mut stmt = self.conn.prepare(&format!("EXPLAIN {}", compiled.sql))?;
         let duck_params: Vec<Box<dyn frozen_duckdb::ToSql>> = compiled
             .params

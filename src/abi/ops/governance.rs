@@ -278,11 +278,12 @@ pub(in crate::abi) fn op_policy(v: &Value) -> Res<Value> {
     };
     // Count by the key `policy::admit` actually reads: a bare array, or an
     // object's `policy` array; string forms are parsed first.
-    let parsed;
+    let parsed: Value;
     let policy_val: Option<&Value> = match v.get("policy") {
         Some(Value::String(t)) => {
-            parsed = serde_json::from_str::<Value>(t).ok();
-            parsed.as_ref()
+            parsed = serde_json::from_str::<Value>(t)
+                .map_err(|e| bad(format!("invalid `policy` JSON string: {e}")))?;
+            Some(&parsed)
         }
         other => other,
     };

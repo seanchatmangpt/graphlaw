@@ -156,12 +156,15 @@ pub(in crate::abi) fn op_n3_check(v: &Value) -> Res<Value> {
         "counts": counts,
     });
     if !report.valid() {
-        let message = format!(
-            "proof refused: {} validity condition failure(s); first: {} {}",
-            report.failures.len(),
-            report.failures[0].condition,
-            report.failures[0].detail
-        );
+        let message = match report.failures.first() {
+            Some(first) => format!(
+                "proof refused: {} validity condition failure(s); first: {} {}",
+                report.failures.len(),
+                first.condition,
+                first.detail
+            ),
+            None => "proof refused: proof did not satisfy validity checks".to_owned(),
+        };
         let mut details = body;
         details["code"] = json!(CODE_INVALID);
         return Err(fail_with_details(

@@ -157,7 +157,13 @@ pub fn verify_leased_proof(
         });
     }
     let source_digest = lease_digest_source(source);
-    if source_digest != lease_digest {
+    let a = source_digest.as_bytes();
+    let b = lease_digest.as_bytes();
+    let mut diff = a.len() ^ b.len();
+    for (&x, &y) in a.iter().zip(b.iter()) {
+        diff |= usize::from(x ^ y);
+    }
+    if diff != 0 {
         return Err(ProofLeaseError::LeaseDigestMismatch {
             lease_digest: lease_digest.to_string(),
             source_digest,

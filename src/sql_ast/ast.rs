@@ -698,7 +698,7 @@ pub struct CompiledQuery {
     /// behavior (sql-rdf Rec. section 1.4 receipt law unchanged).
     pub cacheable: bool,
     /// Private admission seal (RUST-5 sole-admission direction, appended
-    /// v26.10.22 lane L4): `blake3(sql bytes ‖ cacheable byte ‖
+    /// v26.10.22 lane L4): `SHA-512[..32](sql bytes ‖ cacheable byte ‖
     /// receipt_state 32B-or-zero-marker ‖ canon_graph_bytes ‖ presence-flag
     /// bytes)`, computed by [`CompiledQuery::reseal`] at the end of every
     /// admitted compile. `pub(super)` so the parent court can read the

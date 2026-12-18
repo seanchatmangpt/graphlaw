@@ -65,7 +65,18 @@ impl Dialect {
         match self {
             Dialect::N3 => Tier::N3Logic,
             Dialect::SqlRdf => Tier::Relational,
-            _ => Tier::Rdf,
+            Dialect::Turtle
+            | Dialect::TriG
+            | Dialect::NTriples
+            | Dialect::NQuads
+            | Dialect::RdfXml
+            | Dialect::JsonLd
+            | Dialect::YamlLd
+            | Dialect::TriX
+            | Dialect::HexTuples
+            | Dialect::ShExC
+            | Dialect::ShExJ
+            | Dialect::Sparql => Tier::Rdf,
         }
     }
 }

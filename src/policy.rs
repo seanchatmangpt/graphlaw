@@ -234,6 +234,9 @@ pub fn admit_parsed(problem: &Problem, policy: &[Entry]) -> Result<PolicyAdmitte
     if problem.initial.is_empty() {
         return Err(malformed("problem has no initial states".into()));
     }
+    if problem.goal_facts.is_empty() {
+        return Err(malformed("problem has no goal facts".into()));
+    }
     for s in &problem.initial {
         if !problem.states.contains_key(s) {
             return Err(malformed(format!("initial state `{s}` is not declared")));
@@ -297,6 +300,17 @@ pub fn admit_parsed(problem: &Problem, policy: &[Entry]) -> Result<PolicyAdmitte
                     &e.action,
                     format!(
                         "outcome `{}` of action `{}` from `{s}` is not a transition of the problem",
+                        o.state, e.action
+                    ),
+                ));
+            }
+            if o.probability_ppm == 0 {
+                return Err(PolicyRefused::new(
+                    PolicyRefusalKind::BadMass,
+                    &s,
+                    &e.action,
+                    format!(
+                        "outcome `{}` of action `{}` from `{s}` has zero probability mass",
                         o.state, e.action
                     ),
                 ));
@@ -410,7 +424,9 @@ mod json {
                         .to_string(),
                 );
             }
-            p.states.insert(id.to_string(), facts);
+            if p.states.insert(id.to_string(), facts).is_some() {
+                return Err(malformed(format!("duplicate state id `{id}`")));
+            }
         }
         for s in req_arr(&v, "initial_states", "problem")? {
             p.initial.push(

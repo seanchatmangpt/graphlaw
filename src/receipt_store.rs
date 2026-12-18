@@ -469,6 +469,14 @@ impl ReceiptStore {
         Ok(store)
     }
 
+    /// Open an existing store rooted at `dir` without creating directories or
+    /// sweeping orphaned temp files.
+    pub fn open_readonly(dir: &Path) -> Result<Self, StoreError> {
+        Ok(Self {
+            dir: dir.to_path_buf(),
+        })
+    }
+
     /// Remove orphaned `.tmp-*` files (left by a crash between create and rename)
     /// at least `min_age` old, across the store root and every subject directory.
     /// [`ReceiptStore::open`] calls this with a 30 s grace so an in-flight writer

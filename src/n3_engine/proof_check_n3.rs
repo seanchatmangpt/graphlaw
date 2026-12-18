@@ -550,11 +550,9 @@ impl N3Proof {
         {
             return Resolution::Given;
         }
-        if let Some(index) = self
-            .steps
-            .iter()
-            .position(|step| matches_rule(&step.conclusion, statement))
-        {
+        if let Some(index) = self.steps.iter().enumerate().find_map(|(index, step)| {
+            (self.resolvable(index) && matches_rule(&step.conclusion, statement)).then_some(index)
+        }) {
             return Resolution::Step(index);
         }
         if self

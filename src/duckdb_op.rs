@@ -66,7 +66,7 @@
 //! and dies with the process/instance (documented ephemeral-cursor contract).
 
 use std::collections::HashMap;
-use std::sync::{Mutex, OnceLock, PoisonError};
+use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
 use serde_json::{Value, json};
 
@@ -150,8 +150,8 @@ pub const fn conn_memory_limit_mib(wasm: bool) -> usize {
 
 /// Session registry, process-local (crash-only, bounded by [`MAX_SESSIONS`];
 /// closing a session frees its connection).
-fn sessions() -> &'static Mutex<HashMap<String, GraphLawDuckDB>> {
-    static S: OnceLock<Mutex<HashMap<String, GraphLawDuckDB>>> = OnceLock::new();
+fn sessions() -> &'static Mutex<HashMap<String, Arc<Mutex<GraphLawDuckDB>>>> {
+    static S: OnceLock<Mutex<HashMap<String, Arc<Mutex<GraphLawDuckDB>>>>> = OnceLock::new();
     S.get_or_init(|| Mutex::new(HashMap::new()))
 }
 
@@ -1432,11 +1432,15 @@ pub fn dispatch(v: &Value) -> Result<Value, Fail> {
 fn exec(v: &Value) -> Result<Value, Fail> {
     match v.get("session").and_then(Value::as_str) {
         Some(name) => {
-            let map = sessions().lock().unwrap_or_else(PoisonError::into_inner);
-            let db = map
-                .get(name)
-                .ok_or_else(|| duckdb_fail(format!("unknown or expired session `{name}`")))?;
-            exec_on(v, db)
+            let db =
+                {
+                    let map = sessions().lock().unwrap_or_else(PoisonError::into_inner);
+                    Arc::clone(map.get(name).ok_or_else(|| {
+                        duckdb_fail(format!("unknown or expired session `{name}`"))
+                    })?)
+                };
+            let db_guard = db.lock().unwrap_or_else(PoisonError::into_inner);
+            exec_on(v, &db_guard)
         }
         None => {
             let db = open_connection()?;
@@ -1773,6 +1777,16 @@ fn open_session(v: &Value) -> Result<Value, Fail> {
     if name.is_empty() {
         return Err(duckdb_fail("`session` must be a non-empty string"));
     }
+    {
+        let map = sessions().lock().unwrap_or_else(PoisonError::into_inner);
+        if map.contains_key(name) {
+            return Err(duckdb_fail(format!(
+                "session `{name}` already exists (close it before reopening)"
+            )));
+        }
+        check_limit("duckdb_sessions", map.len() + 1, MAX_SESSIONS)?;
+    }
+    let db = Arc::new(Mutex::new(open_connection()?));
     let mut map = sessions().lock().unwrap_or_else(PoisonError::into_inner);
     if map.contains_key(name) {
         return Err(duckdb_fail(format!(
@@ -1780,7 +1794,7 @@ fn open_session(v: &Value) -> Result<Value, Fail> {
         )));
     }
     check_limit("duckdb_sessions", map.len() + 1, MAX_SESSIONS)?;
-    map.insert(name.to_string(), open_connection()?);
+    map.insert(name.to_string(), db);
     Ok(json!({"session": name}))
 }
 

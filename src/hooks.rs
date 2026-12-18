@@ -408,9 +408,28 @@ impl HookPack {
                         )
                         .map_err(|e| Refusal::engine(Dialect::Sparql, e))?
                     {
-                        SparqlResult::Graph(g) => b
-                            .push_dataset(&g)
-                            .map_err(|e| Refusal::engine(Dialect::NQuads, e))?,
+                        SparqlResult::Graph(g) => {
+                            let state_upper = current.quad_count().saturating_add(g.quad_count());
+                            let added_upper = state_upper.saturating_sub(state.quad_count());
+                            if added_upper > MAX_ADDED_QUADS {
+                                return Err(refuse(
+                                    RefusalKind::ResourceLimit,
+                                    format!(
+                                        "resource limit `hook_added_quads` exceeded: {added_upper} > {MAX_ADDED_QUADS}"
+                                    ),
+                                ));
+                            }
+                            if state_upper > MAX_STATE_QUADS {
+                                return Err(refuse(
+                                    RefusalKind::ResourceLimit,
+                                    format!(
+                                        "resource limit `state_quads` exceeded: {state_upper} > {MAX_STATE_QUADS}"
+                                    ),
+                                ));
+                            }
+                            b.push_dataset(&g)
+                                .map_err(|e| Refusal::engine(Dialect::NQuads, e))?
+                        }
                         other => {
                             return Err(refuse(
                                 RefusalKind::Unsupported,

@@ -1,9 +1,10 @@
 //! W04 — WASM artifact size ceiling + header court (native companion to
-//! scripts/wasm_audit.sh). Honors GRAPHLAW_WASM. A missing artifact fails
-//! the court. The ceiling is the 64 MiB sandbox wall.
+//! scripts/wasm_audit.sh). Honors GRAPHLAW_WASM and CARGO_TARGET_DIR. A missing
+//! artifact fails the court. The ceiling is the 128 MB policy ceiling
+//! (re-anchored from 64 MiB).
 //!
 //! History: pre-DuckDB-pin artifacts were ~7,104,147 B (7.1 MB class). The
-//! DuckDB-linked artifact is the M4 witness class (~45 MB, ceiling 64 MiB).
+//! DuckDB-linked artifact is the M4 witness class (~45 MB, ceiling 128 MB).
 //! No byte digest is pinned here — digests are asserted by the registry
 //! artifact pins, not by this court. This court asserts size-class and
 //! section facts only.
@@ -29,9 +30,15 @@ fn subject() -> Option<PathBuf> {
         let p = PathBuf::from(p);
         return if p.is_file() { Some(p) } else { None };
     }
-    let p = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("target/wasm32-wasip1/wasm/graphlaw_wasm.wasm");
+    let target_dir = std::env::var_os("CARGO_TARGET_DIR")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("target-wasm"));
+    let p = target_dir.join("wasm32-wasip1/wasm/graphlaw_wasm.wasm");
     if p.is_file() { Some(p) } else { None }
+}
+
+fn require_engine() -> bool {
+    std::env::var("GRAPHLAW_REQUIRE_ENGINE").as_deref() == Ok("1")
 }
 
 fn engine_link_env_resolved() -> bool {
@@ -116,7 +123,7 @@ fn wasm_artifact_within_size_ceiling_and_valid_header() {
     );
     assert!(
         len <= MAX_BYTES,
-        "WASM_SIZE_COURT: {} is {} bytes, exceeding the {}-byte (64 MiB) ceiling by {} bytes. \
+        "WASM_SIZE_COURT: {} is {} bytes, exceeding the {}-byte (128 MB) ceiling by {} bytes. \
          Slim the artifact (features/opt-levels/strip) before landing.",
         path.display(),
         len,
@@ -145,6 +152,12 @@ fn wasm_artifact_within_size_ceiling_and_valid_header() {
 #[test]
 fn wasm_artifact_proves_engine_link_when_env_resolves() {
     if !engine_link_env_resolved() {
+        if require_engine() {
+            panic!(
+                "WASM_SIZE_COURT: GRAPHLAW_REQUIRE_ENGINE=1 but GRAPHLAW_WASM is not set \
+                 (or path is not a file) — engine link not verified."
+            );
+        }
         println!(
             "SKIP [wasm-engine-link]: GRAPHLAW_WASM not set (or path not a file); \
              the engine-link size-class assertion is environment-gated and did not run. \
@@ -157,6 +170,15 @@ fn wasm_artifact_proves_engine_link_when_env_resolves() {
         .unwrap_or_else(|e| panic!("WASM_SIZE_COURT: cannot read {}: {e}", path.display()));
     let len = bytes.len() as u64;
     if len < ENGINE_LINK_MIN_BYTES {
+        if require_engine() {
+            panic!(
+                "WASM_SIZE_COURT: GRAPHLAW_REQUIRE_ENGINE=1 but {} is {} bytes \
+                 (< {}-byte M4 witness) — engine link not verified.",
+                path.display(),
+                len,
+                ENGINE_LINK_MIN_BYTES
+            );
+        }
         // Legacy pin class: the artifact matches the pre-DuckDB-pin shape
         // (~7.1 MB, no engine). Loud typed SKIP; never read as an engine-link pass.
         println!(

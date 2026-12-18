@@ -311,7 +311,17 @@ pub fn check(document: &dyn Document) -> Report {
         for resolution in document.dependencies(index) {
             report.checked[condition_index("C4")] += 1;
             match resolution {
-                Resolution::Step(target) => dependencies.push(target),
+                Resolution::Step(target) if target < document.step_count() => {
+                    dependencies.push(target);
+                }
+                Resolution::Step(target) => report.fail(
+                    "C4",
+                    document.describe(index),
+                    format!(
+                        "uses step index {target}, which is out of bounds (step count {})",
+                        document.step_count()
+                    ),
+                ),
                 Resolution::Given => {}
                 Resolution::Unresolved(detail) => report.fail("C4", document.describe(index),
                     format!("uses {}, which is neither an instance of a step's conclusion nor given by the source", detail)),
@@ -353,7 +363,15 @@ pub fn check(document: &dyn Document) -> Report {
             report.fail("C3", claim.clone(), "is claimed more than once".to_string());
         }
         match document.claim_resolution(index) {
-            Resolution::Step(target) => roots.push(target),
+            Resolution::Step(target) if target < document.step_count() => roots.push(target),
+            Resolution::Step(target) => report.fail(
+                "C4",
+                claim.clone(),
+                format!(
+                    "resolved to step index {target}, which is out of bounds (step count {})",
+                    document.step_count()
+                ),
+            ),
             Resolution::Given => {}
             Resolution::Unresolved(_) => report.fail(
                 "C4",
@@ -364,7 +382,15 @@ pub fn check(document: &dyn Document) -> Report {
         for dependency in document.claim_dependencies(index) {
             report.checked[condition_index("C4")] += 1;
             match dependency {
-                Resolution::Step(target) => roots.push(target),
+                Resolution::Step(target) if target < document.step_count() => roots.push(target),
+                Resolution::Step(target) => report.fail(
+                    "C4",
+                    claim.clone(),
+                    format!(
+                        "depends on step index {target}, which is out of bounds (step count {})",
+                        document.step_count()
+                    ),
+                ),
                 Resolution::Given => {}
                 Resolution::Unresolved(detail) => report.fail("C4", claim.clone(), detail),
             }

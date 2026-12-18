@@ -45,11 +45,11 @@ pub struct Observation {
 
 /// Evaluate one Chicago observation without manufacturing authority.
 pub fn evaluate(observation: Observation) -> Standing {
-    if !observation.attempt_observed {
-        return Standing::Unknown;
-    }
     if observation.violation_observed {
         return Standing::Refused;
+    }
+    if !observation.attempt_observed {
+        return Standing::Unknown;
     }
     if !observation.independent_observer
         || !observation.postconditions_satisfied
@@ -161,7 +161,10 @@ pub fn generate_falsifier(law: &Value, seed: &Value) -> Result<Value, String> {
                 .get("autonomy_limit")
                 .and_then(Value::as_u64)
                 .ok_or_else(|| "autonomy_limit must be an unsigned integer".to_string())?;
-            object.insert(dimension.to_string(), Value::from(limit + 1));
+            let next = limit
+                .checked_add(1)
+                .ok_or_else(|| "autonomy_limit overflows u64".to_string())?;
+            object.insert(dimension.to_string(), Value::from(next));
         }
         other => return Err(format!("unsupported falsifier mutation {other}")),
     }
@@ -228,7 +231,7 @@ pub fn temporal_rule_holds(events: &[&str], rule: &str) -> bool {
     let Some((before, after)) = rule.split_once('<') else {
         return false;
     };
-    if before == after {
+    if before.is_empty() || after.is_empty() || after.contains('<') || before == after {
         return false;
     }
     let mut pending = 0usize;

@@ -539,7 +539,11 @@ impl EvidenceRing {
     /// drained slot, so the ledger covers every attempted push). Idempotent.
     pub fn close(&self) {
         if !self.shutdown_flag.swap(true, Ordering::Relaxed)
-            && let Some(h) = self.drainer.lock().expect("drainer lock poisoned").take()
+            && let Some(h) = self
+                .drainer
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .take()
         {
             let _ = h.join();
         }

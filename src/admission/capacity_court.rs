@@ -49,6 +49,9 @@ pub fn admit(
     if s.w_eff == 0 {
         return Err(CapacityRefusal::ZeroWidthLimit);
     }
+    if width == 0 {
+        return Err(CapacityRefusal::ZeroWidthLimit);
+    }
     if now_ms < s.cooldown_until_ms {
         return Err(CapacityRefusal::CooldownActive {
             remaining_ms: s.cooldown_until_ms - now_ms,
@@ -127,6 +130,14 @@ mod tests {
         let s = CapacitySignal { w_eff: 0, ..sig() };
         assert_eq!(
             admit(2_000, 1, Some(&s)),
+            Err(CapacityRefusal::ZeroWidthLimit)
+        );
+    }
+
+    #[test]
+    fn refuses_zero_width() {
+        assert_eq!(
+            admit(2_000, 0, Some(&sig())),
             Err(CapacityRefusal::ZeroWidthLimit)
         );
     }

@@ -95,6 +95,17 @@ fn host_item(input: &str) -> Value {
         "invalid"
     };
     let is_name = kind == "reg-name";
+    if kind == "invalid" {
+        return json!({
+            "ok": false,
+            "code": "host-invalid",
+            "message": format!("invalid host `{host}`"),
+            "userinfo": userinfo,
+            "host": host,
+            "port": port,
+            "host_kind": kind,
+        });
+    }
     json!({
         "ok": true,
         "userinfo": userinfo,

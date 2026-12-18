@@ -67,11 +67,35 @@ const PER_FACT_OVERHEAD_BYTES: usize = 256;
 // broad subject/predicate fact probe unrelated multi-premise checks.  Keep
 // the original single-premise hot path for large programs.
 const MULTI_PREMISE_AGENDA_RULE_LIMIT: usize = 2048;
+/// Default cap on nested `log:conclusion` recursion depth.
+const MAX_CONCLUSION_DEPTH: usize = 32;
+
+std::thread_local! {
+    static CONCLUSION_DEPTH: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+struct ConclusionDepthGuard {
+    previous: usize,
+}
+
+impl ConclusionDepthGuard {
+    fn enter(depth: usize) -> Self {
+        let previous = CONCLUSION_DEPTH.with(|slot| slot.replace(depth));
+        Self { previous }
+    }
+}
+
+impl Drop for ConclusionDepthGuard {
+    fn drop(&mut self) {
+        CONCLUSION_DEPTH.with(|slot| slot.set(self.previous));
+    }
+}
 
 #[derive(Debug, Clone)]
 struct SearchBudget {
     steps: usize,
     nested_match_steps: usize,
+    conclusion_depth: usize,
     max_iterations: usize,
     max_steps: usize,
     max_backward_depth: usize,
@@ -102,6 +126,7 @@ impl SearchBudget {
         Self {
             steps: 0,
             nested_match_steps: 0,
+            conclusion_depth: CONCLUSION_DEPTH.with(std::cell::Cell::get),
             max_iterations: options.max_iterations,
             max_steps: options.max_match_steps,
             max_backward_depth: options.max_backward_depth,
@@ -123,6 +148,7 @@ impl SearchBudget {
         Self {
             steps: 0,
             nested_match_steps: 0,
+            conclusion_depth: 0,
             max_iterations: ReasonerOptions::default().max_iterations,
             max_steps: DEFAULT_MAX_MATCH_STEPS,
             max_backward_depth: max_depth,
@@ -141,7 +167,9 @@ impl SearchBudget {
     }
 
     fn tick(&mut self) -> bool {
-        if self.steps >= self.max_steps {
+        if self.steps >= self.max_steps
+            || self.steps.saturating_add(self.nested_match_steps) >= self.max_total_steps
+        {
             self.hit_limit(ReasonerLimit::MatchSteps);
             return false;
         }
@@ -162,13 +190,16 @@ impl SearchBudget {
         }
     }
 
-    fn nested_options(&self) -> ReasonerOptions {
+    fn nested_options(&self) -> Option<ReasonerOptions> {
         // Per-search and per-iteration caps are unchanged; cost across nesting
         // levels is bounded by the run-wide step budget, of which a nested run
         // gets what is left.
         let used = self.steps.saturating_add(self.nested_match_steps);
         let remaining_steps = self.max_total_steps.saturating_sub(used);
-        ReasonerOptions {
+        if remaining_steps == 0 {
+            return None;
+        }
+        Some(ReasonerOptions {
             max_iterations: self.max_iterations,
             max_match_steps: self.max_steps,
             max_backward_depth: self.max_backward_depth,
@@ -176,14 +207,14 @@ impl SearchBudget {
             max_term_bytes: self.max_term_bytes,
             max_total_bytes: self.max_total_bytes,
             max_closure_facts: self.max_closure_facts,
-            max_total_steps: remaining_steps.max(1),
+            max_total_steps: remaining_steps,
             trace: false,
             proof: false,
             // `eval_log_conclusion` (the only caller) reads only
             // `result.derived`/`.is_complete()`/`.errors` off this nested
             // run's result -- never `.explicit`/`.explicit_sources`.
             include_explicit: false,
-        }
+        })
     }
 
     fn absorb_result(&mut self, result: &ReasonerResult) {
@@ -1660,6 +1691,9 @@ fn reason_with_plan(
                 let rest: Vec<usize> = (0..rule.premise.len())
                     .filter(|&i| i != premise_index)
                     .collect();
+                if report.out_of_budget(options, iteration) {
+                    break 'fixpoint;
+                }
                 let mut rule_bindings = Vec::<Bindings>::new();
                 let mut backward_stack = HashSet::<String>::new();
                 let mut budget = SearchBudget::new(
@@ -1732,7 +1766,7 @@ fn reason_with_plan(
             if agenda_index.indexed.contains(&idx) {
                 continue;
             }
-            if report.exhausted {
+            if report.out_of_budget(options, iteration) {
                 break;
             }
             let rule = active_rules[idx].clone();
@@ -5277,7 +5311,16 @@ fn eval_log_conclusion(
     doc.universals = input.universals.clone();
     doc.existentials = input.existentials.clone();
     doc.rules = input.iter().filter_map(rule_from_triple).collect();
-    let result = reason(&doc, &budget.nested_options());
+    if budget.conclusion_depth >= MAX_CONCLUSION_DEPTH {
+        budget.hit_limit(ReasonerLimit::BackwardDepth);
+        return Vec::new();
+    }
+    let Some(nested_options) = budget.nested_options() else {
+        budget.hit_limit(ReasonerLimit::MatchSteps);
+        return Vec::new();
+    };
+    let _depth_guard = ConclusionDepthGuard::enter(budget.conclusion_depth + 1);
+    let result = reason(&doc, &nested_options);
     let complete = result.is_complete();
     budget.absorb_result(&result);
     if !complete {

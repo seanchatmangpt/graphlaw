@@ -332,13 +332,33 @@ pub(in crate::abi) fn op_carrier_project(v: &Value) -> Res<Value> {
     check_limit("carrier_source_bytes", text.len(), source_cap(v)?)?;
     let source = opt_str(v, "source").unwrap_or(DEFAULT_SOURCE);
     let cover = cover_of(codec, text, source)?;
+    if cover.decoded != text {
+        return Err(fail_with_details(
+            Refusal {
+                kind: RefusalKind::EngineRejected,
+                dialect: None,
+                engine: Some(Engine::PurRdf),
+                message: format!(
+                    "{} carrier roundtrip mismatch: decoded bytes differ from source",
+                    codec.name()
+                )
+                .into(),
+            },
+            json!({
+                "code": "CarrierRoundtripFailed",
+                "codec": codec.name(),
+                "source_bytes": text.len(),
+                "decoded_bytes": cover.decoded.len(),
+            }),
+        ));
+    }
     Ok(json!({
         "codec": codec.name(),
         "root": cover.root,
         "nquads": cover.nquads,
         "quads": cover.quads,
         "source_bytes": text.len(),
-        "roundtrip": cover.decoded == text,
+        "roundtrip": true,
     }))
 }
 

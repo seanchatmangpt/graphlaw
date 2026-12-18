@@ -135,7 +135,7 @@ fn run(a: Args) -> Result<ExitCode, String> {
         serde_json::from_slice(&read(&a.plan)?).map_err(|e| format!("--plan: {e}"))?;
     let plan = plan_from_json(&plan_json).map_err(|e| format!("--plan: {e}"))?;
     let subject = subject_key(&a.receipts, a.subject)?;
-    let store = ReceiptStore::open(&a.receipts).map_err(|e| e.to_string())?;
+    let store = ReceiptStore::open_readonly(&a.receipts).map_err(|e| e.to_string())?;
 
     let replayed = match plan.admit(&start) {
         Ok(admitted) => admitted,

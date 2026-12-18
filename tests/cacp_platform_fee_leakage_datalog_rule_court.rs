@@ -262,25 +262,56 @@ fn rules_to_abi(rules: &[(String, Vec<Atom>)]) -> Vec<Value> {
 // ---- Fixture-text projection (parsed at test runtime; blank-line-delimited
 // ---- turtle blocks; no cap literal in this code path) --------------------------
 
+/// Strip Turtle `#` line comments outside `<...>` IRIs and `"..."` string literals.
+fn strip_ttl_comments(text: &str) -> String {
+    text.lines()
+        .map(|line| {
+            let mut in_iri = false;
+            let mut in_quote = false;
+            let mut escaped = false;
+            for (i, c) in line.char_indices() {
+                if in_quote {
+                    if escaped {
+                        escaped = false;
+                    } else if c == '\\' {
+                        escaped = true;
+                    } else if c == '"' {
+                        in_quote = false;
+                    }
+                } else if in_iri {
+                    if c == '>' {
+                        in_iri = false;
+                    }
+                } else {
+                    match c {
+                        '<' => in_iri = true,
+                        '"' => in_quote = true,
+                        '#' => return &line[..i],
+                        _ => {}
+                    }
+                }
+            }
+            line
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
 /// Split fixture text into turtle statement blocks (blank-line delimited,
 /// each ending " .").
 fn ttl_blocks(fixture: &str) -> Vec<String> {
     fixture
         .split("\n\n")
-        .map(|b| {
-            b.lines()
-                .filter(|l| !l.trim_start().starts_with('#'))
-                .collect::<Vec<_>>()
-                .join("\n")
-        })
+        .map(strip_ttl_comments)
         .filter(|b| b.trim().ends_with('.'))
         .collect()
 }
 
 /// Parse every `qudt:numericValue "<int>"^^xsd:integer` literal.
 fn numeric_values(fixture: &str) -> Vec<u64> {
+    let stripped = strip_ttl_comments(fixture);
     let marker = "qudt:numericValue \"";
-    let mut rest = fixture;
+    let mut rest = stripped.as_str();
     let mut out = Vec::new();
     while let Some(start) = rest.find(marker) {
         let after = &rest[start + marker.len()..];
