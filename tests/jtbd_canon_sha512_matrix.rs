@@ -5,20 +5,35 @@
 
 #![cfg(feature = "abi")]
 
+use std::collections::BTreeSet;
 use std::sync::Arc;
 use std::time::Instant;
 
 use graphlaw::canon::{
-    sha512_32, sha512_bytes, sha512_hex, sha512_hex32, sha512_ni_digest, try_canonicalize,
-    try_canonicalize_sha512,
+    base64url_no_pad, sha512_32, sha512_bytes, sha512_hex, sha512_hex32, sha512_ni_digest,
+    try_canonicalize, try_canonicalize_sha512,
 };
 use graphlaw::genesis_digest::{genesis_digest, genesis_digest_parts};
 use graphlaw::purrdf::{RdfDataset, parse_dataset};
+use sha2::{Digest, Sha512};
 
 const NI_PREFIX: &str = "ni:///sha-512;";
 const NI_PREFIX_LEN: usize = 14;
 const NI_PAYLOAD_LEN: usize = 86;
 const NI_TOTAL_LEN: usize = NI_PREFIX_LEN + NI_PAYLOAD_LEN;
+
+// Independent FIPS 180-4 SHA-512("") known-answer test vectors.
+const EMPTY_SHA512_HEX: &str = "cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce\
+47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e";
+const EMPTY_SHA512_HEX32: &str = "cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce";
+const EMPTY_SHA512_NI: &str = "ni:///sha-512;\
+z4PhNX7vuL3xVChQ1m2AB9Yg5AULVxXcg_SpIdNs6c5H0NE8XYXysP-DGNKHfuwvY7kxvUdBeoGlODJ6-SfaPg";
+
+// Independent SHA-512("<urn:s1> <urn:p1> <urn:o1> .\n") known-answer test vectors.
+const SINGLE_TRIPLE_SHA512_HEX: &str = "2a0ee0fed7a186e86e8ac77f595634f27ca5362d9e66add356c740bfc33105ce\
+28d585de8100bb39d162b2be7046a17868287b33ece088e6644a5d4f82ed0819";
+const SINGLE_TRIPLE_SHA512_NI: &str = "ni:///sha-512;\
+Kg7g_tehhuhuisd_WVY08nylNi2eZq3TVsdAv8MxBc4o1YXegQC7OdFisr5wRqF4aCh7M-zgiOZkSl1Pgu0IGQ";
 
 struct Cell {
     name: &'static str,
@@ -101,8 +116,47 @@ fn is_lower_hex(s: &str) -> bool {
 
 fn is_unpadded_base64url(s: &str) -> bool {
     !s.contains('=')
+        && !s.contains('+')
+        && !s.contains('/')
         && s.bytes()
             .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+}
+
+/// Independent strict RFC 4648 §5 unpadded base64url decoder.
+/// Rejects `+`, `/`, `=`, invalid lengths, non-alphabet bytes, and non-zero trailing pad bits.
+fn decode_base64url_no_pad_strict(s: &str) -> Result<Vec<u8>, String> {
+    if !is_unpadded_base64url(s) {
+        return Err(format!("not unpadded base64url alphabet: {s}"));
+    }
+    if s.len() % 4 == 1 {
+        return Err(format!("invalid unpadded base64url length: {}", s.len()));
+    }
+    let mut out = Vec::with_capacity((s.len() * 3) / 4);
+    let mut buf: u32 = 0;
+    let mut bits: u32 = 0;
+    for b in s.bytes() {
+        let val: u8 = match b {
+            b'A'..=b'Z' => b - b'A',
+            b'a'..=b'z' => b - b'a' + 26,
+            b'0'..=b'9' => b - b'0' + 52,
+            b'-' => 62,
+            b'_' => 63,
+            _ => return Err(format!("invalid base64url byte: {b}")),
+        };
+        buf = (buf << 6) | (val as u32);
+        bits += 6;
+        if bits >= 8 {
+            bits -= 8;
+            out.push(((buf >> bits) & 0xff) as u8);
+        }
+    }
+    if bits > 0 {
+        let mask = (1u32 << bits) - 1;
+        if (buf & mask) != 0 {
+            return Err(format!("non-zero trailing pad bits ({bits} bits) in {s}"));
+        }
+    }
+    Ok(out)
 }
 
 fn byte_hamming_distance(a: &[u8], b: &[u8]) -> usize {
@@ -121,7 +175,31 @@ fn compute_bundle(ds: &RdfDataset, cell: &str, label: &str) -> DigestBundle {
     let bytes = sha512_bytes(raw);
     let bytes32 = sha512_32(raw);
 
-    // Format & zero-BLAKE3 invariants
+    // Independent SHA-512 oracle (not self-agreement with graphlaw::canon)
+    let mut expected_bytes = [0u8; 64];
+    expected_bytes.copy_from_slice(&Sha512::digest(raw));
+    let expected_hex = hex::encode(expected_bytes);
+    let expected_hex32 = &expected_hex[..64];
+
+    assert_eq!(
+        bytes, expected_bytes,
+        "{cell}/{label}: sha512_bytes does not match independent SHA-512 (possible BLAKE3/SHA-256 substitution)"
+    );
+    assert_eq!(
+        bytes32.as_slice(),
+        &expected_bytes[..32],
+        "{cell}/{label}: sha512_32 does not match first 32 bytes of independent SHA-512"
+    );
+    assert_eq!(
+        hex64, expected_hex,
+        "{cell}/{label}: sha512_hex does not match independent SHA-512"
+    );
+    assert_eq!(
+        hex32, expected_hex32,
+        "{cell}/{label}: sha512_hex32 does not match first 64 hex chars of independent SHA-512"
+    );
+
+    // Format & strict base64url round-trip invariants
     assert_eq!(NI_PREFIX.len(), NI_PREFIX_LEN);
     assert!(
         ni.starts_with(NI_PREFIX),
@@ -133,15 +211,23 @@ fn compute_bundle(ds: &RdfDataset, cell: &str, label: &str) -> DigestBundle {
         "{cell}/{label}: expected ni length {NI_TOTAL_LEN}, got {}",
         ni.len()
     );
-    assert!(
-        !ni.contains("blake3"),
-        "{cell}/{label}: unexpected blake3 marker in {ni}"
-    );
     let payload = &ni[NI_PREFIX_LEN..];
     assert_eq!(payload.len(), NI_PAYLOAD_LEN);
     assert!(
         is_unpadded_base64url(payload),
         "{cell}/{label}: ni payload is not unpadded base64url: {payload}"
+    );
+    let ni_decoded = decode_base64url_no_pad_strict(payload)
+        .unwrap_or_else(|e| panic!("{cell}/{label}: strict base64url decode failed: {e}"));
+    assert_eq!(
+        ni_decoded.as_slice(),
+        &bytes,
+        "{cell}/{label}: decoded sha512_ni_digest does not match sha512_bytes"
+    );
+    assert_eq!(
+        ni_decoded.as_slice(),
+        &expected_bytes,
+        "{cell}/{label}: decoded sha512_ni_digest does not match independent SHA-512"
     );
 
     assert_eq!(hex32.len(), 64, "{cell}/{label}: hex32 must be 64 chars");
@@ -199,6 +285,7 @@ fn compute_bundle(ds: &RdfDataset, cell: &str, label: &str) -> DigestBundle {
 #[test]
 fn jtbd_canon_sha512_matrix() {
     let mut rows = Vec::with_capacity(MATRIX.len());
+    let mut seen_ni = BTreeSet::new();
 
     for cell in MATRIX {
         assert_eq!(
@@ -270,6 +357,12 @@ fn jtbd_canon_sha512_matrix() {
             cell.name
         );
 
+        assert!(
+            seen_ni.insert(base.ni.clone()),
+            "{}: duplicate sha512_ni_digest across distinct matrix cells: {}",
+            cell.name,
+            base.ni
+        );
         rows.push((cell.name, elapsed_us, base.ni));
     }
 
@@ -277,4 +370,124 @@ fn jtbd_canon_sha512_matrix() {
     for (name, us, ni) in rows {
         eprintln!("  {name:<24} {us:>6} us  {ni}");
     }
+}
+
+#[test]
+fn empty_dataset_matches_fips_180_4_sha512() {
+    let ds_empty = parse("", "application/n-quads", "empty_dataset", "input");
+    let bundle = compute_bundle(&ds_empty, "empty_dataset", "input");
+    assert!(
+        bundle.nquads.is_empty(),
+        "empty dataset must canonicalize to empty N-Quads, got {:?}",
+        bundle.nquads
+    );
+    assert_eq!(bundle.hex64, EMPTY_SHA512_HEX);
+    assert_eq!(bundle.hex32, EMPTY_SHA512_HEX32);
+    assert_eq!(bundle.ni, EMPTY_SHA512_NI);
+
+    // Direct byte-slice checks against FIPS 180-4 empty-input vector
+    assert_eq!(sha512_hex(b""), EMPTY_SHA512_HEX);
+    assert_eq!(sha512_hex32(b""), EMPTY_SHA512_HEX32);
+    assert_eq!(sha512_ni_digest(b""), EMPTY_SHA512_NI);
+}
+
+#[test]
+fn single_triple_matches_known_sha512_vector() {
+    let raw_nq = "<urn:s1> <urn:p1> <urn:o1> .\n";
+    let ds = parse(raw_nq, "application/n-quads", "single_triple_kat", "input");
+    let bundle = compute_bundle(&ds, "single_triple_kat", "input");
+    assert_eq!(bundle.nquads, raw_nq);
+    assert_eq!(bundle.hex64, SINGLE_TRIPLE_SHA512_HEX);
+    assert_eq!(bundle.hex32, &SINGLE_TRIPLE_SHA512_HEX[..64]);
+    assert_eq!(bundle.ni, SINGLE_TRIPLE_SHA512_NI);
+}
+
+#[test]
+fn isomorphic_bnode_renaming_and_base64url_alphabet() {
+    // Pure blank-node renaming with identical statement order (disjoint labels)
+    let iso_a = "_:b1 <urn:rel> _:b2 .\n_:b2 <urn:rel> _:b3 .\n_:b3 <urn:val> \"ok\" .\n";
+    let iso_b = "_:q9 <urn:rel> _:q8 .\n_:q8 <urn:rel> _:q7 .\n_:q7 <urn:val> \"ok\" .\n";
+    let iso_mut = "_:b1 <urn:rel> _:b2 .\n_:b2 <urn:rel> _:b3 .\n_:b3 <urn:val> \"no\" .\n";
+
+    let a = compute_bundle(
+        &parse(iso_a, "application/n-quads", "iso_chain", "a"),
+        "iso_chain",
+        "a",
+    );
+    let b = compute_bundle(
+        &parse(iso_b, "application/n-quads", "iso_chain", "b"),
+        "iso_chain",
+        "b",
+    );
+    let m = compute_bundle(
+        &parse(iso_mut, "application/n-quads", "iso_chain", "mut"),
+        "iso_chain",
+        "mut",
+    );
+
+    assert_eq!(
+        a.nquads, b.nquads,
+        "isomorphic bnodes must share canonical nquads"
+    );
+    assert_eq!(a.ni, b.ni, "isomorphic bnodes must share sha512_ni_digest");
+    assert_eq!(
+        a.hex32, b.hex32,
+        "isomorphic bnodes must share sha512_hex32"
+    );
+    assert_eq!(a.hex64, b.hex64, "isomorphic bnodes must share sha512_hex");
+    assert_eq!(
+        a.bytes, b.bytes,
+        "isomorphic bnodes must share sha512_bytes"
+    );
+    assert_ne!(a.ni, m.ni, "mutated bnode graph must flip digest");
+
+    // Symmetric diamond with swapped branch labels and reversed order
+    let sym_a = concat!(
+        "_:root <urn:edge> _:left .\n",
+        "_:root <urn:edge> _:right .\n",
+        "_:left <urn:join> _:leaf .\n",
+        "_:right <urn:join> _:leaf .\n",
+    );
+    let sym_b = concat!(
+        "_:z <urn:join> _:w .\n",
+        "_:y <urn:join> _:w .\n",
+        "_:x <urn:edge> _:z .\n",
+        "_:x <urn:edge> _:y .\n",
+    );
+    let sa = compute_bundle(
+        &parse(sym_a, "application/n-quads", "iso_diamond", "a"),
+        "iso_diamond",
+        "a",
+    );
+    let sb = compute_bundle(
+        &parse(sym_b, "application/n-quads", "iso_diamond", "b"),
+        "iso_diamond",
+        "b",
+    );
+    assert_eq!(
+        sa.nquads, sb.nquads,
+        "symmetric bnode diamond must canonicalize identically"
+    );
+    assert_eq!(
+        sa.ni, sb.ni,
+        "symmetric bnode diamond must share sha512_ni_digest"
+    );
+    assert_eq!(
+        sa.bytes, sb.bytes,
+        "symmetric bnode diamond must share sha512_bytes"
+    );
+
+    // Standard base64 of [0xfb, 0xff, 0xfe, 0x00] is "+//+AA=="; RFC 4648 §5 unpadded is "-__-AA".
+    let sample = [0xfb, 0xff, 0xfe, 0x00];
+    let encoded = base64url_no_pad(&sample);
+    assert_eq!(encoded, "-__-AA");
+    assert_eq!(
+        decode_base64url_no_pad_strict(&encoded).expect("round-trip"),
+        sample
+    );
+    // Strict decoder rejects standard base64 chars, padding, and non-zero trailing pad bits.
+    assert!(decode_base64url_no_pad_strict("+//+AA==").is_err());
+    assert!(decode_base64url_no_pad_strict("+//+AA").is_err());
+    assert!(decode_base64url_no_pad_strict("-__-AA==").is_err());
+    assert!(decode_base64url_no_pad_strict("AB").is_err()); // 0x01 has non-zero 4-bit tail
 }

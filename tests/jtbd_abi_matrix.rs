@@ -66,20 +66,47 @@ fn jtbd_abi_matrix() {
             resp.get("abi_version").and_then(Value::as_u64),
             Some(ABI_VERSION as u64)
         );
-        let ops = resp
+        let ops: Vec<&str> = resp
             .get("ops")
             .and_then(Value::as_array)
-            .expect("capabilities.ops must be an array");
-        assert!(
-            ops.len() >= 39,
-            "expected at least 39 ABI ops in capabilities, got {}",
+            .expect("capabilities.ops must be an array")
+            .iter()
+            .map(|v| v.as_str().expect("capabilities.ops entry must be a string"))
+            .collect();
+        assert_eq!(
+            ops.len(),
+            39,
+            "expected exactly 39 ABI ops in capabilities, got {}",
             ops.len()
         );
-        for required in ["capabilities", "iri", "carrier_project", "parse"] {
-            assert!(
-                ops.iter().any(|v| v.as_str() == Some(required)),
-                "capabilities.ops missing `{required}`"
-            );
+        assert_eq!(
+            ops,
+            graphlaw::registry::op_names(),
+            "capabilities.ops must match the exact 39-op registry list"
+        );
+        assert!(
+            !ops.contains(&"duckdb"),
+            "hidden op `duckdb` must not appear in capabilities.ops"
+        );
+        // Honest disclosure: `capabilities` intentionally exposes two registry
+        // digest fields (`registry_blake3`, `surface_blake3`) prefixed with `blake3:`.
+        // Verify no other key in `capabilities` carries `blake3:`.
+        let caps_obj = resp.as_object().expect("capabilities must be an object");
+        for (k, v) in caps_obj {
+            if k == "registry_blake3" || k == "surface_blake3" {
+                let digest = v
+                    .as_str()
+                    .unwrap_or_else(|| panic!("capabilities.{k} must be a string"));
+                assert!(
+                    digest.starts_with("blake3:") && digest.len() == 71,
+                    "capabilities.{k} must be a 71-char blake3: digest, got {digest}"
+                );
+            } else {
+                assert!(
+                    !v.to_string().contains("blake3:"),
+                    "unexpected `blake3:` inside capabilities.{k}: {v}"
+                );
+            }
         }
         reports.push(CellReport {
             cell: "capabilities",
@@ -99,16 +126,31 @@ fn jtbd_abi_matrix() {
         assert_eq!(resp.get("ok").and_then(Value::as_bool), Some(true));
         assert_eq!(resp.get("action").and_then(Value::as_str), Some("parse"));
         assert_eq!(resp.get("count").and_then(Value::as_u64), Some(1));
+        assert_eq!(
+            resp.get("results").and_then(Value::as_array).map(Vec::len),
+            Some(1),
+            "iri_valid: expected exactly 1 result"
+        );
         let item = resp
             .pointer("/results/0")
             .expect("iri_valid: missing results[0]");
         assert_eq!(item.get("ok").and_then(Value::as_bool), Some(true));
+        assert_eq!(
+            item.get("iri").and_then(Value::as_str),
+            Some("https://example.org/a/b?c=1#d")
+        );
         assert_eq!(item.get("scheme").and_then(Value::as_str), Some("https"));
         assert_eq!(
             item.get("authority").and_then(Value::as_str),
             Some("example.org")
         );
         assert_eq!(item.get("path").and_then(Value::as_str), Some("/a/b"));
+        assert_eq!(item.get("query").and_then(Value::as_str), Some("c=1"));
+        assert_eq!(item.get("fragment").and_then(Value::as_str), Some("d"));
+        assert!(
+            !resp.to_string().contains("blake3:"),
+            "unexpected `blake3:` inside iri_valid response: {resp}"
+        );
         reports.push(CellReport {
             cell: "iri_valid",
             elapsed_us,
@@ -127,6 +169,11 @@ fn jtbd_abi_matrix() {
         assert_eq!(resp.get("ok").and_then(Value::as_bool), Some(true));
         assert_eq!(resp.get("action").and_then(Value::as_str), Some("host"));
         assert_eq!(resp.get("count").and_then(Value::as_u64), Some(1));
+        assert_eq!(
+            resp.get("results").and_then(Value::as_array).map(Vec::len),
+            Some(1),
+            "iri_invalid_host_ok_false: expected exactly 1 result"
+        );
         let item = resp
             .pointer("/results/0")
             .expect("iri_invalid_host_ok_false: missing results[0]");
@@ -143,6 +190,16 @@ fn jtbd_abi_matrix() {
             item.get("host_kind").and_then(Value::as_str),
             Some("invalid")
         );
+        assert!(
+            item.get("message")
+                .and_then(Value::as_str)
+                .is_some_and(|s| !s.is_empty()),
+            "iri_invalid_host_ok_false: expected non-empty message in {item}"
+        );
+        assert!(
+            !resp.to_string().contains("blake3:"),
+            "unexpected `blake3:` inside iri_invalid_host_ok_false response: {resp}"
+        );
         reports.push(CellReport {
             cell: "iri_invalid_host_ok_false",
             elapsed_us,
@@ -151,10 +208,11 @@ fn jtbd_abi_matrix() {
 
     // 4. carrier_roundtrip_ok
     {
+        let input = r#"{"a":1,"b":[true,null]}"#;
         let req = json!({
             "op": "carrier_project",
             "codec": "json",
-            "text": "{\"a\":1,\"b\":[true,null]}"
+            "text": input
         })
         .to_string();
         let (resp, elapsed_us) = call_timed(req.as_bytes());
@@ -164,6 +222,18 @@ fn jtbd_abi_matrix() {
             "carrier_roundtrip_ok failed: {resp}"
         );
         assert_eq!(resp.get("codec").and_then(Value::as_str), Some("json"));
+        let root = resp
+            .get("root")
+            .and_then(Value::as_str)
+            .expect("root string");
+        assert!(
+            root.starts_with("https://w3id.org/purrdf/json/document-"),
+            "unexpected carrier root: {root}"
+        );
+        assert_eq!(
+            resp.get("source_bytes").and_then(Value::as_u64),
+            Some(input.len() as u64)
+        );
         assert_eq!(resp.get("roundtrip").and_then(Value::as_bool), Some(true));
         assert!(
             resp.get("quads").and_then(Value::as_u64).unwrap_or(0) > 0,
@@ -175,6 +245,10 @@ fn jtbd_abi_matrix() {
                 .is_some_and(|s| !s.is_empty()),
             "carrier_roundtrip_ok: expected non-empty nquads in {resp}"
         );
+        assert!(
+            !resp.to_string().contains("blake3:"),
+            "unexpected `blake3:` inside carrier_roundtrip_ok response: {resp}"
+        );
         reports.push(CellReport {
             cell: "carrier_roundtrip_ok",
             elapsed_us,
@@ -182,15 +256,27 @@ fn jtbd_abi_matrix() {
     }
 
     // 5. parse_bad_dialect_type
+    // NOTE: Must use valid RDF `text` so a refusal cannot happen vacuously on
+    // sniff/parse failure. Currently exposes a real bug in `src/abi.rs:313`
+    // (`spec_dialect` calls `opt_str(spec, "dialect")`, silently treating a
+    // non-string `dialect` like `123` as `None` and falling back to `sniff`).
     {
         let req = json!({
             "op": "parse",
-            "text": "not valid rdf @@@",
+            "text": "<https://example.org/s> <https://example.org/p> <https://example.org/o> .",
             "dialect": 123
         })
         .to_string();
         let (resp, elapsed_us) = call_timed(req.as_bytes());
         assert_typed_refusal(&resp, "parse_bad_dialect_type");
+        let msg = resp
+            .pointer("/error/message")
+            .and_then(Value::as_str)
+            .unwrap_or("");
+        assert!(
+            msg.contains("dialect"),
+            "parse_bad_dialect_type: expected refusal specifically about `dialect`, got {resp}"
+        );
         reports.push(CellReport {
             cell: "parse_bad_dialect_type",
             elapsed_us,
@@ -207,8 +293,21 @@ fn jtbd_abi_matrix() {
             Some("ResourceLimit")
         );
         assert_eq!(
+            resp.pointer("/error/details/code").and_then(Value::as_str),
+            Some("ResourceLimit")
+        );
+        assert_eq!(
             resp.pointer("/error/details/limit").and_then(Value::as_str),
             Some("request_bytes")
+        );
+        assert_eq!(
+            resp.pointer("/error/details/observed")
+                .and_then(Value::as_u64),
+            Some((MAX_REQUEST_BYTES + 1) as u64)
+        );
+        assert_eq!(
+            resp.pointer("/error/details/max").and_then(Value::as_u64),
+            Some(MAX_REQUEST_BYTES as u64)
         );
         reports.push(CellReport {
             cell: "oversize_request_refused",
@@ -219,6 +318,7 @@ fn jtbd_abi_matrix() {
     // 7. depth_65_request_refused
     {
         let depth = MAX_JSON_DEPTH + 1;
+        assert_eq!(depth, 65, "expected MAX_JSON_DEPTH + 1 == 65");
         let mut nested = Vec::with_capacity(depth * 2);
         nested.extend(std::iter::repeat_n(b'[', depth));
         nested.extend(std::iter::repeat_n(b']', depth));
@@ -229,8 +329,21 @@ fn jtbd_abi_matrix() {
             Some("ResourceLimit")
         );
         assert_eq!(
+            resp.pointer("/error/details/code").and_then(Value::as_str),
+            Some("ResourceLimit")
+        );
+        assert_eq!(
             resp.pointer("/error/details/limit").and_then(Value::as_str),
             Some("json_depth")
+        );
+        assert_eq!(
+            resp.pointer("/error/details/observed")
+                .and_then(Value::as_u64),
+            Some(depth as u64)
+        );
+        assert_eq!(
+            resp.pointer("/error/details/max").and_then(Value::as_u64),
+            Some(MAX_JSON_DEPTH as u64)
         );
         reports.push(CellReport {
             cell: "depth_65_request_refused",
@@ -245,6 +358,14 @@ fn jtbd_abi_matrix() {
         assert_eq!(
             resp.pointer("/error/kind").and_then(Value::as_str),
             Some("Unsupported")
+        );
+        let msg = resp
+            .pointer("/error/message")
+            .and_then(Value::as_str)
+            .unwrap_or("");
+        assert!(
+            msg.contains("request is not JSON"),
+            "empty_request_refused: expected non-JSON refusal message, got {resp}"
         );
         reports.push(CellReport {
             cell: "empty_request_refused",

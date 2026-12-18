@@ -371,7 +371,69 @@ pub(super) fn formula_in_rdf_layer(bytes: &[u8], dialect: Dialect) -> Option<Par
 /// IRIs count; inline object mappings are local by definition.
 pub(super) fn jsonld_remote_context(bytes: &[u8]) -> bool {
     let Ok(v) = serde_json::from_slice::<serde_json::Value>(bytes) else {
-        return false; // not decodable JSON: leave classification to the backend
+        // Non-JSON inputs (e.g., YAML-LD): scan raw UTF-8 lines outside comments
+        // for `@context` or `@import` keys referencing remote IRIs.
+        let Ok(text) = std::str::from_utf8(bytes) else {
+            return false;
+        };
+        let has_remote_token = |s: &str| {
+            s.contains("://") || s.contains("//") || s.contains("data:") || s.contains("file:")
+        };
+        let mut in_context_block = false;
+        for raw_line in text.lines() {
+            let trimmed_raw = raw_line.trim();
+            if trimmed_raw.is_empty() || trimmed_raw.starts_with('#') {
+                continue;
+            }
+            let line = {
+                let b = raw_line.as_bytes();
+                let mut end = b.len();
+                for i in 1..b.len() {
+                    if b[i] == b'#' && (b[i - 1] == b' ' || b[i - 1] == b'\t') {
+                        end = i;
+                        break;
+                    }
+                }
+                &raw_line[..end]
+            };
+            let trimmed = line.trim();
+            if trimmed.is_empty() {
+                continue;
+            }
+            let lower = trimmed.to_ascii_lowercase();
+            let unquoted = lower.trim_start_matches('"').trim_start_matches('\'');
+            let key_val = ["@context", "@import"].into_iter().find_map(|key| {
+                let rest = unquoted.strip_prefix(key)?;
+                let rest = rest
+                    .trim_start_matches('"')
+                    .trim_start_matches('\'')
+                    .trim_start();
+                rest.strip_prefix(':')
+            });
+            if let Some(val) = key_val {
+                let val = val.trim();
+                if has_remote_token(val) {
+                    return true;
+                }
+                in_context_block = val.is_empty()
+                    || (val.starts_with('[') && !val.contains(']'))
+                    || (val.starts_with('{') && !val.contains('}'));
+                continue;
+            }
+            if in_context_block {
+                if raw_line.starts_with(' ')
+                    || raw_line.starts_with('\t')
+                    || trimmed.starts_with('-')
+                {
+                    if has_remote_token(&lower) {
+                        return true;
+                    }
+                } else {
+                    in_context_block = false;
+                }
+            }
+        }
+        return false;
     };
     fn is_remote(ctx: &serde_json::Value) -> bool {
         match ctx {

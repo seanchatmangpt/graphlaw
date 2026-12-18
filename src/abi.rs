@@ -310,12 +310,13 @@ pub fn dialect_by_name(name: &str) -> Result<Dialect, Refusal> {
 }
 
 fn spec_dialect(spec: &Value) -> Res<Dialect> {
-    match opt_str(spec, "dialect") {
-        Some(name) => Ok(dialect_by_name(name)?),
-        None => Ok(sniff(
+    match spec.get("dialect") {
+        Some(Value::String(name)) => Ok(dialect_by_name(name)?),
+        None | Some(Value::Null) => Ok(sniff(
             str_field(spec, "text")?.as_bytes(),
             opt_str(spec, "hint"),
         )?),
+        Some(_) => Err(bad("`dialect` must be a string")),
     }
 }
 

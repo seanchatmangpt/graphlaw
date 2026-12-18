@@ -74,32 +74,60 @@ fn deep_composite_in_binary(depth: usize) -> SqlExpr {
 
 enum ExpectedOutcome {
     Valid {
-        sql_prefix: &'static str,
+        expected_sql: &'static str,
         cacheable: bool,
     },
     Refused {
-        code: Option<RefusalCode>,
-        shape_id: Option<u16>,
+        code: RefusalCode,
+        shape_id: u16,
+        message_contains: &'static str,
     },
+}
+
+struct CellOutput {
+    sql: String,
+    seal_ok: bool,
+    tamper_rejected: bool,
+    cacheable: bool,
 }
 
 struct Cell {
     name: &'static str,
     expected: ExpectedOutcome,
-    run: fn() -> Result<(String, bool, bool), (RefusalCode, u16, String)>,
+    run: fn() -> Result<CellOutput, (RefusalCode, u16, String)>,
 }
 
-fn run_turtle(doc: String) -> Result<(String, bool, bool), (RefusalCode, u16, String)> {
+fn run_turtle(doc: String) -> Result<CellOutput, (RefusalCode, u16, String)> {
     match compile_turtle(&doc) {
-        Ok(cq) => Ok((cq.sql.clone(), cq.verify_seal(), cq.cacheable)),
+        Ok(cq) => {
+            let seal_ok = cq.verify_seal();
+            let mut tampered = cq.clone();
+            let mut bytes = tampered.sql.into_bytes();
+            assert!(!bytes.is_empty(), "compiled SQL must be non-empty");
+            bytes[0] ^= 0x01;
+            tampered.sql =
+                String::from_utf8(bytes).expect("flipped ASCII byte remains valid UTF-8");
+            let tamper_rejected = !tampered.verify_seal();
+            Ok(CellOutput {
+                sql: cq.sql,
+                seal_ok,
+                tamper_rejected,
+                cacheable: cq.cacheable,
+            })
+        }
         Err(err) => Err((err.code, err.ctx.shape_id, err.to_string())),
     }
 }
 
-fn run_deep_composite() -> Result<(String, bool, bool), (RefusalCode, u16, String)> {
+fn run_deep_composite() -> Result<CellOutput, (RefusalCode, u16, String)> {
     let expr = deep_composite_in_binary(SQL_AST_MAX_DEPTH + 2);
     match expr.validate_composite() {
-        Ok(()) => Ok(("validated".to_string(), false, false)),
+        Ok(()) => Ok(CellOutput {
+            sql: "validated".to_string(),
+            seal_ok: false,
+            tamper_rejected: false,
+            cacheable: false,
+        }),
         Err(err) => Err((err.code, err.ctx.shape_id, err.to_string())),
     }
 }
@@ -109,7 +137,7 @@ fn security_matrix() -> Vec<Cell> {
         Cell {
             name: "select_valid",
             expected: ExpectedOutcome::Valid {
-                sql_prefix: "SELECT",
+                expected_sql: "SELECT id FROM accounts",
                 cacheable: true,
             },
             run: || run_turtle(select_valid_doc()),
@@ -117,7 +145,7 @@ fn security_matrix() -> Vec<Cell> {
         Cell {
             name: "update_bounded_valid",
             expected: ExpectedOutcome::Valid {
-                sql_prefix: "UPDATE",
+                expected_sql: "UPDATE accounts SET status = 'frozen' WHERE id = 42",
                 cacheable: false,
             },
             run: || {
@@ -129,16 +157,20 @@ fn security_matrix() -> Vec<Cell> {
         Cell {
             name: "update_unbounded_refused",
             expected: ExpectedOutcome::Refused {
-                code: None, // SHACL or compiler layer may refuse with MalformedAst or UnboundedMutation
-                shape_id: None,
+                // SHACL gate intercepts WHERE-less UpdateStatement before compile_command
+                // and wraps the shape's [REFUSAL-05] message inside MalformedAst/SHACL_VIOLATIONS.
+                code: RefusalCode::MalformedAst,
+                shape_id: refusal_arm::SHACL_VIOLATIONS,
+                message_contains: "[REFUSAL-05] UnboundedMutationRefusal:",
             },
             run: || run_turtle(update_doc("")),
         },
         Cell {
             name: "update_sqli_integer_tautology_refused",
             expected: ExpectedOutcome::Refused {
-                code: Some(RefusalCode::LiteralNotInt),
-                shape_id: None,
+                code: RefusalCode::LiteralNotInt,
+                shape_id: 0,
+                message_contains: "1 OR 1=1",
             },
             run: || {
                 run_turtle(update_doc(
@@ -149,16 +181,18 @@ fn security_matrix() -> Vec<Cell> {
         Cell {
             name: "delete_duplicate_where_refused",
             expected: ExpectedOutcome::Refused {
-                code: Some(RefusalCode::MalformedAst),
-                shape_id: Some(refusal_arm::DUP_CLAUSE_PREDICATE),
+                code: RefusalCode::MalformedAst,
+                shape_id: refusal_arm::DUP_CLAUSE_PREDICATE,
+                message_contains: "whereColumn",
             },
             run: || run_turtle(delete_duplicate_where_doc()),
         },
         Cell {
             name: "custom_integer_iri_refused",
             expected: ExpectedOutcome::Refused {
-                code: Some(RefusalCode::LiteralNotInt),
-                shape_id: None,
+                code: RefusalCode::LiteralNotInt,
+                shape_id: 0,
+                message_contains: "http://evil.example/integer",
             },
             run: || {
                 run_turtle(update_doc(
@@ -169,8 +203,9 @@ fn security_matrix() -> Vec<Cell> {
         Cell {
             name: "empty_all_digits_refused",
             expected: ExpectedOutcome::Refused {
-                code: Some(RefusalCode::LiteralNotInt),
-                shape_id: None,
+                code: RefusalCode::LiteralNotInt,
+                shape_id: 0,
+                message_contains: "does not parse as an integer",
             },
             run: || {
                 run_turtle(update_doc(
@@ -181,8 +216,9 @@ fn security_matrix() -> Vec<Cell> {
         Cell {
             name: "deep_composite_in_binary_refused",
             expected: ExpectedOutcome::Refused {
-                code: Some(RefusalCode::MalformedAst),
-                shape_id: Some(refusal_arm::COMPOSITE_DEPTH),
+                code: RefusalCode::MalformedAst,
+                shape_id: refusal_arm::COMPOSITE_DEPTH,
+                message_contains: "depth 65 exceeds the cap of 64",
             },
             run: run_deep_composite,
         },
@@ -206,29 +242,34 @@ fn jtbd_sql_ast_security_matrix_court() {
         match (&cell.expected, outcome) {
             (
                 ExpectedOutcome::Valid {
-                    sql_prefix,
+                    expected_sql,
                     cacheable,
                 },
-                Ok((sql, seal_ok, is_cacheable)),
+                Ok(out),
             ) => {
-                assert!(
-                    sql.starts_with(sql_prefix),
-                    "cell `{}`: expected SQL starting with `{sql_prefix}`, got `{sql}`",
-                    cell.name
+                assert_eq!(
+                    out.sql, *expected_sql,
+                    "cell `{}`: expected exact SQL `{expected_sql}`, got `{}`",
+                    cell.name, out.sql
                 );
                 assert!(
-                    seal_ok,
+                    out.seal_ok,
                     "cell `{}`: valid compiled query must carry a verifiable admission_seal",
                     cell.name
                 );
+                assert!(
+                    out.tamper_rejected,
+                    "cell `{}`: flipping a byte in compiled SQL must invalidate verify_seal()",
+                    cell.name
+                );
                 assert_eq!(
-                    is_cacheable, *cacheable,
+                    out.cacheable, *cacheable,
                     "cell `{}`: unexpected cacheable flag",
                     cell.name
                 );
                 println!(
-                    "JTBD_CELL {} => PASS (valid, {} us) sql={sql}",
-                    cell.name, elapsed_us
+                    "JTBD_CELL {} => PASS (valid, {} us) sql={}",
+                    cell.name, elapsed_us, out.sql
                 );
             }
             (ExpectedOutcome::Valid { .. }, Err((code, shape_id, msg))) => {
@@ -238,32 +279,37 @@ fn jtbd_sql_ast_security_matrix_court() {
                 );
             }
             (
-                ExpectedOutcome::Refused { code, shape_id },
+                ExpectedOutcome::Refused {
+                    code,
+                    shape_id,
+                    message_contains,
+                },
                 Err((actual_code, actual_shape, msg)),
             ) => {
-                if let Some(expected_code) = code {
-                    assert_eq!(
-                        actual_code, *expected_code,
-                        "cell `{}`: expected refusal code {expected_code:?}, got {actual_code:?} ({msg})",
-                        cell.name
-                    );
-                }
-                if let Some(expected_shape) = shape_id {
-                    assert_eq!(
-                        actual_shape, *expected_shape,
-                        "cell `{}`: expected shape_id {expected_shape}, got {actual_shape} ({msg})",
-                        cell.name
-                    );
-                }
+                assert_eq!(
+                    actual_code, *code,
+                    "cell `{}`: expected refusal code {code:?}, got {actual_code:?} ({msg})",
+                    cell.name
+                );
+                assert_eq!(
+                    actual_shape, *shape_id,
+                    "cell `{}`: expected shape_id {shape_id}, got {actual_shape} ({msg})",
+                    cell.name
+                );
+                assert!(
+                    msg.contains(message_contains),
+                    "cell `{}`: expected refusal message containing `{message_contains}`, got `{msg}`",
+                    cell.name
+                );
                 println!(
                     "JTBD_CELL {} => PASS (refused {:?}/shape={}, {} us)",
                     cell.name, actual_code, actual_shape, elapsed_us
                 );
             }
-            (ExpectedOutcome::Refused { .. }, Ok((sql, _, _))) => {
+            (ExpectedOutcome::Refused { .. }, Ok(out)) => {
                 panic!(
-                    "cell `{}`: injection/bypass/depth case MUST fail closed with Err, got Ok({sql}) in {elapsed_us} us",
-                    cell.name
+                    "cell `{}`: injection/bypass/depth case MUST fail closed with Err, got Ok({}) in {elapsed_us} us",
+                    cell.name, out.sql
                 );
             }
         }

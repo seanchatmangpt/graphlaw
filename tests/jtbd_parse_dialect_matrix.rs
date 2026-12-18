@@ -1,11 +1,16 @@
 //! JTBD cross-product benchmark court: ingest any RDF payload safely across
 //! `{turtle, ntriples, nquads, trig, jsonld, yamlld}` ×
 //! `{valid, empty, malformed_utf8, remote_@context_top, remote_@context_nested,
-//! protocol_relative_@context, relative_@context_ok}` (6 × 7 = 42 cells).
+//! protocol_relative_@context, data_@context, file_@context, uppercase_http_@context,
+//! import_remote_@context, deep_nested_@context, relative_@context_ok}` (6 × 12 = 72 cells).
 //!
 //! Uses `graphlaw::dialect::parse_rdf_typed` directly so raw non-UTF-8 bytes
 //! reach the parser boundary without JSON escaping and every refusal is checked
 //! against its exact `ReasonClass`.
+//!
+//! Note on `yamlld`: the `@context` fixtures below are JSON-form YAML-LD because
+//! `src/dialect/refusal.rs::jsonld_remote_context` currently decodes only via
+//! `serde_json::from_slice`, so non-JSON YAML-LD bypasses the pre-parse guard.
 
 use std::time::{Duration, Instant};
 
@@ -28,6 +33,11 @@ enum Case {
     RemoteContextTop,
     RemoteContextNested,
     ProtocolRelativeContext,
+    DataContext,
+    FileContext,
+    UppercaseHttpContext,
+    ImportRemoteContext,
+    DeepNestedContext,
     RelativeContextOk,
 }
 
@@ -38,6 +48,11 @@ const CASES: &[(Case, &str)] = &[
     (Case::RemoteContextTop, "remote_@context_top"),
     (Case::RemoteContextNested, "remote_@context_nested"),
     (Case::ProtocolRelativeContext, "protocol_relative_@context"),
+    (Case::DataContext, "data_@context"),
+    (Case::FileContext, "file_@context"),
+    (Case::UppercaseHttpContext, "uppercase_http_@context"),
+    (Case::ImportRemoteContext, "import_remote_@context"),
+    (Case::DeepNestedContext, "deep_nested_@context"),
     (Case::RelativeContextOk, "relative_@context_ok"),
 ];
 
@@ -48,9 +63,19 @@ const REMOTE_NESTED: &[u8] =
     br#"{"@graph":[{"@context":"https://evil.example/nested.jsonld","@id":"http://e/s","http://e/p":"o"}]}"#;
 const PROTOCOL_RELATIVE: &[u8] =
     br#"{"@context":"//evil.example/ctx.jsonld","@id":"http://e/s","http://e/p":"o"}"#;
+const DATA_CONTEXT: &[u8] =
+    br#"{"@context":"data:application/ld+json,{}","@id":"http://e/s","http://e/p":"o"}"#;
+const FILE_CONTEXT: &[u8] =
+    br#"{"@context":"file:///etc/passwd","@id":"http://e/s","http://e/p":"o"}"#;
+const UPPERCASE_HTTP: &[u8] =
+    br#"{"@context":"HTTP://evil.example/ctx.jsonld","@id":"http://e/s","http://e/p":"o"}"#;
+const IMPORT_REMOTE: &[u8] =
+    br#"{"@context":{"@import":"https://evil.example/imp.jsonld"},"@id":"http://e/s","http://e/p":"o"}"#;
+const DEEP_NESTED_CONTEXT: &[u8] =
+    br#"{"@graph":[{"a":[{"b":{"@context":["ctx.jsonld",{"@import":"https://evil.example/deep.jsonld"}]}}],"@id":"http://e/s","http://e/p":"o"}]}"#;
 const RELATIVE_OK: &[u8] = br#"{"@context":"ctx.jsonld","@id":"http://e/s","http://e/p":"o"}"#;
 
-const BUDGET: Duration = Duration::from_secs(10);
+const BUDGET: Duration = Duration::from_secs(2);
 
 fn valid_payload(dialect: Dialect) -> &'static [u8] {
     match dialect {
@@ -72,6 +97,11 @@ fn payload(dialect: Dialect, case: Case) -> &'static [u8] {
         Case::RemoteContextTop => REMOTE_TOP,
         Case::RemoteContextNested => REMOTE_NESTED,
         Case::ProtocolRelativeContext => PROTOCOL_RELATIVE,
+        Case::DataContext => DATA_CONTEXT,
+        Case::FileContext => FILE_CONTEXT,
+        Case::UppercaseHttpContext => UPPERCASE_HTTP,
+        Case::ImportRemoteContext => IMPORT_REMOTE,
+        Case::DeepNestedContext => DEEP_NESTED_CONTEXT,
         Case::RelativeContextOk => RELATIVE_OK,
     }
 }
@@ -108,10 +138,7 @@ fn assert_json_object_in_non_jsonld(
         }
         Dialect::TriG => {
             assert!(
-                matches!(
-                    err.reason,
-                    ReasonClass::Syntax | ReasonClass::BadIri | ReasonClass::UndefinedPrefix
-                ),
+                matches!(err.reason, ReasonClass::Syntax | ReasonClass::BadIri),
                 "{label}: unexpected TriG refusal reason: {err}"
             );
         }
@@ -187,7 +214,12 @@ fn jtbd_parse_dialect_matrix() {
                 (
                     Case::RemoteContextTop
                     | Case::RemoteContextNested
-                    | Case::ProtocolRelativeContext,
+                    | Case::ProtocolRelativeContext
+                    | Case::DataContext
+                    | Case::FileContext
+                    | Case::UppercaseHttpContext
+                    | Case::ImportRemoteContext
+                    | Case::DeepNestedContext,
                     Dialect::JsonLd | Dialect::YamlLd,
                 ) => {
                     let err = res.expect_err(&format!("{label}: remote @context must be refused"));
@@ -207,7 +239,12 @@ fn jtbd_parse_dialect_matrix() {
                 (
                     Case::RemoteContextTop
                     | Case::RemoteContextNested
-                    | Case::ProtocolRelativeContext,
+                    | Case::ProtocolRelativeContext
+                    | Case::DataContext
+                    | Case::FileContext
+                    | Case::UppercaseHttpContext
+                    | Case::ImportRemoteContext
+                    | Case::DeepNestedContext,
                     _,
                 ) => {
                     let err = assert_json_object_in_non_jsonld(res, dialect, &label);
@@ -215,13 +252,24 @@ fn jtbd_parse_dialect_matrix() {
                 }
 
                 (Case::RelativeContextOk, Dialect::JsonLd | Dialect::YamlLd) => match res {
-                    Ok(ds) => format!("ok({})", ds.quad_count()),
+                    Ok(ds) => {
+                        assert_eq!(
+                            ds.quad_count(),
+                            1,
+                            "{label}: relative ctx.jsonld ok result must produce exactly 1 quad"
+                        );
+                        "ok(1)".to_owned()
+                    }
                     Err(err) => {
                         assert_refusal_header(&err, dialect, &label);
                         assert_ne!(
                             err.reason,
                             ReasonClass::RemoteContext,
                             "{label}: relative ctx.jsonld must NOT hit RemoteContext guard: {err}"
+                        );
+                        assert!(
+                            matches!(err.reason, ReasonClass::Syntax | ReasonClass::BadIri),
+                            "{label}: unexpected refusal reason for relative ctx.jsonld: {err}"
                         );
                         format!("err({:?})", err.reason)
                     }
@@ -238,7 +286,11 @@ fn jtbd_parse_dialect_matrix() {
     }
 
     let total_elapsed = suite_start.elapsed();
-    assert_eq!(records.len(), 42, "matrix must cover all 6 × 7 = 42 cells");
+    assert_eq!(
+        records.len(),
+        DIALECTS.len() * CASES.len(),
+        "matrix must cover all 6 × 12 = 72 cells"
+    );
 
     for (label, outcome, us) in &records {
         eprintln!("jtbd_parse_dialect_matrix {label:<46} {outcome:<26} {us:>6} us");

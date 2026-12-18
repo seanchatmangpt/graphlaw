@@ -147,15 +147,15 @@ fn assert_no_unquoted_sqli(ddl: &str) {
         !outside.to_ascii_uppercase().contains("DROP TABLE"),
         "SQL injection breakout detected outside quoted identifiers:\n{ddl}"
     );
-    assert!(
-        !outside.contains("--") || ddl.starts_with("-- graphlaw ddl:"),
-        "comment injection breakout detected outside quoted identifiers:\n{ddl}"
-    );
     let outside_body: String = outside
         .lines()
         .filter(|l| !l.starts_with("-- graphlaw ddl:"))
         .collect::<Vec<_>>()
         .join("\n");
+    assert!(
+        !outside_body.contains("--"),
+        "comment injection breakout detected outside quoted identifiers:\n{ddl}"
+    );
     assert_eq!(
         outside_body.matches(';').count(),
         1,
@@ -194,10 +194,14 @@ fn jtbd_ddl_projection_matrix() {
         let mut nul_model = valid_model("jtbd_sql_nul");
         nul_model.tables[0].name = "bad\0table".into();
         let err = storage_sql::emit(&nul_model).expect_err("storage_sql must refuse NUL ident");
-        assert!(
-            matches!(err, DdlRefusal::Malformed { .. }),
-            "expected Malformed for NUL ident, got {err:?}"
-        );
+        assert_eq!(err.code(), "DDL-REFUSAL-02");
+        match &err {
+            DdlRefusal::Malformed { detail } => assert_eq!(
+                detail, "unquotable identifier \"bad\\0table\"",
+                "unexpected NUL ident refusal detail: {detail}"
+            ),
+            other => panic!("expected Malformed for NUL ident, got {other:?}"),
+        }
 
         (
             "PASS",
@@ -242,17 +246,26 @@ fn jtbd_ddl_projection_matrix() {
 
         // 2. duckdb_newline_model_name_refused
         results.push(record_cell("duckdb_newline_model_name_refused", || {
-            for bad_name in ["m\nDROP TABLE customer;", "m\rDROP TABLE customer;"] {
+            for bad_name in [
+                "m\nDROP TABLE customer;",
+                "m\rDROP TABLE customer;",
+                "m\0DROP TABLE customer;",
+            ] {
                 let model = valid_model(bad_name);
                 let err = storage_duckdb::emit(&model)
-                    .expect_err("newline/CR in model name must be refused");
-                assert!(
-                    matches!(err, DdlRefusal::Malformed { .. }),
-                    "expected Malformed for model name {bad_name:?}, got {err:?}"
-                );
+                    .expect_err("newline/CR/NUL in model name must be refused");
                 assert_eq!(err.code(), "DDL-REFUSAL-02");
+                match &err {
+                    DdlRefusal::Malformed { detail } => assert_eq!(
+                        detail, "model: model name contains control character (\\n, \\r, or \\0)",
+                        "unexpected control-char refusal detail for {bad_name:?}: {detail}"
+                    ),
+                    other => {
+                        panic!("expected Malformed for model name {bad_name:?}, got {other:?}")
+                    }
+                }
             }
-            ("REFUSED", "DDL-REFUSAL-02 (LF and CR)".into())
+            ("REFUSED", "DDL-REFUSAL-02 (LF, CR, and NUL)".into())
         }));
 
         // 3. duckdb_nul_ident_refused
@@ -260,18 +273,26 @@ fn jtbd_ddl_projection_matrix() {
             let mut bad_table = valid_model("jtbd_nul_table");
             bad_table.tables[1].name = "cust\0omer".into();
             let err_t = storage_duckdb::emit(&bad_table).expect_err("NUL table name must refuse");
-            assert!(
-                matches!(err_t, DdlRefusal::Malformed { .. }),
-                "expected Malformed for NUL table name, got {err_t:?}"
-            );
+            assert_eq!(err_t.code(), "DDL-REFUSAL-02");
+            match &err_t {
+                DdlRefusal::Malformed { detail } => assert_eq!(
+                    detail, "table: table name contains NUL byte",
+                    "unexpected NUL table refusal detail: {detail}"
+                ),
+                other => panic!("expected Malformed for NUL table name, got {other:?}"),
+            }
 
             let mut bad_col = valid_model("jtbd_nul_col");
             bad_col.tables[1].columns[1].name = "na\0me".into();
             let err_c = storage_duckdb::emit(&bad_col).expect_err("NUL column name must refuse");
-            assert!(
-                matches!(err_c, DdlRefusal::Malformed { .. }),
-                "expected Malformed for NUL column name, got {err_c:?}"
-            );
+            assert_eq!(err_c.code(), "DDL-REFUSAL-02");
+            match &err_c {
+                DdlRefusal::Malformed { detail } => assert_eq!(
+                    detail, "column: column name in customer contains NUL byte",
+                    "unexpected NUL column refusal detail: {detail}"
+                ),
+                other => panic!("expected Malformed for NUL column name, got {other:?}"),
+            }
             ("REFUSED", "DDL-REFUSAL-02 (table and column NUL)".into())
         }));
 
@@ -282,10 +303,15 @@ fn jtbd_ddl_projection_matrix() {
             bad_type.tables[0].columns[1].xsd = "string".into();
             let err_type =
                 storage_duckdb::emit(&bad_type).expect_err("FK type mismatch must refuse");
-            assert!(
-                matches!(err_type, DdlRefusal::Malformed { .. }),
-                "expected Malformed for FK type mismatch, got {err_type:?}"
-            );
+            assert_eq!(err_type.code(), "DDL-REFUSAL-02");
+            match &err_type {
+                DdlRefusal::Malformed { detail } => assert_eq!(
+                    detail,
+                    "foreign-key: orders.customer_id (xsd:string) references customer.id (xsd:integer) with incompatible DuckDB type",
+                    "unexpected FK type mismatch detail: {detail}"
+                ),
+                other => panic!("expected Malformed for FK type mismatch, got {other:?}"),
+            }
 
             // Non-PK target column: customer.name is not the primary key.
             let mut bad_target = valid_model("jtbd_fk_target");
@@ -293,23 +319,36 @@ fn jtbd_ddl_projection_matrix() {
             bad_target.tables[0].columns[1].xsd = "string".into();
             let err_target =
                 storage_duckdb::emit(&bad_target).expect_err("FK to non-PK column must refuse");
-            assert!(
-                matches!(err_target, DdlRefusal::Malformed { .. }),
-                "expected Malformed for FK to non-PK, got {err_target:?}"
-            );
+            assert_eq!(err_target.code(), "DDL-REFUSAL-02");
+            match &err_target {
+                DdlRefusal::Malformed { detail } => assert_eq!(
+                    detail,
+                    "foreign-key: orders.customer_id references customer.name, which is not the sole primary key",
+                    "unexpected FK non-PK detail: {detail}"
+                ),
+                other => panic!("expected Malformed for FK to non-PK, got {other:?}"),
+            }
             ("REFUSED", "DDL-REFUSAL-02 (type and non-PK)".into())
         }));
 
         // 5. dm_ctas_refused
         results.push(record_cell("dm_ctas_refused", || {
-            let err = direct_mapping::from_sql_ddl("CREATE TABLE evil AS SELECT 1 AS id;")
-                .expect_err("CTAS must be refused");
-            assert!(
-                matches!(err, DdlRefusal::Unsupported { .. }),
-                "expected Unsupported for CTAS, got {err:?}"
-            );
-            assert_eq!(err.code(), "DDL-REFUSAL-01");
-            ("REFUSED", "DDL-REFUSAL-01 (CTAS)".into())
+            for ctas in [
+                "CREATE TABLE t AS SELECT 1;",
+                "CREATE TABLE t AS(SELECT 1);",
+                "CREATE TABLE evil AS SELECT 1 AS id;",
+            ] {
+                let err = direct_mapping::from_sql_ddl(ctas).expect_err("CTAS must be refused");
+                assert_eq!(err.code(), "DDL-REFUSAL-01");
+                match &err {
+                    DdlRefusal::Unsupported { construct } => assert!(
+                        construct.starts_with("only CREATE TABLE lifts: "),
+                        "expected is_create_table refusal for {ctas:?}, got {construct:?}"
+                    ),
+                    other => panic!("expected Unsupported for CTAS {ctas:?}, got {other:?}"),
+                }
+            }
+            ("REFUSED", "DDL-REFUSAL-01 (CTAS variants)".into())
         }));
 
         // 6. dm_block_comment_refused
@@ -317,11 +356,14 @@ fn jtbd_ddl_projection_matrix() {
             let err =
                 direct_mapping::from_sql_ddl("CREATE TABLE t (id INTEGER) /* ; DROP TABLE t */;")
                     .expect_err("block comment must be refused");
-            assert!(
-                matches!(err, DdlRefusal::Unsupported { .. }),
-                "expected Unsupported for block comment, got {err:?}"
-            );
             assert_eq!(err.code(), "DDL-REFUSAL-01");
+            match &err {
+                DdlRefusal::Unsupported { construct } => assert_eq!(
+                    construct, "block comments (/* ... */) are not allowed",
+                    "unexpected block comment refusal construct: {construct:?}"
+                ),
+                other => panic!("expected Unsupported for block comment, got {other:?}"),
+            }
             ("REFUSED", "DDL-REFUSAL-01 (block comment)".into())
         }));
 
@@ -331,11 +373,15 @@ fn jtbd_ddl_projection_matrix() {
                 "CREATE TABLE t (id INTEGER DEFAULT $$1; DROP TABLE t$$);",
             )
             .expect_err("dollar-quote must be refused");
-            assert!(
-                matches!(err, DdlRefusal::Unsupported { .. }),
-                "expected Unsupported for dollar-quote, got {err:?}"
-            );
             assert_eq!(err.code(), "DDL-REFUSAL-01");
+            match &err {
+                DdlRefusal::Unsupported { construct } => assert_eq!(
+                    construct,
+                    "dollar-quoted strings ($$ ... $$ or $tag$ ... $tag$) are not allowed",
+                    "unexpected dollar-quote refusal construct: {construct:?}"
+                ),
+                other => panic!("expected Unsupported for dollar-quote, got {other:?}"),
+            }
             ("REFUSED", "DDL-REFUSAL-01 (dollar-quote)".into())
         }));
     }

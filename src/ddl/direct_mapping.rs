@@ -98,11 +98,26 @@ fn split_statements(sql: &str) -> Result<Vec<String>, DdlRefusal> {
                         "block comments (/* ... */) are not allowed".to_string(),
                     ));
                 }
-                '$' if chars.peek() == Some(&'$') => {
-                    return Err(refuse(
-                        "UNSUPPORTED-STATEMENT",
-                        "dollar-quoted strings ($$ ... $$) are not allowed".to_string(),
-                    ));
+                '$' => {
+                    let mut look = chars.clone();
+                    let mut is_dollar_quote = false;
+                    while let Some(n) = look.next() {
+                        if n == '$' {
+                            is_dollar_quote = true;
+                            break;
+                        }
+                        if !(n.is_ascii_alphanumeric() || n == '_') {
+                            break;
+                        }
+                    }
+                    if is_dollar_quote {
+                        return Err(refuse(
+                            "UNSUPPORTED-STATEMENT",
+                            "dollar-quoted strings ($$ ... $$ or $tag$ ... $tag$) are not allowed"
+                                .to_string(),
+                        ));
+                    }
+                    cur.push(c);
                 }
                 ';' => {
                     out.push(std::mem::take(&mut cur));
@@ -116,19 +131,67 @@ fn split_statements(sql: &str) -> Result<Vec<String>, DdlRefusal> {
 }
 
 fn is_create_table(stmt: &str) -> bool {
-    let mut it = stmt.split_whitespace().map(|w| w.to_ascii_uppercase());
-    if it.next().as_deref() != Some("CREATE") || it.next().as_deref() != Some("TABLE") {
+    let s = stmt.trim_start();
+    let mut it = s.split_whitespace();
+    let Some(first) = it.next() else {
+        return false;
+    };
+    if !first.eq_ignore_ascii_case("CREATE") {
         return false;
     }
-    for tok in it {
-        if tok == "AS" || tok.starts_with("AS(") {
-            return false;
+    let Some(second) = it.next() else {
+        return false;
+    };
+    if !second.eq_ignore_ascii_case("TABLE") {
+        return false;
+    }
+    let second_end = (second.as_ptr() as usize - s.as_ptr() as usize) + second.len();
+    let rest = &s[second_end..];
+
+    let mut depth: usize = 0;
+    let mut saw_paren = false;
+    let mut quote: Option<char> = None;
+    let bytes = rest.as_bytes();
+    let mut i = 0;
+    while i < bytes.len() {
+        let b = bytes[i];
+        if let Some(q) = quote {
+            if b as char == q {
+                quote = None;
+            }
+            i += 1;
+            continue;
         }
-        if tok.contains('(') {
-            return true;
+        match b {
+            b'\'' | b'"' => {
+                quote = Some(b as char);
+                i += 1;
+            }
+            b'(' => {
+                saw_paren = true;
+                depth += 1;
+                i += 1;
+            }
+            b')' => {
+                depth = depth.saturating_sub(1);
+                i += 1;
+            }
+            _ if depth == 0 && b.is_ascii_alphabetic() => {
+                let start = i;
+                i += 1;
+                while i < bytes.len() && (bytes[i].is_ascii_alphanumeric() || bytes[i] == b'_') {
+                    i += 1;
+                }
+                if rest[start..i].eq_ignore_ascii_case("AS") {
+                    return false;
+                }
+            }
+            _ => {
+                i += 1;
+            }
         }
     }
-    false
+    saw_paren
 }
 
 /// Lifts `CREATE TABLE` statements to Turtle (Direct Mapping + `ddl:` vocabulary).

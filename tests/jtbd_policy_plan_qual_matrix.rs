@@ -74,14 +74,25 @@ fn cell_policy_valid() {
 }
 
 fn cell_policy_zero_ppm_refused() {
-    let problem = base_problem();
+    let mut problem = base_problem();
+    problem
+        .transitions
+        .insert(("go".to_string(), "s0".to_string(), "s0".to_string()));
     let policy = [Entry {
         state: "s0".to_string(),
         action: "go".to_string(),
-        outcomes: vec![Outcome {
-            state: "s1".to_string(),
-            probability_ppm: 0,
-        }],
+        // Total mass sums to 1_000_000 and both outcomes are real transitions
+        // that reach the goal; only the zero-ppm outcome guard can refuse this.
+        outcomes: vec![
+            Outcome {
+                state: "s1".to_string(),
+                probability_ppm: 1_000_000,
+            },
+            Outcome {
+                state: "s0".to_string(),
+                probability_ppm: 0,
+            },
+        ],
     }];
     let err = admit_parsed(&problem, &policy).expect_err("zero ppm outcome must refuse");
     assert_eq!(err.kind, PolicyRefusalKind::BadMass);
@@ -137,6 +148,7 @@ fn cell_policy_dup_state_refused() {
     let err = admit_parsed(&problem, &policy).expect_err("duplicate policy state must refuse");
     assert_eq!(err.kind, PolicyRefusalKind::Malformed);
     assert_eq!(err.state, "s0");
+    assert_eq!(err.action, "retry");
     assert!(
         err.message.contains("duplicate policy entry"),
         "unexpected refusal message: {}",
@@ -163,6 +175,15 @@ fn cell_op_policy_invalid_json_refused() {
         resp.get("ok").and_then(Value::as_bool),
         Some(false),
         "invalid policy JSON string must fail closed: {resp}"
+    );
+    assert_eq!(
+        resp.pointer("/error/kind").and_then(Value::as_str),
+        Some("Unsupported"),
+        "invalid policy JSON string must return typed Unsupported refusal: {resp}"
+    );
+    assert!(
+        resp.pointer("/error/details").is_none(),
+        "JSON parse failure must not emit PolicyRefused details: {resp}"
     );
     let msg = resp
         .pointer("/error/message")
@@ -193,7 +214,11 @@ fn cell_qual_double_lt_refused() {
         &["a", "b", "c"],
         "a<b<c"
     ));
+    // Include literal right-hand side after the first `<` so deleting
+    // `after.contains('<')` flips these assertions from false to true.
+    assert!(!qualification::temporal_rule_holds(&["a", "b<c"], "a<b<c"));
     assert!(!qualification::temporal_rule_holds(&["a", "b"], "a<<b"));
+    assert!(!qualification::temporal_rule_holds(&["a", "<b"], "a<<b"));
 }
 
 fn cell_capacity_zero_width_refused() {

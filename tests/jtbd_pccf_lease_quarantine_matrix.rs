@@ -17,8 +17,8 @@ use graphlaw::dialect::Dialect;
 use graphlaw::pccf::{
     ENGINE_2_CHARITABLE_DIRECT, FLAG_CWA_170F8_VALID, FLAG_NON_DAF_VERIFIED, FLAG_PL119_21_APPLIED,
     FLAG_ZERO_CUSTODY, OFF_BOUNDS, OFF_CWA_ISSUED_EPOCH, OFF_ENGINE_PROFILE, OFF_RECEIPT_PROFILE,
-    OFF_RETURN_CUTOFF_EPOCH, OFF_STATUTORY_FLAGS, Pccf, PccfRefusal, RECEIPT_PROFILE_SHA512_PHASE0,
-    RETIRED_PCCF_V1_LEN, parse_pccf, seal_pccf_v2, verify_pccf_v2,
+    OFF_RETURN_CUTOFF_EPOCH, OFF_ROOT_SEAL, OFF_STATUTORY_FLAGS, Pccf, PccfRefusal,
+    RECEIPT_PROFILE_SHA512_PHASE0, RETIRED_PCCF_V1_LEN, parse_pccf, seal_pccf_v2, verify_pccf_v2,
 };
 use graphlaw::proof_lease::{ProofLeaseError, lease_digest_source, verify_leased_proof};
 use graphlaw::quarantine::{RefusedKind, ShapesDialect, Verdict, admit};
@@ -160,9 +160,16 @@ fn verify_gate_case(case: GateCase) -> bool {
         GateCase::PccfFlippedSealBit => {
             let mut frame = build_valid_pccf();
             frame.raw[OFF_BOUNDS] ^= 0x01;
-            let err = verify_pccf_v2(&frame.raw).expect_err("1-bit flip must refuse");
+            let err = verify_pccf_v2(&frame.raw).expect_err("1-bit payload flip must refuse");
             assert_eq!(err, PccfRefusal::BadRootDigest);
             assert_eq!(err.code(), "0xE112");
+
+            let mut seal_flipped = build_valid_pccf();
+            seal_flipped.raw[OFF_ROOT_SEAL] ^= 0x01;
+            let seal_err =
+                verify_pccf_v2(&seal_flipped.raw).expect_err("1-bit seal flip must refuse");
+            assert_eq!(seal_err, PccfRefusal::BadRootDigest);
+            assert_eq!(seal_err.code(), "0xE112");
             false
         }
         GateCase::PccfBadEngineProfile => {
@@ -238,7 +245,7 @@ fn verify_gate_case(case: GateCase) -> bool {
     }
 }
 
-fn verify_quarantine_case(case: QuarantineCase) -> bool {
+fn verify_quarantine_case(case: QuarantineCase) -> (bool, Option<[u8; 32]>) {
     let data = match case {
         QuarantineCase::Admitted => QUARANTINE_VALID_DATA_TTL,
         QuarantineCase::ShapeViolation => QUARANTINE_VIOLATION_DATA_TTL,
@@ -255,12 +262,12 @@ fn verify_quarantine_case(case: QuarantineCase) -> bool {
                 receipt_blake3, [0u8; 32],
                 "admitted receipt must be non-zero"
             );
-            true
+            (true, Some(receipt_blake3))
         }
         (QuarantineCase::ShapeViolation, Verdict::Refused { kind, details }) => {
             assert_eq!(kind, RefusedKind::ShapeViolation);
             assert!(!details.is_empty(), "refusal must carry details");
-            false
+            (false, None)
         }
         (expected, got) => {
             panic!("unexpected quarantine verdict for {expected:?}: {got:?}");
@@ -279,13 +286,27 @@ struct CellTiming {
 #[test]
 fn jtbd_pccf_lease_quarantine_cross_product_matrix() {
     let mut results = Vec::with_capacity(GateCase::ALL.len() * QuarantineCase::ALL.len());
+    let mut admitted_receipt: Option<[u8; 32]> = None;
 
     for gate in GateCase::ALL {
         for quarantine in QuarantineCase::ALL {
             let started = Instant::now();
             let gate_passed = verify_gate_case(gate);
-            let quarantine_passed = verify_quarantine_case(quarantine);
+            let (quarantine_passed, receipt) = verify_quarantine_case(quarantine);
             let elapsed_us = started.elapsed().as_micros();
+
+            if let Some(digest) = receipt {
+                // Assert deterministic receipt across all admitted cells.
+                // Note: src/quarantine/mod.rs currently computes `receipt_blake3`
+                // using truncated SHA-512 rather than BLAKE3.
+                match admitted_receipt {
+                    None => admitted_receipt = Some(digest),
+                    Some(first) => assert_eq!(
+                        digest, first,
+                        "admitted receipt must be deterministic across cells"
+                    ),
+                }
+            }
 
             let expected_gate_pass = matches!(gate, GateCase::PccfValid768 | GateCase::LeaseMatch);
             assert_eq!(

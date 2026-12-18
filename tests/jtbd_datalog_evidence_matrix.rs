@@ -33,14 +33,13 @@ const N3: &str = "http://e/n3";
 #[derive(Clone, Copy)]
 enum Expect {
     OkComplete {
-        count: u64,
+        exact_facts: &'static [(&'static str, &'static str, &'static str)],
         scope: &'static str,
-        must_contain: &'static [(&'static str, &'static str, &'static str)],
         must_exclude: &'static [(&'static str, &'static str, &'static str)],
     },
     Refused {
         kind: &'static str,
-        message_needle: &'static str,
+        message_needles: &'static [&'static str],
     },
 }
 
@@ -74,9 +73,18 @@ fn matrix() -> Vec<Cell> {
             }),
             // 3 base P edges + 6 derived T pairs over a 3-edge chain.
             expect: Expect::OkComplete {
-                count: 9,
+                exact_facts: &[
+                    (N0, P, N1),
+                    (N1, P, N2),
+                    (N2, P, N3),
+                    (N0, T, N1),
+                    (N0, T, N2),
+                    (N0, T, N3),
+                    (N1, T, N2),
+                    (N1, T, N3),
+                    (N2, T, N3),
+                ],
                 scope: "complete",
-                must_contain: &[(N0, T, N3), (N1, T, N3)],
                 must_exclude: &[(N3, T, N0), (N0, T, N0)],
             },
         },
@@ -97,9 +105,8 @@ fn matrix() -> Vec<Cell> {
             }),
             // 3 seed facts (2 P, 1 B) + 1 derived Q(n0, n1); Q(n1, n2) blocked by B(n1, n2).
             expect: Expect::OkComplete {
-                count: 4,
+                exact_facts: &[(N0, P, N1), (N1, P, N2), (N1, B, N2), (N0, Q, N1)],
                 scope: "complete",
-                must_contain: &[(N0, Q, N1)],
                 must_exclude: &[(N1, Q, N2)],
             },
         },
@@ -115,7 +122,7 @@ fn matrix() -> Vec<Cell> {
             }),
             expect: Expect::Refused {
                 kind: "EngineRejected",
-                message_needle: "datalog",
+                message_needles: &["NonStratifiable", Q, T],
             },
         },
         Cell {
@@ -128,7 +135,7 @@ fn matrix() -> Vec<Cell> {
             }),
             expect: Expect::Refused {
                 kind: "Unsupported",
-                message_needle: "closure_declared",
+                message_needles: &["`closure_declared` must be a boolean"],
             },
         },
         Cell {
@@ -141,7 +148,7 @@ fn matrix() -> Vec<Cell> {
             }),
             expect: Expect::Refused {
                 kind: "Unsupported",
-                message_needle: "completeness",
+                message_needles: &["`completeness` must be a string or null"],
             },
         },
         Cell {
@@ -154,9 +161,8 @@ fn matrix() -> Vec<Cell> {
                 "closure_declared": true,
             }),
             expect: Expect::OkComplete {
-                count: 0,
+                exact_facts: &[],
                 scope: "complete",
-                must_contain: &[],
                 must_exclude: &[(N0, T, N1)],
             },
         },
@@ -166,11 +172,11 @@ fn matrix() -> Vec<Cell> {
 fn check_cell(cell: &Cell, resp: &Value) {
     match cell.expect {
         Expect::OkComplete {
-            count,
+            exact_facts,
             scope,
-            must_contain,
             must_exclude,
         } => {
+            let count = exact_facts.len() as u64;
             assert_eq!(
                 resp["ok"], true,
                 "{}: expected ok=true, got {resp}",
@@ -189,18 +195,29 @@ fn check_cell(cell: &Cell, resp: &Value) {
             assert_eq!(resp["evidence"]["scope"], scope, "{}: {resp}", cell.name);
 
             let facts = resp["facts"].as_array().expect("facts array");
-            assert_eq!(facts.len() as u64, count, "{}: {resp}", cell.name);
-            let has = |s: &str, p: &str, o: &str| facts.iter().any(|f| f == &json!([s, p, o]));
-            for &(s, p, o) in must_contain {
-                assert!(
-                    has(s, p, o),
-                    "{}: missing ({s}, {p}, {o}) in {resp}",
-                    cell.name
-                );
-            }
+            let mut actual: Vec<(&str, &str, &str)> = facts
+                .iter()
+                .map(|f| {
+                    let arr = f.as_array().expect("fact triple array");
+                    assert_eq!(arr.len(), 3, "{}: fact triple length != 3: {f}", cell.name);
+                    (
+                        arr[0].as_str().expect("subject string"),
+                        arr[1].as_str().expect("predicate string"),
+                        arr[2].as_str().expect("object string"),
+                    )
+                })
+                .collect();
+            actual.sort_unstable();
+            let mut expected: Vec<(&str, &str, &str)> = exact_facts.to_vec();
+            expected.sort_unstable();
+            assert_eq!(
+                actual, expected,
+                "{}: exact derived facts mismatch in {resp}",
+                cell.name
+            );
             for &(s, p, o) in must_exclude {
                 assert!(
-                    !has(s, p, o),
+                    !actual.contains(&(s, p, o)),
                     "{}: unexpected ({s}, {p}, {o}) in {resp}",
                     cell.name
                 );
@@ -208,7 +225,7 @@ fn check_cell(cell: &Cell, resp: &Value) {
         }
         Expect::Refused {
             kind,
-            message_needle,
+            message_needles,
         } => {
             assert_eq!(
                 resp["ok"], false,
@@ -220,12 +237,16 @@ fn check_cell(cell: &Cell, resp: &Value) {
                 "{}: expected error.kind={kind}, got {resp}",
                 cell.name
             );
-            let msg = resp["error"]["message"].as_str().unwrap_or("");
-            assert!(
-                msg.contains(message_needle),
-                "{}: expected error.message containing `{message_needle}`, got {resp}",
-                cell.name
-            );
+            let msg = resp["error"]["message"]
+                .as_str()
+                .expect("error.message string");
+            for &needle in message_needles {
+                assert!(
+                    msg.contains(needle),
+                    "{}: expected error.message containing `{needle}`, got {resp}",
+                    cell.name
+                );
+            }
         }
     }
 }

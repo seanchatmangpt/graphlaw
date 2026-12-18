@@ -137,6 +137,24 @@ fn jtbd_shacl_shex_matrix_court() {
             .is_some_and(|r| !r.is_empty()),
         "shacl_violation must report at least one violation: {shacl_bad}"
     );
+    assert!(
+        shacl_bad["results"][0]["focus"]
+            .as_str()
+            .is_some_and(|s| s.contains("http://example.org/bob")),
+        "shacl_violation focus must identify bob: {shacl_bad}"
+    );
+    assert!(
+        shacl_bad["results"][0]["path"]
+            .as_str()
+            .is_some_and(|s| s.contains("http://example.org/name")),
+        "shacl_violation path must identify ex:name: {shacl_bad}"
+    );
+    assert!(
+        shacl_bad["results"][0]["component"]
+            .as_str()
+            .is_some_and(|s| s.contains("MinCount")),
+        "shacl_violation component must be MinCount: {shacl_bad}"
+    );
     assert_ne!(
         shacl_ok["conforms"], shacl_bad["conforms"],
         "SHACL conformant/violation must flip on identical shapes"
@@ -147,6 +165,15 @@ fn jtbd_shacl_shex_matrix_court() {
     timings.push((cells[2].0, us));
     assert_eq!(shex_ok["ok"], true, "shex_conformant: {shex_ok}");
     assert_eq!(shex_ok["conforms"], true, "shex_conformant: {shex_ok}");
+    assert_eq!(
+        shex_ok["entries"].as_array().map(Vec::len),
+        Some(1),
+        "shex_conformant must evaluate exactly one shape-map entry (non-vacuous): {shex_ok}"
+    );
+    assert_eq!(
+        shex_ok["entries"][0]["status"], "Conformant",
+        "shex_conformant entry must be Conformant: {shex_ok}"
+    );
 
     // 4. shex_unbalanced_comment_brackets
     let (shex_deep, us) = timed_call(cells[3].0, &cells[3].1);
