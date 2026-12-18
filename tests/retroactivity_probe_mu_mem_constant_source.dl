@@ -1,0 +1,44 @@
+// Fixture: Vertical-2 statutory gate — "retroactivity probe",
+// aspect "mu-mem-constant-source" (lane D4I-TAX7-6, DoD -4).
+//
+// Authored transcription referent for
+// tests/retroactivity_probe_mu_mem_constant_source_court.rs. Sibling of
+// tests/retroactivity_probe_time_shape.dl (lane D4I-TAX7-2, same statute,
+// different aspect), tests/ccorp_floor_mu_mem_constant_source.dl
+// (lane D4I-TAX2-6) and
+// tests/cacp_irc170f8_contemporaneous_mu_mem_constant_source.dl
+// (lane D4I-TAX4-6). Same house rules as the cacp family: strictly 3-ary
+// [s,p,o] atoms; unary p(X) -> [X, p, "yes"]; binary p(X,Y) -> [X, p, Y];
+// negation-as-failure over EDB-only predicates only (stratifies above
+// stratum 0).
+//
+// Statute (vertical-2, retroactivity probe): a statute rule R admitted at
+// time T_admit applies to an admission window W only prospectively —
+// W.effective_start >= T_admit (no retroactive application).
+//
+// mu_mem projection source (zero-trusted-disk RFC-L1BB-0000 — the admission
+// instant T_admit lives ONLY as a mu_mem projection source, never as a
+// literal in a TOML/JSON manifest):
+//   T_admit(R)   = the dcterms:created instant of the rule's projection
+//                  source, projected at boot
+//   W_start(W)   = the cacp:effectiveStart instant of the window
+//   applicable(W) iff W_start(W) >= T_admit
+//
+// Family M1: a retroactivity refusal whose admission constants did NOT come
+// from the mu_mem projection (no constant_source provenance on the window)
+// is itself a REFUSED-grade defect — the refusal would rest on a hardcoded
+// constant (RFC-L1BB-0000 0xE901 class).
+refuse_retroactivity_probe_constant_source_unprojected(R) :-
+  [R, admit_bound_stale, "yes"],
+  not [R, constant_source, "yes"].
+
+// Family M2: a window whose constants claim mu_mem provenance but whose
+// source IRI is outside the mu_mem projection band is refused.
+refuse_retroactivity_probe_constant_source_out_of_band(R) :-
+  [R, constant_source, "yes"],
+  [R, constant_source_iri, S],
+  not [S, mu_mem_projection_source, "yes"].
+
+// EDB-only enumeration markers (genesis/cacp idiom).
+[constant_source, is, "edb-only"].
+[mu_mem_projection_source, is, "edb-only"].

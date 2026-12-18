@@ -1,0 +1,31 @@
+# Red witness (hostile member of the fixture pair) — Vertical-2 non-custodial
+# gate, refusal band 0xE597 ANONYMITY_ZERO_EGRESS_BREACH (P28-SIL v3.0,
+# rules/graphlaw/refusal_registry.toml row 0xE597, owner sjira, status active).
+#
+# Pair sibling: cacp_anonymity_zero_egress_valid.ttl (same directory).
+# Court: tests/cacp_anonymity_zero_egress_e597_fixture_pair_datalog_court.rs
+# (lane D4I-RAIL7-4, aspect fixture-pair, DoD -4).
+#
+# Poison shape: the anonymity flow EXISTS and carries its flow marker — so the
+# flow-existence poisons of the sibling pairs are silent by construction — but
+# it EMITS an egress event (any egress from an anonymity flow is a breach
+# under the zero-egress firewall) and carries NO recorded zero-egress
+# commitment, so the 0xE597 family MUST fire. This pair distinguishes
+# egress-event presence from flow-kind membership.
+
+@prefix prov: <http://www.w3.org/ns/prov#> .
+@prefix cacp: <urn:oid:1.3.6.1.4.1.99999:> .
+
+<urn:oid:1.3.6.1.4.1.99999.2.23-activity-2> a prov:Activity ;
+    prov:wasAssociatedWith <urn:oid:1.3.6.1.4.1.99999.4.1-agent-1> ;
+    cacp:anonymityFlow <urn:oid:1.3.6.1.4.1.99999.7.2-flow-2> .
+
+# The flow exists and is the right kind, but it EMITS an egress event and its
+# zero-egress commitment is MISSING — the 0xE597 poison.
+<urn:oid:1.3.6.1.4.1.99999.7.2-flow-2> a prov:Entity .
+    # cacp:zeroEgressCommitment is MISSING — the 0xE597 NAF poison.
+    # cacp:egressEvent to <urn:oid:1.3.6.1.4.1.99999.8.1-egress-1> is PRESENT
+    # in the court's red-witness fact load — the 0xE597 presence poison.
+
+<urn:oid:1.3.6.1.4.1.99999.8.1-egress-1> a prov:Entity ;
+    cacp:egressEventOf <urn:oid:1.3.6.1.4.1.99999.7.2-flow-2> .

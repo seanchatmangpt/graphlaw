@@ -1,0 +1,52 @@
+// Fixture: Vertical-2 statutory gate — "25pct platform-fee leakage cap",
+// aspect "time-shape" (lane D4I-DEEP10, DoD -4).
+//
+// Authored transcription referent for
+// tests/cacp_platform_fee_time_shape_datalog_court.rs.
+// Sibling lineage: cacp_direct_transfer_attestation_time_shape.dl (lane
+// D4I-TAX16-2) <- cacp_bank_trace_time_shape.dl (lane D4I-TAX9-2) <-
+// ccorp_floor_time_shape.dl (lane D4I-TAX2-2) <-
+// agi_floor_time_shape.dl (lane D4I-TAX1-2). Same house rules as the cacp
+// family: strictly 3-ary [s,p,o] atoms; unary p(X) -> [X, p, "yes"];
+// binary p(X,Y) -> [X, p, Y]; negation-as-failure over EDB-only
+// predicates only (stratifies above stratum 0).
+//
+// mu_mem projection source (zero-trusted-disk RFC-L1BB-0000 — constants are
+// projected at load, never hardcoded in a TOML/JSON manifest):
+//   band = urn:oid:1.3.6.1.4.1.99999.49.*  // platform-fee time-shape band
+//          (this lane's reserved band — unused by any sibling gate; no
+//          co-tenant SHACL file is edited — the co-tenant surface lives in
+//          ~/sjira rules/cacp/ and is referenced, not minted or modified)
+//   assessment_window_ns = the mu_mem-projected contemporaneity window
+//          inside which a PLATFORM-FEE-ASSESSED leg's assessment timestamp
+//          must land relative to the fee-assessment execution anchor
+//          (projection source: the statute's contemporaneity sense; exact
+//          numeric bound is projected by the host, specified here
+//          not hardcoded).
+//
+// mu_mem(assessed_at_ns, assessment_anchor_ns, shape_iri) ->
+//   fee_assessment(A)                        // the closed fee-assessment record
+//   time_shaped(A)  iff |assessed_at - assessment_anchor| <= assessment_window_ns
+//                    (the fee assessment is contemporaneous with the anchor)
+//   time_shape(A, S) for the projected shape IRI S in the band.
+//   The NO-SLEEP law is honored by construction: the court never waits; the
+//   contemporaneity arithmetic lives in the host projection, not in the
+//   datalog program, which sees only projected EDB facts.
+
+// Family B1: the assessed leg carries NO time-shape at all (the
+// platform-fee assessment is free-floating in time, not anchored to the
+// fee-assessment execution anchor).
+refuse_platform_fee_time_shape_missing(A) :-
+  [A, fee_assessment, "yes"],
+  not [A, time_shaped, "yes"].
+
+// Family B2: the assessed leg carries a time-shape IRI outside the
+// platform-fee band urn:oid:1.3.6.1.4.1.99999.49.*.
+refuse_platform_fee_time_shape_out_of_band(A) :-
+  [A, fee_assessment, "yes"],
+  [A, time_shape, S],
+  not [S, shape_in_band, "yes"].
+
+// EDB-only enumeration markers (genesis/cacp idiom).
+[time_shaped, is, "edb-only"].
+[shape_in_band, is, "edb-only"].

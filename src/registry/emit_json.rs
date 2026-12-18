@@ -997,11 +997,23 @@ mod v2611_3755_limit_tests {
     #[cfg(feature = "duckdb")]
     #[test]
     fn registry_duckdb_limits_match_duckdb_op_consts() {
-        assert_eq!(super::REG_DUCKDB_MAX_CHUNK_ROWS, crate::duckdb_op::MAX_CHUNK_ROWS);
-        assert_eq!(super::REG_DUCKDB_MAX_CHUNK_BYTES, crate::duckdb_op::MAX_CHUNK_BYTES);
+        assert_eq!(
+            super::REG_DUCKDB_MAX_CHUNK_ROWS,
+            crate::duckdb_op::MAX_CHUNK_ROWS
+        );
+        assert_eq!(
+            super::REG_DUCKDB_MAX_CHUNK_BYTES,
+            crate::duckdb_op::MAX_CHUNK_BYTES
+        );
         assert_eq!(super::REG_DUCKDB_MAX_CURSORS, crate::duckdb_op::MAX_CURSORS);
-        assert_eq!(super::REG_DUCKDB_MAX_RETAINED_ROWS, crate::duckdb_op::MAX_RETAINED_ROWS);
-        assert_eq!(super::REG_DUCKDB_MAX_EXEC_ROWS, crate::duckdb_op::MAX_EXEC_ROWS);
+        assert_eq!(
+            super::REG_DUCKDB_MAX_RETAINED_ROWS,
+            crate::duckdb_op::MAX_RETAINED_ROWS
+        );
+        assert_eq!(
+            super::REG_DUCKDB_MAX_EXEC_ROWS,
+            crate::duckdb_op::MAX_EXEC_ROWS
+        );
         assert_eq!(super::REG_DUCKDB_MAX_VIEWS, crate::duckdb_op::MAX_VIEWS);
     }
 }

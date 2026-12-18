@@ -1,0 +1,59 @@
+// Fixture: Vertical-2 statutory gate — "DAF sponsorship model", aspect
+// "datalog-rule" (lane D4I-TAX11-8, DoD -4).
+//
+// Authored transcription referent for
+// tests/cacp_daf_sponsorship_e130_datalog_rule_court.rs, grounded over the
+// existing fixture pair (lane D4I-TAX11-4, READ-ONLY here):
+// tests/fixtures/cacp_e130_daf_sponsorship/cacp_daf_sponsorship_{valid,red_witness}.ttl
+//
+// Sibling of tests/cacp_daf_sponsorship_mu_mem_constant_source.dl
+// (lane D4I-TAX11-6, the mu-mem-constant-source aspect) and the cargo
+// chain-of-custody .dl family. Same house rules as the cacp family:
+// strictly 3-ary [s,p,o] atoms; unary p(X) -> [X, p, "yes"]; binary
+// p(X,Y) -> [X, p, Y]; negation-as-failure over EDB-only predicates only
+// (stratifies above stratum 0).
+//
+// Statutory gate: IRC 26 U.S.C. 4966/4967 donor-advised fund sponsorship —
+// a plan-year grant from DAF assets must (i) be dated in a year at or after
+// the referenced sponsoring fund's effective year (the relational
+// alignment leg; refusal band 0xE130 ERR_ALIGNMENT_VIOLATION, PROPOSED —
+// pending operator ratification, this lane does NOT ratify and does NOT
+// edit the co-tenant-owned rules/graphlaw/refusal_registry.toml), and
+// (ii) carry well-formed identification facts: the plan-year quantity in
+// the Yr unit and a ni:///sha-512; state digest (86-char unpadded
+// Base64url) — the sponsorship-model identification legs.
+//
+// mu_mem projection source (zero-trusted-disk RFC-L1BB-0000 — the year
+// constants and the alignment/unit/digest verdicts live ONLY as a mu_mem
+// projection, never as a literal in a TOML/JSON manifest; the court
+// projects them from the fixture's qudt:numericValue / qudt:unit /
+// prov:value facts at test runtime):
+//   year_aligned(S)   iff plan_year(S) >= effective_year(references(S))
+//   plan_year_unit_yr(S) iff qudt:unit(S) == <.../unit/Yr>
+//   digest_ok(S)      iff prov:value(S) matches ni:///sha-512;<86 b64url>
+//
+// Family A (the statutory alignment leg):
+// refuse_cacp_0xE130_daf_sponsorship_year_misaligned(S) :-
+//   [S, daf_sponsorship_record, "yes"],
+//   not [S, year_aligned, "yes"].
+//
+// Family B (the quantity-unit identification leg):
+// refuse_cacp_0xE130_daf_sponsorship_plan_year_unit_not_yr(S) :-
+//   [S, daf_sponsorship_record, "yes"],
+//   not [S, plan_year_unit_yr, "yes"].
+//
+// Family C (the state-digest identification leg):
+// refuse_cacp_0xE130_daf_sponsorship_state_digest_missing(S) :-
+//   [S, daf_sponsorship_record, "yes"],
+//   not [S, digest_ok, "yes"].
+//
+// The three head predicates above are the dispatch vocabulary of the
+// grounding court. year_aligned / plan_year_unit_yr / digest_ok are
+// fold-injected EDB markers (never derived by a rule), so every negation
+// targets an EDB-only predicate. No concrete year constant appears in this
+// referent: the years are read from each fixture's qudt:numericValue facts
+// at court runtime.
+[year_aligned, is, "edb-fold-injected"].
+[plan_year_unit_yr, is, "edb-fold-injected"].
+[digest_ok, is, "edb-fold-injected"].
+[daf_sponsorship_record, is, "edb"].

@@ -1,0 +1,87 @@
+// Fixture: Vertical-2 statutory gate — "letter-interval",
+// aspect "datalog-rule" (lane D4I-DEEP8, DoD -4).
+//
+// The authored DATALOG-RULE program for the letter-interval family.
+// Sibling of tests/cacp_tax_year_2026_boundary_statutory_rule.dl
+// (lane D4I-TAX6-8) and tests/agi_floor_statutory_rule.dl (lane
+// D4I-TAX1-8). Same house rules as the cacp family: strictly 3-ary
+// [s,p,o] atoms; unary p(X) -> [X, p, "yes"]; binary p(X,Y) -> [X, p, Y];
+// negation-as-failure over EDB-only predicates only (stratifies above
+// stratum 0).
+//
+// Statutory gate: the letter-interval. A cacp letter ruling is admitted
+// only when its letter ordinal (A=1 .. Z=26) lies INSIDE the asserted
+// statutory band [bandOpen, bandClose]; a letter asserted toward the band
+// that (a) sits outside the band, (b) is asserted into two overlapping
+// bands without a single-band attribution, or (c) whose band bound was
+// asserted WITHOUT mu_mem provenance, or (d) whose bound source IRI is
+// outside the mu_mem projection band, is refused. This court-family reads
+// the statutory alphabet band; it never writes a refusal registry row
+// (the PROPOSED [cacp_binding] band 0xE130-0xE138 is co-tenant closed and
+// this fixture deliberately mints no code).
+//
+// mu_mem projection source (zero-trusted-disk RFC-L1BB-0000 — the band
+// bounds are NOT hardcoded in any TOML/JSON manifest; they live ONLY as a
+// mu_mem projection source, projected at boot from the statutory text):
+//   band_2026 = [bandOpen, bandClose] over letter ordinals 1..26
+//   letter_in_band(L) iff ordinal(L) in [bandOpen(L), bandClose(L)]
+//   single_band(L) iff the ledger attributes L to exactly one band
+//
+// mu_mem(ordinal_ns, band_open_ns, band_close_ns, ledger_band_attr) ->
+//   letter_ruling(L)           for each letter asserted toward the band
+//   letter_in_band(L)          iff ordinal(L) within the projected band
+//   carries_overlapping_band(L) iff L is asserted into two overlapping bands
+//   attributed_single_band(L)  iff the ledger certifies one-band attribution
+//   band_bound_asserted(L)     iff a court asserted the band constants
+//   constant_source(L)         iff those constants carry mu_mem provenance
+//
+// Family (court-local refusal heads; NO refusal_registry row is claimed):
+//
+//   Family LI1: refuse_letter_interval_letter_outside_band(L) :-
+//     letter_ruling(L), not letter_in_band(L).
+//   Family LI2: refuse_letter_interval_band_straddle(L) :-
+//     letter_ruling(L), carries_overlapping_band(L),
+//     not attributed_single_band(L).
+//   Family LI3: refuse_letter_interval_band_unprojected(L) :-
+//     band_bound_asserted(L), not constant_source(L).
+//   Family LI4: refuse_letter_interval_band_out_of_band(B) :-
+//     band_bound_asserted(L), bound_source_iri(L, S),
+//     not [S, mu_mem_projection_source, "yes"].
+
+// Statute projection source instants (parsed by the court at test runtime —
+// these comment lines ARE the mu_mem projection source text; RFC-L1BB-0000):
+//   statute:bandOpen "4"
+//   statute:bandClose "10"
+
+// Family LI1: a letter asserted toward the band whose ordinal falls
+// outside the projected statutory interval.
+refuse_letter_interval_letter_outside_band(L) :-
+  [L, letter_ruling, "yes"],
+  not [L, letter_in_band, "yes"].
+
+// Family LI2: a letter asserted into two overlapping bands without a
+// single-band ledger attribution (double-band exposure).
+refuse_letter_interval_band_straddle(L) :-
+  [L, letter_ruling, "yes"],
+  [L, carries_overlapping_band, "yes"],
+  not [L, attributed_single_band, "yes"].
+
+// Family LI3: a band-bound assertion whose constants did NOT come from
+// the mu_mem projection — a hardcoded statutory alphabet band is itself a
+// REFUSED-grade defect (RFC-L1BB-0000 0xE901 class).
+refuse_letter_interval_band_unprojected(L) :-
+  [L, band_bound_asserted, "yes"],
+  not [L, constant_source, "yes"].
+
+// Family LI4: a bound whose constants claim mu_mem provenance but whose
+// source IRI is outside the mu_mem projection band.
+refuse_letter_interval_band_out_of_band(L) :-
+  [L, band_bound_asserted, "yes"],
+  [L, bound_source_iri, S],
+  not [S, mu_mem_projection_source, "yes"].
+
+// EDB-only enumeration markers (genesis/cacp idiom).
+[letter_in_band, is, "edb-only"].
+[attributed_single_band, is, "edb-only"].
+[constant_source, is, "edb-only"].
+[mu_mem_projection_source, is, "edb-only"].

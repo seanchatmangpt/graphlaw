@@ -1,0 +1,30 @@
+# Fixture (lawful member of the fixture pair) — Vertical-2 statutory gate
+# "501c3 EIN match", aspect mu-mem-constant-source (lane D4I-TAX10-6, DoD -4).
+#
+# Pair sibling: cacp_501c3_ein_match_red_witness.ttl (same directory).
+# Court: tests/cacp_501c3_ein_match_mu_mem_constant_source_court.rs
+#
+# A disbursement Activity whose recipient's admitted 501(c)(3) acknowledgment
+# receipt (reserved band urn:oid:1.3.6.1.4.1.99999.7.*) carries an EIN that
+# MATCHES the recipient's admitted EIN: the 0xE591 EIN-match family must NOT
+# fire. No mocks, no sleeps; DCAT=false; every IRI is a public urn:oid (zero
+# private HTTP IRIs). EINs are carried as integer-typed literals in the
+# projection source (fixtures), never as court constants.
+
+@prefix prov: <http://www.w3.org/ns/prov#> .
+@prefix cacp: <urn:oid:1.3.6.1.4.1.99999:> .
+
+<urn:oid:1.3.6.1.4.1.99999.2.15-activity-11> a prov:Activity ;
+    prov:wasAssociatedWith <urn:oid:1.3.6.1.4.1.99999.4.1-agent-1> ;
+    cacp:disbursesTo <urn:oid:1.3.6.1.4.1.99999.5.11-recipient-11> .
+
+# The recipient carries an admitted 501(c)(3) acknowledgment receipt in band 7.
+<urn:oid:1.3.6.1.4.1.99999.5.11-recipient-11> a prov:Agent ;
+    prov:wasDerivedFrom <urn:oid:1.3.6.1.4.1.99999.7.11-ack-11> ;
+    cacp:recipientEin "45-0611562" .
+
+# The band-7 ack carries the SAME EIN — the match is lawful.
+<urn:oid:1.3.6.1.4.1.99999.7.11-ack-11> a prov:Entity ;
+    cacp:ackKind "irc_170f8_501c3_ack" ;
+    cacp:ackBand "7" ;
+    cacp:ackEin "45-0611562" .

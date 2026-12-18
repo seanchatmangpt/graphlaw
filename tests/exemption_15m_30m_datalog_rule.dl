@@ -1,0 +1,83 @@
+// Fixture: Vertical-2 statutory gate — "15M-30M exemption constant",
+// aspect "datalog-rule" (lane D4I-TAX13-8, DoD -4).
+//
+// Authored transcription referent for
+// tests/exemption_15m_30m_datalog_rule_court.rs. Sibling lineage:
+// cacp_501c3_ein_match_statutory_rule.dl (lane D4I-TAX10-8) <-
+// cacp_bank_trace_mu_mem_constant_source.dl (D4I-TAX9-6) <-
+// exemption_15m_30m_time_shape.dl (D4I-TAX13-2) <-
+// exemption_15m_30m_mu_mem_constant_source.dl (D4I-TAX13-6). Same house
+// rules as the cacp family: strictly 3-ary [s,p,o] atoms; unary p(X) ->
+// [X, p, "yes"]; binary p(X,Y) -> [X, p, Y]; negation-as-failure over
+// EDB-only predicates only (stratifies above stratum 0).
+//
+// Statutory gate: 15M-30M exemption constant, refusal band PROPOSED:0xE131
+// ERR_COMPLIANCE_LAPSED (rules/graphlaw/refusal_registry.toml [cacp_binding]
+// row ERR_COMPLIANCE_LAPSED, PROPOSED — pending operator ratification; this
+// fixture reads the row, never writes it). The gate's constants are
+// mu_mem-PROJECTED from the co-tenant fixture pair at court load
+// (zero-trusted-disk RFC-L1BB-0000: never a literal in a TOML/JSON
+// manifest, never a hardcoded Rust const in the court):
+//   ~/sjira/rules/cacp/cacp_15m30m_exemption_band.shacl.ttl
+//   ~/sjira/rules/cacp/fixtures/cacp_15m30m_exemption_band_valid.ttl
+//   ~/sjira/rules/cacp/fixtures/cacp_15m30m_exemption_band_red_witness.ttl
+//
+// mu_mem projection source (RFC-L1BB-0000):
+//   floor_usd(R)    = 15 * 1000000, projected from the statutory literal
+//                     "15M-30M" at load — never a stored constant
+//   ceiling_usd(R)  = 30 * 1000000, same projection
+//   extent(R)       = the dcterms:extent xsd:integer USD literal parsed
+//                     from the gross-receipts-record fixture text
+//   verified(R)     iff the receipts-record's earl:result_justification
+//                     is exactly "verified_gross_receipts_in_band"
+//   digest_canonical(E) iff E is the ni:///sha-512; 86-char unpadded
+//                     Base64url grammar (RFC-L1BB-0000 wire law)
+//
+// Family X0: a record whose state-material digest is outside the
+// ni:///sha-512; 86-char unpadded Base64url grammar is refused — a
+// plaintext or non-canonical digest cannot carry exemption state.
+refuse_exemption_digest_noncanonical(A) :-
+  [A, record, "yes"],
+  [A, digest_canonical, "no"].
+
+// Family X1: an exemption-band attestation whose referenced
+// gross-receipts-record is NOT verified in band — the
+// ERR_COMPLIANCE_LAPSED statutory sense itself.
+refuse_exemption_attests_unverified_band(A) :-
+  [A, attestation_record, "yes"],
+  [A, attests_verified_band, "no"].
+
+// Family X2: a gross-receipts-record whose dcterms:extent is ONE dollar
+// (or more) ABOVE the projected statutory ceiling 30 * 1000000.
+refuse_exemption_band_above_ceiling(R) :-
+  [R, receipts_record, "yes"],
+  [R, extent_within_band, "no"],
+  [R, extent_above_ceiling, "yes"].
+
+// Family X3: a gross-receipts-record whose dcterms:extent is ONE dollar
+// (or more) BELOW the projected statutory floor 15 * 1000000.
+refuse_exemption_band_below_floor(R) :-
+  [R, receipts_record, "yes"],
+  [R, extent_within_band, "no"],
+  [R, extent_below_floor, "yes"].
+
+// Family X4 (closure): an attestation with NO projected verified-band
+// verdict — no dcterms:references at all, or an unresolvable one (NAF
+// over the EDB-only verdict; overlaps X1 by the M3 sibling idiom).
+refuse_exemption_attestation_unreferenced(A) :-
+  [A, attestation_record, "yes"],
+  not [A, attests_verified_band, "yes"].
+
+// Family X5: a gross-receipts-record with NO earl:result_justification —
+// NAF over the EDB-only certification enumeration.
+refuse_exemption_receipts_justification_absent(R) :-
+  [R, receipts_record, "yes"],
+  not [R, justification_verified, "yes"].
+
+// EDB-only enumeration markers (genesis/cacp idiom).
+[digest_canonical, is, "edb-only"].
+[attests_verified_band, is, "edb-only"].
+[extent_within_band, is, "edb-only"].
+[extent_above_ceiling, is, "edb-only"].
+[extent_below_floor, is, "edb-only"].
+[justification_verified, is, "edb-only"].

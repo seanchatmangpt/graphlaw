@@ -20,7 +20,7 @@
 //!   — the .dl comments carry the same rewrite; eq/leq stay EDB-only.
 
 use graphlaw::abi::call_json;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 const GATE_DL: &str = "/Users/sac/sjira/rules/gall/gall_gate.dl";
 
@@ -88,7 +88,10 @@ fn gate_rules() -> Vec<Value> {
             pos(cp, "refusal", "\"0xE812\""),
             vec![pos(cp, "chainReach", cp)],
         ),
-        rule(pos(cp, "refusal", "\"0xE812\""), vec![pos(cp, "depReach", cp)]),
+        rule(
+            pos(cp, "refusal", "\"0xE812\""),
+            vec![pos(cp, "depReach", cp)],
+        ),
         // okpos(Cp, Leg) :- exists v: verifiedPos "0" witnesses the leg.
         rule(
             pos(cp, "okpos", leg),
@@ -171,10 +174,7 @@ fn gate_rules() -> Vec<Value> {
         // silent YAGNI: omitted_op(Cp, Op), not registered_refusal(Cp, Op)
         rule(
             pos(op, "refusal", "\"0xE812\""),
-            vec![
-                pos(cp, "omittedOp", op),
-                neg(cp, "registeredRefusal", op),
-            ],
+            vec![pos(cp, "omittedOp", op), neg(cp, "registeredRefusal", op)],
         ),
         // any_refusal(Gall, ...) :- gall_root(Gall), refusal(Subject, _, _).
         rule(
@@ -184,7 +184,10 @@ fn gate_rules() -> Vec<Value> {
         // gall_admitted(Gall) :- gall_root(Gall), not any_refusal(Gall).
         rule(
             pos(g, "gallAdmitted", "\"clean\""),
-            vec![pos(g, "gallRoot", TRUE_LIT), neg(g, "anyRefusal", "\"fired\"")],
+            vec![
+                pos(g, "gallRoot", TRUE_LIT),
+                neg(g, "anyRefusal", "\"fired\""),
+            ],
         ),
     ]
 }
@@ -302,13 +305,11 @@ fn cyclic_chain_refuses_0xE812() {
         vec![pos(C0, "gallRoot", TRUE_LIT), pos(C0, "cpLayer", V0)],
         vec![pos(C1, "cpLayer", "\"1\"")],
         vec![pos(C0, "precedes", C1), pos(C1, "precedes", C0)],
-        vec![
-            pos(LEG1, "requiredLeg", TRUE_LIT),
-        ]
-        .into_iter()
-        .chain(verified_facts(C0, LEG1, V0, "\"1\"", "\"v1\""))
-        .chain(verified_facts(C1, LEG1, V0, "\"1\"", "\"v2\""))
-        .collect::<Vec<Value>>(),
+        vec![pos(LEG1, "requiredLeg", TRUE_LIT)]
+            .into_iter()
+            .chain(verified_facts(C0, LEG1, V0, "\"1\"", "\"v1\""))
+            .chain(verified_facts(C1, LEG1, V0, "\"1\"", "\"v2\""))
+            .collect::<Vec<Value>>(),
     ];
     let derived = derive(facts);
     assert!(
@@ -331,7 +332,10 @@ fn degenerate_patch_refuses_0xE862() {
             pos(C0, "cpMax", "\"32\""),
             pos("\"8\"", "leq", "\"32\""),
         ],
-        vec![pos(C0, "degenerate", "\"uaf-slab\""), pos(C0, "additivePatch", "\"uaf-fix\"")],
+        vec![
+            pos(C0, "degenerate", "\"uaf-slab\""),
+            pos(C0, "additivePatch", "\"uaf-fix\""),
+        ],
         [pos(LEG1, "requiredLeg", TRUE_LIT)]
             .into_iter()
             .chain(verified_facts(C0, LEG1, V0, "\"1\"", "\"v1\""))
@@ -439,7 +443,7 @@ fn silent_yagni_refuses_0xE812() {
 // ---- FULL-SUITE extension (GALL_FULL_SUITE_CLOSURE wave) --------------------
 
 fn full_chain_facts() -> Vec<Vec<Value>> {
-    full_chain_facts_drop(&[]) 
+    full_chain_facts_drop(&[])
 }
 
 fn full_chain_facts_drop(drop: &[(&str, &str)]) -> Vec<Vec<Value>> {
@@ -452,43 +456,70 @@ fn full_chain_facts_drop(drop: &[(&str, &str)]) -> Vec<Vec<Value>> {
         pos(C0, "cpMax", "\"32\""),
         pos("\"8\"", "leq", "\"32\""),
     ]);
-    facts.push(vec![pos("\"0\"", "leq", "\"1\""), pos("\"0\"", "leq", "\"2\""),
-                    pos("\"0\"", "leq", "\"3\""), pos("\"0\"", "leq", "\"4\"")]);
+    facts.push(vec![
+        pos("\"0\"", "leq", "\"1\""),
+        pos("\"0\"", "leq", "\"2\""),
+        pos("\"0\"", "leq", "\"3\""),
+        pos("\"0\"", "leq", "\"4\""),
+    ]);
     for k in 1..5usize {
         let layer = format!("\"{k}\"");
         facts.push(vec![
-            pos(cps[k-1], "precedes", cps[k]),
+            pos(cps[k - 1], "precedes", cps[k]),
             pos(cps[k], "cpLayer", &layer),
         ]);
         // Enumerate ONLY true leq facts (x <= k): a false fact like leq(3, 2)
         // would satisfy the positive-form Rule 5 body for a lawful edge and
         // false-fire 0xE872 (witnessed when enumerating leq(1..4, k)).
-        facts.push((0..=k).map(|x| {
-            let xs = format!("\"{x}\"");
-            pos(xs.as_str(), "leq", &layer)
-        }).collect::<Vec<Value>>());
+        facts.push(
+            (0..=k)
+                .map(|x| {
+                    let xs = format!("\"{x}\"");
+                    pos(xs.as_str(), "leq", &layer)
+                })
+                .collect::<Vec<Value>>(),
+        );
     }
     for (k, cp) in cps.iter().enumerate() {
-        facts.push((1..=7).map(|l| {
-            let leg = format!("\"leg{l}\"");
-            pos(leg.as_str(), "requiredLeg", TRUE_LIT)
-        }).collect::<Vec<Value>>());
-        facts.push((1..=7).map(|l| {
-            let leg = format!("\"leg{l}\"");
-            pos(cp, "legPassed", leg.as_str())
-        }).collect::<Vec<Value>>());
+        facts.push(
+            (1..=7)
+                .map(|l| {
+                    let leg = format!("\"leg{l}\"");
+                    pos(leg.as_str(), "requiredLeg", TRUE_LIT)
+                })
+                .collect::<Vec<Value>>(),
+        );
+        facts.push(
+            (1..=7)
+                .map(|l| {
+                    let leg = format!("\"leg{l}\"");
+                    pos(cp, "legPassed", leg.as_str())
+                })
+                .collect::<Vec<Value>>(),
+        );
         for l in 1..=7 {
-            facts.push(verified_facts(cp, &format!("\"leg{l}\""), V0, "\"1\"", &format!("\"v{k}{l}\"")));
+            facts.push(verified_facts(
+                cp,
+                &format!("\"leg{l}\""),
+                V0,
+                "\"1\"",
+                &format!("\"v{k}{l}\""),
+            ));
         }
     }
     // obligations: obl_k introduced at C_k; every successor re-passes ancestors'
     for k in 0..5usize {
-        facts.push(vec![pos(cps[k], "inheritedObligation", &format!("\"obl{k}\""))]);
+        facts.push(vec![pos(
+            cps[k],
+            "inheritedObligation",
+            &format!("\"obl{k}\""),
+        )]);
         for j in k..5usize {
             let (cp_s, obl_s) = (cps[j], format!("\"obl{k}\""));
-            if drop.iter().any(|(c, o)| {
-                *c == cps[j].trim_matches('"') && *o == obl_s.trim_matches('"')
-            }) {
+            if drop
+                .iter()
+                .any(|(c, o)| *c == cps[j].trim_matches('"') && *o == obl_s.trim_matches('"'))
+            {
                 continue;
             }
             facts.push(vec![pos(cp_s, "obligationPassed", &obl_s)]);
@@ -500,7 +531,10 @@ fn full_chain_facts_drop(drop: &[(&str, &str)]) -> Vec<Vec<Value>> {
 #[test]
 fn full_chain_c0_to_c4_admits_clean() {
     let derived = derive(full_chain_facts());
-    assert!(has(&derived, C0, "gallAdmitted", "\"clean\""), "root admits: {derived:?}");
+    assert!(
+        has(&derived, C0, "gallAdmitted", "\"clean\""),
+        "root admits: {derived:?}"
+    );
     // C1..C4 lack gallRoot, so "admits cleanly" = zero refusal facts anywhere.
     assert!(
         !derived.iter().any(|f| f[1].as_str() == Some("refusal")),
@@ -557,7 +591,10 @@ fn equal_index_successor_refuses_0xE872() {
     // catches it. Facts: two checkpoints at layer 1 with a precedes edge,
     // leq(1, 1) enumerated true.
     let facts = vec![
-        vec![pos("\"C0\"", "gallRoot", TRUE_LIT), pos("\"C1a\"", "cpLayer", "\"1\"")],
+        vec![
+            pos("\"C0\"", "gallRoot", TRUE_LIT),
+            pos("\"C1a\"", "cpLayer", "\"1\""),
+        ],
         vec![pos("\"C1b\"", "cpLayer", "\"1\"")],
         vec![
             pos("\"C1a\"", "precedes", "\"C1b\""),
@@ -571,7 +608,10 @@ fn equal_index_successor_refuses_0xE872() {
     );
     // Strictly increasing index still admits (positive control).
     let facts_ok = vec![
-        vec![pos("\"C0\"", "gallRoot", TRUE_LIT), pos("\"C0\"", "cpLayer", V0)],
+        vec![
+            pos("\"C0\"", "gallRoot", TRUE_LIT),
+            pos("\"C0\"", "cpLayer", V0),
+        ],
         vec![pos("\"C1\"", "cpLayer", "\"1\"")],
         vec![
             pos("\"C0\"", "precedes", "\"C1\""),

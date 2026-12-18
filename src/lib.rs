@@ -74,10 +74,10 @@
 #![cfg_attr(docsrs, feature(doc_cfg))]
 
 pub mod abi;
-pub mod admission;
 #[cfg(feature = "abi")]
 #[cfg_attr(docsrs, doc(cfg(feature = "abi")))]
 pub mod abi_manifest;
+pub mod admission;
 pub mod attest;
 #[cfg(feature = "abi")]
 #[cfg_attr(docsrs, doc(cfg(feature = "abi")))]
@@ -96,9 +96,9 @@ pub mod proof_lease;
 #[cfg(feature = "abi")]
 #[cfg_attr(docsrs, doc(cfg(feature = "abi")))]
 pub mod qualification;
-pub mod query_ledger;
 /// Receipted quarantine admission over the existing SHACL/ShEx validators.
 pub mod quarantine;
+pub mod query_ledger;
 pub mod receipt;
 pub mod receipt_chain;
 pub mod receipt_store;

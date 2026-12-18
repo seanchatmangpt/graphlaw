@@ -1,0 +1,27 @@
+# Fixture (lawful control member of the poison-fixture set) — Vertical-2
+# poison-fixtures aspect, refusal band 0xE301 ONTOLOGY_HYGIENE (P28-SIL v3.0,
+# rules/graphlaw/refusal_registry.toml row 0xE301, owner sjira, status active,
+# canonical owner of ONTOLOGY_HYGIENE per operator ruling D-i 2026-12-13).
+#
+# Set siblings (same directory): cacp_poison_fixture_private_iri_red_witness.ttl,
+# cacp_poison_fixture_dcat_true_red_witness.ttl,
+# cacp_poison_fixture_ni_encoding_red_witness.ttl.
+# Court: tests/cacp_poison_fixture_e301_ontology_hygiene_court.rs
+# (lane D4I-DEEP16, aspect poison-fixtures, DoD -4).
+#
+# A CACP custody-ingest subject that violates NONE of the ontology-hygiene
+# poison classes: the 0xE301 families must NOT fire. DCAT=false; every IRI is
+# a public urn:oid (zero private HTTP IRIs); the ni:///sha-512 digest is the
+# lawful 86-char unpadded Base64url form.
+
+@prefix prov: <http://www.w3.org/ns/prov#> .
+@prefix cacp: <urn:oid:1.3.6.1.4.1.99999:> .
+
+<urn:oid:1.3.6.1.4.1.99999.3.1-subject-1> a prov:Entity ;
+    cacp:ingestKind "custody_ingest" ;
+    cacp:carriesDigest <urn:oid:1.3.6.1.4.1.99999.6.1-digest-1> .
+
+<urn:oid:1.3.6.1.4.1.99999.6.1-digest-1> a prov:Entity ;
+    cacp:digestAlgo "sha-512" ;
+    cacp:digestValue "ni:///sha-512;AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" ;
+    cacp:dcatDeclared "false" .

@@ -159,7 +159,9 @@ fn red_witness_planted_divergent_copies_are_detected() {
     let flipped = dir.join("flipped.wasm");
     let missing = dir.join("missing.wasm");
 
-    let body: Vec<u8> = (0..4096u32).map(|i| (i.wrapping_mul(31) % 251) as u8).collect();
+    let body: Vec<u8> = (0..4096u32)
+        .map(|i| (i.wrapping_mul(31) % 251) as u8)
+        .collect();
     fs::write(&canonical, &body).expect("write canonical");
     fs::write(&same, &body).expect("write same");
     let mut longer = body.clone();
@@ -170,16 +172,39 @@ fn red_witness_planted_divergent_copies_are_detected() {
     fs::write(&flipped, &bitflip).expect("write flipped");
 
     let clean = divergent_copies(&canonical, &[same.clone()]).expect("clean run");
-    let dirty = divergent_copies(&canonical, &[same.clone(), stale.clone(), flipped.clone(), missing.clone()])
-        .expect("dirty run");
+    let dirty = divergent_copies(
+        &canonical,
+        &[
+            same.clone(),
+            stale.clone(),
+            flipped.clone(),
+            missing.clone(),
+        ],
+    )
+    .expect("dirty run");
 
     remove_scratch(&dir, &[&canonical, &same, &stale, &flipped]);
 
-    assert!(clean.is_empty(), "identical copy must not be flagged: {clean:?}");
-    assert_eq!(dirty.len(), 3, "stale, flipped and missing must all be flagged: {dirty:?}");
-    assert!(dirty.iter().any(|d| d.contains("stale.wasm") && d.contains("len 4164")));
+    assert!(
+        clean.is_empty(),
+        "identical copy must not be flagged: {clean:?}"
+    );
+    assert_eq!(
+        dirty.len(),
+        3,
+        "stale, flipped and missing must all be flagged: {dirty:?}"
+    );
+    assert!(
+        dirty
+            .iter()
+            .any(|d| d.contains("stale.wasm") && d.contains("len 4164"))
+    );
     assert!(dirty.iter().any(|d| d.contains("flipped.wasm")));
-    assert!(dirty.iter().any(|d| d.contains("missing.wasm") && d.contains("unreadable")));
+    assert!(
+        dirty
+            .iter()
+            .any(|d| d.contains("missing.wasm") && d.contains("unreadable"))
+    );
     assert!(!dirty.iter().any(|d| d.contains("same.wasm")));
 }
 
@@ -194,7 +219,9 @@ fn refused_ops_from_source(text: &str) -> Result<Vec<String>, String> {
         if line.trim() != "#[cfg(target_arch = \"wasm32\")]" {
             continue;
         }
-        let Some(next) = lines.get(i + 1) else { continue };
+        let Some(next) = lines.get(i + 1) else {
+            continue;
+        };
         if !next.trim_start().starts_with("const LIVENESS_REFUSED_OPS") {
             continue;
         }
@@ -258,9 +285,18 @@ fn capability_doc_pins_fmam_wasm32_refused_ops() {
     let doc_ops = names_from_doc(&doc, "REFUSED_OPS_WASM32:").expect("doc refused-op line");
     let doc_ordinals = names_from_doc(&doc, "ORDINALS_10_13:").expect("doc ordinal line");
 
-    assert_eq!(from_const, doc_ops, "doc REFUSED_OPS_WASM32 drifted from fmam const");
-    assert_eq!(from_ordinals, doc_ops, "fmam ordinals 10..=13 drifted from its own const");
-    assert_eq!(doc_ordinals, doc_ops, "doc ORDINALS_10_13 drifted from REFUSED_OPS_WASM32");
+    assert_eq!(
+        from_const, doc_ops,
+        "doc REFUSED_OPS_WASM32 drifted from fmam const"
+    );
+    assert_eq!(
+        from_ordinals, doc_ops,
+        "fmam ordinals 10..=13 drifted from its own const"
+    );
+    assert_eq!(
+        doc_ordinals, doc_ops,
+        "doc ORDINALS_10_13 drifted from REFUSED_OPS_WASM32"
+    );
     assert_eq!(doc_ops, ["hooks", "n3", "shacl", "sparql"]);
 }
 
@@ -274,7 +310,10 @@ fn red_witness_capability_extractor_detects_planted_drift() {
                      const LIVENESS_REFUSED_OPS: [&str; 0] = [];\n";
     let baseline = "#[cfg(target_arch = \"wasm32\")]\n\
                     const LIVENESS_REFUSED_OPS: [&str; 4] = [\"hooks\", \"n3\", \"shacl\", \"sparql\"];\n";
-    let doc_ops: Vec<String> = ["hooks", "n3", "shacl", "sparql"].iter().map(|s| s.to_string()).collect();
+    let doc_ops: Vec<String> = ["hooks", "n3", "shacl", "sparql"]
+        .iter()
+        .map(|s| s.to_string())
+        .collect();
 
     let drifted = refused_ops_from_source(planted).expect("planted parses");
     let host = refused_ops_from_source(host_only);
@@ -282,6 +321,9 @@ fn red_witness_capability_extractor_detects_planted_drift() {
 
     assert_ne!(drifted, doc_ops, "fifth op must register as drift");
     assert_eq!(drifted.len(), 5);
-    assert!(host.is_err(), "host-only const must not be mistaken for the wasm32 list");
+    assert!(
+        host.is_err(),
+        "host-only const must not be mistaken for the wasm32 list"
+    );
     assert_eq!(same, doc_ops);
 }

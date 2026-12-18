@@ -1,0 +1,75 @@
+// Fixture: Vertical-2 statutory gate — "direct-transfer attestation",
+// aspect "mu-mem-constant-source" (lane D4I-TAX16-6, DoD -4).
+//
+// Authored transcription referent for
+// tests/cacp_direct_transfer_attestation_mu_mem_constant_source_court.rs.
+// Sibling of tests/cacp_direct_transfer_attestation_time_shape.dl (lane
+// D4I-TAX16-2, same gate's time-shape aspect) and of the mu-mem-constant
+// -source lineage: cacp_bank_trace_mu_mem_constant_source.dl (D4I-TAX9-6)
+// <- cacp_beneficiary_model_mu_mem_constant_source.dl (D4I-TAX14-6) <-
+// cacp_daf_sponsorship_mu_mem_constant_source.dl (D4I-TAX11-6) <-
+// cacp_irb_interval_mu_mem_constant_source.dl (D4I-TAX5-6) <-
+// ccorp_floor_mu_mem_constant_source.dl (D4I-TAX2-6). Same house rules as
+// the cacp family: strictly 3-ary [s,p,o] atoms; unary p(X) -> [X, p,
+// "yes"]; binary p(X,Y) -> [X, p, Y]; negation-as-failure over EDB-only
+// predicates only (stratifies above stratum 0).
+//
+// Statutory gate (vertical-2): a DIRECT-TRANSFER ATTESTATION must carry a
+// lawful time-shape — the DIRECT-TRANSFER-ATTESTED leg must be
+// contemporaneous with the direct-transfer execution anchor it attests,
+// attributed through a shape IRI in the direct-transfer band
+// urn:oid:1.3.6.1.4.1.99999.48. No refusal_registry row is claimed: the
+// registry at rules/graphlaw/refusal_registry.toml is co-tenant owned;
+// this lane did not edit it and does not mint a code in or adjacent to the
+// closed PROPOSED [cacp_binding] band 0xE130-0xE138.
+//
+// mu_mem projection source (zero-trusted-disk RFC-L1BB-0000 — the gate's
+// constants are NOT hardcoded in any TOML/JSON manifest; they live ONLY as
+// a mu_mem projection source, projected at court load from the fixture
+// text):
+//   band = urn:oid:1.3.6.1.4.1.99999.48
+//          (parsed at runtime from the fixture's cacp:hasShapeBand literal
+//          and cross-checked against this referent's own band token —
+//          two independent projection sources must agree)
+//   attestation_window_ns = parsed at runtime from the fixture's
+//          cacp:hasAttestationWindowNs literal (the contemporaneity
+//          window; projected by the host, pinned positive here, never a
+//          manifest literal)
+//   shape IRI S = parsed at runtime from the fixture's cacp:hasTimeShape
+//          IRI (must be inside the projected band).
+//
+// mu_mem(band, attestation_window_ns, shape_iri) ->
+//   attestation_record(A)            // the closed attestation record
+//   constant_source(A)               // the record's constants carry mu_mem
+//                                    // provenance
+//   constant_source_iri(A, S)        // the provenance IRI of the constants
+//   mu_mem_projection_source(S)      // S lives in the mu_mem projection band
+//   window_projected(A)              // the contemporaneity window is
+//                                    // projected, not manifest-hardcoded
+//
+// Family C1: a time-shape refusal whose band/window constants did NOT come
+// from the mu_mem projection (no constant_source provenance on the record)
+// is itself a REFUSED-grade defect — the refusal would rest on a hardcoded
+// constant (RFC-L1BB-0000 0xE901 class).
+refuse_direct_transfer_constant_source_unprojected(A) :-
+  [A, time_shape_refusal, "yes"],
+  not [A, constant_source, "yes"].
+
+// Family C2: a record whose constants claim mu_mem provenance but whose
+// source IRI is outside the mu_mem projection band is refused.
+refuse_direct_transfer_constant_source_out_of_band(A) :-
+  [A, constant_source, "yes"],
+  [A, constant_source_iri, S],
+  not [S, mu_mem_projection_source, "yes"].
+
+// Family C3: an attestation record whose contemporaneity window is not
+// projected (manifest-hardcoded window) is refused — the window, like the
+// band, is a statutory component, not a manifest constant.
+refuse_direct_transfer_window_unprojected(A) :-
+  [A, attestation_record, "yes"],
+  not [A, window_projected, "yes"].
+
+// EDB-only enumeration markers (genesis/cacp idiom).
+[constant_source, is, "edb-only"].
+[mu_mem_projection_source, is, "edb-only"].
+[window_projected, is, "edb-only"].

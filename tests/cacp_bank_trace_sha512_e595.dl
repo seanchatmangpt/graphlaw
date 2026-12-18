@@ -1,0 +1,48 @@
+// Fixture: Vertical-2 statutory gate — "bank-rail trace digest",
+// aspect "datalog-rule" (lane D4I-TAX9-8, DoD -4).
+//
+// Authored transcription referent for
+// tests/cacp_bank_trace_sha512_e595_datalog_court.rs. Sibling lineage:
+// tests/cacp_bank_trace_time_shape.dl (lane D4I-TAX9-2) <-
+// cacp_integer_cent_conservation_e593 family <- cacp_pooled_custody_e592
+// <- cacp_cargo_chain_of_custody.dl <- cacp_datalog_court.rs.
+// Same house rules as the cacp family: strictly 3-ary [s,p,o] atoms;
+// unary p(X) -> [X, p, "yes"]; binary p(X,Y) -> [X, p, Y];
+// negation-as-failure over EDB-only predicates only (stratifies above
+// stratum 0).
+//
+// Statutory gate: bank-rail trace digest verification, refusal band 0xE595
+// BANK_TRACE_SHA512_MISMATCH (rules/graphlaw/refusal_registry.toml row
+// 0xE595, owner sjira, status active — a RATIFIED row; this fixture reads
+// the row, never writes it).
+//
+// mu_mem projection sources (zero-trusted-disk RFC-L1BB-0000 — the statutory
+// constants live ONLY as mu_mem projection sources, never as literals in a
+// TOML/JSON manifest, and never as hardcoded Rust consts):
+//   digest_consistent(V)     iff the verified ni:///sha-512; digest over the
+//                            trace artifact equals the declared digest, both
+//                            mu_mem-projected from the record facts at
+//                            court load (86-char unpadded Base64url)
+//   anchor_digest_canonical(A) iff the anchor digest D parses canonical:
+//                            len(D) == 86 and every char in [A-Za-z0-9_-]
+//   verified_leg_anchored(V) iff the declared verified leg joins the same
+//                            artifact as the bank-trace anchor (shape BT-04)
+//
+// Family (fires are the 0xE595 refusal):
+//   R1: any verification_record lacking the digest_consistent projection.
+//   R2: any bank_trace_anchor lacking the anchor_digest_canonical projection.
+//   R3: any verification_record declaring a verified leg that is not
+//       anchored to the same artifact.
+
+refuse_e595_trace_digest_mismatch(V) :-
+  [V, verification_record, "yes"],
+  not [V, digest_consistent, "yes"].
+
+refuse_e595_anchor_digest_non_canonical(A) :-
+  [A, bank_trace_anchor, "yes"],
+  not [A, anchor_digest_canonical, "yes"].
+
+refuse_e595_verified_leg_unanchored(V) :-
+  [V, verification_record, "yes"],
+  [V, verified_leg_declared, "yes"],
+  not [V, verified_leg_anchored, "yes"].

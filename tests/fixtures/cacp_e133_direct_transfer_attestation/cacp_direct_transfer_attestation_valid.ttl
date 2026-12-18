@@ -1,0 +1,53 @@
+# Fixture (lawful member of the fixture pair) — Vertical-2 statutory gate,
+# "direct-transfer attestation", aspect "fixture-pair" (lane D4I-TAX16-4,
+# DoD -4). All files in this directory are NEW lane-owned files; no
+# co-tenant file was edited.
+#
+# Pair sibling: cacp_direct_transfer_attestation_red_witness.ttl (same
+# directory). Court:
+# tests/cacp_direct_transfer_attestation_fixture_pair_datalog_court.rs
+# (same lane, aspect fixture-pair).
+#
+# A direct transfer whose attestation leg is LAWFUL: the transfer subject
+# carries an attestation digest in the ni URI form with sha-512 and the
+# canonical 86-character unpadded Base64url encoding, and an integer
+# attestDay inside the 2026 statutory year (mu_mem-projected window from
+# the sibling e131 tax-year pair). The fixture-pair refusal families must
+# NOT fire. No mocks, no sleeps; DCAT=false; every IRI is a public urn:oid
+# (zero private HTTP IRIs); the digest is ni:///sha-512; + 86-char unpadded
+# Base64url exactly.
+#
+# mu_mem projection (zero-trusted-disk law): the digest envelope parameters
+# (hash algorithm sha-512, 86-char unpadded Base64url) are NOT hardcoded as
+# magic configuration in any TOML/JSON manifest — this fixture IS the
+# projection source: the court parses cacp:attestationDigest and
+# cacp:attestDay literals out of this text at test runtime and derives the
+# well-formedness markers by integer/structural math, never from a config
+# constant.
+
+@prefix prov: <http://www.w3.org/ns/prov#> .
+@prefix cacp: <urn:oid:1.3.6.1.4.1.99999:> .
+
+# Statutory year window (mu_mem projection source, same constants as the
+# sibling e131 pair): 2026-01-01 = epoch day 20454, 2026-12-31 = 20818.
+<urn:oid:1.3.6.1.4.1.99999.9.3-attestation-gate-2026> a prov:Entity ;
+    a cacp:DirectTransferAttestationGate ;
+    cacp:taxYear "2026" ;
+    cacp:taxYearStartDay "20454" ;
+    cacp:taxYearEndDay "20818" .
+
+# Direct transfer with a lawful attestation: digest well-formed, attest day
+# inside the statutory year (20801 = 2026-12-14 <= 20818).
+<urn:oid:1.3.6.1.4.1.99999.10.1-transfer-1> a prov:Entity ;
+    a cacp:DirectTransfer ;
+    cacp:attestationDigest "ni:///sha-512;AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8gISIjJCUmJygpKissLS4vMDEyMzQ1Njc4OTo7PD0-Pw" ;
+    cacp:attestDay "20801" .
+
+# The attestation record attributed to the transfer it attests (contemporaneity
+# is the time-shape sibling lane's aspect; here only presence + well-formedness
+# of the attestation leg is in scope).
+<urn:oid:1.3.6.1.4.1.99999.11.1-attestation-1> a prov:Entity ;
+    a cacp:DirectTransferAttestation ;
+    cacp:attestsTransfer <urn:oid:1.3.6.1.4.1.99999.10.1-transfer-1> ;
+    cacp:attestationDigest "ni:///sha-512;ICEiIyQlJicoKSorLC0uLzAxMjM0NTY3ODk6Ozw9Pj9AQUJDREVGR0hJSktMTU5PUFFSU1RVVldYWVpbXF1eXw" ;
+    cacp:attestDay "20801" .

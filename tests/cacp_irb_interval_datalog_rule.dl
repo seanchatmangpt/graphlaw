@@ -1,0 +1,59 @@
+// Fixture: Vertical-2 statutory gate — "intangible religious benefits
+// interval", aspect "datalog-rule" (lane D4I-TAX5-8, DoD -4).
+//
+// Authored transcription referent for
+// tests/cacp_irb_interval_datalog_rule_court.rs. Siblings on the same gate:
+// tests/cacp_irb_interval_mu_mem_constant_source.dl (lane D4I-TAX5-6,
+// mu-mem-constant-source aspect) and the fixture pair under
+// tests/fixtures/cacp_e594_intangible_religious_benefits/ (lane
+// D4I-TAX5-4, fixture-pair aspect). Same house rules as the cacp family
+// (cargo chain-of-custody dl-fixture idiom): rule-body atoms in the
+// predicate-argument form the dl-fixture parser consumes — unary p(A),
+// binary p(A, K), negation `not p(K)` — negation-as-failure over EDB-only
+// predicates only (stratifies above stratum 0); ground EDB enumeration
+// markers in the 3-ary bracket form [pred, is, "edb-only"].
+//
+// Statutory gate: IRC 26 U.S.C. 170(f)(8)(G) intangible religious benefits —
+// where the only good or service provided in exchange for a contribution is
+// intangible religious benefits, the written acknowledgment suffices ONLY if
+// (i) it carries the IRB declaration
+// (cacp:declaresIntangibleReligiousBenefits "present") and (ii) the
+// contemporaneous-letter interval holds — the donor received the ack no
+// later than the EARLIER of the return filing date and the return due date
+// (with extensions). Ratified refusal band 0xE594 IRC_170F8_ACK_INCOMPLETE
+// (rules/graphlaw/refusal_registry.toml row 0xE594, owner sjira, status
+// active — a RATIFIED row); this fixture reads the row, never writes it.
+//
+// mu_mem projection source (zero-trusted-disk RFC-L1BB-0000 — the statutory
+// interval lives ONLY as a mu_mem projection source, never as a literal in
+// a TOML/JSON manifest; NO date literal appears anywhere in this fixture):
+//   bound(A)           = min(filing_date(A), due_date(A))  // projected at boot
+//                      from the fixture's cacp:hasReturnFilingDate /
+//                      cacp:hasReturnDueDate / dcterms:created instants
+//   ack_in_interval(K) iff created(K) <= bound(K) (ISO-8601 lexical order)
+//   ack_declares_intangible_religious_benefits(K) iff the ack text carries
+//                      the IRB declaration leg (property statement, not a
+//                      comment mention)
+//
+// Family G1 (0xE594): an IRB-provision activity whose acknowledgment lacks
+// the intangible-religious-benefits declaration is refused — the
+// declaration is a statutory component, not a manifest constant.
+refuse_cacp_0xE594_irb_declaration_missing(A) :-
+  irb_contribution(A),
+  ack_derivation(A, K),
+  not ack_declares_intangible_religious_benefits(K).
+
+// Family G2 (0xE594): an IRB-provision activity whose acknowledgment was
+// received OUTSIDE the contemporaneous-letter interval
+// (created > min(filing, due)) is refused. The bound is projected
+// (mu_mem), never hardcoded.
+refuse_cacp_0xE594_irb_interval_miss(A) :-
+  irb_contribution(A),
+  ack_derivation(A, K),
+  not ack_in_interval(K).
+
+// EDB-only enumeration markers (genesis/cacp idiom): the negated
+// predicates define no clauses — the mu_mem projection injects their facts
+// only when the parsed fixture instants / declaration text say so.
+[ack_declares_intangible_religious_benefits, is, "edb-only"].
+[ack_in_interval, is, "edb-only"].

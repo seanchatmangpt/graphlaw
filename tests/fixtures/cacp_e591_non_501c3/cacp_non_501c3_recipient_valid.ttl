@@ -1,0 +1,27 @@
+# Fixture (lawful member of the fixture pair) — Vertical-2 non-custodial gate,
+# refusal band 0xE591 NON_501C3_RECIPIENT (P28-SIL v3.0,
+# rules/graphlaw/refusal_registry.toml row 0xE591, owner sjira, status active).
+#
+# Pair sibling: cacp_non_501c3_recipient_red_witness.ttl (same directory).
+# Court: tests/cacp_non_501c3_recipient_e591_fixture_pair_datalog_court.rs
+# (lane D4I-RAIL1-4, aspect fixture-pair, DoD -4).
+#
+# A disbursement Activity whose recipient IS an admitted 501(c)(3) entity:
+# the 0xE591 family must NOT fire. No mocks, no sleeps; DCAT=false; every IRI
+# is a public urn:oid (zero private HTTP IRIs).
+
+@prefix prov: <http://www.w3.org/ns/prov#> .
+@prefix cacp: <urn:oid:1.3.6.1.4.1.99999:> .
+
+<urn:oid:1.3.6.1.4.1.99999.2.15-activity-1> a prov:Activity ;
+    prov:wasAssociatedWith <urn:oid:1.3.6.1.4.1.99999.4.1-agent-1> ;
+    cacp:disbursesTo <urn:oid:1.3.6.1.4.1.99999.5.1-recipient-1> .
+
+# The recipient carries an admitted 501(c)(3) acknowledgment receipt in the
+# reserved receipt band urn:oid:1.3.6.1.4.1.99999.7.* (band 7 = 501c3 ack).
+<urn:oid:1.3.6.1.4.1.99999.5.1-recipient-1> a prov:Agent ;
+    prov:wasDerivedFrom <urn:oid:1.3.6.1.4.1.99999.7.1-ack-1> .
+
+<urn:oid:1.3.6.1.4.1.99999.7.1-ack-1> a prov:Entity ;
+    cacp:ackKind "irc_170f8_501c3_ack" ;
+    cacp:ackBand "7" .

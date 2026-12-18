@@ -23,7 +23,7 @@
 //! to the sjira-side registry.
 
 use graphlaw::abi::call_json;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 const GENESIS_TTL: &str = "/Users/sac/sjira/ontologies/genesis.ttl";
 const CONSTITUTION: &str = "/Users/sac/sjira/rules/genesis/genesis_constitution.shacl.ttl";
@@ -100,14 +100,17 @@ fn genesis_positive_conforms_with_zero_violations() {
     let mut sorted = pins.clone();
     sorted.sort();
     sorted.dedup();
-    assert_eq!(sorted.len(), pins.len(), "pins must be pairwise distinct: {pins:?}");
+    assert_eq!(
+        sorted.len(),
+        pins.len(),
+        "pins must be pairwise distinct: {pins:?}"
+    );
     for p in &pins {
         let payload = p.trim_start_matches("ni:///sha-512;");
         assert_eq!(payload.len(), 86, "pin not 86-char: {p}");
         assert!(!payload.contains('='), "padded pin: {p}");
     }
 }
-
 
 #[test]
 fn negative_witness_dropping_one_prov_hadmember_fails_closed() {

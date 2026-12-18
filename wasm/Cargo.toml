@@ -4,7 +4,7 @@ name = "graphlaw-wasm"
 # Re-pin registry/ARTIFACTS.blake3 and priv/graphlaw.wasm.blake3 from a real
 # `cargo build --locked -p graphlaw-wasm --target wasm32-wasip1 --profile wasm`
 # in the same commit as any further version bump. Do not fabricate a digest.
-version = "26.12.1"
+version = "26.12.18"
 edition = "2024"
 rust-version = "1.98"
 license = "MIT AND LicenseRef-P28-SIL-2.1.0"

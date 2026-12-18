@@ -1,0 +1,55 @@
+// Fixture: Vertical-2 statutory gate — "DAF sponsorship model", aspect
+// "mu-mem-constant-source" (lane D4I-TAX11-6, DoD -4).
+//
+// Authored transcription referent for
+// tests/cacp_daf_sponsorship_mu_mem_constant_source_court.rs. Sibling of
+// tests/cacp_irb_interval_mu_mem_constant_source.dl (lane D4I-TAX5-6) and
+// tests/ccorp_floor_mu_mem_constant_source.dl (lane D4I-TAX2-6). Same house
+// rules as the cacp family: strictly 3-ary [s,p,o] atoms; unary p(X) ->
+// [X, p, "yes"]; binary p(X,Y) -> [X, p, Y]; negation-as-failure over
+// EDB-only predicates only (stratifies above stratum 0).
+//
+// Statutory gate: IRC 26 U.S.C. 4966/4967 donor-advised fund sponsorship —
+// a grant from DAF assets must (i) fall within the taxable year (4967
+// tax-year leg) and (ii) identify the sponsoring organization (the
+// sponsorship-model leg). No refusal_registry row is claimed: the registry
+// at rules/graphlaw/refusal_registry.toml is co-tenant owned; this lane did
+// not edit it and does not mint a code in or adjacent to the closed PROPOSED
+// [cacp_binding] band 0xE130-0xE138.
+//
+// mu_mem projection source (zero-trusted-disk RFC-L1BB-0000 — the tax-year
+// bounds live ONLY as a mu_mem projection source, never as a literal in a
+// TOML/JSON manifest):
+//   year_bound(G)     = [hasTaxYearStart(G), hasTaxYearEnd(G)]  // at boot
+//                     from the fixture's cacp:hasTaxYearStart /
+//                     cacp:hasTaxYearEnd / dcterms:created instants
+//   grant_in_year(G)  iff start(G) <= created(G) <= end(G)
+//   sponsor_identified(G) = the grant carries the sponsor identification leg
+//
+// Family C1: a 4967 tax-year refusal whose bound constants did NOT come
+// from the mu_mem projection (no constant_source provenance on the window)
+// is itself a REFUSED-grade defect — the refusal would rest on a hardcoded
+// constant (RFC-L1BB-0000 0xE901 class).
+refuse_daf_constant_source_unprojected(G) :-
+  [G, tax_year_miss, "yes"],
+  not [G, constant_source, "yes"].
+
+// Family C2: a window whose constants claim mu_mem provenance but whose
+// source IRI is outside the mu_mem projection band is refused.
+refuse_daf_constant_source_out_of_band(G) :-
+  [G, constant_source, "yes"],
+  [G, constant_source_iri, S],
+  not [S, mu_mem_projection_source, "yes"].
+
+// Family C3: a DAF sponsorship-model account relying on the 4966/4967
+// sponsorship sense without identifying the sponsoring organization is
+// refused — the sponsor identification, like the tax-year bounds, is a
+// statutory component, not a manifest constant.
+refuse_daf_sponsor_identification_missing(G) :-
+  [G, daf_sponsorship_invoked, "yes"],
+  not [G, has_sponsor_id, "yes"].
+
+// EDB-only enumeration markers (genesis/cacp idiom).
+[constant_source, is, "edb-only"].
+[mu_mem_projection_source, is, "edb-only"].
+[has_sponsor_id, is, "edb-only"].

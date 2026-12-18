@@ -1,0 +1,67 @@
+# Fixture (lawful member of the fixture pair) — Vertical-2 deep implementation,
+# "air-gapped-replay", aspect "gate-court" (lane D4I-DEEP2, DoD -4). All files
+# in courts/cacp_air_gapped_replay_e133_court/ are NEW lane-owned files; no
+# co-tenant file was edited; disjoint from the co-tenant cacp_e592/e597 probe
+# courts.
+#
+# Pair sibling: air_gapped_replay_fixture_red_witness.ttl (same directory).
+# Gate: courts/cacp_air_gapped_replay_e133_court/court.py (same lane).
+#
+# An air-gapped replay bundle whose evidence is LAWFUL: every replay artifact
+# carries a declared ni:///sha-512 evidence digest that the air-gapped host can
+# recompute over the LOCALLY-resolvable cacp:payload bytes (zero network
+# egress: every evidence IRI is local urn:oid or ni:/// — never http), and the
+# bundle's single cacp:ReplayEpoch folds over the sorted artifact payloads to
+# exactly the declared fold digest — replaying offline is deterministic and
+# integrity-complete. The 0xE133 family must NOT fire. No mocks, no sleeps;
+# DCAT=false; every IRI is a public urn:oid or a ni:/// digest (zero private
+# HTTP IRIs).
+#
+# Family (transcription of the 0xE133 ERR_EVIDENCE_INTEGRITY gate clauses,
+# [cacp_binding] PROPOSED:0xE133 row, invariant ARD-INV-06 — proposed = true,
+# pending operator ratification; sense source READ from
+# ~/sjira/rules/graphlaw/refusal_registry.toml, never written):
+#   AG1 (0xE133): refuse if a declared evidence digest does not equal the
+#     recomputed sha-512 over the artifact's local payload bytes.
+#   AG2 (0xE133): refuse if any evidence reference resolves non-locally
+#     (http/https IRI — an air-gapped replay cannot fetch it).
+#   AG3 (0xE133): refuse if the replay fold is missing, non-unique, or does
+#     not equal the recomputed fold over sorted artifact payloads.
+#
+# Digest constants (mu_mem projection source, per zero-trusted-disk): the
+# 86-char unpadded Base64url sha-512 strings are projected from the exact
+# UTF-8 payload bytes named in cacp:payload literals, minted once with
+# `openssl dgst -sha512 -binary | base64 | tr '+/' '-_' | tr -d '='`; they
+# are NOT stored in any TOML/JSON manifest. The court recomputes them with
+# hashlib over the parsed payload text — never trusts the constant.
+
+@prefix prov: <http://www.w3.org/ns/prov#> .
+@prefix cacp: <urn:oid:1.3.6.1.4.1.99999:> .
+
+<urn:oid:1.3.6.1.4.1.99999.50.1-bundle-1> a prov:Entity ;
+    a cacp:AirGappedReplayBundle ;
+    cacp:band "0xE133" ;
+    cacp:aspect "air-gapped-replay" ;
+    cacp:specPin <urn:oid:1.3.6.1.4.1.0.28.2> ;
+    prov:hadPrimarySource <urn:oid:1.3.6.1.4.1.99999.50.4-epoch-1> .
+
+# Replay artifact alpha: declared digest equals the recomputed digest over
+# its local payload bytes (payload "air-gap-replay-artifact-alpha").
+<urn:oid:1.3.6.1.4.1.99999.50.2-artifact-alpha-1> a cacp:ReplayArtifact ;
+    cacp:payload "air-gap-replay-artifact-alpha" ;
+    cacp:evidenceDigest "ni:///sha-512;1aEi9-3PVmQl-cMsju1WxTyLk4N7cY5ANAXAGEPzbYYVbZmQ6-M2p3pzUrHwTzw9UDBHb-FId2A9qydVWqQqjg" ;
+    prov:hadPrimarySource <urn:oid:1.3.6.1.4.1.99999.50.4-epoch-1> .
+
+# Replay artifact beta: same lawfulness over payload
+# "air-gap-replay-artifact-beta".
+<urn:oid:1.3.6.1.4.1.99999.50.3-artifact-beta-1> a cacp:ReplayArtifact ;
+    cacp:payload "air-gap-replay-artifact-beta" ;
+    cacp:evidenceDigest "ni:///sha-512;jCa6stosYZnDhWuQ7qmFIjwOfuaNtpLcvqlDC9voc0MN2xXo0Cra7PG43k4OQCTByHmjS5sl0Jix5Rpng2fHjg" ;
+    prov:hadPrimarySource <urn:oid:1.3.6.1.4.1.99999.50.4-epoch-1> .
+
+# The single replay epoch: its declared fold equals the recomputed fold over
+# the SORTED artifact payload bytes
+# (sha512("air-gap-replay-artifact-alpha" || "\n" || "air-gap-replay-artifact-beta")).
+<urn:oid:1.3.6.1.4.1.99999.50.4-epoch-1> a cacp:ReplayEpoch ;
+    cacp:replayFold "ni:///sha-512;cuyf0u-8fdtG8FeIYblV3c2gKvzM-YvbRFGarYt00qqafBlUni0UuzikBImzp7JWTVS9anfQPi4cojIBSXXZJg" ;
+    prov:hadPrimarySource <urn:oid:1.3.6.1.4.1.99999.50.1-bundle-1> .

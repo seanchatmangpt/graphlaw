@@ -1,0 +1,36 @@
+# Red witness (hostile member of the fixture pair) — Vertical-2 non-custodial
+# gate, refusal band 0xE593 INTEGER_CENT_CONSERVATION_FAIL (P28-SIL v3.0,
+# rules/graphlaw/refusal_registry.toml row 0xE593, owner sjira, status active).
+#
+# Pair sibling: cacp_integer_cent_conservation_valid.ttl (same directory).
+# Court: tests/cacp_integer_cent_conservation_e593_fixture_pair_datalog_court.rs
+# (lane D4I-RAIL3-4, aspect fixture-pair, DoD -4).
+#
+# A settlement batch whose integer-cent total is NOT conserved: the red
+# witness deliberately carries TWO independent poisons so the hostile case
+# fails the conservation families specifically — (P1) a child line asserted
+# counted_once WITHOUT the ledger single-count marker (double-count poison,
+# family R3), and (P2) a child line attributed to NO batch at all (orphan
+# poison, family R2). Same poison-shape discipline as the sibling cacp
+# fixture pairs: the hostile case fails a specific body atom, not merely
+# absence. No mocks, no sleeps; DCAT=false; zero private HTTP IRIs.
+
+@prefix prov: <http://www.w3.org/ns/prov#> .
+@prefix cacp: <urn:oid:1.3.6.1.4.1.99999:> .
+
+<urn:oid:1.3.6.1.4.1.99999.3.2-batch-2> a prov:Entity ;
+    a cacp:SettlementBatch ;
+    cacp:totalCents "9000" .
+
+# Poison P1: double-counted line — counted_once asserted, ledger marker
+# withheld. 4000 + 3000 = 7000 != 9000: the batch is also unconserved (R1).
+<urn:oid:1.3.6.1.4.1.99999.6.3-line-3> a cacp:ChildLine ;
+    cacp:attributedToBatch <urn:oid:1.3.6.1.4.1.99999.3.2-batch-2> ;
+    cacp:amountCents "4000" ;
+    cacp:countedOnce true .
+
+# Poison P2: orphan line — no cacp:attributedToBatch triple exists.
+<urn:oid:1.3.6.1.4.1.99999.6.4-line-4> a cacp:ChildLine ;
+    cacp:amountCents "3000" ;
+    cacp:countedOnce true ;
+    cacp:ledgerSingleCount true .

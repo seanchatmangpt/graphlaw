@@ -6342,10 +6342,10 @@
     a gac:Registry ;
     gac:abiVersion 1 ;
     gac:dialectCount 14 ;
-    gac:graphlawVersion "26.11.25" ;
+    gac:graphlawVersion "26.12.18" ;
     gac:opCount 39 ;
-    gac:receiptSurfaceBlake3 "blake3:1f79f17fa22846216ec98680a8ceb565599c67cd5fbfa9c4e11fe4dadc4fdde0" ;
-    gac:registryBlake3 "blake3:5419f93e7df6df4ddae66ad3b5585d3bc239a6172e0b6e017f503dc2cacc2055" ;
+    gac:receiptSurfaceBlake3 "blake3:8b3262ea0d0e76ad7f640107707942da85bb6b9f9b9690835af8c64c67572252" ;
+    gac:registryBlake3 "blake3:bbc37aa27054badac3f745fd2202edbda5a8cf503c52d2a899c44b40cc63b6c2" ;
     gac:schemaId "graphlaw.capability-registry/1" ;
     gac:surfaceBlake3 "blake3:50bded026b7952505b4f4dbd9a937c5f01efcd5a27255bccec911afa5b67be8b" .
 

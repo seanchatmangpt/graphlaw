@@ -206,11 +206,13 @@ fn shape_has_constraint<K: Ord + Copy>(
         return false;
     }
     let found = rows.get(&shape).is_some_and(|props| {
-        props.iter().any(|(p, o)| match p.as_deref().and_then(|p| p.strip_prefix(SH_NS)) {
-            Some("property") => shape_has_constraint(rows, deactivated, *o, visiting),
-            Some(local) => !NON_CONSTRAINT_SH.contains(&local),
-            None => false,
-        })
+        props.iter().any(
+            |(p, o)| match p.as_deref().and_then(|p| p.strip_prefix(SH_NS)) {
+                Some("property") => shape_has_constraint(rows, deactivated, *o, visiting),
+                Some(local) => !NON_CONSTRAINT_SH.contains(&local),
+                None => false,
+            },
+        )
     });
     visiting.remove(&shape);
     found
@@ -255,10 +257,10 @@ fn shacl_vacuity(shapes: &str, data: &purrdf::RdfDataset) -> Option<String> {
                 }
             }
         } else if p == format!("{SH_NS}deactivated") {
-            if let purrdf::TermValue::Literal { lexical_form, .. } = &o {
-                if lexical_form == "true" || lexical_form == "1" {
-                    deactivated.insert(q.s);
-                }
+            if let purrdf::TermValue::Literal { lexical_form, .. } = &o
+                && (lexical_form == "true" || lexical_form == "1")
+            {
+                deactivated.insert(q.s);
             }
         } else if let Some(local) = p.strip_prefix(SH_NS) {
             if local == "property" {
@@ -279,19 +281,24 @@ fn shacl_vacuity(shapes: &str, data: &purrdf::RdfDataset) -> Option<String> {
                     purrdf::TermValue::Iri(i) => i.clone(),
                     _ => continue,
                 };
-                target_iris.entry(q.s).or_default().push((local.to_string(), v));
+                target_iris
+                    .entry(q.s)
+                    .or_default()
+                    .push((local.to_string(), v));
             }
         }
     }
     for q in ds.quads() {
-        if implicit_class.contains(&q.s) {
-            if let purrdf::TermValue::Iri(i) = ds.term_value(q.s) {
-                implicit_iri.insert(q.s, i);
-            }
+        if implicit_class.contains(&q.s)
+            && let purrdf::TermValue::Iri(i) = ds.term_value(q.s)
+        {
+            implicit_iri.insert(q.s, i);
         }
     }
     if shapes_typed.is_empty() {
-        return Some("shapes graph declares no sh:NodeShape or sh:PropertyShape subject".to_string());
+        return Some(
+            "shapes graph declares no sh:NodeShape or sh:PropertyShape subject".to_string(),
+        );
     }
     let facts = data_facts(data);
     let mut empty_target_reason = String::from(
@@ -323,9 +330,14 @@ fn shacl_vacuity(shapes: &str, data: &purrdf::RdfDataset) -> Option<String> {
             any_live = true;
             break;
         }
-        empty_target_reason = "every constrained shape's targets select no node in the data graph".to_string();
+        empty_target_reason =
+            "every constrained shape's targets select no node in the data graph".to_string();
     }
-    if any_live { None } else { Some(empty_target_reason) }
+    if any_live {
+        None
+    } else {
+        Some(empty_target_reason)
+    }
 }
 
 /// IRI nodes written as fixed focus nodes in a ShEx shape map (`<iri>@shape`).
@@ -341,16 +353,16 @@ fn shape_map_fixed_nodes(map: &str) -> Vec<String> {
             }
             continue;
         }
-        if b[i] == b'<' {
-            if let Some(rel) = map[i + 1..].find('>') {
-                let end = i + 1 + rel;
-                let rest = map[end + 1..].trim_start();
-                if rest.starts_with('@') {
-                    out.push(map[i + 1..end].to_string());
-                }
-                i = end + 1;
-                continue;
+        if b[i] == b'<'
+            && let Some(rel) = map[i + 1..].find('>')
+        {
+            let end = i + 1 + rel;
+            let rest = map[end + 1..].trim_start();
+            if rest.starts_with('@') {
+                out.push(map[i + 1..end].to_string());
             }
+            i = end + 1;
+            continue;
         }
         i += 1;
     }
@@ -400,7 +412,12 @@ fn refused(kind: RefusedKind, focus: &str, component: &str, message: String) -> 
     }
 }
 
-fn receipt(data_id: &str, shapes: &str, dialect: &ShapesDialect, data_dialect: Dialect) -> [u8; 32] {
+fn receipt(
+    data_id: &str,
+    shapes: &str,
+    dialect: &ShapesDialect,
+    data_dialect: Dialect,
+) -> [u8; 32] {
     let mut h = blake3::Hasher::new();
     let mut field = |bytes: &[u8]| {
         h.update(&(bytes.len() as u64).to_le_bytes());
@@ -531,7 +548,12 @@ fn validate_shacl(state: &LawState, shapes: &str) -> Option<Verdict> {
 }
 
 /// `None` = conforms.
-fn validate_shex(state: &LawState, schema_text: &str, map_text: &str, compact: bool) -> Option<Verdict> {
+fn validate_shex(
+    state: &LawState,
+    schema_text: &str,
+    map_text: &str,
+    compact: bool,
+) -> Option<Verdict> {
     let parsed = if compact {
         crate::shex::parse_shexc(schema_text, None)
     } else {
@@ -593,7 +615,7 @@ fn validate_shex(state: &LawState, schema_text: &str, map_text: &str, compact: b
             "ShEx shape map selects a node absent from the data graph".to_string(),
         ));
     }
-    if map.entries.iter().next().is_none() {
+    if map.entries.is_empty() {
         return Some(refused(
             RefusedKind::VacuousShapes,
             "<shape-map>",

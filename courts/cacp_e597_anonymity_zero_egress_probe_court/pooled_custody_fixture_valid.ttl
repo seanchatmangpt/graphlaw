@@ -1,0 +1,42 @@
+# CACP Vertical-2 non-custodial gate — band 0xE597 anonymity-zero-egress,
+# aspect "probe" (lane D4I-RAIL7-6, DoD -4). POSITIVE fixture: a sovereign-
+# stewardship estate where every anonymity/egress family is clean — subject
+# anonymity, counterparty-IRI zero-egress, and the vault anonymity firewall
+# are all EDB-evidenced. No private HTTP IRIs; ni:///sha-512; citations are
+# 86-char unpadded Base64url.
+# Sense source (read-only): ~/sjira/rules/graphlaw/refusal_registry.toml
+# 0xE597 ANONYMITY_ZERO_EGRESS_BREACH (owner sjira, active, P28-SIL v3.0).
+@prefix cacp: <https://example.org/cacp/> .
+@prefix earl: <http://www.w3.org/ns/earl#> .
+@prefix odrl: <http://www.w3.org/ns/odrl/2/> .
+@prefix prov: <http://www.w3.org/ns/prov#> .
+@prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
+
+<urn:oid:1.3.6.1.4.1.0.28.7> a cacp:NonCustodialGate ;
+    prov:specializationOf <urn:oid:1.3.6.1.4.1.0.28.7> ;
+    cacp:band "0xE597" ;
+    cacp:aspect "probe" ;
+    cacp:vector <urn:uuid:7e5a97c1-0e97-4d21-9a41-3c8b2d6e5f01> ,
+                <urn:uuid:2b9d4f68-5a37-42b9-8e60-c1d7a3f9b402> ,
+                <urn:uuid:a1c3e845-6f82-4b57-90d3-8e4f2b6c9a03> .
+
+# --- vector V1: subject anonymity evidenced (pseudonym, no identity egress) ---
+<urn:uuid:7e5a97c1-0e97-4d21-9a41-3c8b2d6e5f01> a cacp:ProbeVector ;
+    earl:test <urn:uuid:bb97e570-e597-4a21-9c3d-000000000001> ;
+    odrl:duty [ odrl:action cacp:subjectAnonymityEvidence ] ;
+    cacp:subject "counterparty:c1" ;
+    cacp:citation "ni:///sha-512;KTfro_7dPqv8Le2qSNRY-NCjslsKWrbaj4UpN-Z5O2-n2jf5sVA-eX4jF0jZ3brh7cPJe35Bnv3jDPUSELfxhA" .
+
+# --- vector V2: zero counterparty-IRI egress from the vault estate ---
+<urn:uuid:2b9d4f68-5a37-42b9-8e60-c1d7a3f9b402> a cacp:ProbeVector ;
+    earl:test <urn:uuid:bb97e570-e597-4a21-9c3d-000000000002> ;
+    odrl:duty [ odrl:action cacp:zeroIriEgressEvidence ] ;
+    cacp:subject "vault:v1" ;
+    cacp:citation "ni:///sha-512;KTfro_7dPqv8Le2qSNRY-NCjslsKWrbaj4UpN-Z5O2-n2jf5sVA-eX4jF0jZ3brh7cPJe35Bnv3jDPUSELfxhA" .
+
+# --- vector V3: anonymity firewall evidenced (0xE549 marker routed to 0xE597) ---
+<urn:uuid:a1c3e845-6f82-4b57-90d3-8e4f2b6c9a03> a cacp:ProbeVector ;
+    earl:test <urn:uuid:bb97e570-e597-4a21-9c3d-000000000003> ;
+    odrl:duty [ odrl:action cacp:anonymityFirewallEvidence ] ;
+    cacp:subject "firewall:f1" ;
+    cacp:citation "ni:///sha-512;KTfro_7dPqv8Le2qSNRY-NCjslsKWrbaj4UpN-Z5O2-n2jf5sVA-eX4jF0jZ3brh7cPJe35Bnv3jDPUSELfxhA" .

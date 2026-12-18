@@ -1,0 +1,26 @@
+# Fixture (lawful member of the fixture pair) — Vertical-2 non-custodial gate,
+# refusal band 0xE597 ANONYMITY_ZERO_EGRESS_BREACH (P28-SIL v3.0,
+# rules/graphlaw/refusal_registry.toml row 0xE597, owner sjira, status active).
+#
+# Pair sibling: cacp_anonymity_zero_egress_red_witness.ttl (same directory).
+# Court: tests/cacp_anonymity_zero_egress_e597_fixture_pair_datalog_court.rs
+# (lane D4I-RAIL7-4, aspect fixture-pair, DoD -4).
+#
+# An anonymity flow under the zero-egress anonymity firewall that carries a
+# recorded zero-egress commitment and emits NO egress events and NO
+# deanonymization/linking keys: the 0xE597 family must NOT fire. Sense: any
+# egress from an anonymity flow is a breach (zero-egress, not egress-with-
+# consent), and the flow must carry its zero-egress commitment. No mocks, no
+# sleeps; DCAT=false; every IRI is a public urn:oid (zero private HTTP IRIs).
+
+@prefix prov: <http://www.w3.org/ns/prov#> .
+@prefix cacp: <urn:oid:1.3.6.1.4.1.99999:> .
+
+<urn:oid:1.3.6.1.4.1.99999.2.23-activity-1> a prov:Activity ;
+    prov:wasAssociatedWith <urn:oid:1.3.6.1.4.1.99999.4.1-agent-1> ;
+    cacp:anonymityFlow <urn:oid:1.3.6.1.4.1.99999.7.1-flow-1> .
+
+# The anonymity flow carries its zero-egress commitment; no egress event and
+# no linking key exists — complete, so the 0xE597 family is silent.
+<urn:oid:1.3.6.1.4.1.99999.7.1-flow-1> a prov:Entity ;
+    cacp:zeroEgressCommitment "recorded" .

@@ -1,0 +1,48 @@
+# Fixture (red witness of the fixture pair) — Vertical-2 statutory gate,
+# "trust-taxonomy", refusal band 0xE137 ERR_TENANT_VIOLATION (PROPOSED,
+# sjira rules/graphlaw/refusal_registry.toml [cacp_binding] row
+# PROPOSED:0xE137, owner sjira, proposed = true pending operator
+# ratification; this witness is the falsifier evidence, not a
+# ratification).
+#
+# Pair sibling: cacp_trust_taxonomy_valid.ttl (disjoint trustee/class/
+# attestation IRIs). Court:
+# tests/cacp_trust_taxonomy_e137_fixture_pair_datalog_court.rs
+# (lane D4I-DEEP12, aspect fixture-pair, DoD -4).
+#
+# A trustee whose tier assertion is NOT anchored in the trust taxonomy,
+# carrying three independent poisons:
+#   Poison P1 (R3): the asserted tier (3) EXCEEDS the ceiling of the
+#     anchored taxonomy class (C-1, ceiling tier 2) — tier-escalation
+#     above the class ceiling.
+#   Poison P2 (R2): the taxonomy attestation is STALE (attestation epoch 5
+#     < current epoch 7).
+#   Poison P3 (R1): the asserted tier is anchored by a taxonomy class
+#     ("C-9") the taxonomy does NOT recognize (no cacp:TaxonomyClass
+#     individual carries className "C-9") — an unrecognized-class
+#     assertion. No mocks, no sleeps; DCAT=false; public urn:oid IRIs
+#     only.
+
+@prefix prov: <http://www.w3.org/ns/prov#> .
+@prefix cacp: <urn:oid:1.3.6.1.4.1.99999:> .
+
+# Trustee asserting tier 3 anchored by unrecognized class "C-9" and a
+# stale attestation (epoch 5).
+<urn:oid:1.3.6.1.4.1.99999.12.2-trustee-2> a prov:Agent ;
+    a cacp:Trustee ;
+    cacp:assertedTier "3" ;
+    cacp:anchoredTaxonomyClass "C-9" ;
+    cacp:taxonomyAttestationEpoch "5" .
+
+# The recognized class in the estate (ceiling tier 2) — note it anchors
+# NOTHING here: "C-9" has no cacp:TaxonomyClass individual (Poison P3).
+<urn:oid:1.3.6.1.4.1.99999.13.2-class-c1> a cacp:TaxonomyClass ;
+    cacp:className "C-1" ;
+    cacp:ceilingTier "2" .
+
+# The STALE attestation covering the trustee (Poison P2).
+<urn:oid:1.3.6.1.4.1.99999.14.2-attestation-2> a cacp:TaxonomyAttestation ;
+    cacp:attestsTrustee <urn:oid:1.3.6.1.4.1.99999.12.2-trustee-2> ;
+    cacp:attestationEpoch "5" ;
+    cacp:currentEpoch "7" .
+    # No cacp:TaxonomyClass with className "C-9" anywhere — Poison P3.

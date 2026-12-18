@@ -48,8 +48,11 @@ fn receipt_binds_data_and_shapes() {
         SHAPES,
     );
     let other_shapes = shacl(CONFORMING, &format!("{SHAPES}\n# trailing comment\n"));
-    let (Verdict::Admitted { receipt_blake3: r0 }, Verdict::Admitted { receipt_blake3: r1 }, Verdict::Admitted { receipt_blake3: r2 }) =
-        (base, other_data, other_shapes)
+    let (
+        Verdict::Admitted { receipt_blake3: r0 },
+        Verdict::Admitted { receipt_blake3: r1 },
+        Verdict::Admitted { receipt_blake3: r2 },
+    ) = (base, other_data, other_shapes)
     else {
         panic!("all three inputs conform");
     };
@@ -66,19 +69,29 @@ fn violating_data_is_refused_with_exact_violated_constraint() {
     assert_eq!(kind, RefusedKind::ShapeViolation);
     assert_eq!(details.len(), 1);
     let d = &details[0];
-    assert!(d.focus.contains("http://example.org/bob"), "focus: {}", d.focus);
+    assert!(
+        d.focus.contains("http://example.org/bob"),
+        "focus: {}",
+        d.focus
+    );
     assert!(
         d.component.contains("MinCountConstraintComponent"),
         "component: {}",
         d.component
     );
-    let path = d.path.as_ref().expect("minCount violation carries its path");
+    let path = d
+        .path
+        .as_ref()
+        .expect("minCount violation carries its path");
     assert!(path.contains("http://example.org/name"), "path: {path}");
 }
 
 #[test]
 fn malformed_turtle_data_is_refused() {
-    let v = shacl("@prefix ex: <http://example.org/> .\nex:x ex:p \"unterminated .\n", SHAPES);
+    let v = shacl(
+        "@prefix ex: <http://example.org/> .\nex:x ex:p \"unterminated .\n",
+        SHAPES,
+    );
     let Verdict::Refused { kind, details } = v else {
         panic!("malformed data must be refused");
     };
@@ -129,8 +142,14 @@ fn receipt_of(v: Verdict) -> [u8; 32] {
 
 #[test]
 fn empty_and_whitespace_shapes_are_refused_as_vacuous() {
-    assert_eq!(refusal_kind(shacl(CONFORMING, "")), RefusedKind::VacuousShapes);
-    assert_eq!(refusal_kind(shacl(CONFORMING, " \n\t ")), RefusedKind::VacuousShapes);
+    assert_eq!(
+        refusal_kind(shacl(CONFORMING, "")),
+        RefusedKind::VacuousShapes
+    );
+    assert_eq!(
+        refusal_kind(shacl(CONFORMING, " \n\t ")),
+        RefusedKind::VacuousShapes
+    );
     let shexc = ShapesDialect::ShExC {
         shape_map: "<http://example.org/alice>@<http://example.org/PersonShape>".into(),
     };
@@ -143,20 +162,30 @@ fn empty_and_whitespace_shapes_are_refused_as_vacuous() {
 #[test]
 fn shapes_without_any_shape_subject_are_refused_as_vacuous() {
     let prefixes_only = "@prefix sh: <http://www.w3.org/ns/shacl#> .\n";
-    assert_eq!(refusal_kind(shacl(CONFORMING, prefixes_only)), RefusedKind::VacuousShapes);
+    assert_eq!(
+        refusal_kind(shacl(CONFORMING, prefixes_only)),
+        RefusedKind::VacuousShapes
+    );
     let unrelated = "@prefix ex: <http://example.org/> .\nex:x ex:p ex:o .\n";
-    assert_eq!(refusal_kind(shacl(CONFORMING, unrelated)), RefusedKind::VacuousShapes);
+    assert_eq!(
+        refusal_kind(shacl(CONFORMING, unrelated)),
+        RefusedKind::VacuousShapes
+    );
 }
 
 #[test]
 fn empty_shape_map_is_refused_as_vacuous() {
     for shape_map in ["", "  \n "] {
-        let c = ShapesDialect::ShExC { shape_map: shape_map.into() };
+        let c = ShapesDialect::ShExC {
+            shape_map: shape_map.into(),
+        };
         assert_eq!(
             refusal_kind(admit(CONFORMING, Dialect::Turtle, SHEX, &c)),
             RefusedKind::VacuousShapes
         );
-        let j = ShapesDialect::ShExJ { shape_map: shape_map.into() };
+        let j = ShapesDialect::ShExJ {
+            shape_map: shape_map.into(),
+        };
         assert_eq!(
             refusal_kind(admit(CONFORMING, Dialect::Turtle, SHEXJ, &j)),
             RefusedKind::VacuousShapes
@@ -168,7 +197,9 @@ const SHEXJ: &str = "{\"type\":\"Schema\",\"@context\":\"http://www.w3.org/ns/sh
 const SHEXJ_DATA: &str = "<http://e/n> <http://e/p> \"v\" .\n<http://e/m> <http://e/p> \"w\" .\n<http://e/bad> <http://e/q> \"v\" .\n";
 
 fn shexj_map(node: &str) -> ShapesDialect {
-    ShapesDialect::ShExJ { shape_map: format!("<http://e/{node}>@<http://e/S>") }
+    ShapesDialect::ShExJ {
+        shape_map: format!("<http://e/{node}>@<http://e/S>"),
+    }
 }
 
 #[test]
@@ -180,7 +211,10 @@ fn shexj_conforming_admitted_and_violating_refused() {
         panic!("node lacking http://e/p must be refused");
     };
     assert_eq!(kind, RefusedKind::ShapeViolation);
-    assert!(details.iter().any(|d| d.component.contains("http://e/S")), "{details:?}");
+    assert!(
+        details.iter().any(|d| d.component.contains("http://e/S")),
+        "{details:?}"
+    );
 }
 
 #[test]
@@ -200,7 +234,13 @@ fn receipt_changes_with_data_dialect() {
 
 #[test]
 fn non_rdf_data_dialects_are_refused_as_malformed_data() {
-    for d in [Dialect::N3, Dialect::Sparql, Dialect::ShExC, Dialect::ShExJ, Dialect::SqlRdf] {
+    for d in [
+        Dialect::N3,
+        Dialect::Sparql,
+        Dialect::ShExC,
+        Dialect::ShExJ,
+        Dialect::SqlRdf,
+    ] {
         let v = admit(CONFORMING, d, SHAPES, &ShapesDialect::Shacl);
         let Verdict::Refused { kind, details } = v else {
             panic!("{d:?} must be refused as data dialect");
@@ -273,7 +313,10 @@ fn every_supported_rdf_dialect_receipt_is_distinct() {
         .collect();
     for i in 0..receipts.len() {
         for j in (i + 1)..receipts.len() {
-            assert_ne!(receipts[i], receipts[j], "dialect rows {i} and {j} share a receipt");
+            assert_ne!(
+                receipts[i], receipts[j],
+                "dialect rows {i} and {j} share a receipt"
+            );
         }
     }
 }
@@ -281,43 +324,66 @@ fn every_supported_rdf_dialect_receipt_is_distinct() {
 #[test]
 fn shacl_shape_without_target_or_constraint_is_refused_as_vacuous() {
     let bare = "@prefix sh: <http://www.w3.org/ns/shacl#> .\n@prefix ex: <http://example.org/> .\nex:EmptyShape a sh:NodeShape .\n";
-    assert_eq!(refusal_kind(shacl(CONFORMING, bare)), RefusedKind::VacuousShapes);
-    assert_eq!(refusal_kind(shacl(VIOLATING, bare)), RefusedKind::VacuousShapes);
+    assert_eq!(
+        refusal_kind(shacl(CONFORMING, bare)),
+        RefusedKind::VacuousShapes
+    );
+    assert_eq!(
+        refusal_kind(shacl(VIOLATING, bare)),
+        RefusedKind::VacuousShapes
+    );
 }
 
 #[test]
 fn shacl_shape_with_target_but_no_constraint_is_refused_as_vacuous() {
     let targeted_only = "@prefix sh: <http://www.w3.org/ns/shacl#> .\n@prefix ex: <http://example.org/> .\nex:S a sh:NodeShape ; sh:targetClass ex:Person .\n";
-    assert_eq!(refusal_kind(shacl(VIOLATING, targeted_only)), RefusedKind::VacuousShapes);
+    assert_eq!(
+        refusal_kind(shacl(VIOLATING, targeted_only)),
+        RefusedKind::VacuousShapes
+    );
 }
 
 #[test]
 fn shacl_shape_with_constraint_but_no_target_is_refused_as_vacuous() {
     let untargeted = "@prefix sh: <http://www.w3.org/ns/shacl#> .\n@prefix ex: <http://example.org/> .\nex:S a sh:NodeShape ; sh:property [ sh:path ex:name ; sh:minCount 1 ] .\n";
-    assert_eq!(refusal_kind(shacl(VIOLATING, untargeted)), RefusedKind::VacuousShapes);
+    assert_eq!(
+        refusal_kind(shacl(VIOLATING, untargeted)),
+        RefusedKind::VacuousShapes
+    );
 }
 
 #[test]
 fn shex_map_over_absent_node_is_refused_never_admitted() {
-    let ghost = |shape_map: &str| ShapesDialect::ShExC { shape_map: shape_map.into() };
+    let ghost = |shape_map: &str| ShapesDialect::ShExC {
+        shape_map: shape_map.into(),
+    };
     let v = admit(
         CONFORMING,
         Dialect::Turtle,
         SHEX,
         &ghost("<http://example.org/nobody>@<http://example.org/PersonShape>"),
     );
-    assert!(matches!(v, Verdict::Refused { .. }), "absent node must not be admitted: {v:?}");
+    assert!(
+        matches!(v, Verdict::Refused { .. }),
+        "absent node must not be admitted: {v:?}"
+    );
 
     let j = admit(
         SHEXJ_DATA,
         Dialect::Turtle,
         SHEXJ,
-        &ShapesDialect::ShExJ { shape_map: "<http://e/nobody>@<http://e/S>".into() },
+        &ShapesDialect::ShExJ {
+            shape_map: "<http://e/nobody>@<http://e/S>".into(),
+        },
     );
-    assert!(matches!(j, Verdict::Refused { .. }), "absent node must not be admitted: {j:?}");
+    assert!(
+        matches!(j, Verdict::Refused { .. }),
+        "absent node must not be admitted: {j:?}"
+    );
 }
 
-const SHACL_PFX: &str = "@prefix sh: <http://www.w3.org/ns/shacl#> .\n@prefix ex: <http://example.org/> .\n";
+const SHACL_PFX: &str =
+    "@prefix sh: <http://www.w3.org/ns/shacl#> .\n@prefix ex: <http://example.org/> .\n";
 
 #[test]
 fn implicit_shape_via_sh_property_object_is_admitted_and_enforced() {
@@ -327,13 +393,19 @@ fn implicit_shape_via_sh_property_object_is_admitted_and_enforced() {
     );
     let ok = shacl(CONFORMING, &shapes);
     assert!(matches!(ok, Verdict::Admitted { .. }), "got {ok:?}");
-    assert_eq!(refusal_kind(shacl(VIOLATING, &shapes)), RefusedKind::ShapeViolation);
+    assert_eq!(
+        refusal_kind(shacl(VIOLATING, &shapes)),
+        RefusedKind::ShapeViolation
+    );
 }
 
 #[test]
 fn implicit_shape_via_target_class_with_constraint_is_admitted_and_enforced() {
     let shapes = format!("{SHACL_PFX}ex:S sh:targetClass ex:Person ; sh:nodeKind sh:BlankNode .\n");
-    assert_eq!(refusal_kind(shacl(CONFORMING, &shapes)), RefusedKind::ShapeViolation);
+    assert_eq!(
+        refusal_kind(shacl(CONFORMING, &shapes)),
+        RefusedKind::ShapeViolation
+    );
     let shapes_ok = format!("{SHACL_PFX}ex:S sh:targetClass ex:Person ; sh:nodeKind sh:IRI .\n");
     let ok = shacl(CONFORMING, &shapes_ok);
     assert!(matches!(ok, Verdict::Admitted { .. }), "got {ok:?}");
@@ -345,13 +417,19 @@ fn deactivated_typed_shape_is_refused_as_vacuous() {
         "{SHACL_PFX}ex:S a sh:NodeShape ; sh:deactivated true ; sh:targetClass ex:Person ; \
          sh:property [ sh:path ex:name ; sh:minCount 1 ] .\n"
     );
-    assert_eq!(refusal_kind(shacl(VIOLATING, &shapes)), RefusedKind::VacuousShapes);
+    assert_eq!(
+        refusal_kind(shacl(VIOLATING, &shapes)),
+        RefusedKind::VacuousShapes
+    );
 }
 
 #[test]
 fn typed_shape_with_no_target_is_refused_as_vacuous() {
     let shapes = format!("{SHACL_PFX}ex:S a sh:NodeShape ; sh:nodeKind sh:IRI .\n");
-    assert_eq!(refusal_kind(shacl(CONFORMING, &shapes)), RefusedKind::VacuousShapes);
+    assert_eq!(
+        refusal_kind(shacl(CONFORMING, &shapes)),
+        RefusedKind::VacuousShapes
+    );
 }
 
 #[test]
@@ -360,13 +438,20 @@ fn typed_shape_whose_target_matches_nothing_in_data_is_refused_as_vacuous() {
         "{SHACL_PFX}ex:S a sh:NodeShape ; sh:targetClass ex:Robot ; \
          sh:property [ sh:path ex:name ; sh:minCount 1 ] .\n"
     );
-    assert_eq!(refusal_kind(shacl(VIOLATING, &shapes)), RefusedKind::VacuousShapes);
-    assert_eq!(refusal_kind(shacl(CONFORMING, &shapes)), RefusedKind::VacuousShapes);
+    assert_eq!(
+        refusal_kind(shacl(VIOLATING, &shapes)),
+        RefusedKind::VacuousShapes
+    );
+    assert_eq!(
+        refusal_kind(shacl(CONFORMING, &shapes)),
+        RefusedKind::VacuousShapes
+    );
 }
 
 #[test]
 fn shex_schema_with_zero_shapes_is_refused_as_vacuous() {
-    let empty_j = "{\"type\":\"Schema\",\"@context\":\"http://www.w3.org/ns/shex.jsonld\",\"shapes\":[]}";
+    let empty_j =
+        "{\"type\":\"Schema\",\"@context\":\"http://www.w3.org/ns/shex.jsonld\",\"shapes\":[]}";
     let j = ShapesDialect::ShExJ {
         shape_map: "<http://example.org/alice>@<http://example.org/PersonShape>".into(),
     };
@@ -378,7 +463,12 @@ fn shex_schema_with_zero_shapes_is_refused_as_vacuous() {
         shape_map: "<http://example.org/alice>@<http://example.org/PersonShape>".into(),
     };
     assert_eq!(
-        refusal_kind(admit(CONFORMING, Dialect::Turtle, "PREFIX ex: <http://example.org/>\n", &c)),
+        refusal_kind(admit(
+            CONFORMING,
+            Dialect::Turtle,
+            "PREFIX ex: <http://example.org/>\n",
+            &c
+        )),
         RefusedKind::VacuousShapes
     );
 }

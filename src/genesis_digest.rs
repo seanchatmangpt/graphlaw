@@ -13,6 +13,7 @@
 
 use crate::canon::try_canonicalize_sha512;
 use purrdf::RdfDataset;
+#[cfg(test)]
 use sha2::{Digest, Sha512};
 
 /// Typed failure for the genesis digest path (canonicalization failure only;
@@ -25,7 +26,11 @@ pub struct DigestError {
 
 impl std::fmt::Display for DigestError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "genesis_digest: canonicalization failed: {}", self.source)
+        write!(
+            f,
+            "genesis_digest: canonicalization failed: {}",
+            self.source
+        )
     }
 }
 
@@ -47,6 +52,7 @@ pub fn genesis_digest_parts(graph: &RdfDataset) -> Result<(String, String), Dige
 
 /// The lowercase hex SHA-512 of the same canonical bytes (recomputed from the
 /// canonical N-Quads, not from the ni string, so the two encodings cannot drift).
+#[cfg(test)]
 fn hex_form_of_canonical(graph: &RdfDataset) -> Result<String, DigestError> {
     let canon = crate::canon::try_canonicalize(graph).map_err(|source| DigestError { source })?;
     Ok(hex::encode(Sha512::digest(canon.nquads.as_bytes())))
@@ -54,7 +60,9 @@ fn hex_form_of_canonical(graph: &RdfDataset) -> Result<String, DigestError> {
 
 /// Lowercase hex of the digest whose unpadded-base64url encoding is `ni`.
 fn hex_form(ni: &str) -> String {
-    let b64 = ni.strip_prefix("ni:///sha-512;").expect("ni prefix from sha512_ni_digest");
+    let b64 = ni
+        .strip_prefix("ni:///sha-512;")
+        .expect("ni prefix from sha512_ni_digest");
     let bytes = base64url_decode(b64);
     hex::encode(bytes)
 }
@@ -87,14 +95,14 @@ fn base64url_decode(s: &str) -> Vec<u8> {
 mod tests {
     use super::*;
 
-    fn ds(ttl: &str) -> RdfDataset {
+    fn ds(ttl: &str) -> std::sync::Arc<RdfDataset> {
         purrdf::parse_dataset(ttl.as_bytes(), "text/turtle", None).expect("parse")
     }
 
     #[test]
     fn parts_agree() {
         let g = ds("<urn:a> <urn:b> <urn:c> .");
-        let (ni, hex) = genesis_digest_parts(&g).expect("digest");
+        let (_ni, hex) = genesis_digest_parts(&g).expect("digest");
         assert_eq!(hex_form_of_canonical(&g).expect("hex"), hex);
         assert_eq!(hex.len(), 128);
     }

@@ -1,0 +1,56 @@
+# Fixture (RED WITNESS member of the fixture pair) — Vertical-2 deep
+# implementation, "air-gapped-replay", aspect "gate-court" (lane D4I-DEEP2,
+# DoD -4). NEW lane-owned file.
+#
+# Pair sibling: air_gapped_replay_fixture_valid.ttl (same directory).
+# Gate: courts/cacp_air_gapped_replay_court/court.py (same lane).
+#
+# The red witness carries three independent poisons against the
+# air-gapped-replay gate (each maps to one 0xE133 family):
+#   Poison P1 (AG1): artifact-beta-2 declares the digest of the ALPHA payload
+#     over the BETA payload bytes — recomputed digest mismatch.
+#   Poison P2 (AG2): artifact-gamma-2 cites a NON-LOCAL evidence IRI
+#     (http://) that an air-gapped host cannot resolve offline.
+#   Poison P3 (AG3): the epoch declares a fold computed over a DIFFERENT
+#     payload multiset — recomputed fold mismatch.
+#
+# The bundle/epoch subjects differ from the valid member's (a pair, not one
+# witness); every digest constant is a real 86-char unpadded Base64url
+# sha-512 over the exact bytes named in the comments.
+
+@prefix prov: <http://www.w3.org/ns/prov#> .
+@prefix cacp: <urn:oid:1.3.6.1.4.1.99999:> .
+
+<urn:oid:1.3.6.1.4.1.99999.50.1-bundle-2> a prov:Entity ;
+    a cacp:AirGappedReplayBundle ;
+    cacp:band "0xE133" ;
+    cacp:aspect "air-gapped-replay" ;
+    cacp:specPin <urn:oid:1.3.6.1.4.1.0.28.2> ;
+    prov:hadPrimarySource <urn:oid:1.3.6.1.4.1.99999.50.4-epoch-2> .
+
+# Poison P1 (AG1): the declared digest is the ALPHA digest, but the payload
+# bytes are the BETA payload — an air-gapped host recomputing sha-512 over
+# the local bytes gets a mismatch.
+<urn:oid:1.3.6.1.4.1.99999.50.2-artifact-alpha-2> a cacp:ReplayArtifact ;
+    cacp:payload "air-gap-replay-artifact-alpha" ;
+    cacp:evidenceDigest "ni:///sha-512;1aEi9-3PVmQl-cMsju1WxTyLk4N7cY5ANAXAGEPzbYVbZmQ6-M2p3pzUrHwTzw9UDBHb-FId2A9qydVWqQqjg" ;
+    prov:hadPrimarySource <urn:oid:1.3.6.1.4.1.99999.50.4-epoch-2> .
+
+<urn:oid:1.3.6.1.4.1.99999.50.3-artifact-beta-2> a cacp:ReplayArtifact ;
+    cacp:payload "air-gap-replay-artifact-beta" ;
+    cacp:evidenceDigest "ni:///sha-512;1aEi9-3PVmQl-cMsju1WxTyLk4N7cY5ANAXAGEPzbYYVbZmQ6-M2p3pzUrHwTzw9UDBHb-FId2A9qydVWqQqjg" ;
+    prov:hadPrimarySource <urn:oid:1.3.6.1.4.1.999.50.4-epoch-2> .
+
+# Poison P2 (AG2): a non-local evidence reference — an air-gapped replay
+# cannot resolve http:// offline; zero-egress is violated by the citation.
+<urn:oid:1.3.6.1.4.1.99999.50.5-artifact-gamma-2> a cacp:ReplayArtifact ;
+    cacp:payload "air-gap-replay-artifact-gamma" ;
+    cacp:evidenceDigest "ni:///sha-512;jCa6stosYZnDhWuQ7qmFIjwOfuaNtpLcvqlDC9voc0MN2xXo0Cra7PG43k4OQCTByHmjS5sl0Jix5Rpng2fHjg" ;
+    prov:hadPrimarySource <http://cache.example.invalid/replay-artifact-gamma> .
+
+# Poison P3 (AG3): the epoch fold is declared over a payload multiset that
+# does NOT include gamma and includes only alpha — the recomputed fold over
+# the bundle's actual sorted payloads diverges.
+<urn:oid:1.3.6.1.4.1.99999.50.4-epoch-2> a cacp:ReplayEpoch ;
+    cacp:replayFold "ni:///sha-512;XWp4uTHWiPcgpA0JIJV6sf9zAX3FkJsPbvOkO0HS4T6IEJ5JUqKaMxXOA6TPMkbLFz9rBY54gjUIE0fBeO2Qjw" ;
+    prov:hadPrimarySource <urn:oid:1.3.6.1.4.1.999.50.1-bundle-2> .

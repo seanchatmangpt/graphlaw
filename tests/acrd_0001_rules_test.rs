@@ -43,7 +43,10 @@ fn shacl_acrd_constitution_positive_and_red_witnesses() {
 "#;
     let r_pos = shacl_eval(pos);
     assert_eq!(r_pos["ok"], true, "shacl positive failed: {r_pos}");
-    assert_eq!(r_pos["conforms"], true, "valid ACRD data must conform: {r_pos}");
+    assert_eq!(
+        r_pos["conforms"], true,
+        "valid ACRD data must conform: {r_pos}"
+    );
 
     // RW-01: decimal refusal code violates ^0x[0-9A-F]{4}$
     let rw01 = r#"
@@ -162,8 +165,14 @@ fn datalog_acrd_safety_stratified_hootl_and_cycle_refusal() {
     let r_bad = call_json(&json!({"op": "datalog_evidence", "rules": rules, "facts": bad_facts}));
     assert_eq!(r_bad["ok"], true, "datalog bad failed: {r_bad}");
     let bad_str = r_bad["facts"].to_string();
-    assert!(bad_str.contains("0xE106"), "RW-06 must derive 0xE106: {r_bad}");
-    assert!(bad_str.contains("0xE108"), "RW-08 must derive 0xE108: {r_bad}");
+    assert!(
+        bad_str.contains("0xE106"),
+        "RW-06 must derive 0xE106: {r_bad}"
+    );
+    assert!(
+        bad_str.contains("0xE108"),
+        "RW-08 must derive 0xE108: {r_bad}"
+    );
     assert!(!bad_str.contains("\"urn:acrd:sat\"") && !bad_str.contains("urn:acrd:sat"));
 }
 
@@ -192,5 +201,8 @@ ex:q_quench a sql:SelectStatement ;
     sql:groupBy ( [ sql:columnName "role" ] ) .
 "#;
     let compiled = graphlaw::sql_ast::compile_turtle(doc);
-    assert!(compiled.is_ok(), "sql_ast::compile_turtle failed: {compiled:?}");
+    assert!(
+        compiled.is_ok(),
+        "sql_ast::compile_turtle failed: {compiled:?}"
+    );
 }

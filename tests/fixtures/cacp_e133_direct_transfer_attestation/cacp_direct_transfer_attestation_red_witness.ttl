@@ -1,0 +1,42 @@
+# Red witness (faulting member of the fixture pair) — Vertical-2 statutory
+# gate, "direct-transfer attestation", aspect "fixture-pair" (lane
+# D4I-TAX16-4, DoD -4). NEW lane-owned file; no co-tenant file edited.
+#
+# Pair sibling: cacp_direct_transfer_attestation_valid.ttl (same directory).
+# Court: tests/cacp_direct_transfer_attestation_fixture_pair_datalog_court.rs
+#
+# Two direct transfers, each carrying one independent poison:
+#   Poison P1: transfer-2 has NO attestation record at all (no record
+#     cacp:attestsTransfer it) — the unattested family fires.
+#   Poison P2: transfer-3 IS attested, but its attestation record carries a
+#     PADDED digest ("...==", 88 chars — not the canonical 86-char unpadded
+#     Base64url envelope) — the digest-malformed family fires.
+# No mocks, no sleeps; DCAT=false; every IRI is a public urn:oid.
+
+@prefix prov: <http://www.w3.org/ns/prov#> .
+@prefix cacp: <urn:oid:1.3.6.1.4.1.99999:> .
+
+# The SAME statutory year window constants (mu_mem projection: one constant
+# source across the pair).
+<urn:oid:1.3.6.1.4.1.99999.9.4-attestation-gate-2026> a prov:Entity ;
+    a cacp:DirectTransferAttestationGate ;
+    cacp:taxYear "2026" ;
+    cacp:taxYearStartDay "20454" ;
+    cacp:taxYearEndDay "20818" .
+
+# Poison P1: a direct transfer with no attestation record pointing at it.
+<urn:oid:1.3.6.1.4.1.99999.10.2-transfer-2> a prov:Entity ;
+    a cacp:DirectTransfer ;
+    cacp:attestDay "20801" .
+
+# Poison P2: attested, but the digest envelope is padded (88 chars with a
+# trailing "==" — violates the canonical unpadded 86-char Base64url form).
+<urn:oid:1.3.6.1.4.1.99999.10.3-transfer-3> a prov:Entity ;
+    a cacp:DirectTransfer ;
+    cacp:attestDay "20801" .
+
+<urn:oid:1.3.6.1.4.1.99999.11.2-attestation-2> a prov:Entity ;
+    a cacp:DirectTransferAttestation ;
+    cacp:attestsTransfer <urn:oid:1.3.6.1.4.1.99999.10.3-transfer-3> ;
+    cacp:attestationDigest "ni:///sha-512;ICEiIyQlJicoKSorLC0uLzAxMjM0NTY3ODk6Ozw9Pj9AQUJDREVGR0hJSktMTU5PUFFSU1RVVldYWVpbXF1eXw==" ;
+    cacp:attestationDigestNote "padded" .

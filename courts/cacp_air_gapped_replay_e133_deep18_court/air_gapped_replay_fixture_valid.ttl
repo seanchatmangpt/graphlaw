@@ -1,0 +1,49 @@
+# Fixture (lawful member of the fixture pair) — Vertical-2 deep implementation,
+# "air-gapped-replay" (lane D4I-DEEP18, DoD -4). NEW lane-owned file; disjoint
+# from the co-tenant courts/cacp_air_gapped_replay_e133_court/ fixtures (lane
+# D4I-DEEP2) and from courts 163-165.
+#
+# Pair sibling: air_gapped_replay_fixture_red_witness.ttl (same directory).
+# Gate: courts/cacp_air_gapped_replay_e133_deep18_court/court.py (same lane).
+#
+# An air-gapped replay bundle whose evidence is LAWFUL: every artifact declares
+# the ni:///sha-512 digest that the air-gapped host recomputes over the
+# LOCALLY-resolvable cacp:payload bytes (zero network egress: every evidence
+# IRI is a local urn:oid — never http), and the bundle's single
+# cacp:ReplayEpoch folds over the sorted artifact payloads (joined with "\n")
+# to exactly the declared fold digest. The 0xE133 family must NOT fire.
+#
+# Digest constants: REAL 86-char unpadded Base64url sha-512 over the exact
+# UTF-8 payload bytes (verified with hashlib during authorship):
+#   sha512("air-gap-replay-artifact-alpha")
+#     = ni:///sha-512;1aEi9-3PVmQl-cMsju1WxTyLk4N7cY5ANAXAGEPzbYYVbZmQ6-M2p3pzUrHwTzw9UDBHb-FId2A9qydVWqQqjg
+#   sha512("air-gap-replay-artifact-beta")
+#     = ni:///sha-512;jCa6stosYZnDhWuQ7qmFIjwOfuaNtpLcvqlDC9voc0MN2xXo0Cra7PG43k4OQCTByHmjS5sl0Jix5Rpng2fHjg
+#   fold = sha512("air-gap-replay-artifact-alpha" || "\n" || "air-gap-replay-artifact-beta")
+#     = ni:///sha-512;cVmVOuUFyBuMF4gno-gv2bPOVGgYCNF4nanPvmQ58aacseoILWaY1tkEiv6BXN-nxDuyYIfTD5vpUKOUpGgeEQ
+# The court recomputes every digest with hashlib over the parsed payload text
+# and never trusts the constants.
+
+@prefix prov: <http://www.w3.org/ns/prov#> .
+@prefix cacp: <urn:oid:1.3.6.1.4.1.99999:> .
+
+<urn:oid:1.3.6.1.4.1.99999.51.1-bundle-1> a prov:Entity ;
+    a cacp:AirGappedReplayBundle ;
+    cacp:band "0xE133" ;
+    cacp:aspect "air-gapped-replay" ;
+    cacp:specPin <urn:oid:1.3.6.1.4.1.0.28.2> ;
+    prov:hadPrimarySource <urn:oid:1.3.6.1.4.1.99999.51.4-epoch-1> .
+
+<urn:oid:1.3.6.1.4.1.99999.51.2-artifact-alpha-1> a cacp:ReplayArtifact ;
+    cacp:payload "air-gap-replay-artifact-alpha" ;
+    cacp:evidenceDigest "ni:///sha-512;1aEi9-3PVmQl-cMsju1WxTyLk4N7cY5ANAXAGEPzbYYVbZmQ6-M2p3pzUrHwTzw9UDBHb-FId2A9qydVWqQqjg" ;
+    prov:hadPrimarySource <urn:oid:1.3.6.1.4.1.99999.51.4-epoch-1> .
+
+<urn:oid:1.3.6.1.4.1.99999.51.3-artifact-beta-1> a cacp:ReplayArtifact ;
+    cacp:payload "air-gap-replay-artifact-beta" ;
+    cacp:evidenceDigest "ni:///sha-512;jCa6stosYZnDhWuQ7qmFIjwOfuaNtpLcvqlDC9voc0MN2xXo0Cra7PG43k4OQCTByHmjS5sl0Jix5Rpng2fHjg" ;
+    prov:hadPrimarySource <urn:oid:1.3.6.1.4.1.99999.51.4-epoch-1> .
+
+<urn:oid:1.3.6.1.4.1.99999.51.4-epoch-1> a cacp:ReplayEpoch ;
+    cacp:replayFold "ni:///sha-512;cVmVOuUFyBuMF4gno-gv2bPOVGgYCNF4nanPvmQ58aacseoILWaY1tkEiv6BXN-nxDuyYIfTD5vpUKOUpGgeEQ" ;
+    prov:hadPrimarySource <urn:oid:1.3.6.1.4.1.99999.51.1-bundle-1> .

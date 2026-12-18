@@ -1,0 +1,47 @@
+// Fixture: Vertical-2 statutory gate — "bank-rail trace digest",
+// aspect "time-shape" (lane D4I-TAX9-2, DoD -4).
+//
+// Authored transcription referent for
+// tests/cacp_bank_trace_time_shape_datalog_court.rs. Sibling lineage:
+// ccorp_floor_time_shape.dl (lane D4I-TAX2-2) <-
+// agi_floor_time_shape.dl (lane D4I-TAX1-2). Same house rules as the cacp
+// family: strictly 3-ary [s,p,o] atoms; unary p(X) -> [X, p, "yes"];
+// binary p(X,Y) -> [X, p, Y]; negation-as-failure over EDB-only
+// predicates only (stratifies above stratum 0).
+//
+// mu_mem projection source (zero-trusted-disk RFC-L1BB-0000 — constants are
+// projected at load, never hardcoded in a TOML/JSON manifest):
+//   band = urn:oid:1.3.6.1.4.1.99999.46.*  // co-tenant bank-trace shape
+//          band (cacp_bank_trace_sha512.shacl.ttl, refusal 0xE595
+//          BANK_TRACE_SHA512_MISMATCH; shapes BT-01..BT-05)
+//   verification_window_ns = the mu_mem-projected contemporaneity window
+//          inside which a TRACE-VERIFIED leg's verification timestamp must
+//          land relative to the bank-trace pre-state anchor (projection
+//          source: the statute's contemporaneity sense; exact numeric bound
+//          is projected by the host, specified here not hardcoded).
+//
+// mu_mem(verified_at_ns, anchor_at_ns, shape_iri) ->
+//   verification_record(V)                  // the closed TRACE pair record
+//   time_shaped(V)   iff |verified_at - anchor_at| <= verification_window_ns
+//                     (the verified leg is contemporaneous with the anchor)
+//   time_shape(V, S)  for the projected shape IRI S in the band.
+//   The NO-SLEEP law is honored by construction: the court never waits; the
+//   contemporaneity arithmetic lives in the host projection, not in the
+//   datalog program, which sees only projected EDB facts.
+
+// Family B1: the verified leg carries NO time-shape at all (verification
+// is free-floating in time, not anchored to the pre-state anchor).
+refuse_bank_trace_time_shape_missing(V) :-
+  [V, verification_record, "yes"],
+  not [V, time_shaped, "yes"].
+
+// Family B2: the verified leg carries a time-shape IRI outside the
+// co-tenant bank-trace band urn:oid:1.3.6.1.4.1.99999.46.*.
+refuse_bank_trace_time_shape_out_of_band(V) :-
+  [V, verification_record, "yes"],
+  [V, time_shape, S],
+  not [S, shape_in_band, "yes"].
+
+// EDB-only enumeration markers (genesis/cacp idiom).
+[time_shaped, is, "edb-only"].
+[shape_in_band, is, "edb-only"].

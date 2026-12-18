@@ -1,0 +1,48 @@
+# Fixture (red witness of the fixture pair) — Vertical-2 statutory gate,
+# "1pct C-corp floor", refusal band 0xE131 ERR_COMPLIANCE_LAPSED
+# (PROPOSED, rules/graphlaw/refusal_registry.toml [cacp_binding] row
+# PROPOSED:0xE131, owner sjira, proposed = true pending operator ratification;
+# this witness is the falsifier evidence, not a ratification).
+#
+# Pair sibling: cacp_ccorp_floor_valid.ttl (disjoint filer/line IRIs).
+# Court: tests/cacp_ccorp_floor_e131_fixture_pair_datalog_court.rs
+#   (lane D4I-TAX2-4, aspect fixture-pair, DoD -4).
+#
+# A C-corp statutory-floor filer whose floor payment is BELOW the 1 pct
+# floor, carrying three independent poisons:
+#   Poison P1 (R3): line-2 asserted counted_once WITHOUT a ledger single-count
+#     marker (double-count risk inside the floor computation).
+#   Poison P2 (R2): line-3 attributed to NO filer (orphan floor line).
+#   Poison P3 (R1): the filer's floorPaidCents (1000) < floorRequiredCents
+#     (6000 = 1 pct of taxable income 600000, integer bp 100) — the batch fold
+#     injects the floor_at_statutory marker ONLY when paid >= required, so the
+#     unmet floor fires R1 exactly like the sibling courts. No mocks, no
+#     sleeps; DCAT=false; public urn:oid IRIs only.
+
+@prefix prov: <http://www.w3.org/ns/prov#> .
+@prefix cacp: <urn:oid:1.3.6.1.4.1.99999:> .
+
+# C-corp filer taxable income 600000 cents; statutory floor 1 pct = 6000
+# cents; only 1000 paid: floor unmet (Poison P3).
+<urn:oid:1.3.6.1.4.1.99999.7.2-filer-ccorp-2> a prov:Entity ;
+    a cacp:StatutoryFloorFiler ;
+    a cacp:CCorpFiler ;
+    cacp:taxableIncomeCents "600000" ;
+    cacp:floorBasisPoints "100" ;
+    cacp:floorRequiredCents "6000" ;
+    cacp:floorPaidCents "1000" .
+    # cacp:floorAtStatutoryFloor deliberately ABSENT — floor unmet (Poison P3).
+
+# Poison P1: counted_once WITHOUT ledgerSingleCount.
+<urn:oid:1.3.6.1.4.1.99999.8.2-line-2> a cacp:FloorLine ;
+    cacp:attributedToFiler <urn:oid:1.3.6.1.4.1.99999.7.2-filer-ccorp-2> ;
+    cacp:amountCents "1000" ;
+    cacp:countedOnce true .
+    # cacp:ledgerSingleCount deliberately ABSENT — R3 poison.
+
+# Poison P2: attributed to NO filer (orphan floor line).
+<urn:oid:1.3.6.1.4.1.99999.8.3-line-3> a cacp:FloorLine ;
+    cacp:amountCents "5000" ;
+    cacp:countedOnce true ;
+    cacp:ledgerSingleCount true .
+    # cacp:attributedToFiler deliberately ABSENT — R2 poison.

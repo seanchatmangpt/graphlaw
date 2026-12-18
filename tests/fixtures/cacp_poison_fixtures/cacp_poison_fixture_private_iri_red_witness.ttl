@@ -1,0 +1,28 @@
+# Red witness (hostile member of the poison-fixture set) — Vertical-2
+# poison-fixtures aspect, refusal band 0xE301 ONTOLOGY_HYGIENE (P28-SIL v3.0,
+# rules/graphlaw/refusal_registry.toml row 0xE301, owner sjira, status active).
+#
+# Set siblings (same directory): cacp_poison_fixture_valid.ttl,
+# cacp_poison_fixture_dcat_true_red_witness.ttl,
+# cacp_poison_fixture_ni_encoding_red_witness.ttl.
+# Court: tests/cacp_poison_fixture_e301_ontology_hygiene_court.rs
+# (lane D4I-DEEP16, aspect poison-fixtures, DoD -4).
+#
+# Poison class P1 (private HTTP IRI): the custody-ingest subject itself is
+# minted as a private http:// IRI instead of a public urn:oid — the exact
+# ONTOLOGY_HYGIENE shape (non-public-scheme IRI). The 0xE301 P1 family MUST
+# fire. Note: the hostile http IRI appears ONLY inside this authored fixture
+# referent; the court's datalog facts use the public control subject plus the
+# band fold (admitted_scheme enumerates only public schemes).
+
+@prefix prov: <http://www.w3.org/ns/prov#> .
+@prefix cacp: <urn:oid:1.3.6.1.4.1.99999:> .
+
+<http://internal.example.invalid/custody/subject-2> a prov:Entity ;
+    cacp:ingestKind "custody_ingest" ;
+    cacp:carriesDigest <urn:oid:1.3.6.1.4.1.99999.6.2-digest-2> .
+
+<urn:oid:1.3.6.1.4.1.99999.6.2-digest-2> a prov:Entity ;
+    cacp:digestAlgo "sha-512" ;
+    cacp:digestValue "ni:///sha-512;BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" ;
+    cacp:dcatDeclared "false" .

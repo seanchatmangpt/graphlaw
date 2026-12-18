@@ -1,0 +1,60 @@
+// Fixture: Vertical-2 statutory gate — "intangible religious benefits
+// interval", aspect "mu-mem-constant-source" (lane D4I-TAX5-6, DoD -4).
+//
+// Authored transcription referent for
+// tests/cacp_irb_interval_mu_mem_constant_source_court.rs.
+// Sibling of tests/cacp_irc170f8_contemporaneous_mu_mem_constant_source.dl
+// (lane D4I-TAX4-6) and tests/ccorp_floor_mu_mem_constant_source.dl
+// (lane D4I-TAX2-6). Same house rules as the cacp family: strictly 3-ary
+// [s,p,o] atoms; unary p(X) -> [X, p, "yes"]; binary p(X,Y) -> [X, p, Y];
+// negation-as-failure over EDB-only predicates only (stratifies above
+// stratum 0).
+//
+// Statutory gate: IRC 26 U.S.C. 170(f)(8)(G) intangible religious benefits —
+// where the only good or service provided is intangible religious benefits,
+// the written acknowledgment suffices ONLY if (i) it carries the IRB
+// declaration (cacp:declaresIntangibleReligiousBenefits) and (ii) the
+// contemporaneous-letter interval holds (donor received the ack no later
+// than the EARLIER of the return filing date and the return due date, with
+// extensions). Ratified refusal band 0xE594 IRC_170F8_ACK_INCOMPLETE
+// (rules/graphlaw/refusal_registry.toml, owner sjira, status active); this
+// fixture reads the row, never writes it. Fixture pair READ via include_str!
+// (read-only, co-tenant authored):
+// tests/fixtures/cacp_e594_intangible_religious_benefits/.
+//
+// mu_mem projection source (zero-trusted-disk RFC-L1BB-0000 — the statutory
+// interval lives ONLY as a mu_mem projection source, never as a literal in a
+// TOML/JSON manifest):
+//   bound(A)          = min(filing_date(A), due_date(A))   // projected at boot
+//                     from the fixture's cacp:hasReturnFilingDate /
+//                     cacp:hasReturnDueDate / dcterms:created instants
+//   ack_in_interval(A) iff created(A) <= bound(A)
+//   irb_declared(A)    = the ack text carries the IRB declaration leg
+//
+// Family C1: a 0xE594 interval refusal whose bound constants did NOT come
+// from the mu_mem projection (no constant_source provenance on the window)
+// is itself a REFUSED-grade defect — the refusal would rest on a hardcoded
+// constant (RFC-L1BB-0000 0xE901 class).
+refuse_e594_irb_constant_source_unprojected(A) :-
+  [A, ack_interval_miss, "yes"],
+  not [A, constant_source, "yes"].
+
+// Family C2: a window whose constants claim mu_mem provenance but whose
+// source IRI is outside the mu_mem projection band is refused.
+refuse_e594_irb_constant_source_out_of_band(A) :-
+  [A, constant_source, "yes"],
+  [A, constant_source_iri, S],
+  not [S, mu_mem_projection_source, "yes"].
+
+// Family C3: an ack relying on the IRC 170(f)(8)(G) intangible-religious-
+// benefits sense without carrying the IRB declaration leg is refused —
+// the declaration, like the interval, is a statutory component, not a
+// manifest constant.
+refuse_e594_irb_declaration_missing(A) :-
+  [A, irb_sense_invoked, "yes"],
+  not [A, declares_irb, "yes"].
+
+// EDB-only enumeration markers (genesis/cacp idiom).
+[constant_source, is, "edb-only"].
+[mu_mem_projection_source, is, "edb-only"].
+[declares_irb, is, "edb-only"].

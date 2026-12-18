@@ -1,0 +1,28 @@
+# Fixture (lawful member of the fixture pair) — Vertical-2 non-custodial gate,
+# refusal band 0xE596 VARIANCE_POWER_MISSING (P28-SIL v3.0,
+# rules/graphlaw/refusal_registry.toml row 0xE596, owner sjira, status active).
+#
+# Pair sibling: cacp_variance_power_missing_red_witness.ttl (same directory).
+# Court: tests/cacp_variance_power_missing_e596_fixture_pair_datalog_court.rs
+# (lane D4I-RAIL6-4, aspect fixture-pair, DoD -4).
+#
+# A contribution whose gift instrument carries the variance-power clause AND a
+# governing-board attestation of that clause: the 0xE596 family must NOT fire.
+# Sense: a qualifying non-custodial contribution requires the donee to hold
+# sole discretion (variance power) over the contributed property — both the
+# instrument clause and the board attestation must be present. No mocks, no
+# sleeps; DCAT=false; every IRI is a public urn:oid (zero private HTTP IRIs).
+
+@prefix prov: <http://www.w3.org/ns/prov#> .
+@prefix cacp: <urn:oid:1.3.6.1.4.1.99999:> .
+
+<urn:oid:1.3.6.1.4.1.99999.2.21-activity-1> a prov:Activity ;
+    prov:wasAssociatedWith <urn:oid:1.3.6.1.4.1.99999.4.1-agent-1> ;
+    cacp:contributesUnder <urn:oid:1.3.6.1.4.1.99999.6.1-instrument-1> .
+
+# The gift instrument carries the variance-power clause AND the board
+# attestation — complete, so the 0xE596 family is silent.
+<urn:oid:1.3.6.1.4.1.99999.6.1-instrument-1> a prov:Entity ;
+    cacp:instrumentKind "restricted_gift_instrument" ;
+    cacp:hasVariancePowerClause "present" ;
+    cacp:hasBoardVarianceAttestation "present" .

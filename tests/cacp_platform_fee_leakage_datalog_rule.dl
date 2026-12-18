@@ -1,0 +1,76 @@
+// Fixture: CACP Vertical-2 statutory gate — "25pct platform-fee leakage
+// cap", aspect "datalog-rule" (lane D4I-TAX8-8, DoD -4).
+//
+// Authored transcription referent for
+// tests/cacp_platform_fee_leakage_datalog_rule_court.rs. Siblings on the
+// same gate (NOT edited by this lane):
+//   tests/cacp_platform_fee_e150_mu_mem_constant_source_court.rs (+ .dl)
+//     — mu-mem-constant-source aspect, already landed;
+//   tests/fixtures/cacp_e150_platform_fee_leakage/
+//     cacp_platform_fee_leakage_valid.ttl            (admits, at-cap)
+//     cacp_platform_fee_leakage_red_witness.ttl      (refuses, P1 + P2)
+//     — fixture-pair aspect (lane D4I-TAX8-4), read via include_str!;
+//   ~/sjira rules/cacp/cacp_platform_fee_leakage_qudt.shacl.ttl
+//     — the authored shape law (PL-01..PL-06) this program is
+//     transcribed against; co-tenant property, never edited here.
+//
+// Same house rules as the cacp dl-fixture family (cargo chain-of-custody /
+// irb-interval datalog-rule idiom): rule-body atoms in the
+// predicate-argument form the dl-fixture parser consumes — unary p(A),
+// binary p(A, K), negation `not p(K)` — negation-as-failure over EDB-only
+// predicates only (stratifies above stratum 0); ground EDB enumeration
+// markers in the 3-ary bracket form [pred, is, "edb-only"].
+//
+// Statutory gate: a Vertical-2 25pct platform-fee leakage cap requires the
+// annual platform-fee attestation to carry its fee share as a well-formed
+// QUDT quantity — qudt:hasQuantityValue -> qudt:QuantityValue with exactly
+// one qudt:unit = <http://qudt.org/vocab/unit/Percent> and exactly one
+// qudt:numericValue xsd:integer <= the mu_mem-projected cap. A fee share
+// above the cap, or in any unit other than Percent, is the leakage sense:
+// fee value has leaked out of the lawful envelope. Refusal band PROPOSED
+// 0xE150 (ERR_PLATFORM_FEE_LEAKAGE sense; allocation disclosed in the
+// sjira shape header, owner sjira, pending operator ratification; this
+// fixture reads the disclosure, never edits the co-tenant registry row).
+//
+// mu_mem projection source (zero-trusted-disk RFC-L1BB-0000 — the statutory
+// cap lives ONLY as a mu_mem projection of the registered statutory label
+// "25pct platform-fee leakage cap"; its leading percentage token is the
+// cap; 10000 * 25 // 100 = 2500 bps is the basis-point projection; the cap
+// is NEVER a literal in any TOML/JSON manifest, and NO numeric cap literal
+// appears anywhere in this fixture):
+//   cap                     = leading percentage token of the registered
+//                             label, extracted at evaluation time
+//   within_cap(Q)           iff numericValue(Q) <= cap
+//   unit_percent(Q)         iff qudt:unit(Q) = qudt percent unit
+//   references_quantity(A)  iff A dcterms:references a 99999.66-band
+//                             platform-fee-quantity record
+//
+// Family R1 (PL-01..PL-03, 0xE150): a fee-leakage attestation that does not
+// reference a platform-fee quantity record is refused — an attestation
+// with no lawful fee envelope behind it is the unanchored-leakage sense.
+refuse_cacp_0xE150_attestation_missing_quantity_reference(A) :-
+  fee_leakage_attestation(A),
+  not references_quantity(A).
+
+// Family R2 (PL-04, 0xE150): a platform-fee quantity value whose unit is
+// NOT the QUDT Percent unit is refused — a fee share quantified in parts
+// per million, basis points, or any non-percent unit is not a lawful fee
+// statement (the mu_mem projection marks unit_percent only for Percent).
+refuse_cacp_0xE150_fee_share_unit_not_percent(Q) :-
+  platform_fee_quantity_value(Q),
+  not unit_percent(Q).
+
+// Family R3 (PL-05, 0xE150): a platform-fee quantity value whose
+// numericValue exceeds the mu_mem-projected statutory cap is refused —
+// the within_cap marker is projected from the registered label's leading
+// percentage token, never hardcoded (within_cap holds AT the cap).
+refuse_cacp_0xE150_fee_share_above_statutory_cap(Q) :-
+  platform_fee_quantity_value(Q),
+  not within_cap(Q).
+
+// EDB-only enumeration markers (genesis/cacp idiom): the negated
+// predicates define no clauses — the mu_mem projection injects their facts
+// only when the parsed fixture quantity/unit/reference text says so.
+[references_quantity, is, "edb-only"].
+[unit_percent, is, "edb-only"].
+[within_cap, is, "edb-only"].

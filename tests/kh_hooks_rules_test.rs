@@ -110,7 +110,10 @@ fn shacl_kh_constitution_positive_and_red_witnesses() {
     );
     let r_pos = shacl_eval(&pos);
     assert_eq!(r_pos["ok"], true, "shacl positive failed: {r_pos}");
-    assert_eq!(r_pos["conforms"], true, "valid Knowledge Hook must conform: {r_pos}");
+    assert_eq!(
+        r_pos["conforms"], true,
+        "valid Knowledge Hook must conform: {r_pos}"
+    );
 
     // 0xE102: private HTTP IRI violates ^(urn:oid:|urn:uuid:|ni:///sha-512;|did:)
     let rw_e102 = format!(
@@ -124,7 +127,10 @@ fn shacl_kh_constitution_positive_and_red_witnesses() {
 "#
     );
     let r_e102 = shacl_eval(&rw_e102);
-    assert_eq!(r_e102["conforms"], false, "0xE102 private HTTP IRI must fail SHACL: {r_e102}");
+    assert_eq!(
+        r_e102["conforms"], false,
+        "0xE102 private HTTP IRI must fail SHACL: {r_e102}"
+    );
 
     // 0xE108: disallowed governance mode (WAIT_HUMAN / non-closed-set IRI)
     let rw_e108 = format!(
@@ -138,7 +144,10 @@ fn shacl_kh_constitution_positive_and_red_witnesses() {
 "#
     );
     let r_e108 = shacl_eval(&rw_e108);
-    assert_eq!(r_e108["conforms"], false, "0xE108 invalid odrl:action must fail SHACL: {r_e108}");
+    assert_eq!(
+        r_e108["conforms"], false,
+        "0xE108 invalid odrl:action must fail SHACL: {r_e108}"
+    );
 
     // 0xE112: stratum index out of finite bounds [1..16]
     let rw_e112 = format!(
@@ -152,7 +161,10 @@ fn shacl_kh_constitution_positive_and_red_witnesses() {
 "#
     );
     let r_e112 = shacl_eval(&rw_e112);
-    assert_eq!(r_e112["conforms"], false, "0xE112 stratum > 16 must fail SHACL: {r_e112}");
+    assert_eq!(
+        r_e112["conforms"], false,
+        "0xE112 stratum > 16 must fail SHACL: {r_e112}"
+    );
 
     // 0xE811: unpinned prov:wasDerivedFrom (not ni:///sha-512;...)
     let rw_e811 = r#"
@@ -164,7 +176,10 @@ fn shacl_kh_constitution_positive_and_red_witnesses() {
     prov:wasInvalidatedBy <urn:uuid:22222222-2222-4222-8222-222222222222> .
 "#;
     let r_e811 = shacl_eval(rw_e811);
-    assert_eq!(r_e811["conforms"], false, "0xE811 unpinned source graph must fail SHACL: {r_e811}");
+    assert_eq!(
+        r_e811["conforms"], false,
+        "0xE811 unpinned source graph must fail SHACL: {r_e811}"
+    );
 
     // REF-RP-06: missing prov:wasInvalidatedBy compensator
     let rw_ref06 = format!(
@@ -177,14 +192,20 @@ fn shacl_kh_constitution_positive_and_red_witnesses() {
 "#
     );
     let r_ref06 = shacl_eval(&rw_ref06);
-    assert_eq!(r_ref06["conforms"], false, "REF-RP-06 missing compensator must fail SHACL: {r_ref06}");
+    assert_eq!(
+        r_ref06["conforms"], false,
+        "REF-RP-06 missing compensator must fail SHACL: {r_ref06}"
+    );
 
     // 0xE103: disallowed DCAT vocabulary
     let rw_e103 = r#"
 <urn:uuid:44444444-4444-4444-8444-444444444444> a <http://www.w3.org/ns/dcat#Dataset> .
 "#;
     let r_e103 = shacl_eval(rw_e103);
-    assert_eq!(r_e103["conforms"], false, "0xE103 DCAT dataset must fail SHACL: {r_e103}");
+    assert_eq!(
+        r_e103["conforms"], false,
+        "0xE103 DCAT dataset must fail SHACL: {r_e103}"
+    );
 }
 
 #[test]
@@ -231,8 +252,14 @@ fn n3_kh_ifr_positive_chaining_and_red_witnesses() {
     let r_crypto = call_json(&json!({"op": "n3", "text": rw_crypto}));
     assert_eq!(r_crypto["ok"], true, "n3 crypto failed: {r_crypto}");
     let derived_crypto = r_crypto["derived"].as_str().unwrap_or("");
-    assert!(derived_crypto.contains("0xE10D"), "expected 0xE10D refusal: {r_crypto}");
-    assert!(derived_crypto.contains("0xE10F"), "expected 0xE10F refusal: {r_crypto}");
+    assert!(
+        derived_crypto.contains("0xE10D"),
+        "expected 0xE10D refusal: {r_crypto}"
+    );
+    assert!(
+        derived_crypto.contains("0xE10F"),
+        "expected 0xE10F refusal: {r_crypto}"
+    );
 
     // 0xE111: uncertified heuristic opinion
     let rw_e111 = format!(
@@ -255,7 +282,10 @@ fn n3_kh_ifr_positive_chaining_and_red_witnesses() {
     let r_ref08 = call_json(&json!({"op": "n3", "text": rw_ref08}));
     assert_eq!(r_ref08["ok"], true, "n3 REF-RP-08 failed: {r_ref08}");
     assert!(
-        r_ref08["derived"].as_str().unwrap_or("").contains("REF-RP-08"),
+        r_ref08["derived"]
+            .as_str()
+            .unwrap_or("")
+            .contains("REF-RP-08"),
         "expected REF-RP-08 refusal: {r_ref08}"
     );
 }
@@ -296,43 +326,106 @@ fn datalog_kh_safety_stratified_and_red_witnesses() {
 
     // Positive: acyclic hook chain, all ChangeRequests passed, clean egress, court influenced by red witness
     let pos_facts = json!([
-        ["urn:hook:a", "http://purl.org/net/p-plan#isPrecededBy", "urn:hook:b"],
-        ["urn:req:stop", "http://www.w3.org/1999/02/22-rdf-syntax-ns#type", "urn:oid:1.3.6.1.4.1.0.20.301"],
-        ["urn:evt:1", "http://www.w3.org/1999/02/22-rdf-syntax-ns#type", "http://open-services.net/ns/cm#ChangeRequest"],
-        ["urn:evt:1", "http://www.w3.org/ns/earl#outcome", "http://www.w3.org/ns/earl#passed"],
-        ["urn:egress:1", "http://www.w3.org/ns/prov#hadMember", "urn:item:public"],
-        ["urn:court:1", "http://www.w3.org/1999/02/22-rdf-syntax-ns#type", "http://www.w3.org/ns/earl#TestCase"],
-        ["urn:court:1", "http://www.w3.org/ns/prov#wasInfluencedBy", "urn:oid:1.3.6.1.4.1.0.20.501"]
+        [
+            "urn:hook:a",
+            "http://purl.org/net/p-plan#isPrecededBy",
+            "urn:hook:b"
+        ],
+        [
+            "urn:req:stop",
+            "http://www.w3.org/1999/02/22-rdf-syntax-ns#type",
+            "urn:oid:1.3.6.1.4.1.0.20.301"
+        ],
+        [
+            "urn:evt:1",
+            "http://www.w3.org/1999/02/22-rdf-syntax-ns#type",
+            "http://open-services.net/ns/cm#ChangeRequest"
+        ],
+        [
+            "urn:evt:1",
+            "http://www.w3.org/ns/earl#outcome",
+            "http://www.w3.org/ns/earl#passed"
+        ],
+        [
+            "urn:egress:1",
+            "http://www.w3.org/ns/prov#hadMember",
+            "urn:item:public"
+        ],
+        [
+            "urn:court:1",
+            "http://www.w3.org/1999/02/22-rdf-syntax-ns#type",
+            "http://www.w3.org/ns/earl#TestCase"
+        ],
+        [
+            "urn:court:1",
+            "http://www.w3.org/ns/prov#wasInfluencedBy",
+            "urn:oid:1.3.6.1.4.1.0.20.501"
+        ]
     ]);
     let r_pos = call_json(&json!({"op": "datalog_evidence", "rules": rules, "facts": pos_facts}));
     assert_eq!(r_pos["ok"], true, "datalog positive failed: {r_pos}");
     let pos_str = r_pos["facts"].to_string();
     for code in ["0xE106", "0xE108", "0xE549", "0xE605"] {
-        assert!(!pos_str.contains(code), "positive facts must not derive {code}: {r_pos}");
+        assert!(
+            !pos_str.contains(code),
+            "positive facts must not derive {code}: {r_pos}"
+        );
     }
 
     // Red witnesses: cycle (0xE106), unsealed ChangeRequest on stop (0xE108), vault egress (0xE549), vacuous court (0xE605)
     let bad_facts = json!([
-        ["urn:hook:a", "http://purl.org/net/p-plan#isPrecededBy", "urn:hook:b"],
-        ["urn:hook:b", "http://purl.org/net/p-plan#isPrecededBy", "urn:hook:a"],
-        ["urn:req:stop", "http://www.w3.org/1999/02/22-rdf-syntax-ns#type", "urn:oid:1.3.6.1.4.1.0.20.301"],
-        ["urn:evt:unsealed", "http://www.w3.org/1999/02/22-rdf-syntax-ns#type", "http://open-services.net/ns/cm#ChangeRequest"],
-        ["urn:egress:bad", "http://www.w3.org/ns/prov#hadMember", "urn:item:vault"],
-        ["urn:item:vault", "http://www.w3.org/ns/odrl/2/prohibition", "urn:oid:1.3.6.1.4.1.0.20.409"],
-        ["urn:court:vacuous", "http://www.w3.org/1999/02/22-rdf-syntax-ns#type", "http://www.w3.org/ns/earl#TestCase"]
+        [
+            "urn:hook:a",
+            "http://purl.org/net/p-plan#isPrecededBy",
+            "urn:hook:b"
+        ],
+        [
+            "urn:hook:b",
+            "http://purl.org/net/p-plan#isPrecededBy",
+            "urn:hook:a"
+        ],
+        [
+            "urn:req:stop",
+            "http://www.w3.org/1999/02/22-rdf-syntax-ns#type",
+            "urn:oid:1.3.6.1.4.1.0.20.301"
+        ],
+        [
+            "urn:evt:unsealed",
+            "http://www.w3.org/1999/02/22-rdf-syntax-ns#type",
+            "http://open-services.net/ns/cm#ChangeRequest"
+        ],
+        [
+            "urn:egress:bad",
+            "http://www.w3.org/ns/prov#hadMember",
+            "urn:item:vault"
+        ],
+        [
+            "urn:item:vault",
+            "http://www.w3.org/ns/odrl/2/prohibition",
+            "urn:oid:1.3.6.1.4.1.0.20.409"
+        ],
+        [
+            "urn:court:vacuous",
+            "http://www.w3.org/1999/02/22-rdf-syntax-ns#type",
+            "http://www.w3.org/ns/earl#TestCase"
+        ]
     ]);
     let r_bad = call_json(&json!({"op": "datalog_evidence", "rules": rules, "facts": bad_facts}));
     assert_eq!(r_bad["ok"], true, "datalog bad failed: {r_bad}");
     let bad_str = r_bad["facts"].to_string();
     for code in ["0xE106", "0xE108", "0xE549", "0xE605"] {
-        assert!(bad_str.contains(code), "red witness must derive {code}: {r_bad}");
+        assert!(
+            bad_str.contains(code),
+            "red witness must derive {code}: {r_bad}"
+        );
     }
 }
 
 #[test]
 fn sql_rdf_kh_aggregate_turtle_ast_compiles() {
     // Verify kh_aggregate.sql_ast.ttl is valid Turtle and compiles under graphlaw::sql_ast::compile_turtle
-    let spec_ttl = std::fs::read_to_string(SQL_AST_TTL_PATH).expect("read kh_aggregate.sql_ast.ttl");
+    let spec_ttl =
+        std::fs::read_to_string(SQL_AST_TTL_PATH).expect("read kh_aggregate.sql_ast.ttl");
     assert!(spec_ttl.contains("court_hook_gate_summary"));
 
     let doc = r#"
@@ -370,5 +463,8 @@ ex:q_court_hook_gate_summary a sql:SelectStatement ;
     ] .
 "#;
     let compiled = graphlaw::sql_ast::compile_turtle(doc);
-    assert!(compiled.is_ok(), "sql_ast::compile_turtle failed: {compiled:?}");
+    assert!(
+        compiled.is_ok(),
+        "sql_ast::compile_turtle failed: {compiled:?}"
+    );
 }

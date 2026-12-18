@@ -1,0 +1,49 @@
+# Red witness (hostile member of the fixture pair) — Vertical-2 statutory
+# gate, "tenant-bulkhead-scale" (lane D4I-DEEP4, DoD -4).
+#
+# Pair sibling: cacp_tenant_bulkhead_scale_valid.ttl (same directory).
+# Court: tests/cacp_tenant_bulkhead_scale_e158_datalog_court.rs.
+#
+# Poison shape: the scale fleet EXISTS and is complete in every component the
+# valid fixture carries, so each disjoint family fires on exactly its own
+# poison leg and is silent on the others (a court that cannot flip is FAIL):
+#   (a) rec-P1 carries NO cacp:hasBulkheadScope — the unscoped-scale-record
+#       poison leg (Family B1);
+#   (b) rec-P2 carries its home scope did:web:tenant-b AND a
+#       cacp:foreignBulkheadBinding "did:web:tenant-x" — the cross-tenant
+#       bulkhead poison leg (Family B2);
+#   (c) adm-P is derived from rec-P3, which carries NO bulkhead scope — the
+#       evidence-outside-own-bulkhead poison leg (Family B3).
+#
+# No mocks, no sleeps; DCAT=false; every IRI is a public urn:oid or a
+# did:web IRI (zero private HTTP IRIs); ni:///sha-512; = 86-char unpadded
+# Base64url.
+
+@prefix prov: <http://www.w3.org/ns/prov#> .
+@prefix cacp: <urn:oid:1.3.6.1.4.1.99999:> .
+
+# ---- Poison (a): unscoped scale record ------------------------------------------
+
+<urn:oid:1.3.6.1.4.1.99999.9.42-rec-P1> a prov:Entity ;
+    cacp:recordKind "tenant_scale_record" ;
+    # cacp:hasBulkheadScope MISSING — poison (a), Family B1.
+    cacp:hasEvidenceDigest "ni:///sha-512;PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP" .
+
+# ---- Poison (b): home scope + foreign bulkhead binding ---------------------------
+
+<urn:oid:1.3.6.1.4.1.99999.9.42-rec-P2> a prov:Entity ;
+    cacp:recordKind "tenant_scale_record" ;
+    cacp:hasBulkheadScope "did:web:tenant-b" ;
+    cacp:foreignBulkheadBinding "did:web:tenant-x" ;
+    cacp:hasEvidenceDigest "ni:///sha-512;QQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQ" .
+
+# ---- Poison (c): admission over out-of-bulkhead evidence -------------------------
+
+<urn:oid:1.3.6.1.4.1.99999.9.42-rec-P3> a prov:Entity ;
+    cacp:recordKind "tenant_scale_record" ;
+    # cacp:hasBulkheadScope MISSING — the evidence-outside poison for adm-P.
+    cacp:hasEvidenceDigest "ni:///sha-512;RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR" .
+
+<urn:oid:1.3.6.1.4.1.99999.9.42-adm-P> a prov:Activity ;
+    cacp:recordKind "tenant_scale_admission" ;
+    prov:used <urn:oid:1.3.6.1.4.1.99999.9.42-rec-P3> .

@@ -23,7 +23,7 @@
 //! EDB-only (no defining clauses).
 
 use graphlaw::abi::call_json;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 const IFR_DL: &str = "/Users/sac/sjira/rules/genesis/genesis_ifr.dl";
 
@@ -100,7 +100,7 @@ fn ifr_rules() -> Vec<Value> {
         rule(
             pos(art, REFUSE_0xE801, "\"fired\""),
             vec![
-                    pos(art, "internal_artifact", "\"yes\""),
+                pos(art, "internal_artifact", "\"yes\""),
                 pos(art, "dcterms_format", fmt),
                 pos(fmt, "banned_internal_flat_format", "\"yes\""),
             ],

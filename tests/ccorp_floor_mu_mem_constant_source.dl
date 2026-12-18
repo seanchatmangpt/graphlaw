@@ -1,0 +1,39 @@
+// Fixture: Vertical-2 statutory gate — "1pct C-corp floor",
+// aspect "mu-mem-constant-source" (lane D4I-TAX2-6, DoD -4).
+//
+// Authored transcription referent for
+// tests/ccorp_floor_mu_mem_constant_source_court.rs. Sibling of
+// tests/ccorp_floor_time_shape.dl (lane D4I-TAX2-2) and
+// tests/agi_floor_time_shape.dl (lane D4I-TAX1-2). Same house rules as the
+// cacp family: strictly 3-ary [s,p,o] atoms; unary p(X) -> [X, p, "yes"];
+// binary p(X,Y) -> [X, p, Y]; negation-as-failure over EDB-only
+// predicates only (stratifies above stratum 0).
+//
+// mu_mem projection source (zero-trusted-disk RFC-L1BB-0000 — the statutory
+// constants live ONLY as a mu_mem projection source, never as literals in a
+// TOML/JSON manifest):
+//   floor_ratio = 1/100                     // "1pct C-corp floor"
+//   band        = urn:oid:1.3.6.1.4.1.99999.5.*   // reserved time-shape band
+//
+// mu_mem(window_ns, verified_ns, shape_iri) ->
+//   floor_band_met(A)  iff verified_ns >= floor_ratio * window_ns
+//   constant_source(A) iff the window's constants were supplied by the
+//                        mu_mem projection, not a static on-disk manifest.
+//
+// Family C1: a window refusing on the floor whose constants did NOT come
+// from the mu_mem projection is itself a REFUSED-grade defect (the refusal
+// would rest on a hardcoded constant — RFC-L1BB-0000 0xE901 class).
+refuse_ccorp_constant_source_unprojected(A) :-
+  [A, refuse_ccorp_floor_1pct_time_unmet, "yes"],
+  not [A, constant_source, "yes"].
+
+// Family C2: a window whose constants claim mu_mem provenance but whose
+// source IRI is outside the mu_mem projection band is refused.
+refuse_ccorp_constant_source_out_of_band(A) :-
+  [A, constant_source, "yes"],
+  [A, constant_source_iri, S],
+  not [S, mu_mem_projection_source, "yes"].
+
+// EDB-only enumeration markers (genesis/cacp idiom).
+[constant_source, is, "edb-only"].
+[mu_mem_projection_source, is, "edb-only"].

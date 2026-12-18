@@ -46,7 +46,7 @@
     "PurRdf",
     "FrozenDuckdb"
   ],
-  "graphlaw_version": "26.11.25",
+  "graphlaw_version": "26.12.18",
   "law_steps": [
     {
       "ceiling": "observe",
@@ -5159,8 +5159,8 @@
         "path": "src/duckdb_eval.rs"
       },
       {
-        "blake3": "blake3:1baa0fb581ca68665713488052b62a2c9c294df85c7b1fb0c5cd4351ff68615b",
-        "bytes": 239399,
+        "blake3": "blake3:38671d460b2087edf210b09e42df221b3166ecdc2b94f4e16fabeb69c259a07d",
+        "bytes": 239499,
         "path": "src/sql_ast.rs"
       },
       {
@@ -5186,7 +5186,7 @@
     ],
     "schema": "graphlaw.receipt-surface/1"
   },
-  "receipt_surface_blake3": "blake3:1f79f17fa22846216ec98680a8ceb565599c67cd5fbfa9c4e11fe4dadc4fdde0",
+  "receipt_surface_blake3": "blake3:8b3262ea0d0e76ad7f640107707942da85bb6b9f9b9690835af8c64c67572252",
   "refusal_codes": [
     {
       "code": "Refused",
@@ -5822,7 +5822,7 @@
     "owl-rl",
     "d"
   ],
-  "registry_blake3": "blake3:5419f93e7df6df4ddae66ad3b5585d3bc239a6172e0b6e017f503dc2cacc2055",
+  "registry_blake3": "blake3:bbc37aa27054badac3f745fd2202edbda5a8cf503c52d2a899c44b40cc63b6c2",
   "schema": "graphlaw.capability-registry/1",
   "surface_blake3": "blake3:50bded026b7952505b4f4dbd9a937c5f01efcd5a27255bccec911afa5b67be8b"
 }

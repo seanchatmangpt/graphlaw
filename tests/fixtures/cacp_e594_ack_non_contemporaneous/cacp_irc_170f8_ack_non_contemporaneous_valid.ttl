@@ -1,0 +1,48 @@
+# Fixture (lawful member of the fixture pair) — Vertical-2 non-custodial gate,
+# refusal band 0xE594 IRC_170F8_ACK_INCOMPLETE (P28-SIL v3.0,
+# rules/graphlaw/refusal_registry.toml row 0xE594, owner sjira, status active).
+#
+# Pair sibling: cacp_irc_170f8_ack_non_contemporaneous_red_witness.ttl
+# (same directory). Court:
+# tests/cacp_irc_170f8_ack_non_contemporaneous_e594_fixture_pair_datalog_court.rs
+# (lane D4I-TAX4-4, aspect fixture-pair, DoD -4).
+#
+# Contemporaneous-letter aspect of IRC 170(f)(8): an acknowledgment is
+# contemporaneous ONLY if the donor received it no later than the earlier of
+# (a) the date the return claiming the deduction was filed, and (b) the
+# return's due date (with extensions). The valid fixture carries a COMPLETE
+# ack whose receipt date precedes both the filing date and the due date of
+# the donor's return: the 0xE594 family must NOT fire.
+#
+# mu_mem projection source (zero-trusted-disk: no hardcoded TOML constants):
+# contemporaneity is projected at boot from the two dcterms:created instants
+# below (ack receipt instant vs donor-return filing/due instants) — the court
+# computes `ack_contemporaneous(K)` from these dates, never from a stored
+# constant. No mocks, no sleeps; DCAT=false; every IRI is a public urn:oid
+# (zero private HTTP IRIs).
+
+@prefix prov: <http://www.w3.org/ns/prov#> .
+@prefix dcterms: <http://purl.org/dc/terms/> .
+@prefix cacp: <urn:oid:1.3.6.1.4.1.99999:> .
+
+<urn:oid:1.3.6.1.4.1.99999.2.15-activity-3> a prov:Activity ;
+    prov:wasAssociatedWith <urn:oid:1.3.6.1.4.1.99999.4.3-agent-3> ;
+    cacp:disbursesTo <urn:oid:1.3.6.1.4.1.99999.5.3-recipient-3> .
+
+# The recipient derives from an admitted, COMPLETE band-7 ack.
+<urn:oid:1.3.6.1.4.1.99999.5.3-recipient-3> a prov:Agent ;
+    prov:wasDerivedFrom <urn:oid:1.3.6.1.4.1.99999.7.3-ack-3> .
+
+<urn:oid:1.3.6.1.4.1.99999.7.3-ack-3> a prov:Entity ;
+    cacp:ackKind "irc_170f8_501c3_ack" ;
+    cacp:ackBand "7" ;
+    cacp:hasSignature "present" ;
+    cacp:hasDeterminationDate "present" ;
+    cacp:hasDonorIdentification "present" ;
+    cacp:hasGoodOrServicesStatement "present" ;
+    # Contemporaneous-letter component: donor received the letter on
+    # 2026-03-10, BEFORE the filing date (2026-04-15) and the due date
+    # (2026-10-15). Both bounds hold -> contemporaneous.
+    dcterms:created "2026-03-10" ;
+    cacp:hasReturnFilingDate "2026-04-15" ;
+    cacp:hasReturnDueDate "2026-10-15" .

@@ -11,7 +11,16 @@ fn tree(extra: &[&str], krate: &str) -> (Option<i32>, String, String) {
     let cargo = std::env::var("CARGO").unwrap_or_else(|_| "cargo".into());
     let mut cmd = Command::new(cargo);
     cmd.current_dir(env!("CARGO_MANIFEST_DIR"))
-        .args(["tree", "--offline", "-p", "graphlaw", "-e", "normal,build", "-i", krate])
+        .args([
+            "tree",
+            "--offline",
+            "-p",
+            "graphlaw",
+            "-e",
+            "normal,build",
+            "-i",
+            krate,
+        ])
         .args(extra);
     let out = cmd
         .output()
@@ -43,7 +52,10 @@ fn default_graph_has_no_leak() {
 fn duckdb_feature_control_has_leak() {
     let (code, stdout, stderr) = tree(&["--features", "duckdb"], "clang-sys");
     assert_eq!(code, Some(0), "control query failed: stderr={stderr}");
-    assert!(stdout.contains("bindgen"), "control graph lacks bindgen: {stdout}");
+    assert!(
+        stdout.contains("bindgen"),
+        "control graph lacks bindgen: {stdout}"
+    );
     assert!(
         stdout.contains("frozen-duckdb-sys"),
         "control graph lacks frozen-duckdb-sys: {stdout}"
@@ -57,6 +69,12 @@ fn manifest_default_excludes_duckdb() {
         .lines()
         .find(|l| l.trim_start().starts_with("default ="))
         .expect("Cargo.toml has no `default =` features line");
-    assert!(line.contains("abi"), "default features must include abi: {line}");
-    assert!(!line.contains("duckdb"), "default features must exclude duckdb: {line}");
+    assert!(
+        line.contains("abi"),
+        "default features must include abi: {line}"
+    );
+    assert!(
+        !line.contains("duckdb"),
+        "default features must exclude duckdb: {line}"
+    );
 }

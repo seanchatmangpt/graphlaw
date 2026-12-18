@@ -1,0 +1,35 @@
+@prefix rdf:  <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix prov: <http://www.w3.org/ns/prov#> .
+@prefix dcterms: <http://purl.org/dc/terms/> .
+@prefix earl: <http://www.w3.org/ns/earl#> .
+@prefix cacp: <urn:oid:1.3.6.1.4.1.99999.42:> .
+
+# Vertical-2 statutory gate fixture — VALID twin (lane D4I-TAX10-8, band
+# "0xE591 NON_501C3_RECIPIENT", aspect "datalog-rule", gate "501c3 EIN
+# match"). One gift-record + one recipient-record whose asserted and
+# determined EINs AGREE — the mu_mem projection source for the valid leg of
+# tests/cacp_501c3_ein_match_datalog_court.rs. Co-tenant shapes in
+# rules/cacp/cacp_non_501c3_recipient.shacl.ttl are READ-only referents
+# this lane never edits.
+#
+# EIN constants are deliberately synthetic (documented IRS sample format,
+# XX-XXXXXXX); they are the projection source — the court parses them out
+# of this text, never hardcodes them.
+
+<urn:oid:1.3.6.1.4.1.99999.42.30>
+    a prov:Entity ;
+    rdfs:label "lawful gift-record, asserted EIN equals the recipient determination EIN" ;
+    dcterms:type "gift-record" ;
+    prov:wasAttributedTo <did:web:tenant.sjira.cacp> ;
+    cacp:ein_asserted "12-3456789" ;
+    dcterms:references <urn:oid:1.3.6.1.4.1.99999.42.31> ;
+    earl:result_justification "verified_501c3_active" .
+
+<urn:oid:1.3.6.1.4.1.99999.42.31>
+    a prov:Entity ;
+    rdfs:label "lawful recipient-record, IRS determination EIN on file" ;
+    dcterms:type "recipient-record" ;
+    prov:wasAttributedTo <did:web:tenant.sjira.cacp> ;
+    cacp:ein_determined "12-3456789" ;
+    earl:result_justification "verified_501c3_active" .

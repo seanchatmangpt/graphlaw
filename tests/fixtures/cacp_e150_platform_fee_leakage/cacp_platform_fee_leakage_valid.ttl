@@ -1,0 +1,50 @@
+# Fixture (lawful member of the fixture pair) — CACP Vertical-2 statutory
+# gate "25pct platform-fee leakage cap", refusal band PROPOSED 0xE150
+# (ERR_PLATFORM_FEE_LEAKAGE sense; unallocated-space allocation disclosed in
+# ~/sjira rules/cacp/cacp_platform_fee_leakage_qudt.shacl.ttl, owner sjira,
+# pending operator ratification; this witness is falsifier evidence, not a
+# ratification).
+#
+# Pair sibling: cacp_platform_fee_leakage_red_witness.ttl (same directory).
+# Court: tests/cacp_platform_fee_leakage_e150_fixture_pair_datalog_court.rs
+# (lane D4I-TAX8-4, DoD -4, aspect fixture-pair). The sjira-side qudt-gate
+# shape (rules/cacp/cacp_platform_fee_leakage_qudt.shacl.ttl, lane
+# D4I-TAX8-1) is the authored shape law this pair is transcribed against;
+# rules/cacp/ is co-tenant property, so the pair lives graphlaw-side here.
+#
+# A lawful annual platform-fee attestation: exactly at the statutory cap.
+# The attestation record A1 references exactly one platform-fee-quantity
+# record Q1; Q1 carries one qudt:hasQuantityValue to QV1 whose unit is the
+# QUDT Percent unit and whose numericValue is 25 — AT the mu_mem-projected
+# cap (sh:maxInclusive 25), therefore lawful (boundary member). State
+# material is a canonical ni:///sha-512; digest (86-char unpadded
+# Base64url); tenant scope is did:web:tenant.alpha. No mocks, no sleeps;
+# DCAT=false; zero private HTTP IRIs; closed band urn:oid:1.3.6.1.4.1.99999.66.x,
+# disjoint from every sibling band per the sjira shape header's
+# band-disjointness note.
+
+@prefix xsd:     <http://www.w3.org/2001/XMLSchema#> .
+@prefix dcterms: <http://purl.org/dc/terms/> .
+@prefix prov:    <http://www.w3.org/ns/prov#> .
+@prefix qudt:    <http://qudt.org/schema/qudt/> .
+@prefix cacp:    <urn:oid:1.3.6.1.4.1.99999:> .
+
+# The annual platform-fee attestation (fee share at the statutory cap).
+<urn:oid:1.3.6.1.4.1.99999.66.1-attestation-valid> a prov:Entity ;
+    dcterms:type "fee-leakage-attestation-record" ;
+    prov:value "ni:///sha-512;hhDrNsNYApEyEVnTyhZJVOeL9AQRtk1_XvvnDKijeixm8IfRoF3OXMg9S788ofQ6tzDaxX7j_TYBLhiRro9Oyw" ;
+    prov:wasAttributedTo <did:web:tenant.alpha> ;
+    dcterms:references <urn:oid:1.3.6.1.4.1.99999.66.2-quantity-record-valid> .
+
+# The statutory platform-fee envelope the attestation is made against.
+<urn:oid:1.3.6.1.4.1.99999.66.2-quantity-record-valid> a prov:Entity ;
+    dcterms:type "platform-fee-quantity-record" ;
+    prov:value "ni:///sha-512;hhDrNsNYApEyEVnTyhZJVOeL9AQRtk1_XvvnDKijeixm8IfRoF3OXMg9S788ofQ6tzDaxX7j_TYBLhiRro9Oyw" ;
+    prov:wasAttributedTo <did:web:tenant.alpha> ;
+    qudt:hasQuantityValue <urn:oid:1.3.6.1.4.1.99999.66.3-quantity-value-valid> .
+
+# Quantity value: unit Percent, numericValue 25 — exactly at the projected
+# cap (within_cap holds at equality).
+<urn:oid:1.3.6.1.4.1.99999.66.3-quantity-value-valid> a qudt:QuantityValue ;
+    qudt:unit <http://qudt.org/vocab/unit/Percent> ;
+    qudt:numericValue "25"^^xsd:integer .

@@ -50,15 +50,23 @@ fn g1_format_86_chars_base64url_no_pad() {
     let ni = genesis_digest(&parse(A)).expect("digest");
     assert!(ni.starts_with("ni:///sha-512;"), "got {ni}");
     let b64 = ni.strip_prefix("ni:///sha-512;").expect("prefix");
-    assert_eq!(b64.len(), 86, "SHA-512 unpadded base64url is 86 chars, got {b64}");
+    assert_eq!(
+        b64.len(),
+        86,
+        "SHA-512 unpadded base64url is 86 chars, got {b64}"
+    );
     assert!(!b64.contains('='), "no padding");
     assert!(
-        b64.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_'),
+        b64.chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_'),
         "base64url alphabet only, got {b64}"
     );
     let (_ni, hex) = genesis_digest_parts(&parse(A)).expect("parts");
     assert_eq!(hex.len(), 128);
-    assert!(hex.chars().all(|c| c.is_ascii_hexdigit() && !c.is_ascii_uppercase()));
+    assert!(
+        hex.chars()
+            .all(|c| c.is_ascii_hexdigit() && !c.is_ascii_uppercase())
+    );
 }
 
 #[test]

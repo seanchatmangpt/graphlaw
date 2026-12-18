@@ -1,0 +1,75 @@
+// Fixture: Vertical-2 statutory gate — "retroactivity probe",
+// aspect "datalog-rule" (lane D4I-TAX7-8, DoD -4).
+//
+// The authored DATALOG-RULE program for the retroactivity probe family.
+// This is the on-disk .dl referent for the rule-aspect lane: the sibling
+// aspects on the same gate are
+// - tests/retroactivity_probe_time_shape.dl + retroactivity_probe_time_shape_
+//   datalog_court.rs (lane D4I-TAX7-2, aspect time-shape)
+// - tests/retroactivity_probe_mu_mem_constant_source.dl + court (lane
+//   D4I-TAX7-6, aspect mu-mem-constant-source).
+// Same house rules as tests/agi_floor_statutory_rule.dl and the cacp family:
+// strictly 3-ary [s,p,o] atoms; unary p(X) -> [X, p, "yes"]; binary p(X,Y)
+// -> [X, p, Y]; negation-as-failure over EDB-only predicates only
+// (stratifies above stratum 0).
+//
+// Statute (vertical-2): a statute rule R admitted at time T_admit applies to
+// an admission window W only prospectively — W.effective_start >= T_admit
+// (no retroactive application) — and the window's applicability time-shape
+// must carry a lawful TIME-SHAPE: an IRI in the reserved shape band, not a
+// free-floating ad-hoc IRI. Additionally every window the rule references
+// must carry a mu_mem projection at all — a rule bound to an unprojected
+// window is itself a refusal, not a silent pass.
+//
+// Zero-trusted-disk law (RFC-L1BB-0000): the band and the applicability
+// relation are NOT hardcoded in any TOML/JSON manifest. The mu_mem
+// projection source is the statute itself, quoted as the single authority:
+//
+//   band          = urn:oid:1.3.6.1.4.1.99999.7:*  (reserved retroactivity
+//                   time-shape band; sibling of .4 agi, .5 ccorp,
+//                   .6 cacp receipt)
+//   applicability = retroactivity_applicable(R, W) iff
+//                   W.effective_start >= T_admit
+//
+// mu_mem(R, W, T_admit, W_start, shape_iri) ->
+//   statute_rule(R)               for every admitted statute rule R
+//   window_ref(R, W)              for each admission window R references
+//   retroactivity_applicable(W)   iff W_start >= T_admit
+//   time_shape(R, S)              for the projected shape IRI S
+//   shape_in_band(S)              iff S is in the reserved band
+//   window_projected(W)           iff mu_mem projected W at all
+//
+// Family (court-local refusal heads; NO refusal_registry row is claimed —
+// the PROPOSED [cacp_binding] band 0xE130-0xE138 is co-tenant closed and
+// this lane does not mint codes inside or adjacent to it):
+//
+//   Family R1: refuse_retroactivity_probe_retroactive_application(R) :-
+//     statute_rule(R), window_ref(R, W),
+//     not retroactivity_applicable(W).
+//   Family R2: refuse_retroactivity_probe_shape_out_of_band(R) :-
+//     statute_rule(R), time_shape(R, S), not shape_in_band(S).
+//   Family R3: refuse_retroactivity_probe_window_unprojected(R) :-
+//     statute_rule(R), window_ref(R, W), not window_projected(W).
+
+// Family R1: the statute rule would apply retroactively.
+refuse_retroactivity_probe_retroactive_application(R) :-
+  [R, statute_rule, "yes"],
+  [R, window_ref, W],
+  not [W, retroactivity_applicable, "yes"].
+
+// Family R2: the applicability time-shape IRI is out of band.
+refuse_retroactivity_probe_shape_out_of_band(R) :-
+  [R, statute_rule, "yes"],
+  [R, time_shape, S],
+  not [S, shape_in_band, "yes"].
+
+// Family R3: the rule references a window with no mu_mem projection.
+refuse_retroactivity_probe_window_unprojected(R) :-
+  [R, statute_rule, "yes"],
+  [R, window_ref, W],
+  not [W, window_projected, "yes"].
+
+// EDB-only enumeration markers (genesis/cacp idiom).
+[retroactivity_applicable, is, "edb-only"].
+[shape_in_band, is, "edb-only"].
+[window_projected, is, "edb-only"].

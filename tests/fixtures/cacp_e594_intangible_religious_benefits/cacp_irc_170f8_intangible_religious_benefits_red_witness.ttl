@@ -1,0 +1,53 @@
+# Red witness (hostile member of the fixture pair) — Vertical-2 statutory gate,
+# "intangible religious benefits interval", refusal band 0xE594
+# IRC_170F8_ACK_INCOMPLETE (P28-SIL v3.0,
+# rules/graphlaw/refusal_registry.toml row 0xE596-style transcription, owner
+# sjira, row 0xE594 status active).
+#
+# Pair sibling: cacp_irc_170f8_intangible_religious_benefits_valid.ttl
+# (same directory). Court:
+# tests/cacp_intangible_religious_benefits_interval_e594_fixture_pair_datalog_court.rs
+# (lane D4I-TAX5-4, aspect fixture-pair, DoD -4).
+#
+# Poison shape: the ack EXISTS, is IN-BAND (band 7), and is COMPLETE in every
+# sibling-pair component (signature, determination date, donor identification,
+# good-or-services statement) — so the sibling 0xE594 incomplete-family and the
+# 0xE591 band family are silent by construction — but it fails the
+# intangible-religious-benefits interval gate on TWO distinct legs:
+#   (a) IRB declaration missing: the ack never states that intangible
+#       religious benefits were provided;
+#   (b) interval miss: the ack was received 2026-05-20 — AFTER the filing
+#       date (2026-04-15, the earlier bound) though BEFORE the due date
+#       (2026-10-15, the later bound). Built to kill the classic max
+#       mutation: `receipt <= max(filing, due)` fires nothing, `receipt <=
+#       min(filing, due)` fires.
+#
+# mu_mem projection source: the interval bounds are the dcterms:created /
+# cacp:hasReturnFilingDate / cacp:hasReturnDueDate instants below. No mocks,
+# no sleeps; DCAT=false; every IRI is a public urn:oid (zero private HTTP
+# IRIs).
+
+@prefix prov: <http://www.w3.org/ns/prov#> .
+@prefix dcterms: <http://purl.org/dc/terms/> .
+@prefix cacp: <urn:oid:1.3.6.1.4.1.99999:> .
+
+<urn:oid:1.3.6.1.4.1.99999.2.15-activity-6> a prov:Activity ;
+    prov:wasAssociatedWith <urn:oid:1.3.6.1.4.1.99999.4.6-agent-6> ;
+    cacp:disbursesTo <urn:oid:1.3.6.1.4.1.99999.5.6-recipient-6> .
+
+<urn:oid:1.3.6.1.4.1.99999.5.6-recipient-6> a prov:Agent ;
+    prov:wasDerivedFrom <urn:oid:1.3.6.1.4.1.99999.7.6-ack-6> .
+
+<urn:oid:1.3.6.1.4.1.99999.7.6-ack-6> a prov:Entity ;
+    cacp:ackKind "irc_170f8_501c3_ack" ;
+    cacp:ackBand "7" ;
+    cacp:hasSignature "present" ;
+    cacp:hasDeterminationDate "present" ;
+    cacp:hasDonorIdentification "present" ;
+    cacp:hasGoodOrServicesStatement "present" ;
+    # cacp:declaresIntangibleReligiousBenefits is MISSING — poison (a).
+    # Interval miss: received 2026-05-20, after the filing-date bound —
+    # poison (b), the min-vs-max kill shape.
+    dcterms:created "2026-05-20" ;
+    cacp:hasReturnFilingDate "2026-04-15" ;
+    cacp:hasReturnDueDate "2026-10-15" .

@@ -1,0 +1,41 @@
+# Red witness (hostile member of the fixture pair) — Vertical-2 statutory gate,
+# "DAF sponsorship model", aspect "mu-mem-constant-source" (lane D4I-TAX11-6,
+# DoD -4).
+#
+# Pair sibling: cacp_daf_sponsorship_valid.ttl (same directory). Court:
+# tests/cacp_daf_sponsorship_mu_mem_constant_source_court.rs.
+#
+# Poison shape: the grant EXISTS and is COMPLETE in every component the
+# valid fixture carries except the two legs under court, so the disjoint
+# families are silent by construction:
+#   (a) sponsor identification missing: the grant never states the
+#       sponsoring organization — the sponsorship-model poison leg;
+#   (b) tax-year miss: the grant instant 2027-01-05 is AFTER the year end
+#       bound 2026-12-31 — the boundary kill shape: a projection using
+#       `created >= start` alone fires nothing, the full within-year
+#       projection fires (a court that cannot flip is FAIL).
+#
+# mu_mem projection source: the tax-year bounds are the cacp:hasTaxYearStart
+# / cacp:hasTaxYearEnd instants below; the grant instant is dcterms:created.
+# No mocks, no sleeps; DCAT=false; every IRI is a public urn:oid (zero
+# private HTTP IRIs); ni:///sha-512; = 86-char unpadded Base64url.
+
+@prefix prov: <http://www.w3.org/ns/prov#> .
+@prefix dcterms: <http://purl.org/dc/terms/> .
+@prefix cacp: <urn:oid:1.3.6.1.4.1.99999:> .
+
+<urn:oid:1.3.6.1.4.1.99999.2.21-activity-21> a prov:Activity ;
+    prov:wasAssociatedWith <urn:oid:1.3.6.1.4.1.99999.4.21-agent-21> ;
+    cacp:disbursesTo <urn:oid:1.3.6.1.4.1.99999.5.21-recipient-21> .
+
+<urn:oid:1.3.6.1.4.1.99999.5.21-recipient-21> a prov:Agent ;
+    prov:wasDerivedFrom <urn:oid:1.3.6.1.4.1.99999.8.21-grant-21> .
+
+<urn:oid:1.3.6.1.4.1.99999.8.21-grant-21> a prov:Entity ;
+    cacp:grantKind "daf_sponsorship_grant" ;
+    # cacp:hasSponsorIdentification is MISSING — poison (a).
+    # Tax-year miss: 2027-01-05 is after the year end bound — poison (b),
+    # the boundary kill shape.
+    dcterms:created "2027-01-05" ;
+    cacp:hasTaxYearStart "2026-01-01" ;
+    cacp:hasTaxYearEnd "2026-12-31" .

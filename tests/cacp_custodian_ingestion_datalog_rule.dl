@@ -1,0 +1,74 @@
+// Fixture: Vertical-2 statutory gate — "custodian ingestion",
+// aspect "datalog-rule" (lane D4I-TAX15-8, DoD -4).
+//
+// Authored transcription referent for
+// tests/cacp_custodian_ingestion_datalog_rule_court.rs. Sibling lineage:
+// tests/cacp_custodian_ingestion_time_shape.dl (lane D4I-TAX15-2) <-
+// tests/cacp_bank_trace_sha512_e595.dl (lane D4I-TAX9-8) <-
+// cacp_integer_cent_conservation_e593 family <- cacp_pooled_custody_e592
+// <- cacp_cargo_chain_of_custody.dl <- cacp_datalog_court.rs. Same house
+// rules as the cacp family: strictly 3-ary [s,p,o] atoms; unary p(X) ->
+// [X, p, "yes"]; binary p(X,Y) -> [X, p, Y]; negation-as-failure over
+// EDB-only predicates only (stratifies above stratum 0).
+//
+// Statutory gate: custodian ingestion. The custody refusal senses are
+// ALREADY RATIFIED and are referenced, not minted — no refusal_registry
+// row is claimed by this lane, no registry edit, no renumbering:
+//   0xE10F ERR_HARDWARE_CUSTODY_REQUIRED, owner sjira, status active,
+//         spec RFC-ACRD-0001 §9.1, red_witness RW-15
+//         (sjira rules/graphlaw/refusal_registry.toml row 0xE10F —
+//         read, never written, by this lane).
+//   0xE592 CUSTODY_OR_POOLING_PROHIBITED, owner sjira, status active,
+//         spec P28-SIL v3.0 (same registry, row 0xE592 — read, never
+//         written, by this lane).
+//
+// mu_mem projection sources (zero-trusted-disk RFC-L1BB-0000 — the statutory
+// constants live ONLY as mu_mem projection sources, never as literals in a
+// TOML/JSON manifest, and never as hardcoded Rust consts; the host projects
+// them from the record facts at court load):
+//   hardware_custody_anchored(V)  iff the custodian-ingested leg's custody
+//                                 pre-state anchor attests hardware custody
+//                                 per RFC-ACRD-0001 §9.1 (CAP-ATTEST
+//                                 boundary; the anchor digest is an
+//                                 ni:///sha-512; value, 86-char unpadded
+//                                 Base64url, canonical per the co-tenant
+//                                 band projections).
+//   ingested_leg_anchored(V)      iff a record that DECLARES an ingested leg
+//                                 carries the anchored join over the same
+//                                 custody artifact (the time-shape sibling
+//                                 tests/cacp_custodian_ingestion_time_shape.dl
+//                                 pins the contemporaneity window; this gate
+//                                 pins the join, not the window).
+//   pooling_exception_lawful(V)   iff a declared custody pooling carries a
+//                                 lawful sole-custody exception projection
+//                                 (absent that projection, a declared
+//                                 pooling is 0xE592).
+//
+// Family (fires are the referenced ratified refusals, never new codes):
+//   R1 (0xE10F): refuse_custodian_ingestion_custody_anchor_missing(V) :-
+//     custodian_ingestion_record(V), not hardware_custody_anchored(V).
+//   R2 (0xE10F): refuse_custodian_ingestion_leg_unanchored(V) :-
+//     custodian_ingestion_record(V), ingested_leg_declared(V),
+//     not ingested_leg_anchored(V).
+//   R3 (0xE592): refuse_custodian_ingestion_pooling_prohibited(V) :-
+//     custodian_ingestion_record(V), pooling_declared(V),
+//     not pooling_exception_lawful(V).
+
+refuse_custodian_ingestion_custody_anchor_missing(V) :-
+  [V, custodian_ingestion_record, "yes"],
+  not [V, hardware_custody_anchored, "yes"].
+
+refuse_custodian_ingestion_leg_unanchored(V) :-
+  [V, custodian_ingestion_record, "yes"],
+  [V, ingested_leg_declared, "yes"],
+  not [V, ingested_leg_anchored, "yes"].
+
+refuse_custodian_ingestion_pooling_prohibited(V) :-
+  [V, custodian_ingestion_record, "yes"],
+  [V, pooling_declared, "yes"],
+  not [V, pooling_exception_lawful, "yes"].
+
+// EDB-only enumeration markers (genesis/cacp idiom).
+[hardware_custody_anchored, is, "edb-only"].
+[ingested_leg_anchored, is, "edb-only"].
+[pooling_exception_lawful, is, "edb-only"].

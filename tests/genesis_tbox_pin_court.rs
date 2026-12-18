@@ -27,7 +27,7 @@
 //! layer.
 
 use graphlaw::abi::call_json;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -71,7 +71,9 @@ fn assert_baseline_admits(resp: &Value, label: &str) {
 
 fn is_known_partial(v: &Value) -> bool {
     let focus = v["focus"].as_str().unwrap_or("");
-    if focus.starts_with("<ni:///sha-512;Le_cGJF3vE") || focus.starts_with("<ni:///sha-512;ueXhLZv4H_") {
+    if focus.starts_with("<ni:///sha-512;Le_cGJF3vE")
+        || focus.starts_with("<ni:///sha-512;ueXhLZv4H_")
+    {
         return true;
     }
     let path = v["path"].as_str().unwrap_or("");
@@ -87,18 +89,14 @@ fn is_known_partial(v: &Value) -> bool {
 /// either the guard/parse refuses (`ok != true`) or the validator reports a
 /// violation surface outside the pinned known-PARTIAL set.
 fn assert_mutant_fails_closed(resp: &Value, label: &str) {
-    let admitted_clean = resp["ok"] == json!(true)
-        && resp["conforms"] == json!(true);
+    let admitted_clean = resp["ok"] == json!(true) && resp["conforms"] == json!(true);
     assert!(
         !admitted_clean,
         "{label}: mutant must FAIL CLOSED, but the validator admitted it: {resp}"
     );
     let new_violation = resp["results"]
         .as_array()
-        .map(|rs| {
-            rs.iter()
-                .any(|v| !is_known_partial(v))
-        })
+        .map(|rs| rs.iter().any(|v| !is_known_partial(v)))
         .unwrap_or(false);
     assert!(
         resp["ok"] != json!(true) || new_violation,
@@ -181,9 +179,7 @@ fn one_octet_tbox_drift_in_constitution_fails_closed() {
     assert_mutant_fails_closed(&resp, "1-octet tbox drift");
     let surface = format!("{resp}");
     assert!(
-        surface.contains("earl")
-            || resp["ok"] != json!(true)
-            || resp["conforms"] == json!(false),
+        surface.contains("earl") || resp["ok"] != json!(true) || resp["conforms"] == json!(false),
         "drift failure surface must evidence the refusal: {resp}"
     );
     println!("1-octet drift response: {resp}");
@@ -268,7 +264,12 @@ fn py_walker_finds_a_planted_fake_py_negative_control() {
 /// finding reported loudly (no skip, no allowlist growth).
 #[test]
 fn real_trees_carry_zero_python() {
-    for dir in [GRAPHLAW_SRC, GRAPHLAW_TESTS, SJIRA_RULES_GENESIS, SJIRA_ONTOLOGIES] {
+    for dir in [
+        GRAPHLAW_SRC,
+        GRAPHLAW_TESTS,
+        SJIRA_RULES_GENESIS,
+        SJIRA_ONTOLOGIES,
+    ] {
         let findings = collect_py_files(Path::new(dir));
         assert!(
             findings.is_empty(),

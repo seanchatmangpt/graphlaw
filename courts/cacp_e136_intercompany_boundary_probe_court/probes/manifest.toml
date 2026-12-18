@@ -1,0 +1,15 @@
+# Probe manifest — CACP 0xE136 intercompany-boundary probe-executability
+# court (lane D4I-DEEP6, aspect "probe"). Probe IRIs bijectively cover the
+# POSITIVE fixture's earl:test IRIs; each maps to a REAL executable script
+# relative to this manifest's directory.
+[[probe]]
+iri = "urn:uuid:bb20dac0-e136-4b1a-9d2e-000000000001"
+script = "probe_e136_distinct_entity.py"
+
+[[probe]]
+iri = "urn:uuid:bb20dac0-e136-4b1a-9d2e-000000000002"
+script = "probe_e136_boundary_crossing.py"
+
+[[probe]]
+iri = "urn:uuid:bb20dac0-e136-4b1a-9d2e-000000000003"
+script = "probe_e136_no_commingling.py"

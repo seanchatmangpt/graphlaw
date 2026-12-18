@@ -1,0 +1,61 @@
+// Fixture: Vertical-2 statutory gate — "501c3 EIN match",
+// aspect "datalog-rule" (lane D4I-TAX10-8, DoD -4).
+//
+// Authored transcription referent for
+// tests/cacp_501c3_ein_match_datalog_court.rs. Sibling lineage:
+// cacp_bank_trace_mu_mem_constant_source.dl (lane D4I-TAX9-6) <-
+// cacp_tax_year_2026_boundary_statutory_rule.dl (D4I-TAX? boundary lane) <-
+// agi_floor_statutory_rule.dl. Same house rules as the cacp family:
+// strictly 3-ary [s,p,o] atoms; unary p(X) -> [X, p, "yes"]; binary
+// p(X,Y) -> [X, p, Y]; negation-as-failure over EDB-only predicates only
+// (stratifies above stratum 0).
+//
+// Statutory gate: 501(c)(3) EIN match, refusal band 0xE591
+// NON_501C3_RECIPIENT (rules/graphlaw/refusal_registry.toml row 0xE591,
+// owner sjira, status active — a RATIFIED row; this fixture reads the row,
+// never writes it). The gate's EIN constants are mu_mem-PROJECTED from the
+// lane-owned fixture pair under tests/fixtures/cacp_e591_ein_match/ at
+// court load (zero-trusted-disk RFC-L1BB-0000: never a literal in a
+// TOML/JSON manifest, never a hardcoded Rust const in the court).
+//
+// mu_mem projection source (RFC-L1BB-0000):
+//   asserted_ein(A, E)     = E parsed from the gift-record fixture text
+//                            (ein_asserted anchor)
+//   determination_ein(R, E)= E parsed from the recipient-record fixture
+//                            text (ein_determined anchor)
+//   ein_canonical(E)       iff E is 2 digits, '-', 7 digits (IRS EIN
+//                            grammar XX-XXXXXXX, 9 digits total)
+//   ein_match(A)           iff asserted_ein(A, E) and determination_ein
+//                            of the referenced recipient agree on E
+//
+// Family M1: a gift-record whose asserted EIN does not equal the EIN bound
+// to the referenced recipient's IRS determination is refused — the record
+// claims a 501(c)(3) recipient it cannot EIN-identify.
+refuse_e591_ein_mismatch(A) :-
+  [A, gift_record, "yes"],
+  [A, ein_match, "no"].
+
+// Family M2: a gift-record whose asserted EIN is outside the IRS EIN
+// grammar (not XX-XXXXXXX) is refused — a non-canonical EIN cannot carry a
+// 501(c)(3) identification at all.
+refuse_e591_ein_noncanonical(A) :-
+  [A, gift_record, "yes"],
+  [A, asserted_ein_canonical, "no"].
+
+// Family M3 (closure): a gift-record carrying NO mu_mem-projected match
+// verdict is refused — the match verdict must come from the fixture
+// projection source, never silently absent (RFC-L1BB-0000 0xE901 class).
+refuse_e591_ein_match_unprojected(A) :-
+  [A, gift_record, "yes"],
+  not [A, ein_match, "yes"].
+
+// Family M4 (recipient side): a recipient-record with NO determination EIN
+// on file cannot ground a match — NAF over the EDB-only enumeration.
+refuse_e591_recipient_ein_absent(R) :-
+  [R, recipient_record, "yes"],
+  not [R, determination_ein_present, "yes"].
+
+// EDB-only enumeration markers (genesis/cacp idiom).
+[ein_match, is, "edb-only"].
+[asserted_ein_canonical, is, "edb-only"].
+[determination_ein_present, is, "edb-only"].

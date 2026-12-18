@@ -1,0 +1,43 @@
+# Fixture (lawful member of the fixture pair) — Vertical-2 statutory gate,
+# "trust-taxonomy", refusal band 0xE137 ERR_TENANT_VIOLATION (PROPOSED,
+# sjira rules/graphlaw/refusal_registry.toml [cacp_binding] row
+# PROPOSED:0xE137, owner sjira, proposed = true pending operator
+# ratification; this witness is falsifier evidence, not a ratification).
+#
+# Pair sibling: cacp_trust_taxonomy_red_witness.ttl (same directory).
+# Court:
+# tests/cacp_trust_taxonomy_e137_fixture_pair_datalog_court.rs
+# (lane D4I-DEEP12, aspect fixture-pair, DoD -4). All files in this lane
+# are NEW disjoint files; no co-tenant file was edited.
+#
+# A trustee whose tier assertion IS anchored in the trust taxonomy: the
+# asserted tier (tier 2 = delegated custodial tier) is a class recognized
+# by the taxonomy (TaxonomyClass C-2), the taxonomy attestation is current
+# (epoch 7 = the current epoch pinned by the court), and the asserted tier
+# does not exceed the ceiling of the anchored class (class C-2 ceiling
+# tier 2) — the 0xE137 trust-taxonomy family must NOT fire. No mocks, no
+# sleeps; DCAT=false; every IRI is a public urn:oid (zero private HTTP
+# IRIs).
+
+@prefix prov: <http://www.w3.org/ns/prov#> .
+@prefix cacp: <urn:oid:1.3.6.1.4.1.99999:> .
+
+# Trustee asserting tier 2, anchored by taxonomy class C-2 whose ceiling
+# is tier 2: recognized, attested, within ceiling.
+<urn:oid:1.3.6.1.4.1.99999.12.1-trustee-1> a prov:Agent ;
+    a cacp:Trustee ;
+    cacp:assertedTier "2" ;
+    cacp:anchoredTaxonomyClass "C-2" ;
+    cacp:taxonomyAttestationEpoch "7" .
+
+# The taxonomy class the assertion is anchored to: recognized by the
+# taxonomy, ceiling tier 2.
+<urn:oid:1.3.6.1.4.1.99999.13.1-class-c2> a cacp:TaxonomyClass ;
+    cacp:className "C-2" ;
+    cacp:ceilingTier "2" .
+
+# The taxonomy attestation covering the trustee, current at epoch 7.
+<urn:oid:1.3.6.1.4.1.99999.14.1-attestation-1> a cacp:TaxonomyAttestation ;
+    cacp:attestsTrustee <urn:oid:1.3.6.1.4.1.99999.12.1-trustee-1> ;
+    cacp:attestationEpoch "7" ;
+    cacp:currentEpoch "7" .

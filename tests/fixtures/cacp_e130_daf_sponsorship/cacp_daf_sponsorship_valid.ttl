@@ -1,0 +1,39 @@
+@prefix dcterms: <http://purl.org/dc/terms/> .
+@prefix prov:    <http://www.w3.org/ns/prov#> .
+@prefix qudt:    <http://qudt.org/schema/qudt/> .
+
+# Positive fixture: CACP Vertical-2 statutory gate "2026 DAF sponsorship
+# model", aspect "fixture-pair" (lane D4I-TAX11-4, DoD -4). Band 99999.67.
+# Transcribed from the authored-surface referent, the sjira qudt-gate fixture
+# pair (rules/cacp/fixtures/cacp_daf_sponsorship_qudt_{valid,red_witness}.ttl,
+# lane D4I-TAX11-1 — co-tenant property, NOT edited by this lane). This copy
+# lives under this lane's owned tests/fixtures/ so the court's include_str!
+# drift guard reads a lane-owned file.
+#
+# Sponsorship record: plan year 2026, referencing the sponsor fund's
+# registered effective year (2026). 2026 >= 2026 — lawfully aligned, admits.
+<urn:oid:1.3.6.1.4.1.99999.67.100>
+  a prov:Entity ;
+  dcterms:type "daf-sponsorship-record" ;
+  prov:value "ni:///sha-512;RrzEZjywgAcx-Iw0kfRuomt3CflUQKs0-oekRJt15AhDP3mEKIgtG6d-kt0u5H-CrMEb_AYkSNcWB2EmyEgqHA" ;
+  prov:wasAttributedTo <did:web:tenant.acme.example> ;
+  dcterms:references <urn:oid:1.3.6.1.4.1.99999.67.101> ;
+  qudt:hasQuantityValue <urn:oid:1.3.6.1.4.1.99999.67.102> .
+
+# Fund-effective record: sponsor fund registered effective from 2026.
+<urn:oid:1.3.6.1.4.1.99999.67.101>
+  a prov:Entity ;
+  dcterms:type "daf-fund-effective-record" ;
+  prov:value "ni:///sha-512;4gwqO4gtS0hvKXoNm9RDku1KeeFHZOVQsmOlnTyzj2eLoMTtwo0c-U0iliJeiZJgSopw3bfwDFUIB0QZRj5tWQ" ;
+  prov:wasAttributedTo <did:web:tenant.acme.example> ;
+  qudt:hasQuantityValue <urn:oid:1.3.6.1.4.1.99999.67.103> .
+
+<urn:oid:1.3.6.1.4.1.99999.67.102>
+  a qudt:QuantityValue ;
+  qudt:unit <http://qudt.org/vocab/unit/Yr> ;
+  qudt:numericValue 2026 .
+
+<urn:oid:1.3.6.1.4.1.99999.67.103>
+  a qudt:QuantityValue ;
+  qudt:unit <http://qudt.org/vocab/unit/Yr> ;
+  qudt:numericValue 2026 .

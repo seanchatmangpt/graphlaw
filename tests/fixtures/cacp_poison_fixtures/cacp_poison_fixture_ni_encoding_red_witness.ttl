@@ -1,0 +1,29 @@
+# Red witness (hostile member of the poison-fixture set) — Vertical-2
+# poison-fixtures aspect, refusal band 0xE301 ONTOLOGY_HYGIENE (P28-SIL v3.0,
+# rules/graphlaw/refusal_registry.toml row 0xE301, owner sjira, status active).
+#
+# Set siblings (same directory): cacp_poison_fixture_valid.ttl,
+# cacp_poison_fixture_private_iri_red_witness.ttl,
+# cacp_poison_fixture_dcat_true_red_witness.ttl.
+# Court: tests/cacp_poison_fixture_e301_ontology_hygiene_court.rs
+# (lane D4I-DEEP16, aspect poison-fixtures, DoD -4).
+#
+# Poison class P3 (invalid ni:/// encoding): the custody-ingest subject
+# carries an ni:///sha-512 digest whose value is a PADDED Base64url form
+# (84 chars + "==" padding, i.e. NOT the lawful 86-char unpadded Base64url).
+# The 0xE301 P3 family MUST fire. Note: the padded literal appears ONLY
+# inside this authored fixture referent; the court's datalog facts use the
+# band fold (wellformed_ni facts injected ONLY for 86-char unpadded
+# Base64url digests — same fold idiom as the sibling cacp fixture courts).
+
+@prefix prov: <http://www.w3.org/ns/prov#> .
+@prefix cacp: <urn:oid:1.3.6.1.4.1.99999:> .
+
+<urn:oid:1.3.6.1.4.1.99999.3.4-subject-4> a prov:Entity ;
+    cacp:ingestKind "custody_ingest" ;
+    cacp:carriesDigest <urn:oid:1.3.6.1.4.1.99999.6.4-digest-4> .
+
+<urn:oid:1.3.6.1.4.1.99999.6.4-digest-4> a prov:Entity ;
+    cacp:digestAlgo "sha-512" ;
+    cacp:digestValue "ni:///sha-512;DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD==" ;
+    cacp:dcatDeclared "false" .

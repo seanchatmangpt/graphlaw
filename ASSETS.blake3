@@ -7,9 +7,15 @@ a9d5f9d7ca97b9d97b9065b9fd99d531a4c36a8c82492ca64531332e2fde602e  1449  ShExJ  i
 7b50affa98f90a42ab05869e4a11e97e00d87091102ea5c56c9fcf3061ff1a31  1447  Turtle  innovation/industry-fixture.n3
 b824258436339435dc5221faed157fb2e6475d57d5c5bbc8daf4b23fcab20a9c  3606  Turtle  innovation/ontology.ttl
 04856830ed5e256964b2edb705357c59ab1a506002032cf0321204c30d8ecb81  124  Sparql  innovation/opportunities.rq
+5b1a1dd9f2da8feec9b15bba1a072f0e424b7f5b5e4a693b5b597c8a03250834  3906  Turtle  ontologies/autonomic_closure_bridge.ttl
 4fe872fa669ded0794029280f8779bb9dcf31d5b9ee63a1d6012f06fa73ce593  52789  Turtle  ontologies/bibliographic/bibo.ttl
 65617d27c856ad8e4ff07015383c8a5749e771f8b1f080d2f7109e312eff40a5  91757  RdfXml  ontologies/bibliographic/mads.rdf
 fb7ad19745cf8840cb8f497d261412f26a308c14470fb4e59ccc3acdf4d60638  2170  Turtle  ontologies/biopharma-ocel.ttl
+d55baaefe137f063ef1316548bfad1a493c9f47f93b340799d69ef5d3121c921  13609  Turtle  ontologies/c3_cpa/dual_engine_bulkheads.shacl.ttl
+921d4f6dc6af9d9205c4bc85ae6ff20af23b0219431894e4f858db69c8e107c3  5296  -  ontologies/c3_cpa/pl119_21_cwa_court.dl
+b916f5cbc19bd2b5bc088c4034e53bb86e438f6cd239e113b4467b7addebc4ce  6373  N3  ontologies/c3_cpa/pl119_21_cwa_rules.n3
+a8396fcdea665285999807f7f3da19276ca9c6d5599af1ad70b64963abae60a7  3805  -  ontologies/c3_cpa/pl119_21_ifr_rollup.sql
+b24d36d078a4e3caf77fc28d9f598c9c5adcbe4e9ef30a3df00b8451c94bbc40  3135  Turtle  ontologies/c3_cpa/qlever_plane1_epoch_261215.ttl
 ee0b7b2799cdf1ab5abbed6329535e5e70bbf492e9f2232eaa9a1d00e0d6bc26  2247  Turtle  ontologies/castle-capability-intake.ttl
 67aba3ac9a4ca1196c1cab9efbd0c0ef4c8ee211dd035c66385b364b3a669c9e  31501  Turtle  ontologies/catalog.ttl
 36bf3872093ae745fa236a1de0f896ec7bed49c81edac3f42880d210141202ff  11134  Turtle  ontologies/catalogs/adms.ttl

@@ -1,0 +1,114 @@
+@prefix dcterms: <http://purl.org/dc/terms/> .
+@prefix prov:    <http://www.w3.org/ns/prov#> .
+@prefix qudt:    <http://qudt.org/schema/qudt/> .
+
+# Red witness: CACP Vertical-2 statutory gate "2026 DAF sponsorship model",
+# aspect "fixture-pair" (lane D4I-TAX11-4, DoD -4). Band 99999.67. Transcribed
+# from the authored-surface referent, the sjira qudt-gate red witness
+# (rules/cacp/fixtures/cacp_daf_sponsorship_qudt_red_witness.ttl, lane
+# D4I-TAX11-1 — co-tenant property, NOT edited by this lane). Poisons P1..P6,
+# one standalone subject each.
+#
+# ---- Poison A (P1): prov:value plaintext, not an ni:///sha-512; digest.
+<urn:oid:1.3.6.1.4.1.99999.67.200>
+  a prov:Entity ;
+  dcterms:type "daf-sponsorship-record" ;
+  prov:value "plaintext-state-material-not-a-digest" ;
+  prov:wasAttributedTo <did:web:tenant.acme.example> ;
+  dcterms:references <urn:oid:1.3.6.1.4.1.99999.67.212> ;
+  qudt:hasQuantityValue <urn:oid:1.3.6.1.4.1.99999.67.213> .
+
+<urn:oid:1.3.6.1.4.1.99999.67.212>
+  a prov:Entity ;
+  dcterms:type "daf-fund-effective-record" ;
+  prov:value "ni:///sha-512;VGdtKNIzRzsQrz94A6WUIhiEy0Es9Li6TLAqVvfEC4SVZlHhf8mOa1THzIpBHng2JeXrO1jdt-jcVcI8X39qWQ" ;
+  prov:wasAttributedTo <did:web:tenant.acme.example> ;
+  qudt:hasQuantityValue <urn:oid:1.3.6.1.4.1.99999.67.214> .
+
+<urn:oid:1.3.6.1.4.1.99999.67.213>
+  a qudt:QuantityValue ;
+  qudt:unit <http://qudt.org/vocab/unit/Yr> ;
+  qudt:numericValue 2026 .
+
+<urn:oid:1.3.6.1.4.1.99999.67.214>
+  a qudt:QuantityValue ;
+  qudt:unit <http://qudt.org/vocab/unit/Yr> ;
+  qudt:numericValue 2026 .
+
+# ---- Poison B (P2, the statutory sense carrier): MISALIGNED sponsorship —
+# plan year 2026 BEFORE the referenced fund's effective year 2027. Caught by
+# the relational alignment leg (ERR_ALIGNMENT_VIOLATION), not the per-record
+# minimum (both years are >= 2026).
+<urn:oid:1.3.6.1.4.1.99999.67.201>
+  a prov:Entity ;
+  dcterms:type "daf-sponsorship-record" ;
+  prov:value "ni:///sha-512;HXpKmGzdHvfjbpLvEmtW9uMUjF40uPJUNxYpW8fcS3pXanSLPVD4aRz49b4a4lIfvEsvb_-j4TDTLqPqjQom8g" ;
+  prov:wasAttributedTo <did:web:tenant.acme.example> ;
+  dcterms:references <urn:oid:1.3.6.1.4.1.99999.67.210> ;
+  qudt:hasQuantityValue <urn:oid:1.3.6.1.4.1.99999.67.205> .
+
+<urn:oid:1.3.6.1.4.1.99999.67.210>
+  a prov:Entity ;
+  dcterms:type "daf-fund-effective-record" ;
+  prov:value "ni:///sha-512;_qzr8LQx6sbRRyX1m8DO4jjKLabJdpQKEf9BBECRkq5xxliCfzfQtsKrhIG9wqBxyM9PB1Ma-zAk8iydPkfMhw" ;
+  prov:wasAttributedTo <did:web:tenant.acme.example> ;
+  qudt:hasQuantityValue <urn:oid:1.3.6.1.4.1.99999.67.211> .
+
+<urn:oid:1.3.6.1.4.1.99999.67.205>
+  a qudt:QuantityValue ;
+  qudt:unit <http://qudt.org/vocab/unit/Yr> ;
+  qudt:numericValue 2026 .
+
+<urn:oid:1.3.6.1.4.1.99999.67.211>
+  a qudt:QuantityValue ;
+  qudt:unit <http://qudt.org/vocab/unit/Yr> ;
+  qudt:numericValue 2027 .
+
+# ---- Poison C (P3): plan year quantified in MO (months), not Yr.
+<urn:oid:1.3.6.1.4.1.99999.67.202>
+  a prov:Entity ;
+  dcterms:type "daf-sponsorship-record" ;
+  prov:value "ni:///sha-512;XsgNLl_EQDZlP_GwWuOGqyrkhI92ZWn_0PI6YOUWphKrLzF6goTjpzgHejOcdrHMLJVfg3nK4414ldExU3DWlg" ;
+  prov:wasAttributedTo <did:web:tenant.acme.example> ;
+  dcterms:references <urn:oid:1.3.6.1.4.1.99999.67.212> ;
+  qudt:hasQuantityValue <urn:oid:1.3.6.1.4.1.99999.67.206> .
+
+<urn:oid:1.3.6.1.4.1.99999.67.206>
+  a qudt:QuantityValue ;
+  qudt:unit <http://qudt.org/vocab/unit/MO> ;
+  qudt:numericValue 24312 .
+
+# ---- Poison D (P4): dcterms:references off the 99999.67 band.
+<urn:oid:1.3.6.1.4.1.99999.67.203>
+  a prov:Entity ;
+  dcterms:type "daf-sponsorship-record" ;
+  prov:value "ni:///sha-512;VGdtKNIzRzsQrz94A6WUIhiEy0Es9Li6TLAqVvfEC4SVZlHhf8mOa1THzIpBHng2JeXrO1jdt-jcVcI8X39qWQ" ;
+  prov:wasAttributedTo <did:web:tenant.acme.example> ;
+  dcterms:references <urn:oid:1.3.6.1.4.1.99999.66.999> ;
+  qudt:hasQuantityValue <urn:oid:1.3.6.1.4.1.99999.67.207> .
+
+<urn:oid:1.3.6.1.4.1.99999.67.207>
+  a qudt:QuantityValue ;
+  qudt:unit <http://qudt.org/vocab/unit/Yr> ;
+  qudt:numericValue 2026 .
+
+# ---- Poison E (P5): dcterms:type out of the 2-literal enum.
+<urn:oid:1.3.6.1.4.1.99999.67.204>
+  a prov:Entity ;
+  dcterms:type "unattested-quantity-record" ;
+  prov:value "ni:///sha-512;VGdtKNIzRzsQrz94A6WUIhiEy0Es9Li6TLAqVvfEC4SVZlHhf8mOa1THzIpBHng2JeXrO1jdt-jcVcI8X39qWQ" ;
+  prov:wasAttributedTo <did:web:tenant.acme.example> .
+
+# ---- Poison F (P6): foreign tenant attribution.
+<urn:oid:1.3.6.1.4.1.99999.67.208>
+  a prov:Entity ;
+  dcterms:type "daf-sponsorship-record" ;
+  prov:value "ni:///sha-512;VGdtKNIzRzsQrz94A6WUIhiEy0Es9Li6TLAqVvfEC4SVZlHhf8mOa1THzIpBHng2JeXrO1jdt-jcVcI8X39qWQ" ;
+  prov:wasAttributedTo <did:web:tenant.other-co.example> ;
+  dcterms:references <urn:oid:1.3.6.1.4.1.99999.67.212> ;
+  qudt:hasQuantityValue <urn:oid:1.3.6.1.4.1.99999.67.209> .
+
+<urn:oid:1.3.6.1.4.1.99999.67.209>
+  a qudt:QuantityValue ;
+  qudt:unit <http://qudt.org/vocab/unit/Yr> ;
+  qudt:numericValue 2026 .

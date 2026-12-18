@@ -18,7 +18,7 @@
 //! RW-11 0xE701, RW-12 0xE801.
 
 use graphlaw::abi::call_json;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 /// Shared Turtle prefix header, present in every fixture (shapes, payloads,
 /// twins) per the dispatch contract.
@@ -54,7 +54,8 @@ fn assert_twin_conforms(resp: &Value, label: &str) {
         "{label}: shacl op must run, not refuse: {resp}"
     );
     assert_eq!(
-        resp["conforms"], true,
+        resp["conforms"],
+        true,
         "{label}: compliant twin MUST conform; violations: {}",
         serde_json::to_string(&resp["results"]).unwrap_or_default()
     );
@@ -91,22 +92,12 @@ fn assert_payload_violates_property(resp: &Value, label: &str, property_local: &
 
 /// Runs one full red-witness vector: clean twin conforms (0 violations),
 /// adversarial payload fails closed with a violation naming the property.
-fn run_vector(
-    label: &str,
-    shapes: &str,
-    twin: &str,
-    payload: &str,
-    property_local: &str,
-) {
+fn run_vector(label: &str, shapes: &str, twin: &str, payload: &str, property_local: &str) {
     let shapes_full = format!("{PREFIXES}{shapes}");
     let twin_resp = shacl_call(&format!("{PREFIXES}{twin}"), &shapes_full);
     assert_twin_conforms(&twin_resp, &format!("{label} twin"));
     let payload_resp = shacl_call(&format!("{PREFIXES}{payload}"), &shapes_full);
-    assert_payload_violates_property(
-        &payload_resp,
-        &format!("{label} payload"),
-        property_local,
-    );
+    assert_payload_violates_property(&payload_resp, &format!("{label} payload"), property_local);
 }
 
 // ---------------------------------------------------------------------------

@@ -30,7 +30,7 @@
 //!   semantics-preserving encoding available in the 3-ary atom form.
 
 use graphlaw::abi::call_json;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 // ---- Refuse head constants (dispatch naming) ---------------------------------
 
@@ -76,10 +76,7 @@ fn cacp_rules() -> Vec<Value> {
         //   tenant_claim(Activity, T), not eq(T, home-tenant).  [!= -> not eq]
         rule(
             pos(act, REFUSE_0xE102, "\"fired\""),
-            vec![
-                pos(act, "tenant_claim", t),
-                neg(t, "eq", HOME_TENANT),
-            ],
+            vec![pos(act, "tenant_claim", t), neg(t, "eq", HOME_TENANT)],
         ),
         // Family 2a (0xE501): refuse_cacp_0xE501_alignment_violation(V) :-
         //   provider(V), alignment_rule(V, D, "EXCLUDE"),
@@ -131,10 +128,7 @@ fn cacp_rules() -> Vec<Value> {
 fn neutered_rules(predicate: &str) -> Vec<Value> {
     let mutant_marker = format!("{predicate}_NEUTERED");
     let text = serde_json::to_string(&cacp_rules()).expect("rules serialize");
-    let neutered = text.replace(
-        &format!("\"{predicate}\""),
-        &format!("\"{mutant_marker}\""),
-    );
+    let neutered = text.replace(&format!("\"{predicate}\""), &format!("\"{mutant_marker}\""));
     serde_json::from_str(&neutered).expect("neutered rules deserialize")
 }
 
@@ -219,9 +213,17 @@ fn e102_fires_iff_tenant_claim_is_not_home_tenant() {
     let fired_case = derive([
         edb_comparison_facts(),
         vec![
-            pos("act1", "tenant_claim", "\"urn:uuid:bbbb0000-0000-4000-8000-000000000002\""),
+            pos(
+                "act1",
+                "tenant_claim",
+                "\"urn:uuid:bbbb0000-0000-4000-8000-000000000002\"",
+            ),
             // eq EDB enumerates identity only (rewrite of T != home-tenant):
-            pos("\"urn:uuid:bbbb0000-0000-4000-8000-000000000002\"", "eq", "\"urn:uuid:bbbb0000-0000-4000-8000-000000000002\""),
+            pos(
+                "\"urn:uuid:bbbb0000-0000-4000-8000-000000000002\"",
+                "eq",
+                "\"urn:uuid:bbbb0000-0000-4000-8000-000000000002\"",
+            ),
         ],
     ]);
     assert!(
@@ -246,9 +248,11 @@ fn e102_fires_iff_tenant_claim_is_not_home_tenant() {
     assert!(
         neutered_silent(
             "tenant_claim",
-            vec![vec![
-                pos("act1", "tenant_claim", "\"urn:uuid:bbbb0000-0000-4000-8000-000000000002\""),
-            ]],
+            vec![vec![pos(
+                "act1",
+                "tenant_claim",
+                "\"urn:uuid:bbbb0000-0000-4000-8000-000000000002\""
+            ),]],
         ),
         "neutered tenant_claim must silence 0xE102"
     );
@@ -259,11 +263,14 @@ fn e102_fires_iff_tenant_claim_is_not_home_tenant() {
 #[test]
 fn e501_fires_iff_excluded_dimension_or_blacklisted() {
     // 2a: EXCLUDE alignment rule over an aligned dimension.
-    let fired_case = derive([edb_comparison_facts(), vec![
-        pos("v1", "provider", "\"yes\""),
-        pos("v1", "alignment_rule_EXCLUDE", "\"dimension/safety\""),
-        pos("v1", "aligned_dimension", "\"dimension/safety\""),
-    ]]);
+    let fired_case = derive([
+        edb_comparison_facts(),
+        vec![
+            pos("v1", "provider", "\"yes\""),
+            pos("v1", "alignment_rule_EXCLUDE", "\"dimension/safety\""),
+            pos("v1", "aligned_dimension", "\"dimension/safety\""),
+        ],
+    ]);
     assert!(
         fired(&fired_case, REFUSE_0xE501_ALIGNMENT),
         "EXCLUDE over an aligned dimension must fire 0xE501; derived: {}",
@@ -271,47 +278,62 @@ fn e501_fires_iff_excluded_dimension_or_blacklisted() {
     );
 
     // EXCLUDE over a NON-aligned dimension must not fire (join on D is the law).
-    let clean_unaligned = derive([edb_comparison_facts(), vec![
-        pos("v1", "provider", "\"yes\""),
-        pos("v1", "alignment_rule_EXCLUDE", "\"dimension/safety\""),
-        pos("v1", "aligned_dimension", "\"dimension/cost\""),
-    ]]);
+    let clean_unaligned = derive([
+        edb_comparison_facts(),
+        vec![
+            pos("v1", "provider", "\"yes\""),
+            pos("v1", "alignment_rule_EXCLUDE", "\"dimension/safety\""),
+            pos("v1", "aligned_dimension", "\"dimension/cost\""),
+        ],
+    ]);
     assert!(
         !fired(&clean_unaligned, REFUSE_0xE501_ALIGNMENT),
         "EXCLUDE over a non-aligned dimension must NOT fire"
     );
 
     // 2b: blacklist.
-    let fired_blacklist = derive([edb_comparison_facts(), vec![
-        pos("v2", "provider", "\"yes\""),
-        pos("v2", "is_blacklisted", "\"yes\""),
-    ]]);
+    let fired_blacklist = derive([
+        edb_comparison_facts(),
+        vec![
+            pos("v2", "provider", "\"yes\""),
+            pos("v2", "is_blacklisted", "\"yes\""),
+        ],
+    ]);
     assert!(
         fired(&fired_blacklist, REFUSE_0xE501_ALIGNMENT),
         "blacklisted provider must fire 0xE501"
     );
 
-    let clean = derive([edb_comparison_facts(), vec![
-        pos("v3", "provider", "\"yes\""),
-        pos("v3", "alignment_rule_EXCLUDE", "\"dimension/safety\""),
-        pos("v3", "aligned_dimension", "\"dimension/cost\""),
-    ]]);
+    let clean = derive([
+        edb_comparison_facts(),
+        vec![
+            pos("v3", "provider", "\"yes\""),
+            pos("v3", "alignment_rule_EXCLUDE", "\"dimension/safety\""),
+            pos("v3", "aligned_dimension", "\"dimension/cost\""),
+        ],
+    ]);
     assert!(!fired(&clean, REFUSE_0xE501_ALIGNMENT));
 
     // Mutant controls for both clauses.
     assert!(
-        neutered_silent("alignment_rule_EXCLUDE", vec![vec![
-            pos("v1", "provider", "\"yes\""),
-            pos("v1", "alignment_rule_EXCLUDE", "\"dimension/safety\""),
-            pos("v1", "aligned_dimension", "\"dimension/safety\""),
-        ]]),
+        neutered_silent(
+            "alignment_rule_EXCLUDE",
+            vec![vec![
+                pos("v1", "provider", "\"yes\""),
+                pos("v1", "alignment_rule_EXCLUDE", "\"dimension/safety\""),
+                pos("v1", "aligned_dimension", "\"dimension/safety\""),
+            ]]
+        ),
         "neutered alignment_rule_EXCLUDE must silence the join clause"
     );
     assert!(
-        neutered_silent("is_blacklisted", vec![vec![
-            pos("v2", "provider", "\"yes\""),
-            pos("v2", "is_blacklisted", "\"yes\""),
-        ]]),
+        neutered_silent(
+            "is_blacklisted",
+            vec![vec![
+                pos("v2", "provider", "\"yes\""),
+                pos("v2", "is_blacklisted", "\"yes\""),
+            ]]
+        ),
         "neutered is_blacklisted must silence the blacklist clause"
     );
 }
@@ -351,10 +373,13 @@ fn e502_expiry_fires_iff_credential_end_precedes_cutoff() {
 
     // Mutant control.
     assert!(
-        neutered_silent("time_hasEnd", vec![vec![
-            pos("v1", "credential", "\"cred1\""),
-            pos("\"cred1\"", "time_hasEnd", "\"2026-12-01T00:00:00Z\""),
-        ]]),
+        neutered_silent(
+            "time_hasEnd",
+            vec![vec![
+                pos("v1", "credential", "\"cred1\""),
+                pos("\"cred1\"", "time_hasEnd", "\"2026-12-01T00:00:00Z\""),
+            ]]
+        ),
         "neutered time_hasEnd must silence 0xE502 expiry"
     );
 }
@@ -396,10 +421,13 @@ fn e401_fires_iff_msg_epoch_fails_to_exceed_stored_epoch() {
 
     // Mutant control.
     assert!(
-        neutered_silent("lease_epoch_stored", vec![vec![
-            pos("stored", "lease_epoch_stored", "7"),
-            pos("a1", "lease_epoch_msg", "7"),
-        ]]),
+        neutered_silent(
+            "lease_epoch_stored",
+            vec![vec![
+                pos("stored", "lease_epoch_stored", "7"),
+                pos("a1", "lease_epoch_msg", "7"),
+            ]]
+        ),
         "neutered lease_epoch_stored must silence 0xE401"
     );
 }

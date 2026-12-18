@@ -1,0 +1,35 @@
+# CACP Vertical-2 non-custodial gate — band 0xE592 pooled custody, aspect
+# "probe" (lane D4I-RAIL2-6). RED WITNESS fixture: byte-level mutation of the
+# POSITIVE fixture — exactly one probe IRI is swapped for an IRI absent from
+# the probe manifest, making it a VOID probe. The evaluator must refuse the
+# whole bundle with 0xE592 CUSTODY_OR_POOLING_PROHIBITED.
+@prefix cacp: <https://example.org/cacp/> .
+@prefix earl: <http://www.w3.org/ns/earl#> .
+@prefix odrl: <http://www.w3.org/ns/odrl/2/> .
+@prefix prov: <http://www.w3.org/ns/prov#> .
+
+<urn:oid:1.3.6.1.4.1.0.28.2> a cacp:NonCustodialGate ;
+    prov:specializationOf <urn:oid:1.3.6.1.4.1.0.28.2> ;
+    cacp:band "0xE592" ;
+    cacp:aspect "probe" ;
+    cacp:vector <urn:uuid:3f2a1c8e-7b4d-4a19-9c02-1e5d6a8b3f10> ,
+                <urn:uuid:8d41e7c2-2f96-4b53-a1d0-6c7b9e2f4a85> ,
+                <urn:uuid:c57b0d93-41ae-4c68-8f21-9b3e5d7c60a2> .
+
+<urn:uuid:3f2a1c8e-7b4d-4a19-9c02-1e5d6a8b3f10> a cacp:ProbeVector ;
+    earl:test <urn:uuid:aa10cac0-e592-4b1a-8c2d-000000000001> ;
+    odrl:duty [ odrl:action cacp:soleCustodyEvidence ] ;
+    cacp:subject "asset:a1" ;
+    cacp:citation "ni:///sha-512;KTfro_7dPqv8Le2qSNRY-NCjslsKWrbaj4UpN-Z5O2-n2jf5sVA-eX4jF0jZ3brh7cPJe35Bnv3jDPUSELfxhA" .
+
+<urn:uuid:8d41e7c2-2f96-4b53-a1d0-6c7b9e2f4a85> a cacp:ProbeVector ;
+    earl:test <urn:uuid:aa10cac0-e592-4b1a-8c2d-000000000002> ;
+    odrl:duty [ odrl:action cacp:segregationEvidence ] ;
+    cacp:subject "pool:p1" ;
+    cacp:citation "ni:///sha-512;KTfro_7dPqv8Le2qSNRY-NCjslsKWrbaj4UpN-Z5O2-n2jf5sVA-eX4jF0jZ3brh7cPJe35Bnv3jDPUSELfxhA" .
+
+<urn:uuid:c57b0d93-41ae-4c68-8f21-9b3e5d7c60a2> a cacp:ProbeVector ;
+    earl:test <urn:uuid:aa10cac0-e592-4b1a-8c2d-ffffffffffff> ;
+    odrl:duty [ odrl:action cacp:cpaLicenseEvidence ] ;
+    cacp:subject "operator:o1" ;
+    cacp:citation "ni:///sha-512;KTfro_7dPqv8Le2qSNRY-NCjslsKWrbaj4UpN-Z5O2-n2jf5sVA-eX4jF0jZ3brh7cPJe35Bnv3jDPUSELfxhA" .

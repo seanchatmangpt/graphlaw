@@ -1,0 +1,57 @@
+// Fixture: Vertical-2 statutory gate — "platform-fee leakage", aspect
+// "mu-mem-constant-source" (lane D4I-TAX8-6, DoD -4).
+//
+// Transcription template:
+// tests/cacp_irb_interval_mu_mem_constant_source.dl (lane D4I-TAX5-6).
+// Sibling mu_mem constant-source fixtures: ccorp_floor (TAX2-6),
+// irc170f8 contemporaneous (TAX4-6), irb interval (TAX5-6). Same house
+// rules as the cacp family: strictly 3-ary [s,p,o] atoms; unary p(X) ->
+// [X, p, "yes"]; binary p(X,Y) -> [X, p, Y]; negation-as-failure over
+// EDB-only predicates only (stratifies above stratum 0).
+//
+// Statutory gate: the 25pct platform-fee leakage cap — a tenant's attested
+// annual platform-fee share is lawful ONLY if (i) it is quantified in the
+// QUDT Percent unit and (ii) it does not exceed the mu_mem-projected cap of
+// 25 pct (sh:maxInclusive 25 on the sjira-side qudt shape,
+// rules/cacp/cacp_platform_fee_leakage_qudt.shacl.ttl, owner sjira, PROPOSED
+// band 0xE150 ERR_PLATFORM_FEE_LEAKAGE, pending operator ratification; this
+// fixture is falsifier evidence, not a ratification, and claims NO
+// refusal_registry row — rules/graphlaw/ is co-tenant property and was NOT
+// edited by this lane).
+//
+// mu_mem projection source (zero-trusted-disk RFC-L1BB-0000 — the statutory
+// cap lives ONLY as a mu_mem projection source, never hardcoded in a
+// TOML/JSON manifest; this authored fixture IS that source):
+//
+//   fee_cap_pct        = 25        // projected at boot from this source
+//   fee_share_unit_percent(QV) iff qudt:unit(QV) = unit:Percent
+//   within_cap(A)      iff every numericValue(QV) <= fee_cap_pct
+//                          for QV quantifying A's platform-fee record
+//   constant_source(A) — the refusal window carries mu_mem provenance
+//
+// Family C1: an above-cap leakage refusal whose cap constant did NOT come
+// from the mu_mem projection (no constant_source provenance on the window)
+// is itself a REFUSED-grade defect — the refusal would rest on a hardcoded
+// constant (RFC-L1BB-0000 0xE901 class).
+refuse_e150_fee_cap_constant_source_unprojected(A) :-
+  [A, fee_share_above_cap, "yes"],
+  not [A, constant_source, "yes"].
+
+// Family C2: a window whose constants claim mu_mem provenance but whose
+// source IRI is outside the mu_mem projection band is refused.
+refuse_e150_fee_cap_constant_source_out_of_band(A) :-
+  [A, constant_source, "yes"],
+  [A, constant_source_iri, S],
+  not [S, mu_mem_projection_source, "yes"].
+
+// Family C3: a fee share quantified in any non-Percent unit is refused —
+// the unit is a statutory component of the fee statement, not a manifest
+// constant, so unit lawful-ness is evaluated per quantity value, never
+// projected once.
+refuse_e150_fee_share_unit_not_percent(A) :-
+  [A, fee_share_unit_not_percent, "yes"].
+
+// EDB-only enumeration markers (genesis/cacp idiom).
+[constant_source, is, "edb-only"].
+[mu_mem_projection_source, is, "edb-only"].
+[fee_share_unit_not_percent, is, "edb-only"].

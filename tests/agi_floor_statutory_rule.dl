@@ -1,0 +1,61 @@
+// Fixture: Vertical-2 statutory gate — "0.5pct individual AGI floor",
+// aspect "datalog-rule" (lane D4I-TAX1-8, DoD -4).
+//
+// The authored DATALOG-RULE program for the statutory floor family. This is
+// the on-disk .dl referent whose absence tests/cacp_individual_agi_floor_
+// e131_fixture_pair_datalog_court.rs records as fail-honest ("there is NO
+// on-disk .dl fixture for the statutory AGI floor family"); this file closes
+// that gap for the rule-aspect lane. Same house rules as
+// tests/agi_floor_time_shape.dl and the cacp family:
+// strictly 3-ary [s,p,o] atoms; unary p(X) -> [X, p, "yes"]; binary p(X,Y)
+// -> [X, p, Y]; negation-as-failure over EDB-only predicates only
+// (stratifies above stratum 0).
+//
+// mu_mem projection source (zero-trusted-disk RFC-L1BB-0000 — constants are
+// projected at load, never hardcoded in a TOML/JSON manifest):
+//   floor_ratio = 1/200                     // "0.5pct individual AGI floor"
+//   band        = urn:oid:1.3.6.1.4.1.99999.4.*   // reserved shape band
+//   (time basis in NANOSECONDS; money basis in INTEGER CENTS — the ratio is
+//    dimensionless and projects per-basis: verified_ns/window_ns >= 1/200,
+//    or floor_paid_cents >= floor_required_cents with
+//    floor_required_cents = agi_cents * 50 / 10000)
+//
+// mu_mem(window_ns, verified_ns, shape_iri, agi_cents, floor_paid_cents) ->
+//   statutory_floor_filer(A)      for every admitted AGI actor A
+//   floor_at_statutory(A)         iff floor_paid >= floor_required
+//                                 (equiv. verified_ns >= window_ns / 200)
+//   floor_line(L)                 for each attributed allocation line
+//   attributed_to_filer(L)        iff L carries a filer attribution
+//   counted_once(L)               iff L is asserted once on the ledger
+//   ledger_single_count(L)        iff the ledger certifies single counting
+//
+// Family (court-local refusal heads; NO refusal_registry row is claimed —
+// 0xE131 is a PROPOSED co-tenant row, this lane does not mint codes):
+//
+//   Family R1: refuse_agi_floor_0p5pct_below_statutory(A) :-
+//     statutory_floor_filer(A), not floor_at_statutory(A).
+//   Family R2: refuse_agi_floor_0p5pct_line_orphan(L) :-
+//     floor_line(L), not attributed_to_filer(L).
+//   Family R3: refuse_agi_floor_0p5pct_line_double_count(L) :-
+//     floor_line(L), counted_once(L), not ledger_single_count(L).
+
+// Family R1: the actor's verified share is below the statutory 0.5 pct.
+refuse_agi_floor_0p5pct_below_statutory(A) :-
+  [A, statutory_floor_filer, "yes"],
+  not [A, floor_at_statutory, "yes"].
+
+// Family R2: an allocation line attributed to no filer.
+refuse_agi_floor_0p5pct_line_orphan(L) :-
+  [L, floor_line, "yes"],
+  not [L, attributed_to_filer, "yes"].
+
+// Family R3: a line asserted counted-once without the ledger certification.
+refuse_agi_floor_0p5pct_line_double_count(L) :-
+  [L, floor_line, "yes"],
+  [L, counted_once, "yes"],
+  not [L, ledger_single_count, "yes"].
+
+// EDB-only enumeration markers (genesis/cacp idiom).
+[floor_at_statutory, is, "edb-only"].
+[attributed_to_filer, is, "edb-only"].
+[ledger_single_count, is, "edb-only"].

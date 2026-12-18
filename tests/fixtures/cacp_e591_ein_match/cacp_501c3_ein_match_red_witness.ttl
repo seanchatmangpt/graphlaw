@@ -1,0 +1,62 @@
+@prefix rdf:  <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix prov: <http://www.w3.org/ns/prov#> .
+@prefix dcterms: <http://purl.org/dc/terms/> .
+@prefix earl: <http://www.w3.org/ns/earl#> .
+@prefix cacp: <urn:oid:1.3.6.1.4.1.99999.42:> .
+
+# Vertical-2 statutory gate fixture — RED WITNESS twin (lane D4I-TAX10-8,
+# band "0xE591 NON_501C3_RECIPIENT", aspect "datalog-rule", gate "501c3
+# EIN match"). Poison payloads; every one must fire a datalog family in
+# tests/cacp_501c3_ein_match_datalog_court.rs. EIN constants are the
+# projection source — synthetic, parsed by the court, never hardcoded.
+#
+#   Poison A (M1 mismatch): gift asserts EIN X, recipient determination
+#     binds EIN Y != X — the exact "EIN match" failure shape.
+#   Poison B (M2 non-canonical): gift asserts an EIN outside the IRS
+#     grammar (no hyphen, 9 bare digits) — cannot identify anything.
+#   Poison C (M4 absent): recipient-record with NO ein_determined at all —
+#     the match has no determination to agree with.
+#   Poison D (M3 unprojected): gift-record with NO ein_asserted at all —
+#     no match verdict can be mu_mem-projected (RFC-L1BB-0000 0xE901).
+
+<urn:oid:1.3.6.1.4.1.99999.42.40>
+    a prov:Entity ;
+    rdfs:label "Poison A anchor: gift asserting a different EIN than the determination" ;
+    dcterms:type "gift-record" ;
+    prov:wasAttributedTo <did:web:tenant.sjira.cacp> ;
+    cacp:ein_asserted "12-3456789" ;
+    dcterms:references <urn:oid:1.3.6.1.4.1.99999.42.41> ;
+    earl:result_justification "verified_501c3_active" .
+
+<urn:oid:1.3.6.1.4.1.99999.42.41>
+    a prov:Entity ;
+    rdfs:label "Poison B anchor: recipient determined under a DIFFERENT EIN" ;
+    dcterms:type "recipient-record" ;
+    prov:wasAttributedTo <did:web:tenant.sjira.cacp> ;
+    cacp:ein_determined "98-7654321" ;
+    earl:result_justification "verified_501c3_active" .
+
+<urn:oid:1.3.6.1.4.1.99999.42.42>
+    a prov:Entity ;
+    rdfs:label "Poison B: gift asserting a non-canonical EIN (missing hyphen)" ;
+    dcterms:type "gift-record" ;
+    prov:wasAttributedTo <did:web:tenant.sjira.cacp> ;
+    cacp:ein_asserted "123456789" ;
+    dcterms:references <urn:oid:1.3.6.1.4.1.99999.42.41> ;
+    earl:result_justification "verified_501c3_active" .
+
+<urn:oid:1.3.6.1.4.1.99999.42.43>
+    a prov:Entity ;
+    rdfs:label "Poison C: recipient-record with no determination EIN on file" ;
+    dcterms:type "recipient-record" ;
+    prov:wasAttributedTo <did:web:tenant.sjira.cacp> ;
+    earl:result_justification "verified_501c3_active" .
+
+<urn:oid:1.3.6.1.4.1.99999.42.44>
+    a prov:Entity ;
+    rdfs:label "Poison D: gift-record with no asserted EIN (unprojectable match)" ;
+    dcterms:type "gift-record" ;
+    prov:wasAttributedTo <did:web:tenant.sjira.cacp> ;
+    dcterms:references <urn:oid:1.3.6.1.4.1.99999.42.41> ;
+    earl:result_justification "verified_501c3_active" .

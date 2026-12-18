@@ -2,13 +2,12 @@
 //! and fail-closed `0xE112` rejection of retired 736-byte drafts and 1-bit tampers.
 
 use graphlaw::pccf::{
-    ENGINE_2_CHARITABLE_DIRECT, FLAG_CWA_170F8_VALID, FLAG_NON_DAF_VERIFIED,
-    FLAG_PL119_21_APPLIED, FLAG_ZERO_CUSTODY, OFF_ADMISSIBLE_DEDUCTION_CENTS,
-    OFF_CWA_ISSUED_EPOCH, OFF_ENGINE_PROFILE, OFF_FLOOR_HAIRCUT_CENTS, OFF_ORIGINATED_CENTS,
-    OFF_PLATFORM_FEE_CENTS, OFF_RECEIPT_PROFILE, OFF_RETURN_CUTOFF_EPOCH, OFF_SETTLED_CENTS,
-    OFF_STATUTORY_FLAGS, PCCF_CACHE_LINE, PCCF_LEN, Pccf, PccfRefusal,
-    RECEIPT_PROFILE_SHA512_PHASE0, RETIRED_PCCF_V1_LEN, parse_pccf, seal_pccf_v2,
-    verify_pccf_v2,
+    ENGINE_2_CHARITABLE_DIRECT, FLAG_CWA_170F8_VALID, FLAG_NON_DAF_VERIFIED, FLAG_PL119_21_APPLIED,
+    FLAG_ZERO_CUSTODY, OFF_ADMISSIBLE_DEDUCTION_CENTS, OFF_CWA_ISSUED_EPOCH, OFF_ENGINE_PROFILE,
+    OFF_FLOOR_HAIRCUT_CENTS, OFF_ORIGINATED_CENTS, OFF_PLATFORM_FEE_CENTS, OFF_RECEIPT_PROFILE,
+    OFF_RETURN_CUTOFF_EPOCH, OFF_SETTLED_CENTS, OFF_STATUTORY_FLAGS, PCCF_CACHE_LINE, PCCF_LEN,
+    Pccf, PccfRefusal, RECEIPT_PROFILE_SHA512_PHASE0, RETIRED_PCCF_V1_LEN, parse_pccf,
+    seal_pccf_v2, verify_pccf_v2,
 };
 
 const SRC: &str = include_str!("../src/pccf.rs");
@@ -84,7 +83,10 @@ fn red_witness_736_gate() {
     let err = parse_pccf(&[0u8; RETIRED_PCCF_V1_LEN]).unwrap_err();
     assert_eq!(err.code(), "0xE112");
     if std::env::var_os("PCCF_RED_WITNESS_736").is_some() {
-        eprintln!("{}: retired 736-byte PCCf layout rejected ({err:?})", err.code());
+        eprintln!(
+            "{}: retired 736-byte PCCf layout rejected ({err:?})",
+            err.code()
+        );
         std::process::exit(3);
     }
 }

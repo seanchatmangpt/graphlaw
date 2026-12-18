@@ -1,0 +1,53 @@
+// Fixture: Vertical-2 statutory gate — "trust formula-clause misfire",
+// aspect "mu-mem-constant-source" (lane D4I-TAX12-6, DoD -4).
+//
+// Authored transcription referent for
+// tests/cacp_trust_formula_clause_misfire_mu_mem_constant_source_court.rs.
+// Sibling of tests/cacp_irc170f8_contemporaneous_mu_mem_constant_source.dl
+// (lane D4I-TAX4-6) and tests/ccorp_floor_mu_mem_constant_source.dl (lane
+// D4I-TAX2-6). Same house rules as the cacp family: strictly 3-ary [s,p,o]
+// atoms; unary p(X) -> [X, p, "yes"]; binary p(X,Y) -> [X, p, Y];
+// negation-as-failure over EDB-only predicates only (stratifies above
+// stratum 0).
+//
+// Statutory gate: trust formula clauses (IRC 26 U.S.C. 664 charitable
+// remainder trusts; 26 U.S.C. 7520 the §7520 interest-rate table; 26 U.S.C.
+// 2056 marital-deduction formula clauses). A formula clause is a clause
+// whose operative amount is DEFINED by a formula measured at a measurement
+// date. A formula clause "misfires" when the formula, evaluated against the
+// constants at the measurement date, yields an amount that defeats the
+// clause's intended allocation (the classic zero-remainder / void-savings
+// misfire). The lawful evaluation constants are:
+//
+//   measurement_date(T)   — the clause's stated measurement instant
+//   rate_7520(D)          — the §7520 rate in force on the measurement date
+//   annuity_amount(T)     — the fixed annuity amount named by the clause
+//
+// mu_mem projection source (zero-trusted-disk RFC-L1BB-0000 — the formula
+// constants live ONLY as a mu_mem projection source, projected at boot from
+// the fixture's cacp:hasMeasurementDate / cacp:hasSection7520Rate /
+// cacp:hasAnnuityAmount instants, never as a literal in a TOML/JSON
+// manifest):
+//
+//   misfire(T) iff projected_remainder(T) <= 0
+//   projected_remainder(T) = corpus(T) - annuity_amount(T) discounted at the
+//   mu_mem-projected §7520 rate — projected, never stored.
+//
+// Family C1: a formula-clause misfire refusal whose formula constants did
+// NOT come from the mu_mem projection (no constant_source provenance on the
+// clause) is itself a REFUSED-grade defect — the refusal would rest on a
+// hardcoded constant (RFC-L1BB-0000 0xE901 class).
+refuse_formula_clause_constant_source_unprojected(A) :-
+  [A, formula_clause_misfire, "yes"],
+  not [A, constant_source, "yes"].
+
+// Family C2: a clause whose constants claim mu_mem provenance but whose
+// source IRI is outside the mu_mem projection band is refused.
+refuse_formula_clause_constant_source_out_of_band(A) :-
+  [A, constant_source, "yes"],
+  [A, constant_source_iri, S],
+  not [S, mu_mem_projection_source, "yes"].
+
+// EDB-only enumeration markers (genesis/cacp idiom).
+[constant_source, is, "edb-only"].
+[mu_mem_projection_source, is, "edb-only"].

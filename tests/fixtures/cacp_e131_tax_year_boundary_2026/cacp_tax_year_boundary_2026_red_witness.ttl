@@ -1,0 +1,47 @@
+# Red witness (faulting member of the fixture pair) — Vertical-2 statutory
+# gate, "2026 tax-year boundary", refusal band 0xE131
+# ERR_COMPLIANCE_LAPSED (PROPOSED, rules/graphlaw/refusal_registry.toml
+# [cacp_binding] row PROPOSED:0xE131, owner sjira, proposed = true pending
+# operator ratification; this witness is falsifier evidence, not a
+# ratification).
+#
+# Pair sibling: cacp_tax_year_boundary_2026_valid.ttl (same directory).
+# Court: tests/cacp_tax_year_boundary_e131_fixture_pair_datalog_court.rs
+# (lane D4I-TAX6-4, aspect fixture-pair, DoD -4).
+#
+# A filing dated AFTER the statutory window close (epoch day 20820 =
+# 2027-01-02 > 20818 = 2026-12-31): the 0xE131 tax-year-boundary family
+# fires. Two independent poisons:
+#   Poison P1 (R1): the filer's filingDay 20820 falls outside the projected
+#     window, so the fold never injects in_window — R1 fires.
+#   Poison P2 (R2): line-5 is attributed to the filer but carries lineDay
+#     20370 (2025-10-31 < 20454 = 2026-01-01), i.e. a filing line dated in a
+#     PRIOR tax year attached to a 2026 filing — R2 fires.
+# No mocks, no sleeps; DCAT=false; every IRI is a public urn:oid.
+
+@prefix prov: <http://www.w3.org/ns/prov#> .
+@prefix cacp: <urn:oid:1.3.6.1.4.1.99999:> .
+
+# The SAME statutory window constants (mu_mem projection: one constant source
+# for all filers, valid and red alike).
+<urn:oid:1.3.6.1.4.1.99999.9.2-boundary-gate-2026> a prov:Entity ;
+    a cacp:TaxYearBoundaryGate ;
+    cacp:taxYear "2026" ;
+    cacp:taxYearStartDay "20454" ;
+    cacp:taxYearEndDay "20818" .
+
+# Filer with filingDay 20820 (2027-01-02): after the 2026 close — R1 poison.
+<urn:oid:1.3.6.1.4.1.99999.7.4-filer-taxyear-2> a prov:Entity ;
+    a cacp:StatutoryFilingFiler ;
+    a cacp:TaxYear2026Filer ;
+    cacp:filingDay "20820" ;
+    cacp:taxYear "2026" .
+
+# line-5: attributed but dated in the PRIOR tax year (20370 = 2025-10-09,
+# which is < 20454 = 2026-01-01) — R2 poison.
+<urn:oid:1.3.6.1.4.1.99999.8.5-line-5> a cacp:TaxFilingLine ;
+    cacp:attributedToFiler <urn:oid:1.3.6.1.4.1.99999.7.4-filer-taxyear-2> ;
+    cacp:amountCents "700000" ;
+    cacp:lineDay "20370" ;
+    cacp:countedOnce true ;
+    cacp:ledgerSingleCount true .

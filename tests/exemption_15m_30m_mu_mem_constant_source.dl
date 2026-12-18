@@ -1,0 +1,44 @@
+// Fixture: Vertical-2 statutory gate — "15M-30M exemption constant",
+// aspect "mu-mem-constant-source" (lane D4I-TAX13-6, DoD -4).
+//
+// Authored transcription referent for
+// tests/exemption_15m_30m_mu_mem_constant_source_court.rs. Sibling of
+// tests/ccorp_floor_mu_mem_constant_source.dl (lane D4I-TAX2-6) and
+// tests/cacp_bank_trace_mu_mem_constant_source.dl (lane D4I-TAX9-6). Same
+// house rules as the cacp family: strictly 3-ary [s,p,o] atoms; unary
+// p(X) -> [X, p, "yes"]; binary p(X,Y) -> [X, p, Y]; negation-as-failure
+// over EDB-only predicates only (stratifies above stratum 0).
+//
+// Statute (vertical-2): a counterparty qualifies for the exemption band
+// only while its admission-window receipts fall inside the 15M-30M band;
+// the band endpoints are statutory constants.
+//
+// mu_mem projection source (zero-trusted-disk RFC-L1BB-0000 — the statutory
+// constants live ONLY as a mu_mem projection source, never as literals in a
+// TOML/JSON manifest):
+//   exempt_floor_ns   = 15_000_000   // "15M exemption floor"
+//   exempt_ceiling_ns = 30_000_000   // "30M exemption ceiling"
+//   band              = urn:oid:1.3.6.1.4.1.99999.7.*   // reserved band
+//
+// mu_mem(window_ns, verified_ns, shape_iri) ->
+//   exemption_band_met(A) iff exempt_floor_ns <= window_ns <= exempt_ceiling_ns
+//   constant_source(A)    iff the window's constants were supplied by the
+//                          mu_mem projection, not a static on-disk manifest.
+//
+// Family C1: a window granting the exemption whose constants did NOT come
+// from the mu_mem projection is itself a REFUSED-grade defect (the grant
+// would rest on a hardcoded constant — RFC-L1BB-0000 0xE901 class).
+refuse_exempt_band_constant_source_unprojected(A) :-
+  [A, grant_exempt_band_15m_30m, "yes"],
+  not [A, constant_source, "yes"].
+
+// Family C2: a window whose constants claim mu_mem provenance but whose
+// source IRI is outside the mu_mem projection band is refused.
+refuse_exempt_band_constant_source_out_of_band(A) :-
+  [A, constant_source, "yes"],
+  [A, constant_source_iri, S],
+  not [S, mu_mem_projection_source, "yes"].
+
+// EDB-only enumeration markers (genesis/cacp idiom).
+[constant_source, is, "edb-only"].
+[mu_mem_projection_source, is, "edb-only"].

@@ -15,7 +15,13 @@ use serde_json::json;
 // GENESIS v2 (epoch 2): the five-axiom mount replaced the v1 11-slot layout.
 // v1 slot digests remain available honestly: the subcommand refuses v1 with a
 // typed note rather than minting stale epoch-1 digests (0xE111 honest-claim law).
-const AXIOMS: [&str; 5] = ["tbox-ifr", "hex-bands", "decidability", "system5-covenant", "gall-mount"];
+const AXIOMS: [&str; 5] = [
+    "tbox-ifr",
+    "hex-bands",
+    "decidability",
+    "system5-covenant",
+    "gall-mount",
+];
 const AXIOM_RECIPES: [&str; 5] = [
     "axiom:1|epoch:2|profile:CNSA2-NSS",
     "axiom:2|epoch:2|profile:CNSA2-NSS",
@@ -39,7 +45,10 @@ fn check_ontology_hygiene(turtle: &str) -> Result<(), String> {
             || line.contains("https://internal.")
             || line.contains("http://corp.")
         {
-            return Err(format!("0xE301: private HTTP/HTTPS IRI at line {}", idx + 1));
+            return Err(format!(
+                "0xE301: private HTTP/HTTPS IRI at line {}",
+                idx + 1
+            ));
         }
     }
     Ok(())

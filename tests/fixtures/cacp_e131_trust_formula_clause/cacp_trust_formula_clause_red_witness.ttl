@@ -1,0 +1,53 @@
+# Fixture (red witness of the fixture pair) — Vertical-2 statutory gate,
+# "trust formula-clause misfire", refusal band 0xE131 ERR_COMPLIANCE_LAPSED
+# (PROPOSED, rules/graphlaw/refusal_registry.toml [cacp_binding] row
+# PROPOSED:0xE131, owner sjira, proposed = true pending operator ratification;
+# this witness is the falsifier evidence, not a ratification).
+#
+# Pair sibling: cacp_trust_formula_clause_valid.ttl (disjoint trust/payout
+# IRIs). Court:
+# Court: tests/cacp_trust_formula_clause_misfire_e131_fixture_pair_datalog_court.rs
+# (lane D4I-TAX12-4, aspect fixture-pair, DoD -4).
+#
+# A charitable remainder trust whose payout is NOT computed by the statutory
+# formula clause (the formula clause MISFIRES), carrying three independent
+# poisons:
+#   Poison P1 (R3): payout-2 asserted computed_by_formula WITHOUT the
+#     statutory-percentage marker (a fixed-dollar payout masquerading as a
+#     formula payout — the misfire inside the payout computation).
+#   Poison P2 (R2): payout-3 attributed to NO trust (orphan payout line).
+#   Poison P3 (R1): the trust's formulaPaidCents (2000) <
+#     formulaRequiredCents (10000 = 5 pct of corpus 200000, integer bp 500)
+#     — the batch fold injects the formula_clause_satisfied marker ONLY when
+#     paid >= required, so the unsatisfied formula clause fires R1 exactly
+#     like the sibling courts. No mocks, no sleeps; DCAT=false; public
+#     urn:oid IRIs only.
+
+@prefix prov: <http://www.w3.org/ns/prov#> .
+@prefix cacp: <urn:oid:1.3.6.1.4.1.99999:> .
+
+# Trust corpus 200000 cents; statutory percentage 5 pct = 10000 cents
+# required; only 2000 paid: formula clause unmet (Poison P3).
+<urn:oid:1.3.6.1.4.1.99999.9.2-trust-crt-2> a prov:Entity ;
+    a cacp:FormulaClauseTrust ;
+    a cacp:CharitableRemainderTrust ;
+    cacp:corpusCents "200000" ;
+    cacp:formulaBasisPoints "500" ;
+    cacp:formulaRequiredCents "10000" ;
+    cacp:formulaPaidCents "2000" .
+    # cacp:formulaClauseSatisfied deliberately ABSENT — clause misfired (Poison P3).
+
+# Poison P1: computed_by_formula WITHOUT statutoryPercentage (fixed-dollar
+# payout masquerading as formula-computed — the clause misfire).
+<urn:oid:1.3.6.1.4.1.99999.11.2-payout-2> a cacp:PayoutLine ;
+    cacp:attributedToTrust <urn:oid:1.3.6.1.4.1.99999.9.2-trust-crt-2> ;
+    cacp:amountCents "2000" ;
+    cacp:computedByFormula true .
+    # cacp:statutoryPercentage deliberately ABSENT — R3 poison.
+
+# Poison P2: attributed to NO trust (orphan payout line).
+<urn:oid:1.3.6.1.4.1.99999.11.3-payout-3> a cacp:PayoutLine ;
+    cacp:amountCents "8000" ;
+    cacp:computedByFormula true ;
+    cacp:statutoryPercentage true .
+    # cacp:attributedToTrust deliberately ABSENT — R2 poison.

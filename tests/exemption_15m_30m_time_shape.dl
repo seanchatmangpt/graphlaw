@@ -1,0 +1,52 @@
+// Fixture: Vertical-2 statutory gate — "15M-30M exemption constant",
+// aspect "time-shape" (lane D4I-TAX13-2, DoD -4).
+//
+// Authored transcription referent for
+// tests/exemption_15m_30m_time_shape_datalog_court.rs. Same house rules as
+// the cacp family and the sibling time-shape courts
+// (tests/agi_floor_time_shape.dl lane D4I-TAX1-2,
+// tests/ccorp_floor_time_shape.dl lane D4I-TAX2-2,
+// tests/cacp_bank_trace_time_shape.dl lane D4I-TAX3-2 lineage,
+// tests/retroactivity_probe_time_shape.dl lane D4I-TAX7-2,
+// tests/trust_formula_clause_misfire_time_shape.dl lane D4I-TAX12-2):
+// strictly 3-ary [s,p,o] atoms; unary p(X) -> [X, p, "yes"]; binary
+// p(X,Y) -> [X, p, Y]; negation-as-failure over EDB-only predicates only
+// (stratifies above stratum 0).
+//
+// mu_mem projection source (zero-trusted-disk RFC-L1BB-0000 — constants are
+// projected at load, never hardcoded in a TOML/JSON manifest):
+//   exempt_below_usd = 15_000_000  // "15M-30M exemption constant":
+//                                     a reporting actor whose peak governed
+//                                     exposure over the admission window is
+//                                     below $15M is EXEMPT from the gate;
+//   full_gate_above_usd = 30_000_000  // exposure at or above $30M is never
+//                                        exempt (the exemption window is
+//                                        closed);
+//   band = urn:oid:1.3.6.1.4.1.99999.13.*  // reserved exemption time-shape
+//             band (sibling of the AGI band .4, the C-corp band .5, the cacp
+//             receipt band .6, the retroactivity band .7, and the trust
+//             formula-clause band .12).
+//
+// mu_mem(exposure_usd, window, shape_iri) ->
+//   exemption_in_band(A) iff 15_000_000 <= exposure_usd < 30_000_000 AND the
+//     exemption is attributed to the window via a shape IRI S in the band
+//     (the exemption is a WINDOWED status, not a free-floating total);
+//   exempt(A) iff exposure_usd < 15_000_000 (exempt outright, no shape
+//     required — but then no gate obligation attaches either);
+//   gate_bound(A) iff exposure_usd >= 30_000_000 (full gate, never exempt).
+
+// Family E1: a claiming actor in the 15M-30M window without a band-met
+// projection (exemption asserted but its windowed time-shape unproven).
+refuse_exemption_15m_30m_shape_unproven(A) :-
+  [A, exemption_window_claim, "yes"],
+  not [A, exemption_in_band, "yes"].
+
+// Family E2: the exemption time-shape out of band.
+refuse_exemption_15m_30m_shape_out_of_band(A) :-
+  [A, exemption_window_claim, "yes"],
+  [A, time_shape, S],
+  not [S, shape_in_band, "yes"].
+
+// EDB-only enumeration markers (genesis/cacp idiom).
+[exemption_in_band, is, "edb-only"].
+[shape_in_band, is, "edb-only"].

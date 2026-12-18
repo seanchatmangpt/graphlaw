@@ -1,0 +1,50 @@
+# Fixture (lawful member of the fixture pair) — Vertical-2 statutory gate,
+# "bank-rail trace digest", refusal band 0xE595 BANK_TRACE_SHA512_MISMATCH
+# (P28-SIL v3.0, ~/sjira/rules/graphlaw/refusal_registry.toml row 0xE595,
+# owner sjira, status active — a RATIFIED row).
+#
+# Pair sibling: cacp_bank_trace_sha512_red_witness.ttl (same directory).
+# Court: tests/cacp_bank_trace_sha512_e595_fixture_pair_datalog_court.rs
+# (lane D4I-TAX9-4, aspect fixture-pair, DoD -4).
+#
+# A bank-trace verification bundle whose digest grammar and join are LAWFUL:
+# the prov:wasDerivedFrom pre-state anchor and the TRACE-DECLARED digest both
+# match the canonical sha-512 ni:/// grammar (86-char unpadded Base64url),
+# and the TRACE-VERIFIED leg's prov:hadPrimarySource lands on the SAME
+# artifact the declared digest is computed over — the 0xE595 family must NOT
+# fire. No mocks, no sleeps; DCAT=false; every IRI is a public urn:oid or a
+# ni:/// digest (zero private HTTP IRIs).
+#
+# Digest constants (mu_mem projection source, per zero-trusted-disk: these
+# 86-char unpadded Base64url strings are projected from the fixture payloads,
+# minted once with `openssl dgst -sha512 -binary | base64 | tr '+/' '-_' |
+# tr -d '='` over the exact UTF-8 payload bytes named in the comments; they
+# are NOT stored in any TOML/JSON manifest):
+#   pre-state payload  "bank-trace-pre-state-alpha"
+#   declared payload   "bank-trace-declared-artifact-alpha"
+#   foreign payload    "bank-trace-foreign-artifact-beta"  (red sibling only)
+
+@prefix prov: <http://www.w3.org/ns/prov#> .
+@prefix cacp: <urn:oid:1.3.6.1.4.1.99999:> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+<urn:oid:1.3.6.1.4.1.99999.46.1-bundle-1> a prov:Entity ;
+    a cacp:BankTraceVerificationBundle ;
+    prov:wasDerivedFrom
+      <ni:///sha-512;bpu3X6xirkriionsnOMQP4IxhOXYLm405xT29mtcLa9T7qOG7e9vG0I3YQet26QTUekxhKwnVkRS4FBY86zNiA> .
+
+# TRACE-DECLARED member: canonical declared digest over the declared artifact.
+<urn:oid:1.3.6.1.4.1.99999.46.2-declared-1> a cacp:TraceDeclared ;
+    prov:value
+      "ni:///sha-512;t5QI0dgp794THOxCkKd888KK0uobMZr94xilnqZBWo9ls0g8V3Gp0bwRBB3ltKiSx0CwQaemwOxKLiicP1OElg" ;
+    prov:hadPrimarySource <urn:oid:1.3.6.1.4.1.99999.46.3-artifact-1> .
+
+<urn:oid:1.3.6.1.4.1.99999.46.3-artifact-1> a cacp:BankTraceArtifact ;
+    cacp:payload "bank-trace-declared-artifact-alpha" .
+
+# TRACE-VERIFIED member: verified over the SAME artifact (join intact).
+<urn:oid:1.3.6.1.4.1.99999.46.4-verified-1> a cacp:TraceVerified ;
+    prov:hadPrimarySource <urn:oid:1.3.6.1.4.1.99999.46.3-artifact-1> ;
+    prov:wasDerivedFrom
+      <ni:///sha-512;bpu3X6xirkriionsnOMQP4IxhOXYLm405xT29mtcLa9T7qOG7e9vG0I3YQet26QTUekxhKwnVkRS4FBY86zNiA> ;
+    cacp:joinMarkedTo <urn:oid:1.3.6.1.4.1.99999.46.2-declared-1> .

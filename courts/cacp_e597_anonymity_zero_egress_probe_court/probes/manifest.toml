@@ -1,0 +1,15 @@
+# Probe manifest — CACP 0xE597 anonymity-zero-egress probe-executability
+# court (lane D4I-RAIL7-6, aspect "probe"). Probe IRIs bijectively cover the
+# POSITIVE fixture's earl:test IRIs; each maps to a REAL executable script
+# relative to this manifest's directory.
+[[probe]]
+iri = "urn:uuid:bb97e570-e597-4a21-9c3d-000000000001"
+script = "probe_e597_subject_anonymity.py"
+
+[[probe]]
+iri = "urn:uuid:bb97e570-e597-4a21-9c3d-000000000002"
+script = "probe_e597_zero_iri_egress.py"
+
+[[probe]]
+iri = "urn:uuid:bb97e570-e597-4a21-9c3d-000000000003"
+script = "probe_e597_anonymity_firewall.py"

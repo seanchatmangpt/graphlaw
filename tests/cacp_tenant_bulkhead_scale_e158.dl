@@ -1,0 +1,61 @@
+// Fixture: Vertical-2 statutory gate — "tenant-bulkhead-scale", aspect
+// "datalog-rule" (lane D4I-DEEP4, DoD -4).
+//
+// Authored transcription referent for
+// tests/cacp_tenant_bulkhead_scale_e158_datalog_court.rs, grounded over the
+// fixture pair authored by this lane:
+// tests/fixtures/cacp_tenant_bulkhead_scale/cacp_tenant_bulkhead_scale_{valid,red_witness}.ttl
+//
+// Sibling of tests/cacp_aggregator_tenant_datalog_court.rs (lane D3I-T9-2,
+// the Vertical-1 tenant-modeling family this Vertical-2 scale gate extends)
+// and tests/cacp_subcontract_before_dispatch_e138_datalog_court.rs (the
+// datalog-rule template). Same house rules as the cacp family: strictly
+// 3-ary [s,p,o] atoms; unary p(X) -> [X, p, "yes"]; binary p(X,Y) ->
+// [X, p, Y]; negation-as-failure over EDB-only predicates only (stratifies
+// above stratum 0).
+//
+// Vertical-2 gate: tenant-bulkhead-scale. The Vertical-1 aggregator gate
+// (0xE13D/0xE141) laws ONE aggregator against member tenants; at SCALE a
+// fleet of tenant bulkheads is lawful only while (i) every scale-run record
+// carries exactly one tenant bulkhead scope, (ii) no scale-run record binds
+// into a foreign tenant bulkhead on top of its home scope, and (iii) every
+// scale-run admission is derived only from evidence inside its own tenant
+// bulkhead. Refusal code is PROPOSED 0xE158 — the next unallocated sense
+// past the sibling cacp band usage through 0xE157 (documented as PROPOSED
+// space in rules/graphlaw/refusal_registry.toml [cacp_binding]; the registry
+// row itself is co-tenant owned and was NOT edited by this lane; proposed =
+// true, pending operator ratification).
+//
+// Family B1 (0xE158, unscoped scale record — negation-as-failure over the
+// EDB-only scope predicate):
+//   refuse_cacp_0xE158_bulkhead_unscoped(R) :-
+//     [R, tenant_scale_record, "yes"],
+//     not [R, tenant_bulkhead_scoped, "yes"].
+//
+// Family B2 (0xE158, cross-tenant bulkhead binding — joint presence of a
+// home scope and a foreign binding; datalog carries the fire/hold law, the
+// shape carries the exactly-one cardinality):
+//   refuse_cacp_0xE158_bulkhead_cross_tenant(R) :-
+//     [R, tenant_scale_record, "yes"],
+//     [R, tenant_bulkhead_scoped, "yes"],
+//     [R, foreign_bulkhead_bound, "yes"].
+//
+// Family B3 (0xE158, admission derived from evidence outside its own tenant
+// bulkhead — negation-as-failure over the scope of the evidence record):
+//   refuse_cacp_0xE158_bulkhead_evidence_outside(A) :-
+//     [A, tenant_scale_admission, "yes"],
+//     [A, admission_evidence, R],
+//     not [R, tenant_bulkhead_scoped, "yes"].
+//
+// tenant_bulkhead_scoped / foreign_bulkhead_bound are fold-injected EDB
+// markers projected from each fixture's cacp:hasBulkheadScope /
+// cacp:foreignBulkheadBinding literals at court runtime (never derived by a
+// rule), so every negation targets an EDB-only predicate. No concrete
+// tenant constant appears in this referent: the bulkhead scopes are read
+// from each fixture's literal facts at court runtime.
+
+[tenant_bulkhead_scoped, is, "edb-fold-injected"].
+[foreign_bulkhead_bound, is, "edb-fold-injected"].
+[tenant_scale_record, is, "edb"].
+[tenant_scale_admission, is, "edb"].
+[admission_evidence, is, "edb"].

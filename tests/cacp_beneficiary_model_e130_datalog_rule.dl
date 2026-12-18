@@ -1,0 +1,53 @@
+// Fixture: Vertical-2 statutory gate — "beneficiary model", aspect
+// "datalog-rule" (lane D4I-TAX14-8, DoD -4).
+//
+// Authored transcription referent for
+// tests/cacp_beneficiary_model_e130_datalog_rule_court.rs, grounded over the
+// existing fixture pair (lane D4I-TAX14-6, READ-ONLY here):
+// tests/fixtures/cacp_beneficiary_model/cacp_beneficiary_model_{valid,red_witness}.ttl
+//
+// Sibling of tests/cacp_beneficiary_model_mu_mem_constant_source.dl
+// (lane D4I-TAX14-6, the mu-mem-constant-source aspect) and
+// tests/cacp_daf_sponsorship_e130_datalog_rule.dl (lane D4I-TAX11-8, the
+// datalog-rule template this court transcribes). Same house rules as the
+// cacp family: strictly 3-ary [s,p,o] atoms; unary p(X) -> [X, p, "yes"];
+// binary p(X,Y) -> [X, p, Y]; negation-as-failure over EDB-only predicates
+// only (stratifies above stratum 0).
+//
+// Statutory gate: IRC 26 U.S.C. 4966/4967 beneficiary model — a distribution
+// from DAF assets must (i) fall within the taxable year (the relational
+// year-within leg; refusal band 0xE130 ERR_ALIGNMENT_VIOLATION, PROPOSED —
+// pending operator ratification, this lane does NOT ratify and does NOT
+// edit the co-tenant-owned rules/graphlaw/refusal_registry.toml), and
+// (ii) identify the beneficiary on whose behalf the distribution is made
+// (the beneficiary-model identification leg).
+//
+// mu_mem projection source (zero-trusted-disk RFC-L1BB-0000 — the tax-year
+// bounds, the distribution instant, and the identification verdict live
+// ONLY as a mu_mem projection, never as a literal in a TOML/JSON manifest;
+// the court projects them from each fixture's cacp:hasTaxYearStart /
+// cacp:hasTaxYearEnd / dcterms:created / cacp:hasBeneficiaryIdentification
+// facts at test runtime):
+//   within_year(G)  iff hasTaxYearStart(G) <= dcterms:created(G)
+//                        <= hasTaxYearEnd(G)
+//   beneficiary_identified(G) iff
+//     cacp:hasBeneficiaryIdentification(G) == "present"
+//
+// Family A (the statutory year-within leg):
+// refuse_cacp_0xE130_beneficiary_model_year_outside(G) :-
+//   [G, beneficiary_model_distribution, "yes"],
+//   not [G, within_year, "yes"].
+//
+// Family B (the beneficiary-model identification leg):
+// refuse_cacp_0xE130_beneficiary_model_identification_missing(G) :-
+//   [G, beneficiary_model_distribution, "yes"],
+//   not [G, beneficiary_identified, "yes"].
+//
+// The two head predicates above are the dispatch vocabulary of the
+// grounding court. within_year / beneficiary_identified are fold-injected
+// EDB markers (never derived by a rule), so every negation targets an
+// EDB-only predicate. No concrete date constant appears in this referent:
+// the instants are read from each fixture's literal facts at court runtime.
+[within_year, is, "edb-fold-injected"].
+[beneficiary_identified, is, "edb-fold-injected"].
+[beneficiary_model_distribution, is, "edb"].

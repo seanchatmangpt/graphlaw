@@ -1,0 +1,28 @@
+# Red witness (hostile member of the fixture pair) — Vertical-2 non-custodial
+# gate, refusal band 0xE591 NON_501C3_RECIPIENT (P28-SIL v3.0,
+# rules/graphlaw/refusal_registry.toml row 0xE591, owner sjira, status active).
+#
+# Pair sibling: cacp_non_501c3_recipient_valid.ttl (same directory).
+# Court: tests/cacp_non_501c3_recipient_e591_fixture_pair_datalog_court.rs
+# (lane D4I-RAIL1-4, aspect fixture-pair, DoD -4).
+#
+# A disbursement Activity whose recipient does NOT carry an admitted 501(c)(3)
+# acknowledgment receipt in band 7: the 0xE591 family MUST fire. The red
+# witness deliberately uses an OUT-OF-BAND ack IRI (band 9) so the hostile
+# case fails the band test specifically, not merely absence — same poison
+# shape as the sibling cacp fixture pairs (band fold over the EDB).
+
+@prefix prov: <http://www.w3.org/ns/prov#> .
+@prefix cacp: <urn:oid:1.3.6.1.4.1.99999:> .
+
+<urn:oid:1.3.6.1.4.1.99999.2.15-activity-2> a prov:Activity ;
+    prov:wasAssociatedWith <urn:oid:1.3.6.1.4.1.99999.4.1-agent-1> ;
+    cacp:disbursesTo <urn:oid:1.3.6.1.4.1.99999.5.2-recipient-2> .
+
+# Poison: the ack exists but is OUT-OF-BAND (band 9 is not the 501c3 band 7).
+<urn:oid:1.3.6.1.4.1.99999.5.2-recipient-2> a prov:Agent ;
+    prov:wasDerivedFrom <urn:oid:1.3.6.1.4.1.99999.9.9-ack-9> .
+
+<urn:oid:1.3.6.1.4.1.99999.9.9-ack-9> a prov:Entity ;
+    cacp:ackKind "irc_170f8_501c3_ack" ;
+    cacp:ackBand "9" .

@@ -1,0 +1,28 @@
+# Red witness (hostile member of the fixture pair) — Vertical-2 non-custodial
+# gate, refusal band 0xE596 VARIANCE_POWER_MISSING (P28-SIL v3.0,
+# rules/graphlaw/refusal_registry.toml row 0xE596, owner sjira, status active).
+#
+# Pair sibling: cacp_variance_power_missing_valid.ttl (same directory).
+# Court: tests/cacp_variance_power_missing_e596_fixture_pair_datalog_court.rs
+# (lane D4I-RAIL6-4, aspect fixture-pair, DoD -4).
+#
+# Poison shape: the gift instrument EXISTS and is a lawful restricted-gift
+# instrument kind — so the instrument-kind and band poisons of the sibling
+# pairs are silent by construction — but it carries NO variance-power clause
+# and NO governing-board variance attestation, so the 0xE596 family MUST fire.
+# This pair distinguishes variance-power presence from instrument-band
+# membership.
+
+@prefix prov: <http://www.w3.org/ns/prov#> .
+@prefix cacp: <urn:oid:1.3.6.1.4.1.99999:> .
+
+<urn:oid:1.3.6.1.4.1.99999.2.21-activity-2> a prov:Activity ;
+    prov:wasAssociatedWith <urn:oid:1.3.6.1.4.1.99999.4.1-agent-1> ;
+    cacp:contributesUnder <urn:oid:1.3.6.1.4.1.99999.6.2-instrument-2> .
+
+# The instrument exists and is the right kind, but variance power is MISSING —
+# the 0xE596 poison.
+<urn:oid:1.3.6.1.4.1.99999.6.2-instrument-2> a prov:Entity ;
+    cacp:instrumentKind "restricted_gift_instrument" .
+    # cacp:hasVariancePowerClause and cacp:hasBoardVarianceAttestation are
+    # MISSING — the 0xE596 poison.

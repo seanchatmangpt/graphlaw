@@ -1,0 +1,27 @@
+# Red witness (hostile member of the poison-fixture set) — Vertical-2
+# poison-fixtures aspect, refusal band 0xE301 ONTOLOGY_HYGIENE (P28-SIL v3.0,
+# rules/graphlaw/refusal_registry.toml row 0xE301, owner sjira, status active).
+#
+# Set siblings (same directory): cacp_poison_fixture_valid.ttl,
+# cacp_poison_fixture_private_iri_red_witness.ttl,
+# cacp_poison_fixture_ni_encoding_red_witness.ttl.
+# Court: tests/cacp_poison_fixture_e301_ontology_hygiene_court.rs
+# (lane D4I-DEEP16, aspect poison-fixtures, DoD -4).
+#
+# Poison class P2 (DCAT declared true): the custody-ingest subject declares
+# cacp:dcatDeclared "true" — the exact ONTOLOGY_HYGIENE DCAT=true shape.
+# The 0xE301 P2 family MUST fire. Note: the hostile literal "true" appears
+# ONLY inside this authored fixture referent; the court's datalog facts use
+# the band fold (declared_dcat facts enumerated only for dcat=true subjects).
+
+@prefix prov: <http://www.w3.org/ns/prov#> .
+@prefix cacp: <urn:oid:1.3.6.1.4.1.99999:> .
+
+<urn:oid:1.3.6.1.4.1.99999.3.3-subject-3> a prov:Entity ;
+    cacp:ingestKind "custody_ingest" ;
+    cacp:carriesDigest <urn:oid:1.3.6.1.4.1.99999.6.3-digest-3> .
+
+<urn:oid:1.3.6.1.4.1.99999.6.3-digest-3> a prov:Entity ;
+    cacp:digestAlgo "sha-512" ;
+    cacp:digestValue "ni:///sha-512;CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC" ;
+    cacp:dcatDeclared "true" .

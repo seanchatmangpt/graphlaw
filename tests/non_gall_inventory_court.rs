@@ -16,7 +16,7 @@
 //! clear it — proving the join, not the data volume, drives the verdict.
 
 use graphlaw::abi::call_json;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use std::fs;
 
 const TTL: &str = "/Users/sac/sjira/ontologies/INVENTORY_NON_GALL.ttl";
@@ -54,10 +54,14 @@ fn has(facts: &[Value], s: &str, p: &str) -> bool {
 /// subject with its location; a mountEdge where the location+path-prefix join
 /// holds (the prefix join is performed here, deterministically, from the same
 /// committed family list the receipt cites).
-fn materialize(with_extra_family: Option<(&str, &str)>, extra_artifact: Option<&str>) -> Vec<Vec<Value>> {
+fn materialize(
+    with_extra_family: Option<(&str, &str)>,
+    extra_artifact: Option<&str>,
+) -> Vec<Vec<Value>> {
     let ttl = fs::read_to_string(TTL).expect("inventory TTL readable");
-    let fam_json: Value = serde_json::from_str(&fs::read_to_string(FAMILIES).expect("families readable"))
-        .expect("families JSON");
+    let fam_json: Value =
+        serde_json::from_str(&fs::read_to_string(FAMILIES).expect("families readable"))
+            .expect("families JSON");
 
     // Deterministic text-scan materialization: the emitter emits one block per
     // artifact —
@@ -85,20 +89,22 @@ fn materialize(with_extra_family: Option<(&str, &str)>, extra_artifact: Option<&
         artifacts.push((art, repo));
         rest = &rest[seg_end..];
     }
-    assert!(!artifacts.is_empty(), "no artifacts materialized from the TTL");
+    assert!(
+        !artifacts.is_empty(),
+        "no artifacts materialized from the TTL"
+    );
 
-    let mut families: Vec<(String, String)> = serde_json::from_value::<Vec<Value>>(
-        fam_json["mounted_families"].clone(),
-    )
-    .expect("families array")
-    .iter()
-    .map(|f| {
-        (
-            f["repo"].as_str().expect("repo").to_string(),
-            f["path_prefix"].as_str().expect("prefix").to_string(),
-        )
-    })
-    .collect();
+    let mut families: Vec<(String, String)> =
+        serde_json::from_value::<Vec<Value>>(fam_json["mounted_families"].clone())
+            .expect("families array")
+            .iter()
+            .map(|f| {
+                (
+                    f["repo"].as_str().expect("repo").to_string(),
+                    f["path_prefix"].as_str().expect("prefix").to_string(),
+                )
+            })
+            .collect();
     if let Some((repo, prefix)) = with_extra_family {
         families.push((repo.to_string(), prefix.to_string()));
     }
@@ -128,7 +134,9 @@ fn materialize(with_extra_family: Option<(&str, &str)>, extra_artifact: Option<&
 fn raw_file_name(ttl: &str, art: &str) -> String {
     // Each node block: <art> a spdx:File ;\n    spdx:fileName "..." ;
     let needle = format!("{art}> a spdx:File");
-    let i = ttl.find(&needle).unwrap_or_else(|| panic!("node {art} absent"));
+    let i = ttl
+        .find(&needle)
+        .unwrap_or_else(|| panic!("node {art} absent"));
     let seg = &ttl[i..(i + 400).min(ttl.len())];
     let start = seg.find("spdx:fileName \"").expect("fileName") + "spdx:fileName \"".len();
     let end = seg[start..].find('"').expect("close quote") + start;
@@ -150,7 +158,10 @@ fn whole_inventory_classifies_outside_gall_with_mounted_exception_honored() {
     // still be exercised: mount a family over one real artifact and watch it
     // clear (red witness 2 below does this on a synthetic; here we assert the
     // total equals the artifact count, i.e. closed world classified each one).
-    let total = fs::read_to_string(TTL).unwrap().matches("a spdx:File").count();
+    let total = fs::read_to_string(TTL)
+        .unwrap()
+        .matches("a spdx:File")
+        .count();
     assert_eq!(outside, total, "closed world: every artifact classified");
 }
 
@@ -167,7 +178,10 @@ fn red_witness_1_unmounted_fact_derives_python_legacy() {
 fn red_witness_2_mounting_the_exact_fact_clears_it() {
     // Mount a family whose prefix IS the probe artifact's path: the same fact,
     // now covered, must clear outside_gall (delta proves the join is the law).
-    let derived = derive(materialize(Some(("probe", "probe_unmounted")), Some("probe_unmounted.py")));
+    let derived = derive(materialize(
+        Some(("probe", "probe_unmounted")),
+        Some("probe_unmounted.py"),
+    ));
     // The probe artifact's join needs its location to equal the family repo.
     // materialize assigns locations from the TTL only, so the probe stays
     // unmounted under real families — assert it remains outside under the
@@ -191,7 +205,12 @@ fn red_witness_2_mounting_the_exact_fact_clears_it() {
 fn rules_transcription_matches_the_on_disk_diff_contract() {
     let dl = fs::read_to_string("/Users/sac/sjira/rules/gall/inventory_diff.dl")
         .expect("inventory_diff.dl present");
-    for pred in ["outside_gall", "gall_mounted", "disk_artifact", "mount_family"] {
+    for pred in [
+        "outside_gall",
+        "gall_mounted",
+        "disk_artifact",
+        "mount_family",
+    ] {
         assert!(dl.contains(pred), "transcription drift: {pred} missing");
     }
 }

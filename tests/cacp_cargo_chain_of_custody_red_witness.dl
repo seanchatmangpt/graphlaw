@@ -1,0 +1,47 @@
+// =====================================================================
+// CACP Vertical-1 gate: CARGO CHAIN-OF-CUSTODY — on-disk Datalog fixture
+// (lane D3I-DEEP62, DoD -3). RED WITNESS fixture (refuses 0xE145).
+// =====================================================================
+//
+// Red witness for the valid fixture tests/cacp_cargo_chain_of_custody.dl
+// (this lane's valid fixture) and the
+// in-tree ABI court tests/cacp_cargo_chain_of_custody_datalog_court.rs.
+// Same dialect, same family (PROPOSED 0xE145), same fail-closed law.
+//
+// The red witness is the fabricated-chain attack: custody-transfer t1
+// names NO prior custody event (no `links_prior` fact). Family R1 must
+// fire 0xE145; families R2/R3 stay silent because t1 names its release
+// link and e1 carries its seal — the red witness kills R1 exactly, so a
+// court that admits it is vacuous.
+//
+// DCAT = false. Zero private HTTP IRIs. Graphlaw is the sole RDF boundary.
+// =====================================================================
+
+// ---- Stratum 0: EDB declarations (same program as the valid fixture) --
+.decl custody_transfer(t: symbol)
+.decl custody_release(r: symbol)
+.decl custody_entity(e: symbol)
+.decl links_prior(t: symbol)          // EDB-only
+.decl links_release(t: symbol)        // EDB-only
+.decl carries_seal(e: symbol)         // EDB-only
+
+// ---- Stratum 1: refusal family (0xE145) — IDENTICAL to valid fixture --
+refuse_cacp_0xE145_transfer_without_prior_link(T) :-
+    custody_transfer(T),
+    not links_prior(T).
+
+refuse_cacp_0xE145_transfer_without_release_link(T) :-
+    custody_transfer(T),
+    not links_release(T).
+
+refuse_cacp_0xE145_custody_without_seal_material(E) :-
+    custody_entity(E),
+    not carries_seal(E).
+
+// ---- RED WITNESS facts: fabricated chain (no prior custody event) ----
+custody_entity("e1").
+carries_seal("e1").
+custody_transfer("t1").
+links_release("t1").
+custody_release("r1").
+// NOTE: links_prior("t1") is deliberately ABSENT — family R1 must fire.

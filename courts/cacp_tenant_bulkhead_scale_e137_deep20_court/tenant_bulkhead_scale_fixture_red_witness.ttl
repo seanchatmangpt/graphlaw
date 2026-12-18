@@ -1,0 +1,67 @@
+# Fixture (RED WITNESS member of the fixture pair) — Vertical-2 deep
+# implementation, "tenant-bulkhead-scale" (lane D4I-DEEP20, DoD -4). NEW
+# lane-owned file; disjoint from the co-tenant probe court dirs
+# (cacp_e592/e597/e136, deep18) and from sjira courts 163-165.
+#
+# Pair sibling: tenant_bulkhead_scale_fixture_valid.ttl (same dir).
+# Gate: courts/cacp_tenant_bulkhead_scale_e137_deep20_court/court.py.
+#
+# The red witness mutates exactly ONE bulkhead-isolation fact relative to the
+# POSITIVE fixture: tenant:beta is now bound to partition p1 (alpha's
+# bulkhead) instead of p2, so partition p1 serves two tenants — TB2
+# injectivity is broken and the 0xE137 ERR_TENANT_VIOLATION family MUST fire.
+# Everything else (digests, caps, fold, scale conservation) is untouched.
+
+@prefix prov: <http://www.w3.org/ns/prov#> .
+@prefix cacp: <urn:oid:1.3.6.1.4.1.99999:> .
+
+<urn:oid:1.3.6.1.4.1.99999.53.1-gate-1> a cacp:TenantBulkheadGate ;
+    cacp:band "0xE137" ;
+    cacp:aspect "tenant-bulkhead-scale" ;
+    cacp:specPin <urn:oid:1.3.6.1.4.1.0.28.2> ;
+    cacp:fleetCapacity 30 ;
+    prov:hadPrimarySource <urn:oid:1.3.6.1.4.1.99999.53.5-fold-1> .
+
+<urn:oid:1.3.6.1.4.1.99999.53.5-fold-1> a cacp:BulkheadFold ;
+    cacp:bulkheadFold "ni:///sha-512;FOnxx0_jJKJLVS2FEbiYtsQYbQBPkQRZf_tv5M0UqBCHCmOnyZOoitj_fmi_OIUncBFK1U2uP_CS9PUghZPAQA" ;
+    prov:hadPrimarySource <urn:oid:1.3.6.1.4.1.99999.53.1-gate-1> .
+
+<urn:oid:1.3.6.1.4.1.99999.53.2-tenant-t1> a cacp:BulkheadTenant ;
+    cacp:tenantId "tenant:alpha" ;
+    cacp:partition <urn:oid:1.3.6.1.4.1.99999.53.3-partition-p1> .
+
+<urn:oid:1.3.6.1.4.1.99999.53.2-tenant-t2> a cacp:BulkheadTenant ;
+    cacp:tenantId "tenant:beta" ;
+    cacp:partition <urn:oid:1.3.6.1.4.1.99999.53.3-partition-p1> .
+
+<urn:oid:1.3.6.1.4.1.99999.53.2-tenant-t3> a cacp:BulkheadTenant ;
+    cacp:tenantId "tenant:gamma" ;
+    cacp:partition <urn:oid:1.3.6.1.4.1.99999.53.3-partition-p3> .
+
+<urn:oid:1.3.6.1.4.1.99999.53.3-partition-p1> a cacp:BulkheadPartition ;
+    cacp:concurrencyCap 10 ;
+    prov:hadPrimarySource <urn:oid:1.3.6.1.4.1.99999.53.2-tenant-t1> ;
+    prov:hadPrimarySource <urn:oid:1.3.6.1.4.1.99999.53.2-tenant-t2> .
+
+<urn:oid:1.3.6.1.4.1.99999.53.3-partition-p2> a cacp:BulkheadPartition ;
+    cacp:concurrencyCap 12 ;
+    prov:hadPrimarySource <urn:oid:1.3.6.1.4.1.99999.53.2-tenant-t2> .
+
+<urn:oid:1.3.6.1.4.1.99999.53.3-partition-p3> a cacp:BulkheadPartition ;
+    cacp:concurrencyCap 8 ;
+    prov:hadPrimarySource <urn:oid:1.3.6.1.4.1.99999.53.2-tenant-t3> .
+
+<urn:oid:1.3.6.1.4.1.99999.53.4-resource-alpha> a cacp:BulkheadResource ;
+    cacp:payload "tenant-bulkhead-res-alpha" ;
+    cacp:evidenceDigest "ni:///sha-512;ah6XZ8hhLjG9fzqaxmqWiisFv7bSWciHBxgI2vhAsLeiM4C08eAfZcLCytAIpsUfko4haehCHgAe2-EmCmd70w" ;
+    prov:hadPrimarySource <urn:oid:1.3.6.1.4.1.99999.53.2-tenant-t1> .
+
+<urn:oid:1.3.6.1.4.1.99999.53.4-resource-beta> a cacp:BulkheadResource ;
+    cacp:payload "tenant-bulkhead-res-beta" ;
+    cacp:evidenceDigest "ni:///sha-512;2Iy-1ym4pyr0PgfCLwSR01DtI1ewXTRcbfWuQxP4KjXyk4NFfnNnTYFFmxffVI0M8SCntXqE6khPe4AeoiJnBA" ;
+    prov:hadPrimarySource <urn:oid:1.3.6.1.4.1.99999.53.2-tenant-t2> .
+
+<urn:oid:1.3.6.1.4.1.99999.53.4-resource-gamma> a cacp:BulkheadResource ;
+    cacp:payload "tenant-bulkhead-res-gamma" ;
+    cacp:evidenceDigest "ni:///sha-512;M_Oe3m_KIvHwakch-_5z1_1GmYgCWJtAf3uDZq0GTyAbTHhz708Lx_Kxi7pXaHOq5sI2r4FrDSW9u3rZ9RcO-Q" ;
+    prov:hadPrimarySource <urn:oid:1.3.6.1.4.1.99999.53.2-tenant-t3> .

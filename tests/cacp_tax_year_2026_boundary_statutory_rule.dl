@@ -1,0 +1,86 @@
+// Fixture: Vertical-2 statutory gate — "2026 tax-year boundary",
+// aspect "datalog-rule" (lane D4I-TAX6-8, DoD -4).
+//
+// The authored DATALOG-RULE program for the 2026 tax-year boundary family.
+// Sibling of tests/agi_floor_statutory_rule.dl (lane D4I-TAX1-8, aspect
+// datalog-rule on the AGI-floor gate) and
+// tests/cacp_irc170f8_contemporaneous_mu_mem_constant_source.dl
+// (lane D4I-TAX4-6). Same house rules as the cacp family: strictly 3-ary
+// [s,p,o] atoms; unary p(X) -> [X, p, "yes"]; binary p(X,Y) -> [X, p, Y];
+// negation-as-failure over EDB-only predicates only (stratifies above
+// stratum 0).
+//
+// Statutory gate: the 2026 tax-year boundary. A deductible event counts
+// toward tax year 2026 only if it falls inside the 2026 statutory window;
+// an event asserted toward 2026 that (a) sits outside the window, (b)
+// straddles the boundary without a single-year attribution, or (c) whose
+// window bound was asserted WITHOUT mu_mem provenance, is refused. This
+// court-family reads the statutory calendar; it never writes a refusal
+// registry row (the PROPOSED [cacp_binding] band 0xE130-0xE138 is
+// co-tenant closed and this fixture deliberately mints no code).
+//
+// mu_mem projection source (zero-trusted-disk RFC-L1BB-0000 — the window
+// bounds are NOT hardcoded in any TOML/JSON manifest; they live ONLY as a
+// mu_mem projection source, projected at boot from the statutory text):
+//   window_2026 = [2026-01-01, 2026-12-31]        // statutory calendar
+//   in_window(E) iff created(E) in [window_open(E), window_close(E)]
+//   single_year(E) iff the ledger attributes E to exactly one year
+//
+// mu_mem(created_ns, window_open_ns, window_close_ns, ledger_year_attr) ->
+//   tax_year_event(E)          for each event asserted toward tax year 2026
+//   in_tax_year_window(E)      iff created(E) within the projected window
+//   carries_over_boundary(E)   iff E straddles the 2026 boundary
+//   attributed_single_year(E)  iff the ledger certifies one-year attribution
+//   window_bound_asserted(E)   iff a court asserted the window constants
+//   constant_source(E)         iff those constants carry mu_mem provenance
+//
+// Family (court-local refusal heads; NO refusal_registry row is claimed):
+//
+//   Family W1: refuse_tax_year_2026_event_out_of_window(E) :-
+//     tax_year_event(E), not in_tax_year_window(E).
+//   Family W2: refuse_tax_year_2026_boundary_straddle(E) :-
+//     tax_year_event(E), carries_over_boundary(E),
+//     not attributed_single_year(E).
+//   Family W3: refuse_tax_year_2026_bound_unprojected(E) :-
+//     window_bound_asserted(E), not constant_source(E).
+//   Family W4: refuse_tax_year_2026_bound_out_of_band(E) :-
+//     window_bound_asserted(E), bound_source_iri(E, S),
+//     not [S, mu_mem_projection_source, "yes"].
+
+// Statute projection source instants (parsed by the court at test runtime —
+// these comment lines ARE the mu_mem projection source text; RFC-L1BB-0000):
+//   statute:windowOpen "2026-01-01"
+//   statute:windowClose "2026-12-31"
+
+// Family W1: an event asserted toward 2026 that falls outside the
+// projected statutory window.
+refuse_tax_year_2026_event_out_of_window(E) :-
+  [E, tax_year_event, "yes"],
+  not [E, in_tax_year_window, "yes"].
+
+// Family W2: an event straddling the boundary without a single-year
+// ledger attribution (double-year exposure).
+refuse_tax_year_2026_boundary_straddle(E) :-
+  [E, tax_year_event, "yes"],
+  [E, carries_over_boundary, "yes"],
+  not [E, attributed_single_year, "yes"].
+
+// Family W3: a window-bound assertion whose constants did NOT come from
+// the mu_mem projection — a hardcoded statutory calendar is itself a
+// REFUSED-grade defect (RFC-L1BB-0000 0xE901 class).
+refuse_tax_year_2026_bound_unprojected(E) :-
+  [E, window_bound_asserted, "yes"],
+  not [E, constant_source, "yes"].
+
+// Family W4: a bound whose constants claim mu_mem provenance but whose
+// source IRI is outside the mu_mem projection band.
+refuse_tax_year_2026_bound_out_of_band(E) :-
+  [E, window_bound_asserted, "yes"],
+  [E, bound_source_iri, S],
+  not [S, mu_mem_projection_source, "yes"].
+
+// EDB-only enumeration markers (genesis/cacp idiom).
+[in_tax_year_window, is, "edb-only"].
+[attributed_single_year, is, "edb-only"].
+[constant_source, is, "edb-only"].
+[mu_mem_projection_source, is, "edb-only"].

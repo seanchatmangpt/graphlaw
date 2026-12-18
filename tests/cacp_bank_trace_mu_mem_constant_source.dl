@@ -1,0 +1,61 @@
+// Fixture: Vertical-2 statutory gate — "bank-rail trace digest",
+// aspect "mu-mem-constant-source" (lane D4I-TAX9-6, DoD -4).
+//
+// Authored transcription referent for
+// tests/cacp_bank_trace_mu_mem_constant_source_court.rs. Sibling lineage:
+// cacp_irb_interval_mu_mem_constant_source.dl (lane D4I-TAX5-6) <-
+// cacp_irc170f8_contemporaneous_mu_mem_constant_source.dl (D4I-TAX4-6) <-
+// ccorp_floor_mu_mem_constant_source.dl (D4I-TAX2-6). Same house rules as
+// the cacp family: strictly 3-ary [s,p,o] atoms; unary p(X) ->
+// [X, p, "yes"]; binary p(X,Y) -> [X, p, Y]; negation-as-failure over
+// EDB-only predicates only (stratifies above stratum 0).
+//
+// Statutory gate: bank-rail trace digest verification, refusal band 0xE595
+// BANK_TRACE_SHA512_MISMATCH (rules/graphlaw/refusal_registry.toml row
+// 0xE595, owner sjira, status active — a RATIFIED row; this fixture reads
+// the row, never writes it). Co-tenant authored shape/fixtures are READ via
+// include_str! (read-only, co-tenant owned):
+// ~/sjira/rules/cacp/cacp_bank_trace_sha512.shacl.ttl and
+// ~/sjira/rules/cacp/fixtures/cacp_bank_trace_sha512_{valid,red_witness}.ttl.
+// The co-tenant shape lives in the bank-trace band
+// urn:oid:1.3.6.1.4.1.99999.46 (shapes BT-01..BT-05).
+//
+// mu_mem projection source (zero-trusted-disk RFC-L1BB-0000 — the statutory
+// digest constants live ONLY as a mu_mem projection source, never as a
+// literal in a TOML/JSON manifest, and never as a hardcoded Rust const in
+// a court):
+//   digest(A)          = the ni:///sha-512;<86 unpadded Base64url> constant
+//                        PARSED out of the co-tenant fixture text at court
+//                        load (BT-01 anchor, BT-03 declared, BT-04 verified)
+//   canonical(D)       iff len(D) == 86 and every char of D is in
+//                        [A-Za-z0-9_-] (unpadded Base64url; RFC-L1BB-0000
+//                        ni:///sha-512; = 86-char unpadded Base64url)
+//   constant_source(A) iff digest(A) was mu_mem-projected from the fixture
+//                        facts, not hardcoded by the evaluating host
+//
+// Family C1: a bank-trace digest gate whose declared-digest constants did
+// NOT come from the mu_mem projection (no constant_source provenance on the
+// record) is itself a REFUSED-grade defect — the refusal would rest on a
+// hardcoded constant (RFC-L1BB-0000 0xE901 class).
+refuse_e595_digest_constant_source_unprojected(A) :-
+  [A, trace_digest_declared, "yes"],
+  not [A, constant_source, "yes"].
+
+// Family C2: a record whose digest claims mu_mem provenance but whose
+// projected digest literal is PADDED (or otherwise outside the 86-char
+// unpadded Base64url grammar) is refused — padding is an altered-grammar
+// sha-512 mismatch (BT-03), and also proves the projection source moved.
+refuse_e595_digest_constant_source_padded(A) :-
+  [A, trace_digest_declared, "yes"],
+  [A, digest_canonical, "no"].
+
+// Family C3: a record whose projected digest fails the Base64url character
+// class (non-URL-safe byte64 alphabet) is refused.
+refuse_e595_digest_constant_source_non_url_alphabet(A) :-
+  [A, trace_digest_declared, "yes"],
+  [A, digest_url_safe_alphabet, "no"].
+
+// EDB-only enumeration markers (genesis/cacp idiom).
+[constant_source, is, "edb-only"].
+[digest_canonical, is, "edb-only"].
+[digest_url_safe_alphabet, is, "edb-only"].

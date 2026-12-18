@@ -8,7 +8,7 @@
   "schema": "graphlaw.mcp-manifest/1",
   "serverInfo": {
     "name": "graphlaw",
-    "version": "26.11.25"
+    "version": "26.12.18"
   },
   "tools": [
     {

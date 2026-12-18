@@ -1,0 +1,45 @@
+# Fixture (lawful member of the fixture pair) — Vertical-2 statutory gate,
+# "DAF sponsorship model", aspect "mu-mem-constant-source" (lane D4I-TAX11-6,
+# DoD -4).
+#
+# Statutes (vertical-2): IRC 26 U.S.C. 4966 / 4967 donor-advised fund
+# sponsorship — a DAF sponsor must account for a grant from fund assets such
+# that the grant (i) is made within the taxable year (4967 tax-year leg) and
+# (ii) identifies the sponsoring organization (the sponsorship-model leg).
+# This court-local gate reads no refusal_registry row (the registry at
+# rules/graphlaw/refusal_registry.toml is co-tenant owned and was NOT edited
+# by this lane; the PROPOSED [cacp_binding] band 0xE130-0xE138 is closed and
+# this fixture/court deliberately does not mint a code inside or adjacent to
+# it).
+#
+# Pair sibling: cacp_daf_sponsorship_red_witness.ttl (same directory). Court:
+# tests/cacp_daf_sponsorship_mu_mem_constant_source_court.rs.
+#
+# mu_mem projection source (zero-trusted-disk RFC-L1BB-0000 — no hardcoded
+# statutory constants in the court): the tax-year bounds are the
+# cacp:hasTaxYearStart / cacp:hasTaxYearEnd instants below; the grant instant
+# is dcterms:created. The court projects `grant_in_year(G)` from these parsed
+# instants at test runtime — the bounds are never court literals. No mocks,
+# no sleeps; DCAT=false; every IRI is a public urn:oid (zero private HTTP
+# IRIs); ni:///sha-512; = 86-char unpadded Base64url.
+
+@prefix prov: <http://www.w3.org/ns/prov#> .
+@prefix dcterms: <http://purl.org/dc/terms/> .
+@prefix cacp: <urn:oid:1.3.6.1.4.1.99999:> .
+
+<urn:oid:1.3.6.1.4.1.99999.2.20-activity-20> a prov:Activity ;
+    prov:wasAssociatedWith <urn:oid:1.3.6.1.4.1.99999.4.20-agent-20> ;
+    cacp:disbursesTo <urn:oid:1.3.6.1.4.1.99999.5.20-recipient-20> .
+
+<urn:oid:1.3.6.1.4.1.99999.5.20-recipient-20> a prov:Agent ;
+    prov:wasDerivedFrom <urn:oid:1.3.6.1.4.1.99999.8.20-grant-20> .
+
+<urn:oid:1.3.6.1.4.1.99999.8.20-grant-20> a prov:Entity ;
+    cacp:grantKind "daf_sponsorship_grant" ;
+    # Sponsorship-model leg: the sponsoring organization is identified.
+    cacp:hasSponsorIdentification "present" ;
+    # Tax-year leg: the grant instant lies within the taxable year
+    # [2026-01-01, 2026-12-31].
+    dcterms:created "2026-03-10" ;
+    cacp:hasTaxYearStart "2026-01-01" ;
+    cacp:hasTaxYearEnd "2026-12-31" .

@@ -1,0 +1,93 @@
+# SHACL shape — Vertical-2 "air-gapped-replay" (lane D4I-DEEP18, DoD -4).
+# NEW lane-owned file; disjoint from the co-tenant
+# courts/cacp_air_gapped_replay_e133_court/ fixtures (lane D4I-DEEP2) and from
+# courts 163-165. No co-tenant file was edited.
+#
+# Gate: courts/cacp_air_gapped_replay_e133_deep18_court/court.py (same lane).
+#
+# Shape for the 0xE133 ERR_EVIDENCE_INTEGRITY family ([cacp_binding]
+# PROPOSED:0xE133, invariant ARD-INV-06, pending operator ratification; sense
+# source READ from ~/sjira/rules/graphlaw/refusal_registry.toml, never
+# written). Structural clauses (AG-shape) here; the semantic clauses AG1/AG2/
+# AG3 are evaluated by the court's executable evaluator over REAL recomputed
+# sha-512 digests (a shape cannot hash; the court is the hash court).
+#
+#   AG1 (0xE133): refuse if a declared evidence digest != sha-512 over the
+#     artifact's local cacp:payload bytes.
+#   AG2 (0xE133): refuse if any evidence reference resolves non-locally
+#     (http/https IRI — an air-gapped replay cannot fetch it).
+#   AG3 (0xE133): refuse if the replay fold is missing, non-unique, or != the
+#     recomputed fold over the sorted artifact payloads.
+#
+# DCAT=false; public prefixes only (urn:oid / ni:/// / W3C vocab); ni:///sha-
+# 512; values are 86-char unpadded Base64url.
+
+@prefix sh:   <http://www.w3.org/ns/shacl#> .
+@prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
+@prefix prov: <http://www.w3.org/ns/prov#> .
+@prefix cacp: <urn:oid:1.3.6.1.4.1.99999:> .
+
+<urn:oid:1.3.6.1.4.1.99999.51.1-airgap-shape> a sh:NodeShape ;
+    sh:targetClass cacp:AirGappedReplayBundle ;
+    sh:property [
+        sh:path cacp:band ;
+        sh:hasValue "0xE133" ;
+        sh:minCount 1 ; sh:maxCount 1 ;
+        sh:name "band pin" ;
+    ] ;
+    sh:property [
+        sh:path cacp:aspect ;
+        sh:hasValue "air-gapped-replay" ;
+        sh:minCount 1 ; sh:maxCount 1 ;
+        sh:name "aspect pin" ;
+    ] ;
+    sh:property [
+        sh:path cacp:specPin ;
+        sh:hasValue <urn:oid:1.3.6.1.4.1.0.28.2> ;
+        sh:minCount 1 ; sh:maxCount 1 ;
+        sh:name "P28-SIL v3.0 spec pin" ;
+    ] ;
+    sh:property [
+        sh:path prov:hadPrimarySource ;
+        sh:minCount 1 ;
+        sh:name "bundle -> epoch linkage" ;
+    ] .
+
+<urn:oid:1.3.6.1.4.1.99999.51.2-artifact-shape> a sh:NodeShape ;
+    sh:targetClass cacp:ReplayArtifact ;
+    sh:closed true ;
+    sh:property [
+        sh:path cacp:payload ;
+        sh:datatype xsd:string ;
+        sh:minCount 1 ; sh:maxCount 1 ;
+        sh:name "local payload bytes" ;
+    ] ;
+    sh:property [
+        sh:path cacp:evidenceDigest ;
+        sh:datatype xsd:string ;
+        sh:minCount 1 ; sh:maxCount 1 ;
+        sh:pattern "^ni:///sha-512;[A-Za-z0-9_-]{86}$" ;
+        sh:name "86-char unpadded Base64url ni digest" ;
+    ] ;
+    sh:property [
+        sh:path prov:hadPrimarySource ;
+        sh:minCount 1 ; sh:maxCount 1 ;
+        sh:pattern "^urn:" ;
+        sh:name "LOCAL evidence linkage only (AG2: zero http/https egress)" ;
+    ] .
+
+<urn:oid:1.3.6.1.4.1.99999.51.3-epoch-shape> a sh:NodeShape ;
+    sh:targetClass cacp:ReplayEpoch ;
+    sh:closed true ;
+    sh:property [
+        sh:path cacp:replayFold ;
+        sh:datatype xsd:string ;
+        sh:pattern "^ni:///sha-512;[A-Za-z0-9_-]{86}$" ;
+        sh:minCount 1 ; sh:maxCount 1 ;
+        sh:name "single declared replay fold (AG3 uniqueness)" ;
+    ] ;
+    sh:property [
+        sh:path prov:hadPrimarySource ;
+        sh:minCount 1 ;
+        sh:name "epoch -> bundle linkage" ;
+    ] .

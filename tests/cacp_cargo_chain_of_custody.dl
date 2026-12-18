@@ -1,0 +1,69 @@
+// =====================================================================
+// CACP Vertical-1 gate: CARGO CHAIN-OF-CUSTODY — on-disk Datalog fixture
+// (lane D3I-DEEP62, DoD -3). Valid fixture (admits).
+// =====================================================================
+//
+// Closes the fail-honest transcription gap documented by the in-tree
+// court tests/cacp_cargo_chain_of_custody_datalog_court.rs (lane
+// D3I-T14-4): "there is NO on-disk `.dl` fixture for the cargo
+// chain-of-custody family". This file IS that fixture, in the same
+// Soufflé-compatible stratified Datalog dialect as
+// rules/graphlaw/genesis_negative_feedback.dl and rules/graphlaw/l4_aimd.dl
+// (~/sjira). Family code PROPOSED 0xE145 (0xE14x band; disclosed-only
+// allocation — the co-tenant-owned refusal_registry.toml [cacp_binding]
+// is NOT edited by this lane; rows 0xE130..0xE138 are the ratified
+// neighbors).
+//
+// TRANSCRIPTION PARITY with tests/cacp_cargo_chain_of_custody_datalog_court.rs
+// (the ABI JSON court): the strictly 3-ary `[s, p, o]` atom form forces
+// the documented rewrites there; here the natural Soufflé binary form is
+// used and the court script
+// ~/sjira/courts/204_cacp_cargo_chain_of_custody_dl_grounding_court.py
+// proves the two forms are the same family (transcription parity leg).
+//
+//   R1: refuse_cacp_0xE145_transfer_without_prior_link(T) :-
+//         custody_transfer(T), not links_prior(T).
+//   R2: refuse_cacp_0xE145_transfer_without_release_link(T) :-
+//         custody_transfer(T), not links_release(T).
+//   R3: refuse_cacp_0xE145_custody_without_seal_material(E) :-
+//         custody_entity(E), not carries_seal(E).
+//
+// Negation-as-failure atoms target EDB-only predicates (links_prior,
+// links_release, carries_seal — no defining clauses), so stratification
+// is lawful (genesis/cacp idiom).
+//
+// DCAT = false. ni:///sha-512; digests are 86-char unpadded Base64url.
+// Zero private HTTP IRIs. Graphlaw is the sole RDF boundary.
+// =====================================================================
+
+// ---- Stratum 0: EDB declarations ------------------------------------
+.decl custody_transfer(t: symbol)
+.decl custody_release(r: symbol)
+.decl custody_entity(e: symbol)
+.decl links_prior(t: symbol)          // EDB-only: prior custody event named
+.decl links_release(t: symbol)        // EDB-only: release receipt named
+.decl carries_seal(e: symbol)         // EDB-only: seal material named as digest
+
+// ---- Stratum 1: refusal family (0xE145) ------------------------------
+refuse_cacp_0xE145_transfer_without_prior_link(T) :-
+    custody_transfer(T),
+    not links_prior(T).
+
+refuse_cacp_0xE145_transfer_without_release_link(T) :-
+    custody_transfer(T),
+    not links_release(T).
+
+refuse_cacp_0xE145_custody_without_seal_material(E) :-
+    custody_entity(E),
+    not carries_seal(E).
+
+// ---- VALID fixture facts: a complete lawful custody chain ------------
+// Origin event o1 -> transfer t1 (names BOTH ends: prior o1, release r1)
+// -> release r1; the custody entity e1 carries its seal material as an
+// 86-char unpadded Base64url ni:///sha-512; digest (no plaintext).
+custody_entity("e1").
+carries_seal("e1").
+custody_transfer("t1").
+links_prior("t1").
+links_release("t1").
+custody_release("r1").

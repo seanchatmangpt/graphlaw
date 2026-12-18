@@ -1,0 +1,56 @@
+# Red witness (poisoned member of the fixture pair) — Vertical-2 statutory
+# gate, "bank-rail trace digest", refusal band 0xE595
+# BANK_TRACE_SHA512_MISMATCH (P28-SIL v3.0, ~/sjira/rules/graphlaw/
+# refusal_registry.toml row 0xE595, owner sjira, status active).
+#
+# Pair sibling: cacp_bank_trace_sha512_valid.ttl (same directory).
+# Court: tests/cacp_bank_trace_sha512_e595_fixture_pair_datalog_court.rs
+# (lane D4I-TAX9-4, aspect fixture-pair, DoD -4).
+#
+# Carries three independent, co-present poisons (same three-clause coverage
+# as the co-tenant probe pair in ~/sjira/rules/cacp/fixtures/, re-authored
+# graphlaw-side because rules/cacp/ is co-tenant property):
+#   Poison P1 (BT-01 anchor grammar): the prov:wasDerivedFrom pre-state
+#     anchor is PADDED ("==" appended) — violates the 86-char unpadded
+#     Base64url ni:///sha-512 grammar.
+#   Poison P2 (BT-03 declared-digest grammar): the TRACE-DECLARED
+#     prov:value digest is PADDED — same grammar violation on the declared
+#     leg.
+#   Poison P3 (BT-04 verified-over-the-same-artifact join): the
+#     TRACE-VERIFIED leg's prov:hadPrimarySource lands on a DIFFERENT
+#     artifact (the foreign artifact) than the one the declared digest is
+#     computed over, and no join marker exists.
+# All three must fire; no mocks, no sleeps; DCAT=false; zero private HTTP
+# IRIs. Digest constants: same mu_mem projection source as the valid
+# sibling (openssl sha-512 -> unpadded Base64url over the named payload
+# bytes; never stored in TOML/JSON).
+
+@prefix prov: <http://www.w3.org/ns/prov#> .
+@prefix cacp: <urn:oid:1.3.6.1.4.1.99999:> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+# Poison P1: padded anchor IRI (grammar violation on the pre-state leg).
+<urn:oid:1.3.6.1.4.1.99999.46.1-bundle-2> a prov:Entity ;
+    a cacp:BankTraceVerificationBundle ;
+    prov:wasDerivedFrom
+      <ni:///sha-512;bpu3X6xirkriionsnOMQP4IxhOXYLm405xT29mtcLa9T7qOG7e9vG0I3YQet26QTUekxhKwnVkRS4FBY86zNiA==> .
+
+<urn:oid:1.3.6.1.4.1.99999.46.2-declared-2> a cacp:TraceDeclared ;
+    # Poison P2: padded declared digest (grammar violation on the declared leg).
+    prov:value
+      "ni:///sha-512;t5QI0dgp794THOxCkKd888KK0uobMZr94xilnqZBWo9ls0g8V3Gp0bwRBB3ltKiSx0CwQaemwOxKLiicP1OElg==" ;
+    prov:hadPrimarySource <urn:oid:1.3.6.1.4.1.99999.46.3-artifact-2> .
+
+<urn:oid:1.3.6.1.4.1.99999.46.3-artifact-2> a cacp:BankTraceArtifact ;
+    cacp:payload "bank-trace-declared-artifact-alpha" .
+
+<urn:oid:1.3.6.1.4.1.99999.46.5-foreign-2> a cacp:BankTraceArtifact ;
+    cacp:payload "bank-trace-foreign-artifact-beta" .
+
+# Poison P3: the verified leg reads the FOREIGN artifact, not the declared
+# artifact — the verified-over-the-same-artifact join is broken (and no
+# cacp:joinMarkedTo marker is present).
+<urn:oid:1.3.6.1.4.1.99999.46.4-verified-2> a cacp:TraceVerified ;
+    prov:hadPrimarySource <urn:oid:1.3.6.1.4.1.99999.46.5-foreign-2> ;
+    prov:wasDerivedFrom
+      <ni:///sha-512;bpu3X6xirkriionsnOMQP4IxhOXYLm405xT29mtcLa9T7qOG7e9vG0I3YQet26QTUekxhKwnVkRS4FBY86zNiA==> .

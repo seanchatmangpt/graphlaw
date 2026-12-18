@@ -1,0 +1,41 @@
+# Fixture-pair member 1 (VALID) — Vertical-2 statutory gate "custodian
+# ingestion", aspect fixture-pair (lane D4I-TAX15-4, DoD -4). Graphlaw-side
+# authored referent; rules/cacp/ is co-tenant property and is not touched.
+#
+# mu_mem projection source (zero-trusted-disk RFC-L1BB-0000): the
+# contemporaneity window is projected by the host (spec'd in the sibling
+# tests/cacp_custodian_ingestion_time_shape.dl, lane D4I-TAX15-2); no numeric
+# bound is hardcoded in any TOML/JSON manifest. Shape band =
+# urn:oid:1.3.6.1.4.1.99999.1.* (co-tenant sjira ingest-quarantine band,
+# referenced not minted; refusal codes 0xE10F / 0xE592 are referenced, not
+# claimed — no refusal_registry row is minted by this lane).
+#
+# Valid member: the CUSTODIAN-INGESTED leg is (a) contemporaneous with its
+# custody pre-state anchor (ingested_at within the projected window of
+# anchor_at), (b) time-shaped by an IRI INSIDE the band, (c) join-marked to
+# the custody anchor it ingests. Digests are canonical
+# ni:///sha-512;<86-char unpadded Base64url> over the exact UTF-8 payload
+# bytes named below (minted once with `openssl dgst -sha512 -binary | base64
+# | tr '+/' '-_' | tr -d '='`), mu_mem-projected from the fixture text at
+# court load, never stored in a flat manifest.
+
+@prefix cacp: <urn:graphlaw:cacp:> .
+@prefix oid:  <urn:oid:1.3.6.1.4.1.99999.> .
+
+# ---- Custody pre-state anchor (the record whose ingest this leg is) --------
+oid:47.1-anchor-1 a cacp:CustodyAnchor ;
+    cacp:anchorAtNs "1765700000000000000"^^<http://www.w3.org/2001/XMLSchema#integer> .
+
+# ---- The CUSTODIAN-INGESTED leg (the record under the gate) ---------------
+oid:47.2-ingested-1 a cacp:IngestedLeg ;
+    cacp:ingestedAtNs "1765700001000000000"^^<http://www.w3.org/2001/XMLSchema#integer> ;
+    # (a) contemporaneous: |ingested_at - anchor_at| = 1e9 ns <= projected
+    #     ingestion_window_ns -> the host injects the contemporaneous marker.
+    cacp:contemporaneousWith oid:47.1-anchor-1 ;
+    # (b) time-shaped INSIDE the co-tenant ingest-quarantine band.
+    cacp:timeShape oid:1.1-shape-2 ;
+    # (c) join-marked to the anchor it ingests.
+    cacp:joinMarkedTo oid:47.1-anchor-1 ;
+    # canonical content anchor over the exact payload bytes below.
+    cacp:contentAnchor "ni:///sha-512;hzmZUFAudic-JxXUOJ5nR-DT4TTcCR8SkyUEtSPS1NiFJM5XPFg9SvqdNTnPuVeTR4lg1xqkUCnsUdaN8ohG2A" ;
+    cacp:artifactPayloadText "custodian-ingestion artifact payload A (lane D4I-TAX15-4, valid member): custody anchor urn:oid:1.3.6.1.4.1.99999.47.5-anchor-1 ingests this artifact contemporaneously within the projected window.\n" .

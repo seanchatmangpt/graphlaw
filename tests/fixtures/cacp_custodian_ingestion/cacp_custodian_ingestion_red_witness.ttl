@@ -1,0 +1,36 @@
+# Fixture-pair member 2 (RED WITNESS) — Vertical-2 statutory gate "custodian
+# ingestion", aspect fixture-pair (lane D4I-TAX15-4, DoD -4). Red witness of
+# the pair whose valid member is cacp_custodian_ingestion_valid.ttl; the two
+# witnesses name DIFFERENT subjects (a pair collapsed to one witness is not
+# a pair).
+#
+# Three independent poisons, one per gate family:
+#   Poison P1 — the ingested leg is NOT contemporaneous with its custody
+#               anchor (gap exceeds the projected ingestion_window_ns), so no
+#               contemporaneous marker may be injected -> family R1
+#               (time-shape missing).
+#   Poison P2 — the leg carries a time-shape IRI OUTSIDE the co-tenant
+#               ingest-quarantine band urn:oid:1.3.6.1.4.1.99999.1.* ->
+#               family R2 (shape out of band).
+#   Poison P3 — the ingested leg has NO join marker to any custody anchor
+#               (free-floating ingest over a foreign estate) -> family R3
+#               (unanchored ingested leg).
+
+@prefix cacp: <urn:graphlaw:cacp:> .
+@prefix oid:  <urn:oid:1.3.6.1.4.1.99999.> .
+
+oid:47.1-anchor-2 a cacp:CustodyAnchor ;
+    cacp:anchorAtNs "1765700000000000000"^^<http://www.w3.org/2001/XMLSchema#integer> .
+
+oid:47.2-ingested-2 a cacp:IngestedLeg ;
+    # (P1) NOT contemporaneous: |gap| = 9e12 ns >> projected
+    #      ingestion_window_ns -> no contemporaneous marker injected.
+    cacp:ingestedAtNs "1765709000000000000"^^<http://www.w3.org/2001/XMLSchema#integer> ;
+    # (P2) time-shape IRI OUTSIDE the band (99999.200.*, not 99999.1.*).
+    cacp:timeShape oid:200.1-shape-x ;
+    # (P3) no cacp:joinMarkedTo triple at all — unanchored ingested leg.
+    cacp:contentAnchor "ni:///sha-512;hd_ybwDc3ur7zSk-5Sn9EwdFvyNRKpK7q1qjjd7BACYPRWIxE41mo4rxqgmAGJyJylSbRHB5fK_-wuyYLTsIYw" ;
+    cacp:artifactPayloadText "custodian-ingestion artifact payload B (lane D4I-TAX15-4, red member): custody anchor urn:oid:1.3.6.1.4.1.99999.47.5-anchor-2 ingests this artifact outside the projected contemporaneity window and without a lawful join.\n" .
+
+# Foreign-estate anchor (named only; the P3 leg is joined to nothing).
+oid:47.6-foreign-anchor-2 a cacp:CustodyAnchor .

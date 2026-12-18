@@ -7,26 +7,50 @@ Versioning policy (stated once, applies to every entry): the N3 engine is purrdf
 (vendored at `src/n3_engine`, origin purrdf crates/n3 @2223f89); purrdf itself comes from
 crates.io 5.1.0; the workspace stays on calendar versioning.
 
-## [v26.12.1] - Unreleased
+## [v26.12.18] - 2026-12-18
+
+Rolls forward the unreleased `v26.12.1` window (purrdf 5.1.0 migration + 25-op ABI
+expansion) plus the 14 commits on `main` (`a544220..d0b2361`), local `wasi-sdk-34`
+DuckDB `wasm32-wasip1` rebuild, `cargo-deny` advisory refresh, `fmt`/`clippy`
+cleanup, `ASSETS.blake3` & registry regeneration, and triage/repair of 90 of 93
+untracked CACP/statutory Rust courts (3 probe courts remain blocked on co-tenant
+`../sjira/rules/cacp/` prefix/schema defects).
 
 ### Changed
 
 - **deps:** purrdf family from crates.io 5.1.0 (no git fork); N3 engine vendored at
   `src/n3_engine`; RDFC-1.0 SHA-256 pinned in `src/canon.rs` so receipt hashes are unchanged.
-- **registry:** hashed op digest bumped from 14 to 39 ops. `src/abi.rs` `dispatch` now has 40
-  arms; `duckdb` stays op-15 (dispatched, not in the hashed table). UNVERIFIED until
-  `cargo test --test wasm_abi` and registry sync run.
-- **wasm32:** host source install on wasm32.
+  Updated yanked/advisory crates (`pin-project-lite`, `serde*`, `serde_json`, `url`).
+- **deny:** added time-boxed `ignore` entries (`EXPIRES 2027-01-31`) in `deny.toml` for
+  upstream-pinned `chrono` (`RUSTSEC-2026-0543`), `curve25519-dalek` (`RUSTSEC-2026-0620`),
+  and `wasmtime`/`cranelift` 48.0.10 advisories (`RUSTSEC-2026-0633..0648`, `0691..0693`).
+- **registry:** hashed op digest bumped from 14 to 39 ops. `src/abi.rs` `dispatch` has 40
+  arms; `duckdb` stays op-15 (dispatched, not in the hashed table). Regenerated via
+  `graphlaw-registry --write` for `26.12.18`.
+- **wasm32:** rebuilt local DuckDB `wasm32-wasip1` archive with `wasi-sdk-34` (new EH:
+  `members=246`, `sum_try_table=174551`, `legacy_nonzero=0`); `scripts/wasm_local_build.sh`
+  exits `0` (`graphlaw_wasm.wasm`, `81,454,356` bytes).
+- **hygiene:** fixed `src/genesis_digest.rs` test compile error (`Arc<RdfDataset>`) and
+  `#[cfg(test)]` guards; fixed 4 clippy lints in `src/quarantine/mod.rs`; ran `cargo fmt`;
+  regenerated `ASSETS.blake3` for `ontologies/autonomic_closure_bridge.ttl` and
+  `ontologies/c3_cpa/*`.
 
 ### Added
 
 - **abi:** 25 new ABI ops (carriers, columnar, core utils, datalog evidence, iri, n3 proof,
   reasoner, shapes lint/schema, sparql_update).
+- **courts:** v2 genesis/gall/acrd parity courts (`a544220..d0b2361`), W3_C3 dual-engine
+  CPA courts, autonomic closure bridge/court, and 90 passing CACP/statutory Datalog courts
+  plus 5 passing `courts/cacp_*/court.py` scripts.
 
-### Known blockers
+### Known co-tenant / follow-up items
 
-- **wasm:** local `graphlaw-wasm` link fails on the workstation (missing EH unwind symbols);
-  `scripts/wasm_local_build.sh` is the UNVERIFIED fix. CI links with wasi-sdk 34.
+- 3 untracked probe courts remain blocked on sibling repo `../sjira/rules/cacp/` defects:
+  - `cacp_bank_trace_sha512_e595_probe_court` (`@prefix rdf:` missing)
+  - `cacp_integer_cent_conservation_e593_probe_court` (schema drift vs probe)
+  - `cacp_irc170f8_ack_e594_probe_court` (`@prefix dcat:` missing)
+- `scripts/partition_court.sh` reports 9 structural debt violations (50 unclassified files,
+  7 G2 axiom drifts, 41 G3 unadmitted leaks) — requires dedicated partition-manifest refresh.
 
 ## [v26.11.30] - Unreleased
 

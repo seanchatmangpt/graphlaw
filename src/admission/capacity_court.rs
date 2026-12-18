@@ -50,10 +50,15 @@ pub fn admit(
         return Err(CapacityRefusal::ZeroWidthLimit);
     }
     if now_ms < s.cooldown_until_ms {
-        return Err(CapacityRefusal::CooldownActive { remaining_ms: s.cooldown_until_ms - now_ms });
+        return Err(CapacityRefusal::CooldownActive {
+            remaining_ms: s.cooldown_until_ms - now_ms,
+        });
     }
     if width > s.w_eff {
-        return Err(CapacityRefusal::WidthExceeded { width, w_eff: s.w_eff });
+        return Err(CapacityRefusal::WidthExceeded {
+            width,
+            w_eff: s.w_eff,
+        });
     }
     Ok(width)
 }
@@ -63,7 +68,11 @@ mod tests {
     use super::*;
 
     fn sig() -> CapacitySignal {
-        CapacitySignal { mu_court_per_min: 12.5, cooldown_until_ms: 1_000, w_eff: 4 }
+        CapacitySignal {
+            mu_court_per_min: 12.5,
+            cooldown_until_ms: 1_000,
+            w_eff: 4,
+        }
     }
 
     #[test]
@@ -73,21 +82,35 @@ mod tests {
 
     #[test]
     fn refuses_inside_cooldown() {
-        assert_eq!(admit(999, 1, Some(&sig())), Err(CapacityRefusal::CooldownActive { remaining_ms: 1 }));
+        assert_eq!(
+            admit(999, 1, Some(&sig())),
+            Err(CapacityRefusal::CooldownActive { remaining_ms: 1 })
+        );
     }
 
     #[test]
     fn refuses_over_width() {
-        assert_eq!(admit(2_000, 5, Some(&sig())), Err(CapacityRefusal::WidthExceeded { width: 5, w_eff: 4 }));
+        assert_eq!(
+            admit(2_000, 5, Some(&sig())),
+            Err(CapacityRefusal::WidthExceeded { width: 5, w_eff: 4 })
+        );
     }
 
     #[test]
     fn invalid_mu_outranks_cooldown_and_width() {
         for bad in [0.0, -1.0, f64::NAN, f64::INFINITY] {
-            let s = CapacitySignal { mu_court_per_min: bad, cooldown_until_ms: 1_000, w_eff: 4 };
+            let s = CapacitySignal {
+                mu_court_per_min: bad,
+                cooldown_until_ms: 1_000,
+                w_eff: 4,
+            };
             assert_eq!(admit(0, 99, Some(&s)), Err(CapacityRefusal::InvalidMu));
         }
-        let zero_w = CapacitySignal { mu_court_per_min: f64::NAN, w_eff: 0, ..sig() };
+        let zero_w = CapacitySignal {
+            mu_court_per_min: f64::NAN,
+            w_eff: 0,
+            ..sig()
+        };
         assert_eq!(admit(0, 1, Some(&zero_w)), Err(CapacityRefusal::InvalidMu));
     }
 
@@ -95,10 +118,16 @@ mod tests {
     fn refuses_absent_and_invalid() {
         assert_eq!(admit(2_000, 1, None), Err(CapacityRefusal::SignalAbsent));
         for bad in [0.0, -1.0, f64::NAN, f64::INFINITY] {
-            let s = CapacitySignal { mu_court_per_min: bad, ..sig() };
+            let s = CapacitySignal {
+                mu_court_per_min: bad,
+                ..sig()
+            };
             assert_eq!(admit(2_000, 1, Some(&s)), Err(CapacityRefusal::InvalidMu));
         }
         let s = CapacitySignal { w_eff: 0, ..sig() };
-        assert_eq!(admit(2_000, 1, Some(&s)), Err(CapacityRefusal::ZeroWidthLimit));
+        assert_eq!(
+            admit(2_000, 1, Some(&s)),
+            Err(CapacityRefusal::ZeroWidthLimit)
+        );
     }
 }

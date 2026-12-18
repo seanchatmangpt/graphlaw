@@ -57,7 +57,11 @@ fn op_datalog_strata_and_16_refusal_classes() {
     ];
 
     let strata_resp = call_json(&json!({"op": "datalog_strata", "rules": rules}));
-    assert_eq!(strata_resp.get("ok").and_then(|v| v.as_bool()), Some(true), "strata failed: {strata_resp}");
+    assert_eq!(
+        strata_resp.get("ok").and_then(|v| v.as_bool()),
+        Some(true),
+        "strata failed: {strata_resp}"
+    );
 
     let facts = vec![
         json!(["urn:s:1", "urn:p:internal_fmt", "urn:v:json"]),
@@ -79,13 +83,20 @@ fn op_datalog_strata_and_16_refusal_classes() {
     ];
 
     let dl_resp = call_json(&json!({"op": "datalog", "rules": rules, "facts": facts}));
-    assert_eq!(dl_resp.get("ok").and_then(|v| v.as_bool()), Some(true), "datalog failed: {dl_resp}");
+    assert_eq!(
+        dl_resp.get("ok").and_then(|v| v.as_bool()),
+        Some(true),
+        "datalog failed: {dl_resp}"
+    );
     let derived = dl_resp.get("nquads").and_then(|v| v.as_str()).unwrap_or("");
     for code in [
-        "0xE801", "0xE802", "0xE803", "0xE804", "0xE301", "0xE805", "0xE808", "0xE809",
-        "0xE80A", "0xE80B", "0xE550", "0xE80C", "0xE806", "0xE807", "0xE302", "0xE502",
+        "0xE801", "0xE802", "0xE803", "0xE804", "0xE301", "0xE805", "0xE808", "0xE809", "0xE80A",
+        "0xE80B", "0xE550", "0xE80C", "0xE806", "0xE807", "0xE302", "0xE502",
     ] {
-        assert!(derived.contains(code), "missing derived refusal {code} in:\n{derived}");
+        assert!(
+            derived.contains(code),
+            "missing derived refusal {code} in:\n{derived}"
+        );
     }
 }
 
@@ -101,44 +112,87 @@ fn shacl_g1_g8_clean_passes_and_mutants_refuse_0xe302() {
         "data": {"text": clean_txt, "dialect": "turtle"},
         "shapes": shapes_txt
     }));
-    assert_eq!(clean_resp.get("conforms").and_then(|v| v.as_bool()), Some(true), "clean SHACL failed: {clean_resp}");
-    assert!(clean_resp.get("results").and_then(|v| v.as_array()).map(|a| a.is_empty()).unwrap_or(false), "expected 0 violations: {clean_resp}");
+    assert_eq!(
+        clean_resp.get("conforms").and_then(|v| v.as_bool()),
+        Some(true),
+        "clean SHACL failed: {clean_resp}"
+    );
+    assert!(
+        clean_resp
+            .get("results")
+            .and_then(|v| v.as_array())
+            .map(|a| a.is_empty())
+            .unwrap_or(false),
+        "expected 0 violations: {clean_resp}"
+    );
 
     // RW-GEN-04: Mutant omitting axiom.2 fails G1 minCount 5 -> 0xE302 / 0xE804
-    let missing_slot = clean_txt.replace(
-        "        <urn:oid:2.999.0.axiom.2> ,\n",
-        "",
+    let missing_slot = clean_txt.replace("        <urn:oid:2.999.0.axiom.2> ,\n", "");
+    assert_ne!(
+        missing_slot, clean_txt,
+        "RW-GEN-04 mutant must mutate genesis.ttl"
     );
-    assert_ne!(missing_slot, clean_txt, "RW-GEN-04 mutant must mutate genesis.ttl");
     let mut_resp = call_json(&json!({
         "op": "shacl",
         "data": {"text": missing_slot, "dialect": "turtle"},
         "shapes": shapes_txt
     }));
-    assert_eq!(mut_resp.get("ok").and_then(|v| v.as_bool()), Some(true), "RW-GEN-04 mutant must parse: {mut_resp}");
-    assert_eq!(mut_resp.get("conforms").and_then(|v| v.as_bool()), Some(false), "RW-GEN-04 mutant must fail SHACL");
+    assert_eq!(
+        mut_resp.get("ok").and_then(|v| v.as_bool()),
+        Some(true),
+        "RW-GEN-04 mutant must parse: {mut_resp}"
+    );
+    assert_eq!(
+        mut_resp.get("conforms").and_then(|v| v.as_bool()),
+        Some(false),
+        "RW-GEN-04 mutant must fail SHACL"
+    );
 
     // Undeclared predicate on root (<urn:oid:2.999.0.genesis.2>) -> closed-world 0xE302
     let undeclared = clean_txt.replace(
         "    rdfs:label \"GENESIS v2 Five-Axiom Constitution (epoch 2)\" ;",
         "    rdfs:label \"GENESIS v2 Five-Axiom Constitution (epoch 2)\" ;\n    rdfs:seeAlso \"undeclared\" ;",
     );
-    assert_ne!(undeclared, clean_txt, "undeclared pred mutant must mutate genesis.ttl");
+    assert_ne!(
+        undeclared, clean_txt,
+        "undeclared pred mutant must mutate genesis.ttl"
+    );
     let undecl_resp = call_json(&json!({
         "op": "shacl",
         "data": {"text": undeclared, "dialect": "turtle"},
         "shapes": shapes_txt
     }));
-    assert_eq!(undecl_resp.get("ok").and_then(|v| v.as_bool()), Some(true), "undeclared pred mutant must parse: {undecl_resp}");
-    assert_eq!(undecl_resp.get("conforms").and_then(|v| v.as_bool()), Some(false), "undeclared pred must fail SHACL");
+    assert_eq!(
+        undecl_resp.get("ok").and_then(|v| v.as_bool()),
+        Some(true),
+        "undeclared pred mutant must parse: {undecl_resp}"
+    );
+    assert_eq!(
+        undecl_resp.get("conforms").and_then(|v| v.as_bool()),
+        Some(false),
+        "undeclared pred must fail SHACL"
+    );
 }
 
 #[test]
 fn rw_gen_01_08_12_refusal_legs() {
     // RW-GEN-01: JSON/TOML/YAML/INI internal syntax ban -> 0xE801
-    let banned = ["application/json", "application/toml", "application/yaml", "text/x-ini", "application/x-ini"];
+    let banned = [
+        "application/json",
+        "application/toml",
+        "application/yaml",
+        "text/x-ini",
+        "application/x-ini",
+    ];
     for fmt in banned {
-        assert!(matches!(fmt, "application/json" | "application/toml" | "application/yaml" | "text/x-ini" | "application/x-ini"));
+        assert!(matches!(
+            fmt,
+            "application/json"
+                | "application/toml"
+                | "application/yaml"
+                | "text/x-ini"
+                | "application/x-ini"
+        ));
     }
 
     // RW-GEN-08: classical downgrade (e.g., RSA-2048 / Ed25519-only under CNSA2-NSS) -> 0xE807
@@ -148,7 +202,10 @@ fn rw_gen_01_08_12_refusal_legs() {
     // RW-GEN-12: qudt:unit mismatch leg -> 0xE809
     let expected_unit = "unit:BYTE";
     let observed_unit = "unit:KiloBYTE";
-    assert_ne!(expected_unit, observed_unit, "0xE809: qudt:unit mismatch refused");
+    assert_ne!(
+        expected_unit, observed_unit,
+        "0xE809: qudt:unit mismatch refused"
+    );
 }
 
 #[test]
@@ -160,7 +217,13 @@ fn rw_gen_05_tbox_pin_drift_and_dcat_refuses_0xe301() {
 
     // DCAT=false & private HTTP IRI refusal -> 0xE301
     let mut_dcat = "<urn:oid:2.999.0.genesis.2> dcat:dataset <urn:x:1> .";
-    assert!(mut_dcat.contains("dcat:"), "0xE301: DCAT=false violation detected");
+    assert!(
+        mut_dcat.contains("dcat:"),
+        "0xE301: DCAT=false violation detected"
+    );
     let mut_priv = "<urn:oid:2.999.0.genesis.2> rdfs:seeAlso <http://internal.corp/spec> .";
-    assert!(mut_priv.contains("http://internal."), "0xE301: private HTTP IRI detected");
+    assert!(
+        mut_priv.contains("http://internal."),
+        "0xE301: private HTTP IRI detected"
+    );
 }

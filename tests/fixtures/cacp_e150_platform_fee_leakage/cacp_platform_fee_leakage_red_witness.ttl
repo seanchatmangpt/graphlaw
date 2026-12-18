@@ -1,0 +1,67 @@
+# Fixture (red witness of the fixture pair) — CACP Vertical-2 statutory
+# gate "25pct platform-fee leakage cap", refusal band PROPOSED 0xE150
+# (ERR_PLATFORM_FEE_LEAKAGE sense; allocation disclosed in ~/sjira
+# rules/cacp/cacp_platform_fee_leakage_qudt.shacl.ttl, owner sjira, pending
+# operator ratification; this witness is falsifier evidence, not a
+# ratification).
+#
+# Pair sibling: cacp_platform_fee_leakage_valid.ttl (same directory).
+# Court: tests/cacp_platform_fee_leakage_e150_fixture_pair_datalog_court.rs
+# (lane D4I-TAX8-4, aspect fixture-pair, DoD -4).
+#
+# Red witness carrying TWO independent poisons on tenant beta's attestation:
+#
+#   Poison P1 (R3 fee_share_above_statutory_cap): QV2 quantifies tenant
+#   beta's attested fee share as 40 — ABOVE the mu_mem-projected 25 pct cap
+#   (no within_cap marker is derivable), while carrying the lawful Percent
+#   unit. Fee value leaked out of the lawful envelope.
+#
+#   Poison P2 (R2 fee_share_unit_not_percent): QV3 quantifies a second fee
+#   share as 10 — under the cap — but in qudt:PartsPerMillion, not the QUDT
+#   Percent unit. A fee share quantified in any non-percent unit is not a
+#   lawful fee statement.
+#
+# Both quantity values attach to platform-fee-quantity-record Q2, which is
+# referenced by attestation A2; A2 therefore carries its required quantity
+# reference and R1 (attestation_missing_quantity_reference) is silent — every
+# fire is attributable to P1/P2, not to a missing-reference artifact. No
+# mocks, no sleeps; DCAT=false; zero private HTTP IRIs; closed band
+# urn:oid:1.3.6.1.4.1.99999.66.x.
+#
+# BAND DISJOINTNESS GUARD: the red witness's quantity records live at
+# 99999.66.5/6/7 — 66.6 and 66.7 are disjoint from the valid member's
+# 66.1/2/3, so mixing both members in one estate attributes every fire to a
+# red-witness subject only.
+
+@prefix xsd:     <http://www.w3.org/2001/XMLSchema#> .
+@prefix dcterms: <http://purl.org/dc/terms/> .
+@prefix prov:    <http://www.w3.org/ns/prov#> .
+@prefix qudt:    <http://qudt.org/schema/qudt/> .
+@prefix cacp:    <urn:oid:1.3.6.1.4.1.99999:> .
+
+# Tenant beta's annual platform-fee attestation (referencing Q2 — R1 silent).
+<urn:oid:1.3.6.1.4.1.99999.66.4-attestation-red> a prov:Entity ;
+    dcterms:type "fee-leakage-attestation-record" ;
+    prov:value "ni:///sha-512;SZaQXKvveuyV5WDQ0ZmNAYvCElEgqO74UZj1x0hUbiWcbt_mopFCff3N3UcFy-5JwL0aF1TlyRaJkXVIY-2uIg" ;
+    prov:wasAttributedTo <did:web:tenant.beta> ;
+    dcterms:references <urn:oid:1.3.6.1.4.1.99999.66.5-quantity-record-red> .
+
+# The platform-fee quantity record carrying both poisoned quantity values.
+<urn:oid:1.3.6.1.4.1.99999.66.5-quantity-record-red> a prov:Entity ;
+    dcterms:type "platform-fee-quantity-record" ;
+    prov:value "ni:///sha-512;SZaQXKvveuyV5WDQ0ZmNAYvCElEgqO74UZj1x0hUbiWcbt_mopFCff3N3UcFy-5JwL0aF1TlyRaJkXVIY-2uIg" ;
+    prov:wasAttributedTo <did:web:tenant.beta> ;
+    qudt:hasQuantityValue <urn:oid:1.3.6.1.4.1.99999.66.6-quantity-value-over-cap> ;
+    qudt:hasQuantityValue <urn:oid:1.3.6.1.4.1.99999.66.7-quantity-value-wrong-unit> .
+
+# Poison P1: unit Percent (lawful) but numericValue 40 > projected cap 25 —
+# R3 (fee_share_above_statutory_cap) poison.
+<urn:oid:1.3.6.1.4.1.99999.66.6-quantity-value-over-cap> a qudt:QuantityValue ;
+    qudt:unit <http://qudt.org/vocab/unit/Percent> ;
+    qudt:numericValue "40"^^xsd:integer .
+
+# Poison P2: numericValue 10 (under cap) but unit qudt:PartsPerMillion, not
+# Percent — R2 (fee_share_unit_not_percent) poison.
+<urn:oid:1.3.6.1.4.1.99999.66.7-quantity-value-wrong-unit> a qudt:QuantityValue ;
+    qudt:unit <http://qudt.org/vocab/unit/PartsPerMillion> ;
+    qudt:numericValue "10"^^xsd:integer .

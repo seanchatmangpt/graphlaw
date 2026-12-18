@@ -125,7 +125,9 @@ pub struct Pccf {
 
 impl Default for Pccf {
     fn default() -> Self {
-        Self { raw: [0u8; PCCF_LEN] }
+        Self {
+            raw: [0u8; PCCF_LEN],
+        }
     }
 }
 
@@ -224,6 +226,9 @@ mod courts {
         assert!(verify_pccf_v2(&f.raw).is_ok());
         let mut flipped = f.raw;
         flipped[OFF_BOUNDS] ^= 0x01;
-        assert_eq!(verify_pccf_v2(&flipped).unwrap_err(), PccfRefusal::BadRootDigest);
+        assert_eq!(
+            verify_pccf_v2(&flipped).unwrap_err(),
+            PccfRefusal::BadRootDigest
+        );
     }
 }

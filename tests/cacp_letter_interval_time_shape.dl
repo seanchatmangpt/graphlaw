@@ -1,0 +1,50 @@
+// Fixture: Vertical-2 statutory gate — "letter-interval",
+// aspect "band-shape" (lane D4I-DEEP24, DoD -4).
+//
+// Authored transcription referent for
+// tests/cacp_letter_interval_time_shape_datalog_court.rs. Sibling lineage:
+// cacp_bank_trace_time_shape.dl (lane D4I-TAX9-2) <-
+// ccorp_floor_time_shape.dl (lane D4I-TAX2-2) <- agi_floor_time_shape.dl
+// (lane D4I-TAX1-2). Same house rules as the cacp family: strictly 3-ary
+// [s,p,o] atoms; unary p(X) -> [X, p, "yes"]; binary p(X,Y) -> [X, p, Y];
+// negation-as-failure over EDB-only predicates only (stratifies above
+// stratum 0).
+//
+// mu_mem projection source (zero-trusted-disk RFC-L1BB-0000 — constants are
+// projected at load, never hardcoded in a TOML/JSON manifest):
+//   band = urn:oid:1.3.6.1.4.1.99999.9.3  // letter-interval band
+//          (sibling fixture pair
+//          tests/fixtures/cacp_letter_interval_2026/, authored by lane
+//          D4I-DEEP8; the statutory alphabet gate entity
+//          urn:oid:1.3.6.1.4.1.99999.9.3-letter-band-gate-2026 carries
+//          bandStartOrdinal/bandEndOrdinal as mu_mem-projected integers)
+//   ordinal_window = the mu_mem-projected statutory alphabet interval
+//          [bandOpen=4, bandClose=10] (projection source: the statutory
+//          text; the court pins positivity and membership arithmetic is
+//          owned by the host projection, never the datalog program).
+//
+// mu_mem(letter_ordinal, band_open, band_close, shape_iri) ->
+//   letter_ruling(L)        // the closed statutory letter-ruling record
+//   band_shaped(L)   iff bandOpen <= ordinal(L) <= bandClose
+//                    (the ruling sits inside the projected alphabet band)
+//   band_shape(L, S)  for the projected shape IRI S in the band.
+//   The NO-SLEEP law is honored by construction: the court never waits; the
+//   ordinal-membership arithmetic lives in the host projection, not in the
+//   datalog program, which sees only projected EDB facts.
+
+// Family LS1: the letter ruling carries NO band-shape at all (the ordinal
+// is free-floating relative to the projected statutory alphabet interval).
+refuse_letter_interval_shape_missing(L) :-
+  [L, letter_ruling, "yes"],
+  not [L, band_shaped, "yes"].
+
+// Family LS2: the letter ruling carries a band-shape IRI outside the
+// co-tenant letter-interval band urn:oid:1.3.6.1.4.1.99999.9.3.
+refuse_letter_interval_shape_out_of_band(L) :-
+  [L, letter_ruling, "yes"],
+  [L, band_shape, S],
+  not [S, shape_in_band, "yes"].
+
+// EDB-only enumeration markers (genesis/cacp idiom).
+[band_shaped, is, "edb-only"].
+[shape_in_band, is, "edb-only"].

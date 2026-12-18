@@ -1,0 +1,37 @@
+# Fixture (lawful member of the fixture pair) — Vertical-2 statutory gate,
+# "0.5pct individual AGI floor", refusal band 0xE131 ERR_COMPLIANCE_LAPSED
+# (PROPOSED, rules/graphlaw/refusal_registry.toml [cacp_binding] row
+# PROPOSED:0xE131, owner sjira, proposed = true pending operator ratification;
+# the court below is the falsifier evidence for ratification, it does not
+# ratify).
+#
+# Pair sibling: cacp_individual_agi_floor_red_witness.ttl (same directory).
+# Court: tests/cacp_individual_agi_floor_e131_fixture_pair_datalog_court.rs
+# (lane D4I-TAX1-4, aspect fixture-pair, DoD -4).
+#
+# A statutory-floor filer whose individual floor payment IS at the statutory
+# floor: the floor obligation is met (0.5 pct of AGI, integer basis points —
+# see the mu_mem projection note in the court), the single floor line is
+# attributed to the filer, asserted counted_once, and carries the ledger
+# single-count marker — the 0xE131 floor family must NOT fire. No mocks, no
+# sleeps; DCAT=false; every IRI is a public urn:oid (zero private HTTP IRIs).
+
+@prefix prov: <http://www.w3.org/ns/prov#> .
+@prefix cacp: <urn:oid:1.3.6.1.4.1.99999:> .
+
+# Filer AGI 200000 cents; statutory floor 0.5 pct = 5/1000 -> 1000 cents.
+<urn:oid:1.3.6.1.4.1.99999.3.3-filer-1> a prov:Entity ;
+    a cacp:StatutoryFloorFiler ;
+    cacp:agiCents "200000" ;
+    cacp:floorBasisPoints "50" ;
+    cacp:floorRequiredCents "1000" ;
+    cacp:floorPaidCents "1000" ;
+    cacp:floorAtStatutoryFloor true .
+
+# The single floor line: attributed, counted_once, ledger-single-counted.
+# 1000 paid = 1000 required = 0.5 pct of 200000: floor is conserved.
+<urn:oid:1.3.6.1.4.1.99999.6.5-line-5> a cacp:FloorLine ;
+    cacp:attributedToFiler <urn:oid:1.3.6.1.4.1.99999.3.3-filer-1> ;
+    cacp:amountCents "1000" ;
+    cacp:countedOnce true ;
+    cacp:ledgerSingleCount true .
