@@ -440,6 +440,64 @@ fn json_remote_context_streaming(text: &str) -> Option<bool> {
         in_context: bool,
     }
 
+    struct TypeSeed;
+    struct TypeVisitor;
+
+    impl<'de> DeserializeSeed<'de> for TypeSeed {
+        type Value = (bool, bool); // (is_json_literal, nested_remote)
+
+        fn deserialize<D>(self, deserializer: D) -> Result<Self::Value, D::Error>
+        where
+            D: serde::Deserializer<'de>,
+        {
+            deserializer.deserialize_any(TypeVisitor)
+        }
+    }
+
+    impl<'de> Visitor<'de> for TypeVisitor {
+        type Value = (bool, bool);
+
+        fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+            f.write_str("a JSON-LD @type value")
+        }
+
+        fn visit_bool<E>(self, _: bool) -> Result<Self::Value, E> {
+            Ok((false, false))
+        }
+        fn visit_i64<E>(self, _: i64) -> Result<Self::Value, E> {
+            Ok((false, false))
+        }
+        fn visit_u64<E>(self, _: u64) -> Result<Self::Value, E> {
+            Ok((false, false))
+        }
+        fn visit_f64<E>(self, _: f64) -> Result<Self::Value, E> {
+            Ok((false, false))
+        }
+        fn visit_unit<E>(self) -> Result<Self::Value, E> {
+            Ok((false, false))
+        }
+        fn visit_str<E>(self, v: &str) -> Result<Self::Value, E> {
+            Ok((v == "@json", false))
+        }
+        fn visit_seq<A>(self, mut seq: A) -> Result<Self::Value, A::Error>
+        where
+            A: SeqAccess<'de>,
+        {
+            let mut nested_remote = false;
+            while let Some(found) = seq.next_element_seed(ContextSeed { in_context: false })? {
+                nested_remote |= found;
+            }
+            Ok((false, nested_remote))
+        }
+        fn visit_map<A>(self, map: A) -> Result<Self::Value, A::Error>
+        where
+            A: MapAccess<'de>,
+        {
+            let nested_remote = ContextVisitor { in_context: false }.visit_map(map)?;
+            Ok((false, nested_remote))
+        }
+    }
+
     impl<'de> DeserializeSeed<'de> for ContextSeed {
         type Value = bool;
 
@@ -509,10 +567,9 @@ fn json_remote_context_streaming(text: &str) -> Option<bool> {
                         context_remote |= map.next_value_seed(ContextSeed { in_context: true })?;
                     }
                     "@type" => {
-                        let v: serde_json::Value = map.next_value()?;
-                        if v.as_str() == Some("@json") {
-                            is_json_literal = true;
-                        }
+                        let (is_json, nested_remote) = map.next_value_seed(TypeSeed)?;
+                        is_json_literal |= is_json;
+                        other_remote |= nested_remote;
                     }
                     "@value" => {
                         has_value_key = true;
@@ -713,7 +770,7 @@ fn yaml_value_is_remote(
             budget.active_aliases.pop();
             return result;
         }
-        return false;
+        return true; // fail closed on unresolved alias
     }
     if let Some(inner) = v.strip_prefix('[').and_then(|s| s.strip_suffix(']')) {
         return split_yaml_flow(inner, ',')
@@ -750,6 +807,42 @@ fn yaml_value_is_remote(
         return found || (!(has_value_key || is_json_literal) && value_remote);
     }
     in_context && is_remote_iri(&unescape_yaml_scalar(v))
+}
+
+/// Advance unquoted YAML flow bracket/brace depths across `s`, respecting
+/// single/double quotes and double-quoted backslash escapes.
+fn update_yaml_flow_depth(s: &str, depth_sq: &mut usize, depth_br: &mut usize) {
+    let bytes = s.as_bytes();
+    let mut in_single = false;
+    let mut in_double = false;
+    let mut i = 0;
+    while i < bytes.len() {
+        let b = bytes[i];
+        if in_double && b == b'\\' {
+            i += 2;
+            continue;
+        }
+        if b == b'\'' && !in_double {
+            in_single = !in_single;
+        } else if b == b'"' && !in_single {
+            in_double = !in_double;
+        } else if !in_single && !in_double {
+            match b {
+                b'[' => *depth_sq += 1,
+                b']' => *depth_sq = depth_sq.saturating_sub(1),
+                b'{' => *depth_br += 1,
+                b'}' => *depth_br = depth_br.saturating_sub(1),
+                _ => {}
+            }
+        }
+        i += 1;
+    }
+}
+
+/// Trim trailing unquoted YAML flow delimiters (`,`, `]`, `}`) and whitespace.
+fn strip_unquoted_flow_trail(s: &str) -> &str {
+    s.trim_end_matches(|c: char| c.is_whitespace() || matches!(c, ',' | ']' | '}'))
+        .trim_start()
 }
 
 /// Split a YAML flow collection body by `delim` at brace/bracket/quote depth 0.
@@ -848,6 +941,8 @@ fn yaml_remote_context_fallback(text: &str) -> bool {
         steps: 0,
     };
     let mut context_stack: Vec<(usize, bool)> = Vec::new();
+    let mut flow_depth_sq = 0usize;
+    let mut flow_depth_br = 0usize;
     for raw_line in text.lines() {
         let line = strip_yaml_comment(raw_line);
         let trimmed = line.trim();
@@ -862,14 +957,19 @@ fn yaml_remote_context_fallback(text: &str) -> bool {
         };
         let effective_indent = if is_seq_item { indent + 2 } else { indent };
 
-        while let Some(&(ctx_indent, _)) = context_stack.last() {
-            if is_seq_item && indent >= ctx_indent {
-                break;
-            }
-            if indent <= ctx_indent {
-                context_stack.pop();
-            } else {
-                break;
+        let in_open_flow = !context_stack.is_empty() && (flow_depth_sq > 0 || flow_depth_br > 0);
+        if in_open_flow {
+            update_yaml_flow_depth(body, &mut flow_depth_sq, &mut flow_depth_br);
+        } else {
+            while let Some(&(ctx_indent, _)) = context_stack.last() {
+                if is_seq_item && indent >= ctx_indent {
+                    break;
+                }
+                if indent <= ctx_indent {
+                    context_stack.pop();
+                } else {
+                    break;
+                }
             }
         }
 
@@ -902,10 +1002,22 @@ fn yaml_remote_context_fallback(text: &str) -> bool {
                 if yaml_value_is_remote(val, &mut budget, true, 0) {
                     return true;
                 }
-                if val.is_empty()
-                    || (val.starts_with('[') && !val.contains(']'))
-                    || (val.starts_with('{') && !val.contains('}'))
-                {
+                let (mut sq, mut br) = (0usize, 0usize);
+                update_yaml_flow_depth(val, &mut sq, &mut br);
+                if sq > 0 || br > 0 {
+                    if let Some(inner) = val.strip_prefix('[')
+                        && split_yaml_flow(inner, ',').into_iter().any(|item| {
+                            let cleaned = strip_unquoted_flow_trail(item);
+                            !cleaned.is_empty()
+                                && yaml_value_is_remote(cleaned, &mut budget, true, 0)
+                        })
+                    {
+                        return true;
+                    }
+                    context_stack.push((effective_indent, false));
+                    flow_depth_sq = sq;
+                    flow_depth_br = br;
+                } else if val.is_empty() {
                     context_stack.push((effective_indent, false));
                 }
                 continue;
@@ -926,8 +1038,17 @@ fn yaml_remote_context_fallback(text: &str) -> bool {
 
         // Sequence item or scalar value directly inside a `@context` block
         // (e.g. `- https://...` or indented `https://...`).
-        if !context_stack.is_empty() && yaml_value_is_remote(body, &mut budget, true, 0) {
-            return true;
+        if !context_stack.is_empty() {
+            if in_open_flow {
+                if split_yaml_flow(body, ',').into_iter().any(|item| {
+                    let cleaned = strip_unquoted_flow_trail(item);
+                    !cleaned.is_empty() && yaml_value_is_remote(cleaned, &mut budget, true, 0)
+                }) {
+                    return true;
+                }
+            } else if yaml_value_is_remote(body, &mut budget, true, 0) {
+                return true;
+            }
         }
     }
     false

@@ -25,14 +25,14 @@ defmodule GraphlawExFetchRedirectTest do
   end
 
   defp accept_loop(lsock, handler, n) do
-    case :gen_tcp.accept(lsock) do
+    case :gen_tcp.accept(lsock, 5_000) do
       {:ok, sock} ->
         read_request(sock, "")
         _ = :gen_tcp.send(sock, handler.(n))
         :gen_tcp.close(sock)
         accept_loop(lsock, handler, n + 1)
 
-      {:error, _} ->
+      {:error, reason} when reason in [:closed, :timeout] ->
         :ok
     end
   end

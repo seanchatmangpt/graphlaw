@@ -9,9 +9,10 @@ all-features = true
 [advisories]
 ignore = [
     # RUSTSEC-2026-0258 h2 0.3.27 (unbounded empty DATA frames, DoS):
-    # transitive via frozen-duckdb -> reqwest ^0.11; h2 0.4 is
+    # transitive via reqwest ^0.11 (normal dep of frozen-duckdb v2.0.2 and
+    # build dep of frozen-duckdb-builder v2.0.2); h2 0.4 is
     # semver-incompatible with that pin. NOT on the in-WASM runtime
-    # execution or receipt-signing path (host tooling only).
+    # execution or receipt-signing path.
     # h2 0.3.27 still in Cargo.lock via reqwest 0.11.27, so kept (verified 2026-11-25).
     # EXPIRES 2026-12-25 -- tracking: frozen-duckdb reqwest 0.11 -> 0.12 bump.
     "RUSTSEC-2026-0258",

@@ -33,9 +33,7 @@ fn put(h: &mut Sha512, bytes: &[u8]) {
     h.update(bytes);
 }
 
-fn finish_hex32(h: Sha512) -> String {
-    hex::encode(&h.finalize()[..32])
-}
+use crate::canon::sha512_finish_hex32 as finish_hex32;
 
 fn graph_digest(canon: &[u8], emitter_id: &str, params: &str) -> String {
     let mut h = Sha512::new();

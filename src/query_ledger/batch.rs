@@ -182,25 +182,7 @@ pub struct ChainState {
     pub aggs: BTreeMap<String, String>,
 }
 
-pub(super) use crate::canon::sha512_hex32 as digest_of;
-
-// Hand-rolled escaper, mirroring src/receipt_store.rs conventions verbatim.
-pub(super) fn esc(s: &str) -> String {
-    let mut o = String::from("\"");
-    for c in s.chars() {
-        match c {
-            '"' => o.push_str("\\\""),
-            '\\' => o.push_str("\\\\"),
-            '\n' => o.push_str("\\n"),
-            '\r' => o.push_str("\\r"),
-            '\t' => o.push_str("\\t"),
-            c if (c as u32) < 0x20 => o.push_str(&format!("\\u{:04x}", c as u32)),
-            c => o.push(c),
-        }
-    }
-    o.push('"');
-    o
-}
+use crate::receipt_store::esc;
 
 /// Canonical batch serialization: fixed key order, no whitespace, no serde.
 pub(super) fn encode_batch(

@@ -459,10 +459,9 @@ pub fn verify_bytes(
     trusted: &TrustedKeys,
 ) -> Result<(), AttestError> {
     att.check_shape()?;
-    if !att
-        .payload_blake3
-        .eq_ignore_ascii_case(&sha512_hex32(payload))
-    {
+    let expected = sha512_hex32(payload);
+    let got_lower = att.payload_blake3.to_ascii_lowercase();
+    if !crate::canon::ct_eq_bytes(got_lower.as_bytes(), expected.as_bytes()) {
         return Err(AttestError::BadSignature);
     }
     let key = trusted

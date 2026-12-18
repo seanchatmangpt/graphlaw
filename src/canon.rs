@@ -91,3 +91,43 @@ pub fn try_canonicalize_sha512(ds: &RdfDataset) -> Result<(Canon, String), Canon
     let ni = sha512_ni_digest(canon.nquads.as_bytes());
     Ok((canon, ni))
 }
+
+/// Finish a streaming `Sha512` hasher and return the lowercase hex of its first 32 bytes.
+pub(crate) fn sha512_finish_hex32(h: Sha512) -> String {
+    hex::encode(&h.finalize()[..32])
+}
+
+/// Constant-time byte-slice equality using `black_box` to prevent LLVM from
+/// lowering the XOR accumulator to short-circuiting `memcmp`.
+/// Returns `false` if lengths differ.
+pub(crate) fn ct_eq_bytes(a: &[u8], b: &[u8]) -> bool {
+    if a.len() != b.len() {
+        return false;
+    }
+    let mut diff = 0u8;
+    for (&x, &y) in a.iter().zip(b.iter()) {
+        diff |= x ^ y;
+    }
+    std::hint::black_box(diff) == 0
+}
+
+/// Escape an RDF N-Triples/Turtle `STRING_LITERAL_QUOTE` body (without outer quotes):
+/// quotes, backslashes, `\n`, `\r`, `\t`, and uppercase `\uXXXX` for C0/DEL control bytes.
+pub(crate) fn escape_nt_literal_body(s: &str) -> String {
+    use std::fmt::Write as _;
+    let mut o = String::with_capacity(s.len());
+    for c in s.chars() {
+        match c {
+            '"' => o.push_str("\\\""),
+            '\\' => o.push_str("\\\\"),
+            '\n' => o.push_str("\\n"),
+            '\r' => o.push_str("\\r"),
+            '\t' => o.push_str("\\t"),
+            c if (c as u32) < 0x20 || c as u32 == 0x7f => {
+                let _ = write!(o, "\\u{:04X}", c as u32);
+            }
+            c => o.push(c),
+        }
+    }
+    o
+}

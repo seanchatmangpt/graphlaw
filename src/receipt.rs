@@ -117,22 +117,7 @@ fn check_iri(iri: &str) -> Result<(), LawError> {
 }
 
 fn lit(s: &str) -> String {
-    let mut o = String::from("\"");
-    for c in s.chars() {
-        match c {
-            '"' => o.push_str("\\\""),
-            '\\' => o.push_str("\\\\"),
-            '\n' => o.push_str("\\n"),
-            '\r' => o.push_str("\\r"),
-            '\t' => o.push_str("\\t"),
-            c if (c as u32) < 0x20 || c as u32 == 0x7f => {
-                o.push_str(&format!("\\u{:04X}", c as u32))
-            }
-            c => o.push(c),
-        }
-    }
-    o.push('"');
-    o
+    format!("\"{}\"", crate::canon::escape_nt_literal_body(s))
 }
 
 fn lines(state: &LawState) -> Result<Vec<String>, Refusal> {

@@ -152,13 +152,7 @@ defmodule Mix.Tasks.GraphlawEx.Doctor do
       )
   end
 
-  defp pool_live? do
-    GraphlawEx.Pool.members() != []
-  rescue
-    _ -> false
-  catch
-    _, _ -> false
-  end
+  defp pool_live?, do: GraphlawEx.Pool.members() != []
 
   # auto_start is false and no pool runs: probe through a short-lived, unnamed
   # Host pinned to the manifest digest, then stop it.

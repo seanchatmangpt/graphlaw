@@ -18,7 +18,15 @@ Rolls forward the unreleased pre-`v26.12.18` window (previously referred to as
 co-tenant `../sjira/rules/cacp/` prefix/schema defects).
 
 Recorded commits in this window also include: `930c03d`, `c463eca`, `9292c2e`,
-`832424b`, `32d179b`, `da9a46b`.
+`832424b`, `32d179b`, `da9a46b`, plus `da9a46b..HEAD`:
+
+- `9d57ece`: resolve 10-skeptic truth drift across `sql_ast`, `pccf`, `policy`, `dialect`, `duckdb`, registry, scripts, and docs (T1-T10).
+- `3e5b958`: 10-agent Joe Armstrong lie-hunter pass across JTBD matrices, benches, reports, and `src/` (J1-J10).
+- `ddc88f9`: 10-agent anti-llm-cheat-lsp audit/repair pass (AC1-AC10) and `policy` `InventedOutcome` order fix.
+- `92d4f14`: harden YAML DoS, `runner-eh`/DDL/CLI bounds, silent errors, lock-poison handling, stale pins, and registry sync (F1-F9).
+- `cc8f391`: 80/20 condense 29 fragmented/no-boundary/positive-only tests into 10 Chicago-pure outer-boundary courts (C1-C10).
+- `6cd8846`: remove `opt_str`, close `STRANGE-020`/`TEST-002`, dedup hex/digest, add `sync_all`, clean BLAKE3 docs/names, and sync registry (Z1-Z8).
+- `f45eca1`: close 2 YAML-LD bypasses, last `TEST-002`, doc drift, and sync registry.
 
 ### Changed
 

@@ -149,23 +149,7 @@ fn check_iri(role: &'static str, iri: &str) -> Result<(), TripleError> {
 /// N-Triples STRING_LITERAL_QUOTE escaping: quote, backslash, and every
 /// control character, so the text can never terminate the literal early.
 fn escape_literal(text: &str) -> String {
-    let mut o = String::with_capacity(text.len() + 2);
-    o.push('"');
-    for c in text.chars() {
-        match c {
-            '"' => o.push_str("\\\""),
-            '\\' => o.push_str("\\\\"),
-            '\n' => o.push_str("\\n"),
-            '\r' => o.push_str("\\r"),
-            '\t' => o.push_str("\\t"),
-            c if (c as u32) < 0x20 || c as u32 == 0x7f => {
-                o.push_str(&format!("\\u{:04X}", c as u32));
-            }
-            c => o.push(c),
-        }
-    }
-    o.push('"');
-    o
+    format!("\"{}\"", crate::canon::escape_nt_literal_body(text))
 }
 
 /// One ground triple, rendered as a single N-Triples line (`<s> <p> <o> .`).

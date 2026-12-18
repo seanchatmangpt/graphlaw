@@ -6,8 +6,9 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use super::batch::{
     Aggregate, ChainState, Cur, Descriptor, FLUSH_AGE_MS, FLUSH_COUNT, GENESIS, LedgerError,
-    digest_of, encode_agg, encode_batch, esc, fold_batch, parse_agg, parse_batch,
+    encode_agg, encode_batch, fold_batch, parse_agg, parse_batch,
 };
+use crate::receipt_store::esc;
 
 /// Now in ms since Unix epoch.
 pub fn now_ms() -> u64 {
@@ -133,7 +134,7 @@ impl QueryLedger {
         let count = self.buf.len() as u32;
         let parent = self.parent.clone();
         let body = encode_batch(&parent, first_seq, count, &self.buf);
-        let digest = digest_of(body.as_bytes());
+        let digest = crate::canon::sha512_hex32(body.as_bytes());
         let path = self.dir.join(format!("{digest}.json"));
         if !path.exists() {
             atomic_write_nodirsync(&path, body.as_bytes())?;
@@ -146,12 +147,12 @@ impl QueryLedger {
         let agg_digest = if agg_path.exists() {
             // Idempotent re-flush: digest the bytes actually on disk.
             sync_dir(&self.dir)?;
-            digest_of(&fs::read(&agg_path)?)
+            crate::canon::sha512_hex32(&fs::read(&agg_path)?)
         } else {
             atomic_write_nodirsync(&agg_path, agg_bytes.as_bytes())?;
             // One directory fsync covers both data files before the commit point.
             sync_dir(&self.dir)?;
-            digest_of(agg_bytes.as_bytes())
+            crate::canon::sha512_hex32(agg_bytes.as_bytes())
         };
         let prev_agg = self.aggs.insert(digest.clone(), agg_digest);
         let tail = if self.tail == GENESIS {
@@ -442,7 +443,7 @@ fn load_batches(dir: &Path) -> Result<Vec<LoadedBatch>, LedgerError> {
     let mut out = Vec::new();
     for (digest, path) in list_batch_files(dir)? {
         let bytes = fs::read(&path)?;
-        let actual = digest_of(&bytes);
+        let actual = crate::canon::sha512_hex32(&bytes);
         if actual != digest {
             return Err(LedgerError::DigestMismatch {
                 file: format!("{digest}.json"),
@@ -543,7 +544,7 @@ fn verify_dir(dir: &Path) -> Result<ChainState, LedgerError> {
                 batch: batch.clone(),
             });
         }
-        let actual = digest_of(&fs::read(&agg_path)?);
+        let actual = crate::canon::sha512_hex32(&fs::read(&agg_path)?);
         if &actual != agg_digest {
             return Err(LedgerError::DigestMismatch {
                 file: format!("{batch}.agg"),
@@ -604,7 +605,7 @@ fn recover_orphans(dir: &Path) -> Result<(), LedgerError> {
     let mut by_parent: BTreeMap<String, Vec<String>> = BTreeMap::new();
     for (digest, path) in list_batch_files(dir)? {
         let bytes = fs::read(&path)?;
-        if digest_of(&bytes) != digest {
+        if crate::canon::sha512_hex32(&bytes) != digest {
             continue; // corruption: verify_dir refuses it
         }
         if let Ok((parent, ..)) = parse_batch(&bytes, &format!("{digest}.json")) {

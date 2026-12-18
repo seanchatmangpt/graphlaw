@@ -589,18 +589,7 @@ fn sanitize_blank(s: &str) -> String {
 // `\n`, `\r`, `\t`, everything else raw) — it is NOT JSON escaping and must
 // never be swapped for `purrdf_lex::json_escape`. Out of scope here.
 fn escape_string(s: &str) -> String {
-    let mut out = String::new();
-    for c in s.chars() {
-        match c {
-            '\\' => out.push_str("\\\\"),
-            '"' => out.push_str("\\\""),
-            '\n' => out.push_str("\\n"),
-            '\r' => out.push_str("\\r"),
-            '\t' => out.push_str("\\t"),
-            other => out.push(other),
-        }
-    }
-    out
+    crate::canon::escape_nt_literal_body(s)
 }
 
 /// Renders a [`Document`] as a human-readable multi-line debug dump.

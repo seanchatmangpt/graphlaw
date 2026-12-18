@@ -56,7 +56,7 @@ for c in clang-sys bindgen frozen-duckdb-sys; do cargo tree --locked -p graphlaw
 Engine suites below need `--features duckdb`. Prebuilt native binaries are cached automatically in `~/.frozen-duckdb/cache/` (e.g., `libduckdb_arm64.dylib` on macOS).
 Run DuckDB-specific integration suites:
 ```sh
-cargo test --features duckdb --test test_edge_sovereign_ingestion --test test_cold_chain_ocel --test test_parquet_and_builtin_eval
+cargo test --features duckdb --test test_edge_sovereign_ingestion --test chicago_duckdb_columnar_ocel_court --test test_parquet_and_builtin_eval
 ```
 
 ## WebAssembly module
@@ -70,8 +70,7 @@ full command in `docs/WASM.md`) produces
 when `GRAPHLAW_WASM` points at it. The `graphlaw` lib facade must also compile
 for `wasm32-unknown-unknown` (no WASI imports allowed in the facade); the
 artifact itself is WASI-only. Building `graphlaw` for WASI works directly from the
-pinned sources: the WASI clock gate lives in the purrdf fork at the rev pinned in
-`Cargo.toml`.
+pinned sources: crates.io `purrdf 5.1.0` declared in `Cargo.toml` (no git fork).
 
 ## WASM and dialect court suites
 

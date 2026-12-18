@@ -371,6 +371,14 @@ fn jtbd_jsonld_smuggling_vectors_refused() {
             "ftp_scheme",
             br#"{"@context":"ftp://evil.example/ctx.jsonld","@id":"http://e/s","http://e/p":"o"}"#,
         ),
+        (
+            "type_object_nested_context",
+            br#"{"@type":{"@context":"https://evil.example/ctx.jsonld"},"@id":"http://e/s","http://e/p":"o"}"#,
+        ),
+        (
+            "type_array_nested_context",
+            br#"{"@type":[{"@context":"https://evil.example/ctx.jsonld"}],"@id":"http://e/s","http://e/p":"o"}"#,
+        ),
     ];
 
     for &(name, bytes) in cases {
@@ -413,6 +421,26 @@ fn jtbd_yamlld_smuggling_vectors_refused() {
             "yaml_unicode_escaped_key_and_scheme",
             b"\"\\u0040context\": \"\\u0068ttps://evil.example/ctx.jsonld\"\n\"@id\": http://e/s\n",
         ),
+        (
+            "unresolved_alias_fail_closed",
+            b"\"@context\": *missing\n\"@id\": http://e/s\n",
+        ),
+        (
+            "multiline_flow_quoted_close_bracket",
+            b"\"@context\": [ \"local]\",\n \"https://evil.example/ctx.jsonld\"]\n\"@id\": http://e/s\n",
+        ),
+        (
+            "multiline_flow_zero_indent_item",
+            b"\"@context\": [\n\"https://evil.example/ctx.jsonld\"\n]\n\"@id\": http://e/s\n",
+        ),
+        (
+            "multiline_flow_quoted_bracket_zero_indent",
+            b"\"@context\": [ \"local]\",\n\"https://evil.example/ctx.jsonld\"]\n\"@id\": http://e/s\n",
+        ),
+        (
+            "multiline_flow_first_line_remote",
+            b"\"@context\": [ \"https://evil.example/ctx.jsonld\",\n \"local\"]\n\"@id\": http://e/s\n",
+        ),
     ];
 
     for &(name, bytes) in cases {
@@ -434,6 +462,14 @@ fn jtbd_inline_context_and_json_literal_no_false_positive() {
 
     let yamlld_inline = b"\"@context\":\n  ex: http://example.org/\n\"@id\": ex:s\nex:p: o\n";
     assert_not_remote_context(yamlld_inline, Dialect::YamlLd, "yamlld::inline_prefix_map");
+
+    let yamlld_multiline_flow_inline =
+        b"\"@context\": [\n  {\n    ex: http://example.org/\n  }\n]\n\"@id\": ex:s\nex:p: o\n";
+    assert_not_remote_context(
+        yamlld_multiline_flow_inline,
+        Dialect::YamlLd,
+        "yamlld::multiline_flow_inline_prefix_map",
+    );
 }
 
 #[test]

@@ -136,18 +136,7 @@ const POLICY_CAP: usize = 100_000;
 const MASS: u64 = 1_000_000;
 
 fn lit(s: &str) -> String {
-    let mut o = String::from("\"");
-    for c in s.chars() {
-        match c {
-            '\\' => o.push_str("\\\\"),
-            '"' => o.push_str("\\\""),
-            '\n' => o.push_str("\\n"),
-            '\r' => o.push_str("\\r"),
-            c => o.push(c),
-        }
-    }
-    o.push('"');
-    o
+    format!("\"{}\"", crate::canon::escape_nt_literal_body(s))
 }
 
 impl PolicyAdmitted {

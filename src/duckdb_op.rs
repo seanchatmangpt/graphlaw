@@ -1797,9 +1797,9 @@ fn ntriples_line(t: &RdfTriple) -> Result<String, Fail> {
     Ok(format!("<{}> <{}> {} .", t.subject, t.predicate, obj))
 }
 
-/// N-Triples string escaping (backslash and quote).
+/// N-Triples string literal body escaping (delegates to `crate::canon`).
 fn escape_nt(s: &str) -> String {
-    s.replace('\\', "\\\\").replace('"', "\\\"")
+    crate::canon::escape_nt_literal_body(s)
 }
 
 /// `mode: "open"`: open a named persistent in-memory session connection with
@@ -2692,5 +2692,19 @@ ex:C a sql:CreateStatement ;
                 .starts_with("urn:row//receipt_"),
             "{out}"
         );
+    }
+
+    #[test]
+    fn escape_nt_blocks_control_and_newline_injection() {
+        let evil = "a\r\nb\tc\0d\x08e\x7ff\"g\\h";
+        let escaped = super::escape_nt(evil);
+        assert_eq!(escaped, r#"a\r\nb\tc\u0000d\u0008e\u007Ff\"g\\h"#);
+        assert!(!escaped.contains('\n'));
+        assert!(!escaped.contains('\r'));
+        let nt = format!("<urn:s> <urn:p> \"{escaped}\" .\n");
+        let parsed =
+            crate::dialect::parse_rdf_typed(nt.as_bytes(), crate::dialect::Dialect::NTriples, None)
+                .expect("escaped N-Triples line must parse cleanly");
+        assert_eq!(parsed.quad_count(), 1);
     }
 }
