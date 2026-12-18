@@ -826,10 +826,15 @@ fn yaml_remote_context_fallback(text: &str) -> bool {
             if let (Some(name), Some(target)) = (parts.next(), parts.next()) {
                 let target = target.trim();
                 if !name.is_empty() && !target.is_empty() {
-                    if !anchors.contains_key(name) && anchors.len() >= MAX_YAML_ANCHORS {
+                    if let Some(prev) = anchors.get(name) {
+                        if prev != target {
+                            return true;
+                        }
+                    } else if anchors.len() >= MAX_YAML_ANCHORS {
                         return true;
+                    } else {
+                        anchors.insert(name.to_owned(), target.to_owned());
                     }
-                    anchors.insert(name.to_owned(), target.to_owned());
                 }
             }
         }
@@ -907,7 +912,15 @@ fn yaml_remote_context_fallback(text: &str) -> bool {
             }
             // Non-@context key inside an inline `@context: { ... }` mapping is
             // a local prefix/term definition (e.g. `ex: http://example.org/`),
-            // NOT a remote context fetch.
+            // NOT a remote context fetch — but an inline flow map/array value
+            // under a non-@context key (e.g. `"@graph": [{"@context": ...}]`)
+            // can still embed a nested `@context`/`@import`.
+            let val = val.trim();
+            if (val.starts_with('{') || val.starts_with('['))
+                && yaml_value_is_remote(val, &mut budget, false, 0)
+            {
+                return true;
+            }
             continue;
         }
 

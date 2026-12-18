@@ -80,11 +80,12 @@ envelope.
   court-witnessed surface is `tests/sieve_court.rs`: a 10^6-row source reduces
   in-engine to 64 result rows inside the default envelope, and any result set over the
   envelope refuses with a typed `ResourceLimit` (`duckdb_result_rows`).
-* **WASM size**: The pinned artifact in `registry/ARTIFACTS.blake3` is **62,909,537 bytes**
-  (blake3 `c92caeb6…c6c1b9c`, byte-identical to `priv/graphlaw.wasm` on this tree) — the
-  shipped DuckDB-linked new-EH artifact, present on all pin surfaces
-  (`priv/graphlaw.wasm.blake3`, `registry/ARTIFACTS.blake3` wasm row,
-  `js/npm/src/generated/artifact-meta.ts`; re-read from disk 2026-11-09). Every earlier
+* **WASM size**: The pinned artifact in `registry/ARTIFACTS.blake3` is **62,909,469 bytes**
+  (legacy blake3 pin `66369e37…04cb117`, byte-identical to `priv/graphlaw.wasm` and
+  `graphlaw_ex/priv/graphlaw/graphlaw.wasm` on this tree) — the
+  shipped DuckDB-linked new-EH artifact (`priv/graphlaw.wasm.blake3`,
+  `registry/ARTIFACTS.blake3` wasm row; note `js/npm/wasm/graphlaw.wasm` and
+  `js/npm/src/generated/artifact-meta.ts` are +68 B stale pending sync). Every earlier
   pin is superseded; the historical rows are retained as comments in
   `registry/ARTIFACTS.blake3` and in git history. The size court ceiling is the 128 MB policy
   ceiling (134,217,728 B, re-anchored 2026-10-29 under GL28-13; `tests/wasm_size_court.rs`) —

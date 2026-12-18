@@ -197,10 +197,18 @@ fn sniff_16mib_parity_and_abi_oversize_refusal() {
 #[test]
 fn parse_rdf_typed_local_ok_vs_remote_context_and_bad_utf8() {
     let local = br#"{"@context":{"name":"http://schema.org/name"},"@id":"http://e/1","name":"ok"}"#;
-    assert!(parse_rdf_typed(local, Dialect::JsonLd, None).is_ok());
+    let parsed = parse_rdf_typed(local, Dialect::JsonLd, None).expect("local JSON-LD parses");
+    assert_eq!(parsed.quad_count(), 1);
     // Paired negative mutants: remote @context, invalid UTF-8, non-dataset dialect.
     let remote = br#"{"@context":"https://example.org/ctx.jsonld","@id":"http://e/1"}"#;
     assert!(parse_rdf_typed(remote, Dialect::JsonLd, None).is_err());
+    // YAML-LD flow map/array under non-@context key and duplicate anchor overwrite.
+    let flow_bypass =
+        br#""@graph": [{"@context": "https://evil.example/ctx.jsonld", "@id": "http://e/s"}]"#;
+    assert!(parse_rdf_typed(flow_bypass, Dialect::YamlLd, None).is_err());
+    let dup_anchor =
+        b"a: &evil https://evil.example/ctx.jsonld\n\"@context\": *evil\nb: &evil ctx.jsonld\n";
+    assert!(parse_rdf_typed(dup_anchor, Dialect::YamlLd, None).is_err());
     assert!(parse_rdf_typed(&[0xFF, 0xFE], Dialect::Turtle, None).is_err());
     assert!(parse_rdf_typed(b"SELECT ?s WHERE { ?s ?p ?o }", Dialect::Sparql, None).is_err());
 }

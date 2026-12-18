@@ -79,7 +79,7 @@ structs are not an admitted path.
   the code) at the edge; do not parse error strings. The code register lives
   in `docs/refusals.md` (REFUSAL-01..04).
 - **Receipts hash two nodes.** An admitted statement's receipt is
-  `H_query = BLAKE3(Canon(G_AST) || P_params)` — the canonicalized AST graph
+  `H_query = SHA-512[..32](Canon(G_AST) || P_params)` — the canonicalized AST graph
   plus the typed parameters, computed once per compile
   (`graphlaw::sql_ast::CompiledQuery::canon_graph_bytes` — a public field, set
   once at compile time). There is no
@@ -143,7 +143,7 @@ Migration: qualify the `ON` condition to at least one target column, e.g.
 
 ## EH closure and in-module `duckdb` promotion (26.10.22, SQLRDF-21)
 
-Reference: SQLRDF-21 (archived; see git history and `docs/jira/v26.10.28/RECEIPTS.md`). The exception-handling wall is
+Reference: SQLRDF-21 (archived; see git history and `docs/archive/jira/v26.10.28/RECEIPTS.md`). The exception-handling wall is
 closed: the archive rebuild carries `-mllvm -wasm-use-legacy-eh=0` (new-EH
 `try_table`/`throw` artifact), hosted by wasmtime 48 with `wasm_exceptions`;
 wasmi 2.0.0 cannot host it (no exceptions-proposal support). The `duckdb` op
@@ -179,7 +179,7 @@ What consumers must change:
 
 ## purrdf fork swap, vendor removal, 1.98 toolchain (26.10.22 -> 26.10.28)
 
-Source of truth: `CHANGELOG.md` `[26.10.28]` and `docs/jira/v26.10.28/RECEIPTS.md`.
+Source of truth: `CHANGELOG.md` `[26.10.28]` and `docs/archive/jira/v26.10.28/RECEIPTS.md`.
 
 1. **purrdf is git-sourced from the fork.** The purrdf family (`purrdf`,
    `purrdf-columnar`, and all transitives) resolves from

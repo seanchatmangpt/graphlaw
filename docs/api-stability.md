@@ -1,6 +1,6 @@
 # API stability
 
-GraphLaw's workspace version is 26.12.1 (`Cargo.toml`); the capability-registry
+GraphLaw's workspace version is 26.12.18 (`Cargo.toml`); the capability-registry
 schema `graphlaw.capability-registry/1` and `ABI_VERSION = 1` were frozen at v26.9.29 and
 remain additive-only. This page states what downstream crates and JSON-ABI hosts may
 rely on, how deprecations work, and how the minimum supported Rust version moves.
@@ -23,7 +23,7 @@ rely on, how deprecations work, and how the minimum supported Rust version moves
 - **Growable enums are `#[non_exhaustive]`**: `Step`, `Dialect`, `Engine`, `RefusalKind`,
   `PolicyRefusalKind`, `LeaseReason`, `ReceiptReason`, `Ceiling`, `N3Error`, `LawError`,
   `StoreError`, `AttestError`, `TripleError`. Adding a variant is a minor change; downstream
-  `match` expressions must carry a wildcard arm. `tests/api_stability.rs` is a downstream-crate
+  `match` expressions must carry a wildcard arm. `tests/chicago_authority_stability_court.rs` is a downstream-crate
   falsifier for this, and each enum's rustdoc has a doctest showing the `_ =>` arm.
 - **Structs callers construct with literals stay constructible** (`Lease`, `Plan`, `Action`,
   `Problem`, `Entry`, `Outcome`): adding a field to them is a breaking change and is called out
@@ -83,7 +83,7 @@ a CHANGELOG line ("MSRV: 1.98 -> 1.9x"). CI builds on the pinned toolchain in
   values may be added without bumping `ABI_VERSION` or the schema id. Removing or retyping a
   registry field, or changing the meaning of an existing name, is an ABI break and bumps
   `ABI_VERSION`. `enum` lists are informational; hosts must not reject values outside them.
-- **Surface digest**: `surface_blake3` is BLAKE3 over the canonical JSON (sorted keys, compact) of
+- **Surface digest**: `surface_blake3` is `SHA-512[..32]` (tagged `blake3:` for compatibility) over the canonical JSON (sorted keys, compact) of
   `{abi_version, ops, other_dialects, rdf_dialects}` with ops and dialects in registry order. It
   changes only when the public op or dialect surface changes.
 - **Older engines**: engines older than v26.9.29 do not report `registry_schema`,
