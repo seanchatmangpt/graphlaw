@@ -1,8 +1,9 @@
 //! Canonical ABI manifest: one machine-readable JSON document describing the
 //! wasm FFI surface (`gl_alloc`/`gl_free`/`gl_call`), the request/response
-//! limits, the 14-op op table, the response envelope shape, and the
-//! 128-byte `OcelCausalFrame` layout — digested with BLAKE3 exactly like
-//! `registry_blake3` (canonical bytes of the document without the digest key).
+//! limits, the 39-op advertised op table (plus hidden `duckdb` op-15), the
+//! response envelope shape, and the 128-byte `OcelCausalFrame` layout — digested
+//! with SHA-512[..32] (tagged `blake3:`) exactly like `registry_blake3`
+//! (canonical bytes of the document without the digest key).
 //!
 //! The committed artifact is `contracts/abi-manifest.json`; the court in
 //! `tests/abi_manifest_court.rs` regenerates it in-process and byte-compares.
@@ -119,7 +120,7 @@ const FRAME_FIELDS: &[FrameField] = &[
     },
 ];
 
-/// `blake3:<hex>` of the canonical manifest bytes (digest key removed),
+/// `blake3:<hex>` (SHA-512[..32]) of the canonical manifest bytes (digest key removed),
 /// mirroring `registry_blake3`.
 fn blake3_tagged(bytes: &[u8]) -> String {
     format!("blake3:{}", crate::canon::sha512_hex32(bytes))

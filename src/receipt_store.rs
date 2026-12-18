@@ -1,11 +1,11 @@
 //! Out-of-subject receipt store (composition C21).
 //!
 //! Receipts for a subject (e.g. a commit SHA) live in a directory *outside* the
-//! subject's tree: `<dir>/<subject>/<blake3-of-file>.json`. A commit cannot
+//! subject's tree: `<dir>/<subject>/<sha512-32-of-file>.json`. A commit cannot
 //! contain its own hash, so receipts keyed by subject are the only way exact-head
 //! standing becomes reachable. No dependency on git or the subject tree.
 //!
-//! Files are canonical JSON, content-addressed by the BLAKE3 of their bytes;
+//! Files are canonical JSON, content-addressed by the SHA-512[..32] of their bytes;
 //! [`ReceiptStore::verify`] refuses a file whose bytes no longer hash to its
 //! name, that is not in canonical form, or a set of receipts that does not form
 //! one linear `parent -> child` chain.
@@ -191,7 +191,7 @@ fn encode(r: &Receipt) -> String {
     body
 }
 
-/// Receipt digest: BLAKE3 of the canonical serialization.
+/// Receipt digest: SHA-512[..32] of the canonical serialization.
 pub fn receipt_digest(r: &Receipt) -> String {
     digest_of(encode(r).as_bytes())
 }

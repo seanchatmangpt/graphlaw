@@ -411,7 +411,7 @@ pub fn build_admission_frame(
 /// `frame.prior_hash` (hashed as part of the 99-byte frame body via
 /// `to_hash_bytes()`), and again as the receipt's own seeded `chain_hash`
 /// before `chain()` prepends it a second time (`chain_hash(t+1) =
-/// BLAKE3(chain_hash(t) || frame_bytes(t+1))`). This double-mixing predates
+/// SHA-512[..32](chain_hash(t) || frame_bytes(t+1))`). This double-mixing predates
 /// the refactor and is kept unchanged for chain compatibility with any
 /// receipts already computed by this code path.
 ///
@@ -494,7 +494,7 @@ pub struct ReceiptRecord {
     /// excluded from chain-hash computation.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub origin: Option<String>,
-    /// BLAKE3 hash of the canonical JSON payload bytes, as 64 lowercase hex characters.
+    /// SHA-512[..32] hash of the canonical JSON payload bytes, as 64 lowercase hex characters.
     pub payload_hash_hex: String,
     /// The chain hash this record was chained onto, as 64 lowercase hex characters.
     pub prev_chain_hash_hex: String,

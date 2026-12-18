@@ -6,9 +6,10 @@
 //! `{"ok": true, ...}` or `{"ok": false, "error": {kind, engine, dialect,
 //! message}}`. Every op delegates to PurRDF (incl. purrdf::n3); nothing here parses RDF.
 //!
-//! Ops (14, in registry order; the machine-readable surface is [`crate::registry`]):
+//! Ops (39 advertised in registry order, plus hidden `duckdb` op-15; the machine-readable surface is [`crate::registry`]):
 //! `capabilities`, `sniff`, `parse`, `convert`, `canonical`, `sparql`, `shacl`, `shex`,
-//! `n3`, `entail`, `datalog`, `hooks`, `law`, `policy`.
+//! `n3`, `entail`, `datalog`, `hooks`, `law`, `policy`, followed by the 25 expansion ops
+//! (`carrier_project` through `sparql_update`).
 //! `policy` admits a FOND policy as strong-cyclic against a planning problem.
 //! `law` steps: `shacl`, `n3`, `rdfs`, `owl-rl`, `hooks`, and `plan`,
 //! `record-receipts` (writes receipts produced so far into the state) and

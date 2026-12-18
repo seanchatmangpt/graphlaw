@@ -9,10 +9,11 @@
 //! `other_dialects` lists from here, so there is no second literal.
 //!
 //! Digest rule: `canonical(v)` is compact JSON with object keys sorted by byte
-//! order; `surface_blake3` hashes the surface document (ABI version, op names,
-//! dialect names) and `registry_blake3` hashes the whole registry document with
-//! the `registry_blake3` key removed. Digests are over canonical bytes, never
-//! over the pretty file bytes.
+//! order; `surface_blake3` hashes (SHA-512[..32], tagged `blake3:`) the surface
+//! document (ABI version, op names, dialect names) and `registry_blake3` hashes
+//! (SHA-512[..32], tagged `blake3:`) the whole registry document with the
+//! `registry_blake3` key removed. Digests are over canonical bytes, never over
+//! the pretty file bytes.
 
 mod definitions;
 mod emit_json;

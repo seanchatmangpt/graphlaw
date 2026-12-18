@@ -2,9 +2,9 @@
 //! `describe` (symmetric CBD), `dataset_statistics`, `sssom_parse`,
 //! `sssom_serialize`, `imports_closure` (offline only).
 //!
-//! Not exposed (see lane report): `content_id` (whole-dataset identity is the
-//! `canonical` op), `graph_roles` and `cover` (module not re-exported by the
-//! `purrdf` facade; `cover` also needs original source bytes).
+//! Not exposed: `content_id` (whole-dataset identity is the `canonical` op),
+//! `graph_roles` and `cover` (module not re-exported by the `purrdf` facade;
+//! `cover` also needs original source bytes).
 
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 
@@ -150,6 +150,14 @@ fn set_to_json(set: &purrdf::sssom::SssomMappingSet) -> Value {
     })
 }
 
+fn opt_bool(v: &Value, key: &str) -> Res<bool> {
+    match v.get(key) {
+        None | Some(Value::Null) => Ok(false),
+        Some(Value::Bool(b)) => Ok(*b),
+        Some(_) => Err(bad(format!("`{key}` must be a boolean"))),
+    }
+}
+
 pub(in crate::abi) fn op_sssom_parse(v: &Value) -> Res<Value> {
     let text = str_field(v, "text")?;
     check_limit("sssom_bytes", text.len(), MAX_SSSOM_BYTES)?;
@@ -169,7 +177,7 @@ pub(in crate::abi) fn op_sssom_parse(v: &Value) -> Res<Value> {
         .collect();
     let mut out = set_to_json(&set);
     out["diagnostics"] = Value::Array(diagnostics);
-    if v.get("rdf").and_then(Value::as_bool) == Some(true) {
+    if opt_bool(v, "rdf")? {
         let quads = purrdf::sssom::to_rdf(&set);
         let ds = purrdf::dataset_from_quads(&quads).map_err(|e| core_refusal("sssom_rdf", &e))?;
         let nq = nquads_of(&ds)?;
@@ -210,15 +218,20 @@ pub(in crate::abi) fn op_sssom_serialize(v: &Value) -> Res<Value> {
         .and_then(Value::as_array)
         .ok_or_else(|| bad("missing `mappings` array"))?;
     check_limit("sssom_mappings", arr.len(), MAX_SSSOM_MAPPINGS)?;
-    let meta_v = v.get("meta").cloned().unwrap_or_else(|| json!({}));
+    let empty_meta = json!({});
+    let meta_v = match v.get("meta") {
+        None | Some(Value::Null) => &empty_meta,
+        Some(m) if m.is_object() => m,
+        Some(_) => return Err(bad("`meta` must be an object")),
+    };
     let meta = SssomMeta {
-        mapping_set_id: opt_owned(&meta_v, "mapping_set_id"),
-        mapping_set_version: opt_owned(&meta_v, "mapping_set_version"),
-        license: opt_owned(&meta_v, "license"),
-        mapping_tool: opt_owned(&meta_v, "mapping_tool"),
-        mapping_tool_version: opt_owned(&meta_v, "mapping_tool_version"),
-        mapping_date: opt_owned(&meta_v, "mapping_date"),
-        comment: opt_owned(&meta_v, "comment"),
+        mapping_set_id: opt_owned(meta_v, "mapping_set_id"),
+        mapping_set_version: opt_owned(meta_v, "mapping_set_version"),
+        license: opt_owned(meta_v, "license"),
+        mapping_tool: opt_owned(meta_v, "mapping_tool"),
+        mapping_tool_version: opt_owned(meta_v, "mapping_tool_version"),
+        mapping_date: opt_owned(meta_v, "mapping_date"),
+        comment: opt_owned(meta_v, "comment"),
         curie_map: str_map(meta_v.get("curie_map"), "meta.curie_map")?,
         extra: str_map(meta_v.get("extra"), "meta.extra")?,
     };
@@ -264,7 +277,7 @@ fn import_edges(nq: &str) -> Vec<(String, String)> {
 }
 
 pub(in crate::abi) fn op_imports_closure(v: &Value) -> Res<Value> {
-    if v.get("fetch").and_then(Value::as_bool) == Some(true) {
+    if opt_bool(v, "fetch")? {
         return Err(bad(
             "imports_closure never fetches remote documents; supply them in `documents`",
         ));

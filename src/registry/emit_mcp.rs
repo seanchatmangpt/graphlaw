@@ -125,7 +125,7 @@ fn assert_wire_name(name: &str) {
     );
 }
 
-/// The 14 registry ops in registry order, projected onto MCP tools.
+/// The 39 advertised registry ops in registry order (hidden `duckdb` op-15 excluded), projected onto MCP tools.
 fn tools_value() -> Vec<Value> {
     let ops = document()["ops"].as_array().expect("registry ops");
     ops.iter()
@@ -155,7 +155,7 @@ fn tools_value() -> Vec<Value> {
         .collect()
 }
 
-/// The complete MCP manifest document: 14 tools from the single source table.
+/// The complete MCP manifest document: 39 tools from the single source table (hidden `duckdb` op-15 excluded).
 pub fn mcp_manifest_value() -> Value {
     let registry = document();
     json!({
@@ -249,7 +249,7 @@ pub fn mcp_manifest_pretty() -> String {
     out
 }
 
-/// `blake3:<hex>` of the canonical manifest document, the ARTIFACTS
+/// `blake3:<hex>` (SHA-512[..32]) of the canonical manifest document, the ARTIFACTS
 /// `mcp-manifest` row input (canonical bytes, never the pretty file bytes).
 pub fn mcp_manifest_blake3() -> String {
     blake3_of(canonical(&mcp_manifest_value()).as_bytes())

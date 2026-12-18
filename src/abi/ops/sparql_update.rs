@@ -21,7 +21,7 @@ use purrdf::{RdfDataset, SparqlRequest};
 use serde_json::{Value, json};
 
 use super::super::{
-    Res, check_limit, fail_with_details, limit, nquads_of, opt_str, state_field, str_field,
+    Res, check_limit, fail_with_details, nquads_of, opt_str, state_field, str_field,
 };
 use crate::dialect::{Dialect, Refusal, RefusalKind};
 
@@ -212,10 +212,21 @@ pub(in crate::abi) fn op_sparql_update(v: &Value) -> Res<Value> {
     match outcome {
         GovernedUpdateOutcome::Applied { .. } => {}
         GovernedUpdateOutcome::BudgetExhausted { tripped, .. } => {
-            let mut f = limit("sparql_update_governor", 0, MAX_SPARQL_UPDATE_FUEL as usize);
-            f.refusal.message =
-                format!("sparql_update governor stopped the request: {tripped:?}").into();
-            return Err(f);
+            return Err(fail_with_details(
+                Refusal {
+                    kind: RefusalKind::ResourceLimit,
+                    dialect: None,
+                    engine: None,
+                    message: format!("sparql_update governor stopped the request: {tripped:?}")
+                        .into(),
+                },
+                json!({
+                    "code": "ResourceLimit",
+                    "limit": "sparql_update_governor",
+                    "max": MAX_SPARQL_UPDATE_FUEL,
+                    "tripped": format!("{tripped:?}"),
+                }),
+            ));
         }
     }
 

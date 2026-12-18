@@ -28,10 +28,10 @@ pub struct ArrowEgressHeader {
     pub payload_byte_len: u64,
     /// Payload + 128 header + 64-byte trailing padding.
     pub total_byte_len: u64,
-    /// BLAKE3 over the triples-side witness.
+    /// SHA-512[..32] over the triples-side witness.
     pub triples_digest: [u8; 32],
-    /// BLAKE3 over the payload region.
-    pub columnar_digest: [u8; 32], // BLAKE3 over payload region
+    /// SHA-512[..32] over the payload region.
+    pub columnar_digest: [u8; 32], // SHA-512[..32] over payload region
     // ADR §3.2 lists `reserved: [u8; 36]`, but the ADR field list cannot
     // produce a 128-byte `#[repr(C, align(64))]` struct: repr(C) natural
     // alignment pads 4 bytes after `payload_offset` (u64 fields must sit at
@@ -259,10 +259,8 @@ mod tests {
         );
     }
 
-    // The `canon_arrow_empty_v1` blake3 pin was removed from here as
-    // redundant: it compared the constructor against the same crate's own
-    // blake3 (tautological). The stronger independent witness lives in
-    // tests/receipt_v2_court.rs (`canon_arrow_empty_v1_matches_independent_blake3`),
-    // which pins the digest against an out-of-band b3sum-computed golden
-    // (EMPTY_GOLDEN).
+    // The `canon_arrow_empty_v1` pin was removed from here as redundant: it
+    // compared the constructor against the same crate's own `sha2::Sha512`
+    // (tautological). See `tests/receipt_v2_court.rs` for the out-of-band
+    // `EMPTY_GOLDEN` witness.
 }

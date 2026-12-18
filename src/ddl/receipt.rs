@@ -1,8 +1,8 @@
-//! PRD-9: one receipt per projection. `graph_digest` is
-//! BLAKE3(len||Canon(G) || len||emitter-id || len||params); every emitted file carries its own
-//! blake3 digest; `receipt_digest` folds graph digest and the sorted file digests so one
-//! value covers the whole projection. Pure function of its inputs (ARD-1): no clocks, files
-//! sorted by path.
+//! PRD-9: one receipt per projection. `graph_digest` is truncated
+//! `SHA-512[..32](len||domain || len||Canon(G) || len||emitter-id || len||params)`; every emitted
+//! file carries its own truncated `SHA-512[..32]` digest; `receipt_digest` folds graph digest and
+//! the sorted file digests so one value covers the whole projection. Pure function of its inputs
+//! (ARD-1): no clocks, files sorted by path.
 
 use sha2::{Digest, Sha512};
 
@@ -33,20 +33,24 @@ fn put(h: &mut Sha512, bytes: &[u8]) {
     h.update(bytes);
 }
 
+fn finish_hex32(h: Sha512) -> String {
+    hex::encode(&h.finalize()[..32])
+}
+
 fn graph_digest(canon: &[u8], emitter_id: &str, params: &str) -> String {
     let mut h = Sha512::new();
     put(&mut h, DOMAIN_GRAPH);
     put(&mut h, canon);
     put(&mut h, emitter_id.as_bytes());
     put(&mut h, params.as_bytes());
-    hex::encode(&h.finalize()[..32])
+    finish_hex32(h)
 }
 
 fn file_digest(bytes: &[u8]) -> String {
     let mut h = Sha512::new();
     put(&mut h, DOMAIN_FILE);
     put(&mut h, bytes);
-    hex::encode(&h.finalize()[..32])
+    finish_hex32(h)
 }
 
 fn fold(graph_hex: &str, files: &[FileDigest]) -> String {
@@ -58,7 +62,7 @@ fn fold(graph_hex: &str, files: &[FileDigest]) -> String {
         put(&mut h, f.path.as_bytes());
         put(&mut h, f.blake3_hex.as_bytes());
     }
-    hex::encode(&h.finalize()[..32])
+    finish_hex32(h)
 }
 
 fn drift(detail: String) -> DdlRefusal {

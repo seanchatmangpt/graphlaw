@@ -2,10 +2,9 @@
 //!
 //! The canon path (`src/canon.rs`) produces canonical N-Quads via purrdf's
 //! `rdfc12` entry point; `law.rs`'s identity layer digests the same canonical
-//! bytes with BLAKE3 (`blake3:...`, law.rs:1053-1067). This module binds the
-//! constitution's SHA-512 form onto the identical canonical input, so both
-//! digest families move together under any canonical-input mutation.
-//! No BLAKE3 here: the SHA-512 is computed directly over `Canon.nquads`.
+//! bytes with truncated SHA-512 (`SHA-512[..32]`). This module binds the
+//! constitution's full SHA-512 form onto the identical canonical input, so both
+//! digest forms move together under any canonical-input mutation.
 //!
 //! Reuses the existing `sha2` dependency (already pinned in Cargo.toml,
 //! `sha2 = { version = "0.10", default-features = false }`) and
@@ -88,6 +87,7 @@ fn base64url_decode(s: &str) -> Vec<u8> {
         }
     }
     debug_assert_eq!(bits, 4, "86-char base64url of 64 octets leaves 4 bits");
+    debug_assert_eq!(buf & 0xF, 0, "non-zero trailing pad bits");
     out
 }
 

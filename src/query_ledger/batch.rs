@@ -14,7 +14,7 @@ pub const FLUSH_AGE_MS: u64 = 2_000;
 /// data; `h_query` is the content address (C1 Layer-2 holds full receipts).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Descriptor {
-    /// BLAKE3 of the canonical query text.
+    /// Truncated `SHA-512[..32]` of the canonical query text.
     pub h_query: [u8; 32],
     /// Rows emitted (saturating at the producer).
     pub rows_emitted: u32,
@@ -175,7 +175,7 @@ pub struct ChainState {
     pub batches: u64,
     /// Next descriptor sequence number.
     pub next_seq: u64,
-    /// F8 promotion: per-batch `BLAKE3(.agg bytes)` recorded at flush time,
+    /// F8 promotion: per-batch truncated `SHA-512[..32](.agg bytes)` recorded at flush time,
     /// keyed by batch digest. Makes the `.agg` sidecar tamper-EVIDENT via
     /// [`QueryLedger::verify`], not spot-check-only. Batches predating the
     /// promotion (hand-minted chains) carry no entry and are unchecked here.
@@ -432,9 +432,9 @@ pub fn fold_batch(batch: &str, records: &[Descriptor]) -> BatchAgg {
     agg
 }
 
-/// Content address of a batch file: BLAKE3 of its bytes, hex-encoded. Public
-/// so courts can mint/verify content-addressed names without a direct
-/// blake3 dependency.
+/// Content address of a batch file: truncated `SHA-512[..32]` of its bytes,
+/// hex-encoded. Public so courts can mint/verify content-addressed names
+/// without a direct hash dependency.
 pub fn content_digest(bytes: &[u8]) -> String {
     digest_of(bytes)
 }

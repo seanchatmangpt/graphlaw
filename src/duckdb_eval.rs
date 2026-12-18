@@ -237,7 +237,7 @@ pub enum EvaluatorError {
     /// canonical AST graph bytes. The legacy SQL-string hash arm and the
     /// re-canonicalize-from-`ast_graph_turtle` fallback are DELETED, not
     /// gated: the only admitted hashes are over
-    /// `BLAKE3(Canon(G_AST) || P_params)` (sql-rdf Rec. section 1.4).
+    /// `SHA-512[..32](Canon(G_AST) || P_params)` (sql-rdf Rec. section 1.4).
     /// Recovery: obtain the query via `compile_turtle`, which pins
     /// `receipt_state` / `canon_graph_bytes` at compile time.
     NoCanonicalGraph(String),
@@ -337,12 +337,12 @@ impl From<frozen_duckdb::DuckDBError> for EvaluatorError {
 /// `wasm/`), so the impls are purely additive.
 ///
 /// Receipt-hash choice (documented per SQLRDF-22 G3): `query_hash` is the
-/// law-frozen admitted-statement receipt BLAKE3(Canon(G_AST) || P_params)
+/// law-frozen admitted-statement receipt SHA-512[..32](Canon(G_AST) || P_params)
 /// (sql-rdf Recommendation, section 1.4, first formula) and intentionally
 /// does NOT fold the artifact fields — the same admitted statement must keep
 /// one replay identity regardless of where (or whether) it exported bytes.
 /// Egress integrity instead rides in the artifact fields themselves: the
-/// digest IS a BLAKE3 over the exported bytes, so a tampered artifact is
+/// digest IS a SHA-512[..32] over the exported bytes, so a tampered artifact is
 /// detected by comparing `artifact_digest_hex` against the file, never by
 /// perturbing `query_hash`. The struct carries no other whole-receipt
 /// digest/IRI, so there is no additional hash to fold into.
@@ -350,7 +350,7 @@ impl From<frozen_duckdb::DuckDBError> for EvaluatorError {
 pub struct ExecutionReceipt {
     /// IRI identifying the executed query AST node
     pub query_iri: String,
-    /// Admitted-statement receipt: BLAKE3(Canon(G_AST) || P_params)
+    /// Admitted-statement receipt: SHA-512[..32](Canon(G_AST) || P_params)
     /// (sql-rdf Recommendation, section 1.4, first formula). `Canon(G_AST)`
     /// is the RDFC-1.0 canonical form of the admitted AST graph; `P_params`
     /// is the typed parameter buffer.
@@ -369,7 +369,7 @@ pub struct ExecutionReceipt {
     pub cached: bool,
     /// Cache consult cost in milliseconds (0.0 on a miss).
     pub consult_ms: f64,
-    /// SQLRDF-22 G3 (egress half): hex BLAKE3 of the file exported by a
+    /// SQLRDF-22 G3 (egress half): hex SHA-512[..32] of the file exported by a
     /// successful `COPY ... TO '<path>'` statement, streamed in 8 KiB
     /// chunks, with the byte count in [`ExecutionReceipt::artifact_bytes`].
     /// `None` when the executed statement was not a COPY-out or when the
@@ -386,7 +386,7 @@ pub struct ExecutionReceipt {
     /// receipt over refusing a successful execution). `None` when no
     /// warning applies. Skipped on the wire when `None`.
     pub artifact_warning: Option<String>,
-    /// ADR-CANONARROW Phase 3 (dual-witness): hex BLAKE3 of the columnar arm
+    /// ADR-CANONARROW Phase 3 (dual-witness): hex SHA-512[..32] of the columnar arm
     /// folded into `attest::receipt_fold::receipt_v2` — the canonical columnar
     /// byte form of `result_triples` on tabular results, or the ADR §3.1
     /// domain null digest `CANON_ARROW_EMPTY_V1` on non-tabular results.
@@ -395,7 +395,7 @@ pub struct ExecutionReceipt {
     /// (lossless-default serde pattern, SQLRDF-22 G3 contract).
     pub columnar_digest_hex: Option<String>,
     /// ADR-CANONARROW Phase 3: hex of the sealed versioned dual-witness
-    /// envelope `receipt_v2 = BLAKE3("GLAW_RECEIPT_V2" ∥ H_query ∥ H_pre ∥
+    /// envelope `receipt_v2 = SHA-512[..32]("GLAW_RECEIPT_V2" ∥ H_query ∥ H_pre ∥
     /// H_post ∥ H_triples ∥ H_columnar ∥ epoch)`. v1 verifiers are
     /// untouched (OQ-4: dual-receipt additive). `H_pre`/`H_post` fold the
     /// documented OQ-1(a) state sentinels ([`receipt_v2_state_sentinel`]);
@@ -499,19 +499,19 @@ impl<'de> serde::Deserialize<'de> for ExecutionReceipt {
 //             has no pre/post state witnesses; the sentinel is
 //             domain-separated so a future real witness cannot collide);
 //   OQ-2    — H_triples rides the SerTerm canonical JSON encoding of
-//             result_triples (fast path: serde straight into BLAKE3, no
+//             result_triples (fast path: serde straight into sha2::Sha512, no
 //             N-Triples text render);
 //   OQ-4    — dual-receipt additive: receipt_v1 verifiers untouched, v2 is
 //             a new envelope alongside v1.
 // ---------------------------------------------------------------------------
 
 /// OQ-1(a) sentinel for the `H_pre`/`H_post` fold arms of
-/// `attest::receipt_fold::receipt_v2`: BLAKE3(b"GLAW_RECEIPT_V2_STATE_SENTINEL_V1").
+/// `attest::receipt_fold::receipt_v2`: SHA-512[..32](b"GLAW_RECEIPT_V2_STATE_SENTINEL_V1").
 ///
 /// The eval path carries no pre/post state digests (ROADMAP OQ-1: the eval
 /// paths have no H_pre/H_post witnesses; resolution (a) = sentinel digests,
 /// documented as sentinels). The sentinel is a domain-separated digest, so
-/// it cannot collide with any real `BLAKE3` of execution state under the
+/// it cannot collide with any real `SHA-512[..32]` of execution state under the
 /// fold, and a future resolution-(b) upgrade (real state digests) replaces
 /// it at exactly one site ([`seal_receipt_v2`]).
 pub fn receipt_v2_state_sentinel() -> &'static [u8; 32] {
@@ -534,7 +534,7 @@ pub fn h_triples_serterm(triples: &[RdfTriple]) -> [u8; 32] {
 }
 
 /// Phase 3 `H_columnar` arm. ADR §3.1: `H_columnar_empty =
-/// BLAKE3(b"CANON_ARROW_EMPTY_V1")` for non-tabular results.
+/// SHA-512[..32](b"CANON_ARROW_EMPTY_V1")` for non-tabular results.
 ///
 /// Tabular arm: the ADR §3.2 Arrow IPC payload region is Phase 2 machinery
 /// (the frozen-duckdb arrow re-export carries no `ipc` writer, and the
@@ -616,7 +616,7 @@ pub struct BatchReceipt {
     /// Caller-supplied envelope IRI for the document.
     pub query_iri: String,
     /// Domain-separated document hash pinned by `compile_turtle_document`
-    /// (BLAKE3(0x00 || h_1 || 0x00 || h_2 || ...)); the bare single-root
+    /// (SHA-512[..32](0x00 || h_1 || 0x00 || h_2 || ...)); the bare single-root
     /// form hashes to the bare statement's own anchor.
     pub doc_hash: [u8; 32],
     /// One receipt per executed member, in spine order. On failure this
@@ -679,7 +679,7 @@ struct StmtCacheSeam {
     /// compiles — NOT the SQL text. This is the charter-A04 seam: cache-hit
     /// dispatch consults the digest, so the lookup path never needs SQL
     /// synthesis. Hand-built ASTs without a graph anchor fall back to
-    /// BLAKE3 of the (already-carried) SQL string — still digest-keyed,
+    /// SHA-512[..32] of the (already-carried) SQL string — still digest-keyed,
     /// still synthesis-free. `prepared_hits` counts reuse events. Entries
     /// are evicted FIFO at `PREPARED_STATEMENT_CACHE_CAPACITY` and flushed
     /// on any stored-data mutation so stale plans cannot survive a schema
@@ -711,7 +711,7 @@ impl StmtCacheSeam {
 
 /// Statement-cache mirror key: the canonical AST digest `h_ast` when the
 /// compile was graph-backed (the `receipt_state` anchor pinned by
-/// `compile_turtle`), otherwise a BLAKE3 digest of the already-carried SQL
+/// `compile_turtle`), otherwise a SHA-512[..32] digest of the already-carried SQL
 /// text. Both arms are 32-byte digests; neither synthesizes SQL.
 fn stmt_cache_key(compiled: &crate::sql_ast::CompiledQuery) -> [u8; 32] {
     match compiled.receipt_state {
@@ -771,7 +771,7 @@ pub fn hash_param_buffer(hasher: &mut Sha512, params: &[SqlLiteral]) {
 /// Fixed-width parameter-vector budget (charter A03): parameter vectors whose
 /// `P_params` encoding totals at most this many bytes fold as ONE contiguous
 /// stack-buffer update (no dynamic flattening, no heap); larger vectors fold
-/// as a standalone 32-byte BLAKE3 digest of the full encoding.
+/// as a standalone 32-byte SHA-512[..32] digest of the full encoding.
 pub const PARAM_BYTES_INLINE: usize = 64;
 
 /// Small-vec style parameter encoding (`P_params`, charter A03):
@@ -780,7 +780,7 @@ pub const PARAM_BYTES_INLINE: usize = 64;
 ///   layout [`hash_param_buffer`] emits) held in a stack buffer and folded as
 ///   a single `Hasher::update`. Bit-identical to the reference fold.
 /// - `Digest`: buffers above the inline budget fold as
-///   `BLAKE3(hash_param_buffer encoding)` — a fixed 32-byte node instead of
+///   `SHA-512[..32](hash_param_buffer encoding)` — a fixed 32-byte node instead of
 ///   the raw bytes. This branch is an ENCODING DIVERGENCE from the raw-byte
 ///   reference (different digest by construction); the receipt path only
 ///   admits the `Inline` branch and falls back to the reference fold above
@@ -1543,8 +1543,8 @@ impl GraphLawDuckDB {
         // 1. Compute the receipt hash. When the compile was graph-backed,
         // this is the admitted-statement receipt of the sql-rdf
         // Recommendation section 1.4 first formula, TC-HOT-01 two-node
-        // form: H_query = BLAKE3(h_ast || P_params) where
-        // h_ast = BLAKE3(Canon(G_AST)) is pinned at compile time in
+        // form: H_query = SHA-512[..32](h_ast || P_params) where
+        // h_ast = SHA-512[..32](Canon(G_AST)) is pinned at compile time in
         // `receipt_state` (a 32-byte Copy), so a receipt costs ONE fresh
         // hasher + one stack-buffer update + finalize — bit-identical to
         // `admitted_statement_hash` by construction (same formula).
@@ -1564,7 +1564,7 @@ impl GraphLawDuckDB {
         // C1 consult seam (designs/C1-cache.md): only statements the
         // compiler classified `cacheable` (C1-a bit, SelectStatement arm)
         // are ever consulted or stored. The cache key is the admitted-
-        // statement receipt hash `H_query = BLAKE3(Canon(G_AST) || P_params)`
+        // statement receipt hash `H_query = SHA-512[..32](Canon(G_AST) || P_params)`
         // (sql-rdf Rec. section 1.4, first formula), so a flipped literal
         // parameter forks to a different entry by construction.
         if cache_consult
@@ -1913,7 +1913,7 @@ impl GraphLawDuckDB {
 
         // SQLRDF-22 G3 (egress half): a successful `COPY ... TO '<path>'`
         // statement exports bytes; witness them on the receipt by streaming
-        // the file through BLAKE3. Read/hash failure keeps the receipt (the
+        // the file through sha2::Sha512. Read/hash failure keeps the receipt (the
         // execution itself succeeded) and records a typed warning instead —
         // never a panic, never a lost receipt.
         let (mut artifact_digest_hex, mut artifact_bytes, mut artifact_warning) =
@@ -1966,7 +1966,7 @@ impl GraphLawDuckDB {
     /// Executes an admitted sql-rdf statement, computing the execution
     /// receipt as the admitted-statement receipt of the sql-rdf
     /// Recommendation section 1.4 first formula:
-    /// `H_query = BLAKE3(Canon(G_AST) || P_params)`.
+    /// `H_query = SHA-512[..32](Canon(G_AST) || P_params)`.
     ///
     /// `ast_turtle` is the admitted AST graph document (Turtle) that produced
     /// `compiled`; it is canonicalized via RDFC-1.0
@@ -1984,7 +1984,7 @@ impl GraphLawDuckDB {
     ) -> Result<ExecutionReceipt, EvaluatorError> {
         // R1 / P28-SIL §3.1: when `ast_turtle` is the same graph document
         // the compile carried, the receipt from `eval_ast_query` is already
-        // the two-node H_query = BLAKE3(h_ast || P_params) — via the
+        // the two-node H_query = SHA-512[..32](h_ast || P_params) — via the
         // compile-time `receipt_state` anchor (bit-identical to
         // `admitted_statement_hash` by construction) or the carried
         // `canon_graph_bytes` — so it is returned WITHOUT a redundant canon
@@ -2510,7 +2510,7 @@ ex:Q a sql:SelectStatement ;
         let canonical = canonical_ast_graph_bytes(turtle).expect("canonical bytes");
         assert!(!canonical.is_empty());
 
-        // Formula check: the receipt hash equals a direct BLAKE3 over the
+        // Formula check: the receipt hash equals a direct SHA-512[..32] over the
         // canonical graph bytes || the typed parameter buffer.
         let expected = admitted_statement_hash(&canonical, &compiled.params);
 
@@ -2900,7 +2900,7 @@ _:mergeStatement a sql:MergeIntoStatement ;
 
     /// SQLRDF-22 G3 inline court: a successful `COPY ... TO` eval must
     /// carry the artifact digest + byte count on the receipt, matching an
-    /// independent std::fs read + BLAKE3 of the file (Chicago: real file,
+    /// independent std::fs read + SHA-512[..32] of the file (Chicago: real file,
     /// real frozen-duckdb, no mocks).
     #[test]
     fn g3_copy_to_receipt_carries_artifact_digest() {

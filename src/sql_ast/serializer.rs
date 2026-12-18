@@ -553,7 +553,7 @@ impl SetOperationStatement {
     /// This is a composite (non-`SelectStatement`) arm: `CompiledQuery::
     /// raw_compiled` keeps `cacheable: false`, the C1-a memo never admits it,
     /// and `compile_turtle` stamps the receipt anchor
-    /// `h_ast = BLAKE3(Canon(G_AST))` on the returned query unchanged
+    /// `h_ast = SHA-512[..32](Canon(G_AST))` on the returned query unchanged
     /// (sql-rdf Rec. section 1.4 receipt law).
     pub fn compile_set_operation(&self) -> Result<CompiledQuery, AstError> {
         let mut params = Vec::new();

@@ -3,11 +3,11 @@
 //! A data graph enters quarantine as text. It is parsed by graphlaw's own
 //! dialect router, validated by the EXISTING graphlaw SHACL admission gate
 //! ([`crate::law::Step::AdmitShacl`]) or the EXISTING ShEx validator
-//! ([`crate::shex::validate_shape_map`]), and either admitted with a BLAKE3
+//! ([`crate::shex::validate_shape_map`]), and either admitted with a truncated `SHA-512[..32]`
 //! receipt or refused with a typed kind and machine-readable details. No
 //! validation logic lives here; graphlaw stays the only route to purrdf.
 //!
-//! Receipt = BLAKE3 over a domain tag, the verdict, the dialect tags, the
+//! Receipt = truncated `SHA-512[..32]` over a domain tag, the verdict, the dialect tags, the
 //! RDFC-1.0 canonical identity of the data graph (`LawState::id`, so
 //! serialization-only differences hash identically) and the exact shapes /
 //! shape-map bytes, each length-prefixed.
@@ -388,7 +388,7 @@ pub struct RefusalDetail {
 pub enum Verdict {
     /// The data graph conforms; the receipt binds input bytes and verdict.
     Admitted {
-        /// BLAKE3 receipt.
+        /// Truncated `SHA-512[..32]` receipt.
         receipt_blake3: [u8; 32],
     },
     /// The data graph was refused.

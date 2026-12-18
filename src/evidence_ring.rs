@@ -3,7 +3,7 @@
 //! Query execution receipts are pushed wait-free into a structurally
 //! single-producer/single-consumer ring ([`rtrb`], 4096 slots) and drained by
 //! a dedicated thread into an append-only NDJSON ledger whose lines form one
-//! linear BLAKE3 `parent -> child` chain, mirroring the conventions of
+//! linear truncated `SHA-512[..32]` `parent -> child` chain, mirroring the conventions of
 //! [`crate::receipt_store`]: canonical JSON (fixed key order, no whitespace),
 //! content-bound digests, atomic batch writes (single `write_all` + flush,
 //! fsync every 16 flushes for a ~1s crash window; a torn tail is detected via
@@ -49,7 +49,7 @@ const FSYNC_EVERY: usize = 16;
 #[repr(C)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct RingDescriptor {
-    /// Admitted-statement receipt hash H_query = BLAKE3(Canon(G_AST) || P_params).
+    /// Admitted-statement receipt hash H_query = SHA-512[..32](Canon(G_AST) || P_params).
     pub h_query: [u8; 32],
     /// Rows the query emitted.
     pub rows_emitted: u64,
@@ -131,7 +131,7 @@ struct EvidenceSlot {
 pub enum RingError {
     /// Ledger directory could not be created or the ledger written.
     Io(String),
-    /// The ledger does not form one linear BLAKE3 parent -> child chain.
+    /// The ledger does not form one linear truncated SHA-512[..32] parent -> child chain.
     BrokenChain {
         /// Where the chain breaks.
         detail: String,
@@ -246,8 +246,17 @@ fn hex(bytes: &[u8]) -> String {
 /// Genesis parent digest (all-zero hex).
 const GENESIS: &str = "0000000000000000000000000000000000000000000000000000000000000000";
 
+/// Truncated `SHA-512[..32](parent_hex || body_without_child)` digest.
+fn child_digest(parent: &str, body: &str) -> String {
+    use sha2::{Digest, Sha512};
+    let mut h = Sha512::new();
+    h.update(parent.as_bytes());
+    h.update(body.as_bytes());
+    hex::encode(&h.finalize()[..32])
+}
+
 /// Canonical NDJSON ledger line: fixed key order, no whitespace.
-/// `child = BLAKE3(parent_hex || body_without_child)` — the receipt_store
+/// `child = SHA-512[..32](parent_hex || body_without_child)` — the receipt_store
 /// parent -> child convention. Returns (full line with trailing newline, child).
 fn encode_line(seq: u64, kind: &str, body: &str, parent: &str) -> (String, String) {
     use std::fmt::Write as _;
@@ -257,11 +266,7 @@ fn encode_line(seq: u64, kind: &str, body: &str, parent: &str) -> (String, Strin
         line,
         "{{\"seq\":{seq},\"kind\":\"{kind}\",{body}\"parent\":\"{parent}\""
     );
-    use sha2::{Digest, Sha512};
-    let mut h = Sha512::new();
-    h.update(parent.as_bytes());
-    h.update(line.as_bytes());
-    let child = hex(&h.finalize()[..32]);
+    let child = child_digest(parent, &line);
     line.push_str(",\"child\":\"");
     line.push_str(&child);
     line.push_str("\"}\n");
@@ -1032,11 +1037,7 @@ impl ChainState {
                 detail: format!("line {line_no}: parent is not the chain head"),
             });
         }
-        use sha2::{Digest, Sha512};
-        let mut h = Sha512::new();
-        h.update(self.parent.as_bytes());
-        h.update(p.body.as_bytes());
-        if hex(&h.finalize()[..32]) != p.child {
+        if child_digest(&self.parent, p.body) != p.child {
             return Err(RingError::BrokenChain {
                 detail: format!("line {line_no}: child digest mismatch"),
             });

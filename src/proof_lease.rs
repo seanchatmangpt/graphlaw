@@ -3,7 +3,7 @@
 //! `check_proof` re-performs a proof document's recorded inferences against
 //! a source program — but nothing binds the check to the exact source bytes
 //! a caller meant to check. [`verify_leased_proof`] closes that: the source
-//! bytes are content-addressed (BLAKE3, the same digest the N3 parser mints
+//! bytes are content-addressed (`SHA-512[..32]`, first 256 bits, lowercase hex — the same digest the N3 parser mints
 //! into every `SourceRef` at parse time and a fact step records as
 //! `pe:sourceDigest`), and the check only runs when the caller's lease
 //! digest matches. The checker's own hardened policy (P01 H1–H3) then
@@ -19,7 +19,7 @@ use crate::n3::proof_check_n3::check_proof;
 pub const MAX_LEASED_SOURCE_BYTES: usize = 16 * 1024 * 1024;
 /// Maximum proof-document bytes [`verify_leased_proof`] will check.
 pub const MAX_LEASED_PROOF_BYTES: usize = 16 * 1024 * 1024;
-/// Exact length of a lease digest: BLAKE3 as lowercase hex.
+/// Exact length of a lease digest: `SHA-512[..32]` (first 256 bits) as lowercase hex.
 pub const LEASE_DIGEST_HEX_LEN: usize = 64;
 
 /// Why [`verify_leased_proof`] refused to check a proof.
@@ -31,7 +31,7 @@ pub enum ProofLeaseError {
     LeaseDigestMismatch {
         /// What the caller's lease covers.
         lease_digest: String,
-        /// The BLAKE3 of the source bytes as presented.
+        /// The `SHA-512[..32]` (first 256 bits, lowercase hex) of the source bytes as presented.
         source_digest: String,
     },
     /// The source program or the proof document is not readable N3.
@@ -172,7 +172,7 @@ pub fn verify_leased_proof(
     check_proof(source, proof, label).map_err(|error| ProofLeaseError::Parse(error.to_string()))
 }
 
-/// The BLAKE3 hex of `source`'s exact bytes — the lease binding value.
+/// The `SHA-512[..32]` (first 256 bits, lowercase hex) of `source`'s exact bytes — the lease binding value.
 pub fn lease_digest_source(source: &str) -> String {
     crate::attest::lease_digest(source.as_bytes())
 }

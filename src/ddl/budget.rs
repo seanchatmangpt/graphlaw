@@ -8,20 +8,36 @@ pub const MAX_EMIT_WORK_ITEMS: usize = 200_000;
 
 /// Deterministic work estimate: counts of every model element an emitter walks.
 pub fn estimate(m: &Model) -> usize {
-    let mut n = m.types.len() + m.objects.len() + m.predicates.len() + m.actions.len();
-    n += m.tasks.len() + m.methods.len() + m.init.len() + m.goal.len() + m.shocks.len();
-    n += m.tables.len();
+    let mut n = m
+        .types
+        .len()
+        .saturating_add(m.objects.len())
+        .saturating_add(m.predicates.len())
+        .saturating_add(m.actions.len())
+        .saturating_add(m.tasks.len())
+        .saturating_add(m.methods.len())
+        .saturating_add(m.init.len())
+        .saturating_add(m.goal.len())
+        .saturating_add(m.shocks.len())
+        .saturating_add(m.tables.len());
     for p in &m.predicates {
         n = n.saturating_add(p.args.len());
     }
     for a in &m.actions {
-        n = n.saturating_add(a.params.len() + a.pre.len() + a.eff.len());
+        n = n
+            .saturating_add(a.params.len())
+            .saturating_add(a.pre.len())
+            .saturating_add(a.eff.len());
     }
     for t in &m.tasks {
         n = n.saturating_add(t.params.len());
     }
     for me in &m.methods {
-        n = n.saturating_add(me.params.len() + me.pre.len() + me.subtasks.len() + me.order.len());
+        n = n
+            .saturating_add(me.params.len())
+            .saturating_add(me.pre.len())
+            .saturating_add(me.subtasks.len())
+            .saturating_add(me.order.len());
     }
     for t in &m.tables {
         n = n.saturating_add(t.columns.len());

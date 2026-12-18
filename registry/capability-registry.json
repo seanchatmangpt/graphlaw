@@ -5154,18 +5154,18 @@
   "receipt_surface": {
     "files": [
       {
-        "blake3": "blake3:0b310d2860cfbb6278dc8ee3bacb73e250aa468e3aa1fe51ae3648833f7b30b1",
-        "bytes": 150118,
+        "blake3": "blake3:2d967b70afe6723901ffa3254e8fa0c206775d654f0a9acaac0fcbb655a689f5",
+        "bytes": 150284,
         "path": "src/duckdb_eval.rs"
       },
       {
-        "blake3": "blake3:cdb7036b1287bc42b213742ca18fea54cd7cfa244cf829addd112b4f9a03b42b",
-        "bytes": 241417,
+        "blake3": "blake3:b8e932befde644aa570853f07d60d960f4a2768295f5cd25decb1a3a79161737",
+        "bytes": 241827,
         "path": "src/sql_ast.rs"
       },
       {
-        "blake3": "blake3:09655c17c003be165176a6cf99fe2964ab08a1b11c13e85e27ac2fd6da4b9d64",
-        "bytes": 33453,
+        "blake3": "blake3:550a38f5d8ae7b139d2bc4990267f9e20ffaf4f2179924328caaf2567a8e8790",
+        "bytes": 33495,
         "path": "src/sql_ast/ast.rs"
       },
       {
@@ -5174,8 +5174,8 @@
         "path": "src/sql_ast/refusals.rs"
       },
       {
-        "blake3": "blake3:522d2fa6d53d489015621f3584e6e50f00a4fbe6aaf28937e53c959355a48dfd",
-        "bytes": 23626,
+        "blake3": "blake3:a165d0159c858139aa5bd83f4dd7b2f4dbe6bee1c0f98046c21318589c0b4b6c",
+        "bytes": 23633,
         "path": "src/sql_ast/serializer.rs"
       },
       {
@@ -5186,7 +5186,7 @@
     ],
     "schema": "graphlaw.receipt-surface/1"
   },
-  "receipt_surface_blake3": "blake3:89ccd61c206e5e6ce955c6a0c29253ebd62a532c0c4a7796303cb344f9903c18",
+  "receipt_surface_blake3": "blake3:d30dde06ab8d29e3b7c8e000344584f892a9cab31668b7dcd7f4e5f10de01549",
   "refusal_codes": [
     {
       "code": "Refused",
@@ -5822,7 +5822,7 @@
     "owl-rl",
     "d"
   ],
-  "registry_blake3": "blake3:0d2175bd37a1b55e7fcfd463278c678d6a97dbd5891536d745a14aab01bd6c63",
+  "registry_blake3": "blake3:7832ffed96fc2a45f94ad33d157ed6e1c6651a88b9b73d240b1fb84f47c1dc29",
   "schema": "graphlaw.capability-registry/1",
   "surface_blake3": "blake3:cf9cdf23f14bf1fff7b090a8d365e8742f435b088e6f1f1ddc13cbab104760a4"
 }

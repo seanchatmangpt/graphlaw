@@ -99,9 +99,9 @@ fn split_statements(sql: &str) -> Result<Vec<String>, DdlRefusal> {
                     ));
                 }
                 '$' => {
-                    let mut look = chars.clone();
+                    let look = chars.clone();
                     let mut is_dollar_quote = false;
-                    while let Some(n) = look.next() {
+                    for n in look {
                         if n == '$' {
                             is_dollar_quote = true;
                             break;

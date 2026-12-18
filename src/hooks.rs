@@ -28,7 +28,7 @@
 //! firing mints its own blank nodes). Hooks run in ascending `kh:priority`
 //! (ties by IRI) and rounds repeat until no new row appears, so the result is a
 //! fixpoint. Each firing also records a deterministic marker
-//! (`<urn:graphlaw:hook-firing:blake3> a kh:Firing ; kh:hook <hook>`) in the
+//! (`<urn:graphlaw:hook-firing:sha512-32> a kh:Firing ; kh:hook <hook>`) in the
 //! state, so a row fires at most once *per state lineage*: materializing an
 //! already-saturated state changes nothing, and blank-node minting cannot make
 //! a stable pack diverge or duplicate. Unknown `kh:kind`, `kh:effect` or handler is refused
@@ -529,7 +529,7 @@ const MAX_TERM_DEPTH: usize = 128;
 
 fn encode_term(out: &mut String, t: &TermValue) {
     // Over-deep terms drop the partial encoding and degrade to a marker that
-    // folds in the exact length + BLAKE3 of the WHOLE term (iterative walk),
+    // folds in the exact length + SHA-512[..32] of the WHOLE term (iterative walk),
     // so two distinct over-deep terms never collide. `try_canonical_term` is
     // the typed path.
     let start = out.len();
@@ -540,7 +540,7 @@ fn encode_term(out: &mut String, t: &TermValue) {
     }
 }
 
-/// Exact byte length and BLAKE3 (hex) of the unbounded canonical encoding of
+/// Exact byte length and SHA-512[..32] (hex) of the unbounded canonical encoding of
 /// `t`, computed with an explicit stack so depth cannot overflow the call stack.
 fn whole_term_digest(t: &TermValue) -> (usize, String) {
     enum Item<'a> {
@@ -569,7 +569,7 @@ fn whole_term_digest(t: &TermValue) -> (usize, String) {
                 let _ = encode_term_depth(&mut piece, leaf, 0);
             }
         }
-        len += piece.len();
+        len = len.saturating_add(piece.len());
         hasher.update(piece.as_bytes());
     }
     let digest = hasher.finalize();
@@ -618,7 +618,7 @@ pub fn try_canonical_term(t: &TermValue) -> Result<String, String> {
 }
 
 /// Canonical, explicit encoding of one term (no `Debug`). Terms nested deeper
-/// than 128 RDF-star levels encode a `!DEPTH<len>:<blake3>` marker over the
+/// than 128 RDF-star levels encode a `!DEPTH<len>:<sha512-32>` marker over the
 /// whole term (distinct over-deep terms get distinct markers); use
 /// [`try_canonical_term`] for a typed error.
 pub fn canonical_term(t: &TermValue) -> String {
@@ -627,7 +627,7 @@ pub fn canonical_term(t: &TermValue) -> String {
     out
 }
 
-/// The idempotency marker IRI of one hook firing: BLAKE3 over the hook IRI and
+/// The idempotency marker IRI of one hook firing: SHA-512[..32] over the hook IRI and
 /// the bound variables sorted by name, each explicitly length-prefix encoded.
 /// Independent of projection/row order and of Rust `Debug` formatting.
 pub fn firing_marker(hook_iri: &str, bound: &[(String, TermValue)]) -> String {

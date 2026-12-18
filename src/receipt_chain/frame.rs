@@ -1,4 +1,4 @@
-//! One OCEL causal frame + the denial lane bitfield + the rolling BLAKE3
+//! One OCEL causal frame + the denial lane bitfield + the rolling SHA-512[..32]
 //! receipt chain (byte-exact port of `bcinr-powl-receipt 26.7.28`).
 
 /// A packed object reference encoding type index (high 8 bits) and object
@@ -144,7 +144,7 @@ pub struct OcelCausalFrame {
     pub node_kind: u8,
     /// Internal padding to maintain 128-byte alignment.
     pub pad: [u8; 5],
-    /// BLAKE3 hash of the preceding frame (or genesis zeros for the first
+    /// SHA-512[..32] hash of the preceding frame (or genesis zeros for the first
     /// frame).
     pub prior_hash: [u8; 32],
 }
@@ -234,9 +234,9 @@ impl OcelCausalFrame {
     }
 }
 
-/// Rolling BLAKE3 receipt for an ordered sequence of [`OcelCausalFrame`]s:
-/// `chain_hash(t+1) = BLAKE3(chain_hash(t) || frame_bytes(t+1))`.
-/// The genesis hash is BLAKE3 of 32 zero bytes.
+/// Rolling SHA-512[..32] receipt for an ordered sequence of [`OcelCausalFrame`]s:
+/// `chain_hash(t+1) = SHA-512[..32](chain_hash(t) || frame_bytes(t+1))`.
+/// The genesis hash is SHA-512[..32] of 32 zero bytes.
 ///
 /// Worked example of the chain rule, with real hash values produced by
 /// this exact code path:
@@ -301,7 +301,7 @@ pub struct OcelCausalReceipt {
 
 impl OcelCausalReceipt {
     /// Create a genesis receipt for the given `run_id`. The initial
-    /// `chain_hash` is BLAKE3 of 32 zero bytes.
+    /// `chain_hash` is SHA-512[..32] of 32 zero bytes.
     ///
     /// ```
     /// use graphlaw::receipt_chain::frame::OcelCausalReceipt;

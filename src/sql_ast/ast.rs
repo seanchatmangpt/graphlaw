@@ -665,7 +665,7 @@ pub struct CompiledQuery {
     pub params: Vec<SqlLiteral>,
     /// The admitted AST graph (Turtle source) this query was compiled from,
     /// when the compile was graph-backed. When present, the execution receipt
-    /// hash is BLAKE3(Canon(G_AST) || P_params) (sql-rdf Rec. section 1.4);
+    /// hash is SHA-512[..32](Canon(G_AST) || P_params) (sql-rdf Rec. section 1.4);
     /// when `None` (hand-built ASTs), the legacy SQL-string hash is used.
     /// LANE L5 minimal seam (SQLRDF-09), disclosed: field added by lane L5.
     pub ast_graph_turtle: Option<String>,
@@ -673,15 +673,15 @@ pub struct CompiledQuery {
     /// (`Canon(G_AST)`), computed exactly ONCE per `compile_turtle` and
     /// carried here so the eval/receipt path never re-parses or
     /// re-canonicalizes per receipt (R1 moonshot). Receipt law is unchanged:
-    /// `H_query = BLAKE3(Canon(G_AST) || P_params)` (sql-rdf Rec. section
+    /// `H_query = SHA-512[..32](Canon(G_AST) || P_params)` (sql-rdf Rec. section
     /// 1.4). `None` for hand-built ASTs (legacy SQL-string hash applies).
     /// Failure to canonicalize at compile time is a typed
     /// `AstError::ShaclViolation` carrying the REFUSAL-01 marker.
     pub canon_graph_bytes: Option<Vec<u8>>,
     /// Receipt anchor `h_ast` (P28-SIL §3.1, TC-HOT-01 two-node formula):
-    /// `h_ast = BLAKE3(Canon(G_AST))`, computed exactly once at
+    /// `h_ast = SHA-512[..32](Canon(G_AST))`, computed exactly once at
     /// `compile_turtle` time. Per receipt, eval hashes
-    /// `H_query = BLAKE3(h_ast || P_params)` (sql-rdf Rec. section 1.4
+    /// `H_query = SHA-512[..32](h_ast || P_params)` (sql-rdf Rec. section 1.4
     /// first formula, two-node form) with ONE fresh hasher + two updates +
     /// finalize — a 32-byte Copy instead of a ~2KB hasher clone, and no
     /// O(|Canon|) re-absorb per receipt. `None` for hand-built ASTs
@@ -764,7 +764,7 @@ impl CompiledQuery {
 /// A compiled statement-sequence document (SQLRDF-23, compile half): the
 /// members in spine order plus the domain-separated document hash.
 ///
-/// `doc_hash = BLAKE3(0x00 || h_1 || 0x00 || h_2 || ...)` where each `h_i` is
+/// `doc_hash = SHA-512[..32](0x00 || h_1 || 0x00 || h_2 || ...)` where each `h_i` is
 /// the member's `receipt_state` anchor — the 0x00 separators are the domain
 /// separation from any bare-form hash, so a sequence-of-one hashes
 /// differently from the bare single-root form of the same statement (the
@@ -783,7 +783,7 @@ pub struct CompiledDocument {
     pub atomic: bool,
 }
 
-// TC-HOT-01: `receipt_state` now carries `h_ast = BLAKE3(Canon(G_AST))` as a
+// TC-HOT-01: `receipt_state` now carries `h_ast = SHA-512[..32](Canon(G_AST))` as a
 // 32-byte Copy digest, so `PartialEq` compares it directly (a plain
 // `[u8; 32]` equality — same law as before, cheaper mechanics).
 impl PartialEq for CompiledQuery {

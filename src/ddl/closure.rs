@@ -191,17 +191,29 @@ pub fn prune_with_budget(m: &Model, derived_fact_budget: usize) -> Result<Model,
     if m.init.len() > MAX_DATALOG_FACTS {
         return Err(limit("MAX_DATALOG_FACTS"));
     }
+    let mut obj_ty: BTreeMap<&str, &str> = BTreeMap::new();
+    for o in &m.objects {
+        if obj_ty.insert(o.name.as_str(), o.ty.as_str()).is_some() {
+            return Err(DdlRefusal::Malformed {
+                detail: format!("duplicate object name `{}`", o.name),
+            });
+        }
+    }
+    let mut seen_types: BTreeSet<&str> = BTreeSet::new();
+    let mut parent: BTreeMap<&str, &str> = BTreeMap::new();
+    for t in &m.types {
+        if !seen_types.insert(t.name.as_str()) {
+            return Err(DdlRefusal::Malformed {
+                detail: format!("duplicate type name `{}`", t.name),
+            });
+        }
+        if let Some(p) = t.parent.as_deref() {
+            parent.insert(t.name.as_str(), p);
+        }
+    }
     let mut ctx = Ctx {
-        obj_ty: m
-            .objects
-            .iter()
-            .map(|o| (o.name.as_str(), o.ty.as_str()))
-            .collect(),
-        parent: m
-            .types
-            .iter()
-            .filter_map(|t| t.parent.as_deref().map(|p| (t.name.as_str(), p)))
-            .collect(),
+        obj_ty,
+        parent,
         objects: m.objects.iter().map(|o| o.name.as_str()).collect(),
         steps: 0,
     };

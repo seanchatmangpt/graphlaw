@@ -651,17 +651,17 @@ impl ReasonerLimitCensus for n3::ReasonerLimit {
             }
             n3::ReasonerLimit::BackwardDepth => (
                 "n3_backward_depth",
-                options.max_backward_depth + 1,
+                options.max_backward_depth.saturating_add(1),
                 options.max_backward_depth,
             ),
             n3::ReasonerLimit::BackwardSolutionsPerGoal => (
                 "n3_backward_solutions_per_goal",
-                options.max_backward_solutions_per_goal + 1,
+                options.max_backward_solutions_per_goal.saturating_add(1),
                 options.max_backward_solutions_per_goal,
             ),
             n3::ReasonerLimit::TermSize => (
                 "n3_term_bytes",
-                options.max_term_bytes + 1,
+                options.max_term_bytes.saturating_add(1),
                 options.max_term_bytes,
             ),
             // The fork enforces nesting depth as a parser/reasoner const
@@ -672,7 +672,7 @@ impl ReasonerLimitCensus for n3::ReasonerLimit {
             }
             n3::ReasonerLimit::ClosureSize => (
                 "n3_total_bytes",
-                options.max_total_bytes + 1,
+                options.max_total_bytes.saturating_add(1),
                 options.max_total_bytes,
             ),
             n3::ReasonerLimit::ClosureFacts => (

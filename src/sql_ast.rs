@@ -1897,7 +1897,7 @@ pub fn validate_ast_shacl(turtle_dataset: &str, shapes_ttl: &str) -> Result<(), 
 /// statement classes compile from `sql:targetTable` and assignment literals.
 /// `ConnectStatement` and `DisconnectStatement` refuse here, before any engine call.
 /// Charter-A04 seam: process-wide `h_ast → Arc<CompiledQuery>` memoization.
-/// A repeated identical admitted graph (same `h_ast = BLAKE3(Canon(G_AST))`)
+/// A repeated identical admitted graph (same `h_ast = SHA-512[..32](Canon(G_AST))`)
 /// must never re-run `serialize_expr` (or SHACL validation / RDFC-1.0
 /// canonicalization for the re-render): the memo returns the already-admitted
 /// compiled form. Arc-fed so the stored compiled query is never re-built —
@@ -2000,9 +2000,9 @@ pub fn compile_turtle(turtle: &str) -> Result<CompiledQuery, AstError> {
     let compiled = compile_statement_arm(&reader, &node, kind.as_str());
     let compiled = compiled.map(|mut cq| {
         // P28-SIL §3.1 + TC-HOT-01 two-node formula: pin the receipt anchor
-        // `h_ast = BLAKE3(Canon(G_AST))` exactly ONCE at compile time —
+        // `h_ast = SHA-512[..32](Canon(G_AST))` exactly ONCE at compile time —
         // BEFORE moving the bytes into `canon_graph_bytes`. Eval then
-        // computes `H_query = BLAKE3(h_ast || P_params)` with one fresh
+        // computes `H_query = SHA-512[..32](h_ast || P_params)` with one fresh
         // hasher per receipt.
         cq.receipt_state = Some(h_ast);
         cq.ast_graph_turtle = Some(turtle.to_string());
@@ -2288,7 +2288,7 @@ pub fn compile_turtle_document(turtle: &str) -> Result<CompiledDocument, AstErro
     match (bare, seq) {
         (Some((node, kind)), None) => {
             // Bare single root: unchanged member ladder; doc_hash = h_doc =
-            // BLAKE3(Canon(G_AST)) — the same anchor compile_turtle pins as
+            // SHA-512[..32](Canon(G_AST)) — the same anchor compile_turtle pins as
             // receipt_state, so bare identity is bit-for-bit. Atomic mode is
             // a sequence-root-only feature; a bare root compiles non-atomic.
             require_statement_index(&reader, &node)?;
@@ -2733,17 +2733,30 @@ impl DatasetReader {
             let mut q = false;
             let mut iri = false;
             let mut cut = lb.len();
-            for (idx, ch) in lb.iter().enumerate() {
-                match *ch {
-                    b'"' if !iri => q = !q,
-                    b'<' if !q => iri = true,
-                    b'>' if !q => iri = false,
-                    b'#' if !q && !iri => {
+            let mut idx = 0usize;
+            while idx < lb.len() {
+                if q {
+                    if lb[idx] == b'\\' {
+                        idx = (idx + 2).min(lb.len());
+                        continue;
+                    }
+                    if lb[idx] == b'"' {
+                        q = false;
+                    }
+                    idx += 1;
+                    continue;
+                }
+                match lb[idx] {
+                    b'"' if !iri => q = true,
+                    b'<' => iri = true,
+                    b'>' => iri = false,
+                    b'#' if !iri => {
                         cut = idx;
                         break;
                     }
                     _ => {}
                 }
+                idx += 1;
             }
             doc.push_str(&line[..cut]);
             doc.push('\n');

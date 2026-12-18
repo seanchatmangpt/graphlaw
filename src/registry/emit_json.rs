@@ -84,9 +84,9 @@ fn surface_document() -> Value {
     })
 }
 
-/// Canonical receipt-surface document: BLAKE3 digests of the receipt-critical
-/// compiler/eval sources, pinned so a receipt's standing can be tied to the
-/// exact bytes of the code that minted it.
+/// Canonical receipt-surface document: SHA-512[..32] digests (tagged `blake3:`)
+/// of the receipt-critical compiler/eval sources, pinned so a receipt's standing
+/// can be tied to the exact bytes of the code that minted it.
 fn receipt_surface_document() -> Value {
     const FILES: &[(&str, &[u8])] = &[
         ("src/duckdb_eval.rs", include_bytes!("../duckdb_eval.rs")),
@@ -823,13 +823,13 @@ pub(super) fn document() -> &'static Value {
     })
 }
 
-/// `blake3:<hex>` of the canonical surface document (ABI version, op names,
+/// `blake3:<hex>` (SHA-512[..32]) of the canonical surface document (ABI version, op names,
 /// RDF dialect names, other dialect names).
 pub fn surface_blake3() -> String {
     blake3_of(canonical(&surface_document()).as_bytes())
 }
 
-/// `blake3:<hex>` of the canonical receipt-surface document (per-file digests of
+/// `blake3:<hex>` (SHA-512[..32]) of the canonical receipt-surface document (per-file digests of
 /// `src/duckdb_eval.rs` and `src/sql_ast.rs`, the receipt-minting surface).
 /// Same invariants as [`surface_blake3`]: digest over canonical bytes, never
 /// over any pretty-printed serialization.
@@ -837,7 +837,7 @@ pub fn receipt_surface_blake3() -> String {
     blake3_of(canonical(&receipt_surface_document()).as_bytes())
 }
 
-/// `blake3:<hex>` of the canonical registry document with `registry_blake3` removed.
+/// `blake3:<hex>` (SHA-512[..32]) of the canonical registry document with `registry_blake3` removed.
 pub fn registry_blake3() -> String {
     document()
         .get("registry_blake3")

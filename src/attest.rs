@@ -6,8 +6,9 @@
 //! verification needs only the payload, the attestation and a caller-supplied
 //! [`TrustedKeys`] set: no network, no clock.
 //!
-//! Attestation fields (all lowercase hex): `payload_blake3` is the BLAKE3 of
-//! the canonical payload, `key_id` is the BLAKE3 of the 32-byte public key,
+//! Attestation fields (all lowercase hex): `payload_blake3` is the
+//! `SHA-512[..32]` (first 256 bits) of the canonical payload, `key_id` is the
+//! `SHA-512[..32]` (first 256 bits) of the 32-byte public key,
 //! `signature` is the 64-byte Ed25519 signature over the payload bytes.
 
 use std::collections::BTreeMap;
@@ -70,7 +71,7 @@ pub fn hex_encode(bytes: &[u8]) -> String {
     bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
 
-/// The BLAKE3 hex digest a proof lease is computed over (WP P01): the
+/// The `SHA-512[..32]` (first 256 bits, lowercase hex) digest a proof lease is computed over (WP P01): the
 /// content identity of the exact source bytes a caller leases against.
 /// [`crate::proof_lease::verify_leased_proof`] binds `check_proof` to this
 /// digest, so a proof is only ever checked against the bytes the lease
@@ -85,7 +86,7 @@ pub fn hex_encode(bytes: &[u8]) -> String {
 /// assert_ne!(digest, lease_digest(b"other bytes"));
 /// ```
 pub fn lease_digest(payload: &[u8]) -> String {
-    blake3_hex(payload)
+    sha512_hex32(payload)
 }
 
 /// Hex decoding (either case); `None` on odd length or a non-hex digit.
@@ -107,7 +108,7 @@ pub fn hex_decode(s: &str) -> Option<Vec<u8>> {
         .collect()
 }
 
-fn blake3_hex(bytes: &[u8]) -> String {
+fn sha512_hex32(bytes: &[u8]) -> String {
     crate::canon::sha512_hex32(bytes)
 }
 
@@ -237,7 +238,7 @@ impl VerifyingKey {
         hex_encode(self.0.as_bytes())
     }
 
-    /// BLAKE3 of the public key bytes, lowercase hex.
+    /// `SHA-512[..32]` (first 256 bits) of the public key bytes, lowercase hex.
     ///
     /// ```
     /// use graphlaw::attest::SigningKey;
@@ -247,7 +248,7 @@ impl VerifyingKey {
     /// assert_eq!(vk.key_id(), SigningKey::from_seed([5; 32]).verifying_key().key_id());
     /// ```
     pub fn key_id(&self) -> String {
-        blake3_hex(self.0.as_bytes())
+        sha512_hex32(self.0.as_bytes())
     }
 }
 
@@ -344,7 +345,7 @@ impl TrustedKeys {
 /// ```
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Attestation {
-    /// Lowercase hex BLAKE3 of the canonical payload.
+    /// `SHA-512[..32]` (first 256 bits, lowercase hex) of the canonical payload.
     pub payload_blake3: String,
     /// Identifier of the signing key.
     pub key_id: String,
@@ -435,7 +436,7 @@ impl Attestation {
 pub fn sign_bytes(key: &SigningKey, payload: &[u8]) -> Attestation {
     let sig = key.0.sign(payload);
     Attestation {
-        payload_blake3: blake3_hex(payload),
+        payload_blake3: sha512_hex32(payload),
         key_id: key.verifying_key().key_id(),
         signature: hex_encode(&sig.to_bytes()),
     }
@@ -466,7 +467,7 @@ pub fn verify_bytes(
     att.check_shape()?;
     if !att
         .payload_blake3
-        .eq_ignore_ascii_case(&blake3_hex(payload))
+        .eq_ignore_ascii_case(&sha512_hex32(payload))
     {
         return Err(AttestError::BadSignature);
     }
@@ -678,7 +679,7 @@ pub fn verify_lease(signed: &SignedLease, trusted: &TrustedKeys) -> Result<(), A
 // ---------------------------------------------------------------------------
 /// Receipt-fold constructors for the versioned dual-witness envelope.
 ///
-/// `receipt_v1 = BLAKE3(H_query ∥ H_pre ∥ H_post ∥ H_triples ∥ epoch)`
+/// `receipt_v1 = SHA-512(H_query ∥ H_pre ∥ H_post ∥ H_triples ∥ epoch)[..32]` (first 256 bits)
 /// (ADR-CANONARROW §3.1, legacy shape, unchanged). `receipt_v2` prepends the
 /// 15-byte domain-separation constant `b"GLAW_RECEIPT_V2"` and inserts
 /// `H_columnar` before `epoch`, so the two folds cannot collide under any
@@ -689,7 +690,7 @@ pub mod receipt_fold {
     pub const GLAW_RECEIPT_V2: &[u8; 15] = b"GLAW_RECEIPT_V2";
 
     /// Domain null digest for non-tabular results:
-    /// `CANON_ARROW_EMPTY_V1 = BLAKE3(b"CANON_ARROW_EMPTY_V1")` (ADR §3.1).
+    /// `CANON_ARROW_EMPTY_V1 = SHA-512(b"CANON_ARROW_EMPTY_V1")[..32]` (first 256 bits, ADR §3.1).
     /// Delegates to the canonical arm in `crate::egress::arrow`
     /// (`src/egress/arrow.rs::canon_arrow_empty_v1`, ADR Phase 1).
     pub fn canon_arrow_empty_v1() -> [u8; 32] {
