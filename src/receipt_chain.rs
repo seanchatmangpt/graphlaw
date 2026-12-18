@@ -12,7 +12,7 @@
 //!
 //! The 99-byte `OcelCausalFrame::to_hash_bytes` layout, the `DenialPolarity`
 //! lane constants/scatter, and the `chain_hash(t+1) =
-//! BLAKE3(chain_hash(t) || frame_bytes(t+1))` chain rule are ported verbatim
+//! SHA-512[..32](chain_hash(t) || frame_bytes(t+1))` chain rule are ported verbatim
 //! into the [`frame`] submodule from `bcinr-powl-receipt` 26.7.28. The
 //! crates.io dependency itself was attempted first but is **infeasible**: its
 //! transitive dependency `bcinr-powl` → `wasm4pm-compat` uses
@@ -681,7 +681,7 @@ pub mod epoch {
         /// Optional wall-clock duration in milliseconds.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         pub duration_ms: Option<u64>,
-        /// BLAKE3 hash of the canonical JSON payload bytes.
+        /// SHA-512[..32] hash of the canonical JSON payload bytes.
         pub payload_hash_hex: String,
         /// The chain hash this record was chained onto.
         pub prev_chain_hash_hex: String,

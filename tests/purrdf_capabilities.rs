@@ -1085,7 +1085,8 @@ fn facade_exposes_the_completed_umbrella() {
     assert_ne!(format!("{:?}", sparql::SparqlResultsFormat::Json), "");
 
     // foundations.
-    assert!(iri::parse("https://example.org/x").is_ok());
+    let parsed_iri = iri::parse("https://example.org/x").expect("valid IRI must parse");
+    assert_eq!(parsed_iri.as_str(), "https://example.org/x");
     assert_ne!(format!("{:?}", events::TextDirection::Ltr), "");
 
     // entail: the entailment regimes are reachable through the facade.

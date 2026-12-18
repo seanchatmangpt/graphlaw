@@ -285,10 +285,6 @@ pub(crate) fn str_field<'a>(v: &'a Value, k: &str) -> Res<&'a str> {
         .ok_or_else(|| bad(format!("missing string field `{k}`")))
 }
 
-fn opt_str<'a>(v: &'a Value, k: &str) -> Option<&'a str> {
-    v.get(k).and_then(Value::as_str)
-}
-
 pub(in crate::abi) fn opt_str_strict<'a>(v: &'a Value, k: &str) -> Res<Option<&'a str>> {
     match v.get(k) {
         None | Some(Value::Null) => Ok(None),
@@ -380,7 +376,7 @@ fn nquads_of(ds: &RdfDataset) -> Res<String> {
 }
 fn dispatch(v: &Value) -> Res<Value> {
     match str_field(v, "op")? {
-        "capabilities" => Ok(ops::meta::capabilities_with(v)),
+        "capabilities" => ops::meta::capabilities_with(v),
         "sniff" => ops::meta::op_sniff(v),
         "parse" => ops::parse_convert::op_parse(v),
         "convert" => ops::parse_convert::op_convert(v),

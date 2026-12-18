@@ -28,7 +28,7 @@ pub struct QueryLedger {
     buf: Vec<Descriptor>,
     buf_first_seq: u64,
     buf_opened_ms: u64,
-    /// F8: `BLAKE3(.agg bytes)` per persisted batch, written into the CHAIN
+    /// F8: `SHA-512[..32](.agg bytes)` per persisted batch, written into the CHAIN
     /// index at flush time.
     aggs: BTreeMap<String, String>,
     /// Last flush error (flush on Drop cannot return; surfaced here).
@@ -138,7 +138,7 @@ impl QueryLedger {
         if !path.exists() {
             atomic_write_nodirsync(&path, body.as_bytes())?;
         }
-        // .agg sidecar, keyed to the batch digest (F8: its BLAKE3 is written
+        // .agg sidecar, keyed to the batch digest (F8: its SHA-512[..32] is written
         // into the CHAIN index below, and verify() checks it).
         let agg = fold_batch(&digest, &self.buf);
         let agg_path = self.dir.join(format!("{digest}.agg"));

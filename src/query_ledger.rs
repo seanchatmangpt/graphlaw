@@ -4,7 +4,7 @@
 //! descriptors into batched canonical-JSON batch files per
 //! `docs/jira/v26.10.22/designs/cold-path-ledger.md` (§Format). Conventions are
 //! mirrored from [`crate::receipt_store`]: fixed key order, hand-rolled escaper
-//! (no serde), content-addressed `<blake3-of-batch-bytes>.json`, subject
+//! (no serde), content-addressed `<sha512-prefix32-of-batch-bytes>.json`, subject
 //! `query-ledger-v1`, atomic temp+rename.
 //!
 //! Where C21 receipt chains chain *states*, this ledger chains *batches*:

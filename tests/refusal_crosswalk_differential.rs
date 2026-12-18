@@ -8,7 +8,7 @@
 //! (-32000 column). Its closure-style totality gates live in gates/.
 //!
 //! Fixtures are byte-identical pinned copies of the pack (ontology,
-//! 6 gates, queries/crosswalk.rq), blake3-pinned in
+//! 6 gates, queries/crosswalk.rq), SHA-512[..32]-pinned in
 //! tests/fixtures/refusal_crosswalk/manifest.blake3. The manifest is the pin
 //! of record; a drift meta-test compares pin vs the live sibling file and
 //! BLOCKS (skips) when the sibling checkout is absent.
@@ -83,7 +83,8 @@ fn fixture_path(rel: &str) -> String {
     format!("{FIXTURE_ROOT}/{rel}")
 }
 
-fn blake3_hex(bytes: &[u8]) -> String {
+/// Compute SHA-512[..32] lowercase hex (matches the re-pinned legacy `manifest.blake3`).
+fn sha512_hex32(bytes: &[u8]) -> String {
     graphlaw::canon::sha512_hex32(bytes)
 }
 
@@ -95,10 +96,10 @@ fn pinned_fixtures_match_manifest() {
     for line in manifest.lines().filter(|l| !l.trim().is_empty()) {
         let (hash, path) = line
             .split_once("  ")
-            .expect("b3sum format `<hash>  <path>`");
+            .expect("manifest format `<hash>  <path>`");
         let rel = path.trim_start_matches('*').trim_start_matches("./");
         let bytes = std::fs::read(format!("{FIXTURE_ROOT}/{rel}")).expect("pinned file readable");
-        assert_eq!(blake3_hex(&bytes), hash, "pin drift on {rel}");
+        assert_eq!(sha512_hex32(&bytes), hash, "pin drift on {rel}");
         pinned += 1;
     }
     assert!(pinned >= 8, "manifest should pin >= 8 files, got {pinned}");

@@ -5,7 +5,7 @@
 //! it. This court closes that class: it runs the REAL generator binary end to
 //! end (Chicago; no reimplementation of the emission logic), reads back the
 //! four emitted vector files, normalizes ONLY the per-commit-volatile
-//! `graphlaw_rev` field, and asserts a BLAKE3 digest pin per vector.
+//! `graphlaw_rev` field, and asserts a SHA-512[..32] digest pin per vector.
 //!
 //! Serialization fields covered by the pin (the `emit_vector` format string):
 //! `vector_id`, `breed`, `provenance.{graphlaw_version, purrdf, n3_engine,
@@ -23,7 +23,7 @@
 use std::path::PathBuf;
 use std::process::Command;
 
-/// (slug, pinned BLAKE3 of the rev-normalized emitted vector bytes).
+/// (slug, pinned SHA-512[..32] of the rev-normalized emitted vector bytes).
 /// Re-pin 2026-11-25: the crate version bump 26.10.28 -> 26.11.25 changed the
 /// `graphlaw_version` provenance field inside every vector (by design, see the
 /// module doc); digests recomputed from the re-emitted fixtures.
@@ -75,6 +75,7 @@ fn normalize(bytes: &[u8]) -> Vec<u8> {
     rebuilt
 }
 
+/// Lowercase hex digest of SHA-512[..32].
 fn hash(bytes: &[u8]) -> String {
     graphlaw::canon::sha512_hex32(bytes)
 }

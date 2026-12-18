@@ -60,6 +60,20 @@ fn text_of(v: &Value, key: &str) -> String {
     }
 }
 
+/// Optional string under `key`. Absent or explicit JSON `null` returns `None`;
+/// any other non-string value panics.
+#[track_caller]
+fn opt_text_of<'a>(v: &'a Value, key: &str) -> Option<&'a str> {
+    match v.get(key) {
+        Some(Value::String(s)) => Some(s.as_str()),
+        Some(Value::Null) | None => None,
+        other => panic!(
+            "registry json: key `{key}` is not a string or null (got {other:?}) in {}",
+            describe(v)
+        ),
+    }
+}
+
 #[track_caller]
 fn int_of(v: &Value, key: &str) -> String {
     match v.get(key) {
@@ -199,8 +213,8 @@ fn graph(doc: &Value) -> Graph {
             "request",
         );
         for (vi, variant) in items(op, "responses").iter().enumerate() {
-            let tag = variant.get("tag").and_then(Value::as_str);
-            let tag_field = variant.get("tag_field").and_then(Value::as_str);
+            let tag = opt_text_of(variant, "tag");
+            let tag_field = opt_text_of(variant, "tag_field");
             let vfrag = format!("{oi}/response/{}", tag.unwrap_or("default"));
             g.typed(&vfrag, "ResponseVariant");
             g.add(&vfrag, "gac:variantOf", node(&oi));
@@ -227,7 +241,7 @@ fn graph(doc: &Value) -> Graph {
             "gac:dialectResponseName",
             lit(&text_of(d, "response_name")),
         );
-        if let Some(m) = d.get("media_type").and_then(Value::as_str) {
+        if let Some(m) = opt_text_of(d, "media_type") {
             g.add(&di, "gac:dialectMediaType", lit(m));
         }
         for a in items(d, "aliases") {
@@ -241,7 +255,7 @@ fn graph(doc: &Value) -> Graph {
         g.typed(&ci, "RefusalCode");
         g.add(&ci, "gac:refusalCodeName", lit(&code));
         g.add(&ci, "gac:refusalCodeOrder", int_of(c, "order"));
-        if let Some(k) = c.get("kind").and_then(Value::as_str) {
+        if let Some(k) = opt_text_of(c, "kind") {
             g.add(&ci, "gac:refusalCodeKind", lit(k));
         }
         g.fields(items(c, "fields"), &ci, &ci, "detail");
@@ -253,7 +267,7 @@ fn graph(doc: &Value) -> Graph {
         g.typed(&si, "LawStep");
         g.add(&si, "gac:lawStepName", lit(&wire));
         g.add(&si, "gac:lawStepOrder", int_of(s, "order"));
-        if let Some(c) = s.get("ceiling").and_then(Value::as_str) {
+        if let Some(c) = opt_text_of(s, "ceiling") {
             g.add(&si, "gac:lawStepCeiling", lit(c));
         }
         g.fields(items(s, "fields"), &si, &si, "law_step");
@@ -292,7 +306,7 @@ fn graph(doc: &Value) -> Graph {
             g.add(&li, "gac:limitScope", lit(&text_of(m, "scope")));
             g.add(&li, "gac:limitUnit", lit(&text_of(m, "unit")));
             g.add(&li, "gac:limitSource", lit(&text_of(m, "source")));
-            if let Some(r) = m.get("refusal_name").and_then(Value::as_str) {
+            if let Some(r) = opt_text_of(m, "refusal_name") {
                 g.add(&li, "gac:limitRefusalName", lit(r));
             }
         }
@@ -399,6 +413,19 @@ mod tests {
         let rest = &line[line.find(pred)? + pred.len()..];
         let rest = rest.trim_start().strip_prefix('"')?;
         Some(&rest[..rest.find('"')?])
+    }
+
+    #[test]
+    fn strict_opt_text_of_allows_null_and_absent() {
+        assert_eq!(opt_text_of(&serde_json::json!({"a": null}), "a"), None);
+        assert_eq!(opt_text_of(&serde_json::json!({}), "a"), None);
+        assert_eq!(opt_text_of(&serde_json::json!({"a": "x"}), "a"), Some("x"));
+    }
+
+    #[test]
+    #[should_panic(expected = "key `a` is not a string or null")]
+    fn strict_opt_text_of_panics_on_wrong_type() {
+        opt_text_of(&serde_json::json!({"a": 42}), "a");
     }
 
     #[test]

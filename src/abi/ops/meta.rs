@@ -1,6 +1,6 @@
 use serde_json::{Value, json};
 
-use super::super::{ABI_VERSION, Res, bad, opt_str, opt_str_strict, state_field, str_field};
+use super::super::{ABI_VERSION, Res, bad, opt_str_strict, state_field, str_field};
 use crate::dialect::{Refusal, RefusalKind, sniff};
 
 /// `frozen-duckdb` is a normal dependency of every target — including the wasm
@@ -17,8 +17,8 @@ pub(in crate::abi) const MAX_CANONICAL_QUADS: usize = 200_000;
 pub(in crate::abi) const MAX_CANONICAL_BYTES: usize = 64 * 1024 * 1024;
 
 /// Request-aware form: dispatch arm should call `capabilities_with(v)`.
-pub(in crate::abi) fn capabilities_with(v: &Value) -> Value {
-    let wanted = opt_str(v, "authority");
+pub(in crate::abi) fn capabilities_with(v: &Value) -> Res<Value> {
+    let wanted = opt_str_strict(v, "authority")?;
     // P28-SIL overflow policy: the evidentiary counters are runtime facts, not
     // hashed surface inputs — cfg-gated additive keys (absent with the feature
     // off, so target-invariance / digest inputs are unchanged).
@@ -71,7 +71,7 @@ pub(in crate::abi) fn capabilities_with(v: &Value) -> Value {
     for (k, v) in evidentiary_counters.as_object().expect("json object") {
         obj.insert(k.clone(), v.clone());
     }
-    caps
+    Ok(caps)
 }
 
 pub(in crate::abi) fn op_sniff(v: &Value) -> Res<Value> {

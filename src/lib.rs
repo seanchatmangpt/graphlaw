@@ -20,7 +20,7 @@
 //! DuckDB SQL via [`sql_ast::compile_turtle`], executes on an embedded
 //! [`duckdb_eval::GraphLawDuckDB`] connection, and returns an
 //! [`duckdb_eval::ExecutionReceipt`] whose hash is
-//! `BLAKE3(Canon(G_AST) || P_params)` (sql-rdf Rec. section 1.4).
+//! `SHA-512[..32](Canon(G_AST) || P_params)` (sql-rdf Rec. section 1.4).
 //!
 //! ```
 //! use graphlaw::dialect::Dialect;

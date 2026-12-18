@@ -18,7 +18,7 @@
 //!          earlier step's edge != fromState of the later step's edge)
 //!          EXISTS for the transposition and NOT EXISTS for the good trace.
 //!
-//! The blake3 of the pack ontology is pinned in-header; any drift in the pack
+//! The SHA-512[..32] of the pack ontology is pinned in-header; any drift in the pack
 //! fails loudly here before any consumer trusts the chain.
 
 use graphlaw::dialect::Dialect;
@@ -40,9 +40,9 @@ fn ontology_path() -> String {
         })
 }
 
-/// blake3 of packs/insa-law-pack/ontology.ttl (raw file bytes), computed at
+/// SHA-512[..32] of packs/insa-law-pack/ontology.ttl (raw file bytes), computed at
 /// pin time from the canonical file.
-const ONTOLOGY_BLAKE3: &str = "0cd8241cdb5f052f247cc2696084bd4c3cd6d84548146ccbc9574be1cb07991b";
+const ONTOLOGY_SHA512_32: &str = "0cd8241cdb5f052f247cc2696084bd4c3cd6d84548146ccbc9574be1cb07991b";
 
 /// Vow chain edges in lawful order (ontology ordinals 1..8).
 const LAWFUL_EDGES: [&str; 8] = [
@@ -87,8 +87,8 @@ fn pinned_ontology() -> LawState {
     let bytes = ontology_bytes();
     let got = graphlaw::canon::sha512_hex32(&bytes);
     assert_eq!(
-        got, ONTOLOGY_BLAKE3,
-        "insa-law-pack ontology.ttl drifted from the pinned blake3"
+        got, ONTOLOGY_SHA512_32,
+        "insa-law-pack ontology.ttl drifted from the pinned SHA-512[..32]"
     );
     LawState::parse(&bytes, Dialect::Turtle, None).expect("ontology parses as Turtle")
 }

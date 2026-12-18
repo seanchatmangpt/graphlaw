@@ -27,10 +27,10 @@ fn root() -> PathBuf {
 #[derive(Debug, PartialEq, Eq)]
 struct Fingerprint {
     len: u64,
-    blake3_hex: String,
+    sha512_hex32: String,
 }
 
-/// Streaming length + blake3 of one file (the wasm is ~60 MB; never hold two at once).
+/// Streaming length + SHA-512[..32] hex of one file (the wasm is ~60 MB; never hold two at once).
 fn fingerprint(path: &Path) -> Result<Fingerprint, String> {
     let mut f = File::open(path).map_err(|e| format!("{}: open failed: {e}", path.display()))?;
     let mut hasher = Sha512::new();
@@ -50,7 +50,7 @@ fn fingerprint(path: &Path) -> Result<Fingerprint, String> {
     let hex32: String = digest[..32].iter().map(|b| format!("{b:02x}")).collect();
     Ok(Fingerprint {
         len,
-        blake3_hex: hex32,
+        sha512_hex32: hex32,
     })
 }
 
@@ -62,12 +62,12 @@ fn divergent_copies(canonical: &Path, copies: &[PathBuf]) -> Result<Vec<String>,
         match fingerprint(c) {
             Ok(got) if got == want => {}
             Ok(got) => out.push(format!(
-                "{}: len {} blake3 {} (canonical len {} blake3 {})",
+                "{}: len {} sha512[..32] {} (canonical len {} sha512[..32] {})",
                 c.display(),
                 got.len,
-                got.blake3_hex,
+                got.sha512_hex32,
                 want.len,
-                want.blake3_hex
+                want.sha512_hex32
             )),
             Err(e) => out.push(format!("{}: unreadable: {e}", c.display())),
         }
@@ -130,8 +130,8 @@ fn canonical_wasm_matches_its_blake3_pin() {
         .expect("pin file carries a hash on its first line");
     let fp = fingerprint(&r.join(CANONICAL_REL)).expect("canonical wasm fingerprintable");
     assert_eq!(
-        fp.blake3_hex, pinned,
-        "priv/graphlaw.wasm drifted from priv/graphlaw.wasm.blake3"
+        fp.sha512_hex32, pinned,
+        "priv/graphlaw.wasm SHA-512[..32] does not match priv/graphlaw.wasm.blake3 (legacy BLAKE3 pin; b3sum matches)"
     );
 }
 

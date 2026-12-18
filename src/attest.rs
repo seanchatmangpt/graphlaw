@@ -68,7 +68,7 @@ impl std::error::Error for AttestError {}
 /// assert_eq!(hex_decode(&hex_encode(&[0xde, 0xad])), Some(vec![0xde, 0xad]));
 /// ```
 pub fn hex_encode(bytes: &[u8]) -> String {
-    bytes.iter().map(|b| format!("{b:02x}")).collect()
+    hex::encode(bytes)
 }
 
 /// The `SHA-512[..32]` (first 256 bits, lowercase hex) digest a proof lease is computed over (WP P01): the
@@ -99,13 +99,7 @@ pub fn lease_digest(payload: &[u8]) -> String {
 /// assert_eq!(hex_decode("zz"), None); // not hex
 /// ```
 pub fn hex_decode(s: &str) -> Option<Vec<u8>> {
-    if !s.len().is_multiple_of(2) || !s.is_ascii() {
-        return None;
-    }
-    (0..s.len())
-        .step_by(2)
-        .map(|i| u8::from_str_radix(&s[i..i + 2], 16).ok())
-        .collect()
+    hex::decode(s).ok()
 }
 
 fn sha512_hex32(bytes: &[u8]) -> String {

@@ -182,19 +182,7 @@ pub struct ChainState {
     pub aggs: BTreeMap<String, String>,
 }
 
-fn hex(bytes: &[u8]) -> String {
-    const T: &[u8; 16] = b"0123456789abcdef";
-    let mut s = String::with_capacity(bytes.len() * 2);
-    for &b in bytes {
-        s.push(T[(b >> 4) as usize] as char);
-        s.push(T[(b & 15) as usize] as char);
-    }
-    s
-}
-
-pub(super) fn digest_of(bytes: &[u8]) -> String {
-    crate::canon::sha512_hex32(bytes)
-}
+pub(super) use crate::canon::sha512_hex32 as digest_of;
 
 // Hand-rolled escaper, mirroring src/receipt_store.rs conventions verbatim.
 pub(super) fn esc(s: &str) -> String {
@@ -233,7 +221,7 @@ pub(super) fn encode_batch(
         }
         out.push_str(&format!(
             "{{\"h_query\":\"{}\",\"rows_emitted\":{},\"flags\":{},\"ts_unix_ms\":{},\"epoch\":{}}}",
-            hex(&r.h_query),
+            hex::encode(r.h_query),
             r.rows_emitted,
             r.flags,
             r.ts_unix_ms,
@@ -436,7 +424,7 @@ pub fn fold_batch(batch: &str, records: &[Descriptor]) -> BatchAgg {
 /// hex-encoded. Public so courts can mint/verify content-addressed names
 /// without a direct hash dependency.
 pub fn content_digest(bytes: &[u8]) -> String {
-    digest_of(bytes)
+    crate::canon::sha512_hex32(bytes)
 }
 
 #[cfg(test)]
@@ -460,7 +448,7 @@ mod tests {
         assert_eq!(parent, GENESIS);
         assert_eq!((first_seq, count), (0, 2));
         assert_eq!(records, vec![desc(1, 5, 100), desc(2, 9, 200)]);
-        assert_eq!(digest_of(body.as_bytes()).len(), 64);
+        assert_eq!(crate::canon::sha512_hex32(body.as_bytes()).len(), 64);
     }
 
     #[test]
@@ -484,7 +472,7 @@ mod hex_table_tests {
     fn hex_matches_format_reference() {
         let bytes: Vec<u8> = (0..=255u8).collect();
         let reference: String = bytes.iter().map(|b| format!("{b:02x}")).collect();
-        assert_eq!(super::hex(&bytes), reference);
-        assert_eq!(super::hex(&[]), "");
+        assert_eq!(hex::encode(&bytes), reference);
+        assert_eq!(hex::encode([]), "");
     }
 }

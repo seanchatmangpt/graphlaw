@@ -217,7 +217,11 @@ fn lexer_bypasses_are_refused() {
         "SELECT E'\\';';",
         "SELECT 'a'';b', \"x;y\" /* ; /* ; */ ; */ -- ;\n;",
     ] {
-        assert!(reject_multi_statement(ok).is_ok(), "{ok}");
+        assert_eq!(
+            reject_multi_statement(ok).map_err(|e| format!("{e:?}")),
+            Ok(()),
+            "{ok}"
+        );
     }
     // `$1` parameter is not a dollar quote
     assert!(reject_multi_statement("SELECT $1; SELECT 2").is_err());
@@ -274,7 +278,11 @@ fn e_string_escape_bypasses_are_refused_for_copy_and_attach() {
     );
     // Control: E-string with only `\\` / `\'` escapes and a plain in-root path admits.
     let ok = format!("COPY t TO E'{r}/out-ok.csv'");
-    assert!(enforce_copy_policy_with(&ok, Some(&r)).is_ok(), "control");
+    assert_eq!(
+        enforce_copy_policy_with(&ok, Some(&r)).map_err(|e| format!("{e:?}")),
+        Ok(()),
+        "control"
+    );
     let ok_attach = format!("ATTACH E'{r}/real.db' AS x");
     assert!(
         enforce_attach_policy_with(&ok_attach, Some(&r)).is_ok(),
@@ -377,7 +385,11 @@ fn copy_subquery_file_readers_go_through_the_allowlist() {
     );
     // keyword argument literals after the path are not paths
     let kw = format!("COPY (SELECT * FROM read_csv('{r}/in.csv', delim=',')) TO '{r}/o'");
-    assert!(enforce_copy_policy_with(&kw, Some(&r)).is_ok(), "control");
+    assert_eq!(
+        enforce_copy_policy_with(&kw, Some(&r)).map_err(|e| format!("{e:?}")),
+        Ok(()),
+        "control"
+    );
     // non-literal first argument
     let nl = format!("COPY (SELECT * FROM read_csv(p)) TO '{r}/o'");
     assert!(msg(enforce_copy_policy_with(&nl, Some(&r))).contains("non-literal copy target"));
@@ -416,7 +428,11 @@ fn quoted_identifier_replacement_scan_is_policy_checked() {
     let m = msg(enforce_copy_policy_with(&bad_join, Some(&r)));
     assert!(m.contains("/etc/passwd.csv"), "{m}");
     let ok = format!("COPY (SELECT * FROM \"{r}/in.csv\") TO '{r}/o'");
-    assert!(enforce_copy_policy_with(&ok, Some(&r)).is_ok(), "control");
+    assert_eq!(
+        enforce_copy_policy_with(&ok, Some(&r)).map_err(|e| format!("{e:?}")),
+        Ok(()),
+        "control"
+    );
     // an alias after AS is not a table position
     let alias = format!("COPY (SELECT * FROM '{r}/in.csv' AS \"/etc/a\") TO '{r}/o'");
     assert!(
@@ -437,10 +453,18 @@ fn comma_join_from_list_is_policy_checked() {
     let after_on = format!("COPY (SELECT * FROM a JOIN b ON a.i = b.i, '/etc/x.csv') TO '{r}/o'");
     assert!(msg(enforce_copy_policy_with(&after_on, Some(&r))).contains("/etc/x.csv"));
     let ok = format!("COPY (SELECT * FROM t, '{r}/in.csv') TO '{r}/o'");
-    assert!(enforce_copy_policy_with(&ok, Some(&r)).is_ok(), "control");
+    assert_eq!(
+        enforce_copy_policy_with(&ok, Some(&r)).map_err(|e| format!("{e:?}")),
+        Ok(()),
+        "control"
+    );
     // literals after the from-list ended are not table positions
     let tail = format!("COPY (SELECT * FROM t WHERE a IN ('x', 'y') ORDER BY 1, 2) TO '{r}/o'");
-    assert!(enforce_copy_policy_with(&tail, Some(&r)).is_ok(), "control");
+    assert_eq!(
+        enforce_copy_policy_with(&tail, Some(&r)).map_err(|e| format!("{e:?}")),
+        Ok(()),
+        "control"
+    );
 }
 
 #[test]
@@ -641,7 +665,11 @@ fn v2611_4182_quoted_bare_extension_names_admit_paths_still_refuse() {
         "INSTALL httpfs FROM 'core'",
         "INSTALL httpfs FROM 'core_nightly'",
     ] {
-        assert!(enforce_copy_policy_with(ok, Some(&r)).is_ok(), "{ok}");
+        assert_eq!(
+            enforce_copy_policy_with(ok, Some(&r)).map_err(|e| format!("{e:?}")),
+            Ok(()),
+            "{ok}"
+        );
         assert!(
             enforce_copy_policy_with(ok, None).is_ok(),
             "{ok} (no roots)"
@@ -782,7 +810,11 @@ fn unterminated_inputs_are_refused() {
         "SELECT 1; /* c */ -- d",
         "SELECT 1 -- tail",
     ] {
-        assert!(reject_multi_statement(ok).is_ok(), "{ok}");
+        assert_eq!(
+            reject_multi_statement(ok).map_err(|e| format!("{e:?}")),
+            Ok(()),
+            "{ok}"
+        );
     }
 }
 
@@ -791,8 +823,16 @@ fn wasm_branch_refuses_multi_statement_and_attach() {
     assert!(enforce_policy_wasm_branch("SELECT 1; ATTACH '/evil'").is_err());
     assert!(enforce_policy_wasm_branch("ATTACH '/evil'").is_err());
     assert!(enforce_policy_wasm_branch("SELECT 'a; DROP TABLE x").is_err());
-    assert!(enforce_policy_wasm_branch("SELECT 1;").is_ok(), "control");
-    assert!(enforce_policy_wasm_branch("SELECT 1").is_ok(), "control");
+    assert_eq!(
+        enforce_policy_wasm_branch("SELECT 1;").map_err(|e| format!("{e:?}")),
+        Ok(()),
+        "control"
+    );
+    assert_eq!(
+        enforce_policy_wasm_branch("SELECT 1").map_err(|e| format!("{e:?}")),
+        Ok(()),
+        "control"
+    );
 }
 
 #[test]

@@ -10,7 +10,7 @@
 //!
 //! Fixtures are byte-identical pinned copies of
 //! /Users/sac/ggen-marketplace/packs/strata-*-pack/{ontology.ttl,gates/*.rq},
-//! blake3-pinned in `manifest.blake3` (regenerate pins by re-copying from the
+//! SHA-512[..32]-pinned in `manifest.blake3` (regenerate pins by re-copying from the
 //! marketplace pack source; the manifest is the pin of record).
 //!
 //! rdflib is exercised through a real python3 subprocess (Chicago: real
@@ -49,7 +49,8 @@ fn fixture_path(pack: &str, rel: &str) -> String {
     format!("{FIXTURE_ROOT}/{pack}/{rel}")
 }
 
-fn blake3_hex(bytes: &[u8]) -> String {
+/// Compute SHA-512[..32] lowercase hex (matches the re-pinned legacy `manifest.blake3`).
+fn sha512_hex32(bytes: &[u8]) -> String {
     graphlaw::canon::sha512_hex32(bytes)
 }
 
@@ -62,10 +63,10 @@ fn pinned_fixtures_match_manifest() {
     for line in manifest.lines().filter(|l| !l.trim().is_empty()) {
         let (hash, path) = line
             .split_once("  ")
-            .expect("b3sum format `<hash>  <path>`");
+            .expect("manifest format `<hash>  <path>`");
         let rel = path.trim_start_matches('*').trim_start_matches("./");
         let bytes = std::fs::read(format!("{FIXTURE_ROOT}/{rel}")).expect("pinned file readable");
-        assert_eq!(blake3_hex(&bytes), hash, "pin drift on {rel}");
+        assert_eq!(sha512_hex32(&bytes), hash, "pin drift on {rel}");
         pinned += 1;
     }
     assert!(

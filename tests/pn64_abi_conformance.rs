@@ -13,7 +13,7 @@
 //!      transitions, both the clear-then-set law `m' = (m & !pre) | post` and
 //!      the XOR form `m' = (m ^ pre) | post` documented on `pn:postMask`.
 //!
-//! Provenance: the ontology subject is pinned by blake3; a mismatch refuses the
+//! Provenance: the ontology subject is pinned by SHA-512[..32]; a mismatch refuses the
 //! court rather than silently judging a moved subject. The generated projection
 //! subject is deliberately NOT digest-pinned (see GENERATED_BLAKE3 below).
 //!
@@ -32,7 +32,7 @@ const PACK_DIR: &str = concat!(
     "/../ggen-marketplace/packs/strata-pn64-pack"
 );
 
-/// Pinned blake3 of the ontology subject (re-pinned for ggen-marketplace
+/// Pinned SHA-512[..32] of the ontology subject (re-pinned for ggen-marketplace
 /// 8a9949c49: the documented legacy st: -> pn: schema reconciliation — the six
 /// canonical RONR transition masks are carried over value-identical
 /// (129/130, 2/12, 8/16, 16/8, 8/96, 36/257); the legacy st:
@@ -41,7 +41,7 @@ const PACK_DIR: &str = concat!(
 /// Prior pins: 5feaf382… (sha256, pre-blake3-migration; re-pinned for
 /// ggen-marketplace 8a9949c49, itself re-pinned 2026-10-13, lane L147, from
 /// e3b4caa8…).
-const ONTOLOGY_BLAKE3: &str = "8c4d92daa25eda0e9e47a9db5158096d2b67e93df32abd4ed76cf73fa5d8740b";
+const ONTOLOGY_SHA512_32: &str = "8c4d92daa25eda0e9e47a9db5158096d2b67e93df32abd4ed76cf73fa5d8740b";
 
 /// The generated projection subject carries NO digest pin.
 ///
@@ -67,7 +67,7 @@ fn assert_pinned(rel: &str, bytes: &[u8], want: &str) {
     let got = hex(&graphlaw::canon::sha512_32(bytes));
     assert_eq!(
         got, want,
-        "{rel} drifted from its pinned blake3; re-pin the court"
+        "{rel} drifted from its pinned SHA-512[..32]; re-pin the court"
     );
 }
 
@@ -128,10 +128,10 @@ fn nums_block(src: &str, start_marker: &str) -> Vec<u64> {
     out
 }
 
-/// Loads the ontology dataset after checking the blake3 pin.
+/// Loads the ontology dataset after checking the SHA-512[..32] pin.
 fn ontology_dataset() -> Arc<RdfDataset> {
     let bytes = std::fs::read(format!("{PACK_DIR}/ontology.ttl")).expect("ontology.ttl readable");
-    assert_pinned("ontology.ttl", &bytes, ONTOLOGY_BLAKE3);
+    assert_pinned("ontology.ttl", &bytes, ONTOLOGY_SHA512_32);
     purrdf::parse_dataset(&bytes, "text/turtle", None).expect("ontology.ttl parses as Turtle")
 }
 

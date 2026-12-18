@@ -19,8 +19,12 @@ const PROOF: &str = "\
 #[test]
 fn canonical_lease_admits() {
     let d = lease_digest(SOURCE.as_bytes());
-    let report = verify_leased_proof(&d, SOURCE, PROOF, "h.n3");
-    assert!(report.is_ok(), "{report:?}");
+    let report =
+        verify_leased_proof(&d, SOURCE, PROOF, "h.n3").expect("canonical lease must admit");
+    assert!(report.valid(), "{:?}", report.failures);
+    assert_eq!(report.steps, 1);
+    assert_eq!(report.verified, 0);
+    assert_eq!(report.obligations.len(), 1, "{:?}", report.obligations);
 }
 
 #[test]

@@ -221,14 +221,25 @@ pub fn manifest_json_pretty() -> String {
 /// # Errors
 /// Propagates filesystem errors.
 pub fn write_manifest(path: &std::path::Path) -> std::io::Result<()> {
+    use std::io::Write;
     // Atomic replace: the abi_manifest_court runs `write_manifest` concurrently
     // with `manifest_is_byte_identical_or_classified_additive` reading the same
     // committed file; an in-place truncate raced a reader into
     // "EOF while parsing a value" (witnessed under full-suite parallel load).
-    // Write-then-rename never exposes a truncated file.
+    // Write-fsync-rename-fsync(dir) never exposes a truncated or torn file.
     let tmp = path.with_extension("json.tmp");
-    std::fs::write(&tmp, manifest_json_pretty())?;
-    std::fs::rename(&tmp, path)
+    {
+        let mut f = std::fs::File::create(&tmp)?;
+        f.write_all(manifest_json_pretty().as_bytes())?;
+        f.sync_all()?;
+    }
+    std::fs::rename(&tmp, path)?;
+    if let Some(parent) = path.parent()
+        && !parent.as_os_str().is_empty()
+    {
+        std::fs::File::open(parent)?.sync_all()?;
+    }
+    Ok(())
 }
 
 #[cfg(test)]

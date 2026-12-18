@@ -166,7 +166,11 @@ fn boundary_is_inclusive_at_three() {
     let c = ArenaConstants::from_graph(&ontology);
     // Exactly the admission fuel admits; one below refuses.
     let mut f = c.admission_fuel;
-    assert!(run2_sieve(&mut f).is_ok(), "fuel == admissionFuel admits");
+    assert_eq!(
+        run2_sieve(&mut f),
+        Ok([1, 1, 1]),
+        "fuel == admissionFuel admits"
+    );
     assert_eq!(f, 0, "exact admission drains the lease fully");
     let mut f = c.admission_fuel - 1;
     let err = run2_sieve(&mut f).unwrap_err();

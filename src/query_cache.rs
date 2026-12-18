@@ -2,7 +2,7 @@
 //!
 //! An in-process, epoch-invalidated cache of execution receipts
 //! (`crate::duckdb_eval::ExecutionReceipt`) keyed by
-//! the admitted-statement receipt hash `H_query = BLAKE3(Canon(G_AST) ||
+//! the admitted-statement receipt hash `H_query = SHA-512[..32](Canon(G_AST) ||
 //! P_params)` (sql-rdf Rec. section 1.4, first formula). Only statements the
 //! compiler classified `cacheable` (SelectStatement arm of `compile_turtle`,
 //! C1-a bit) are ever consulted or stored; every DML / ATTACH / DETACH /
@@ -30,7 +30,7 @@ pub const MAX_CACHE_BYTES: usize = 64 * 1024 * 1024;
 #[derive(Debug, Clone)]
 pub struct CacheEntry {
     /// Admitted-statement receipt hash the entry is keyed by
-    /// (`H_query = BLAKE3(Canon(G_AST) || P_params)`, sql-rdf Rec. §1.4).
+    /// (`H_query = SHA-512[..32](Canon(G_AST) || P_params)`, sql-rdf Rec. §1.4).
     pub h_query: [u8; 32],
     /// The stored execution receipt (as evaluated on a miss).
     pub receipt: ExecutionReceipt,

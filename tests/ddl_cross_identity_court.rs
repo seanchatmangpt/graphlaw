@@ -313,7 +313,7 @@ fn every_supported_xsd_agrees_across_three_engines() {
     let m = all_xsd_model();
     let st = storage_all(&m);
     let r = types_ok(&m, &st);
-    assert!(r.is_ok(), "{r:?}");
+    assert_eq!(r.map_err(|e| format!("{e:?}")), Ok(()));
 }
 
 #[test]

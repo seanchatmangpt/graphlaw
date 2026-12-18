@@ -143,10 +143,6 @@ pub struct ReceiptStore {
     dir: PathBuf,
 }
 
-fn digest_of(bytes: &[u8]) -> String {
-    crate::canon::sha512_hex32(bytes)
-}
-
 fn esc(s: &str) -> String {
     let mut o = String::from("\"");
     for c in s.chars() {
@@ -193,7 +189,7 @@ fn encode(r: &Receipt) -> String {
 
 /// Receipt digest: SHA-512[..32] of the canonical serialization.
 pub fn receipt_digest(r: &Receipt) -> String {
-    digest_of(encode(r).as_bytes())
+    crate::canon::sha512_hex32(encode(r).as_bytes())
 }
 
 struct Cur<'a> {
@@ -510,7 +506,7 @@ impl ReceiptStore {
         let sd = self.subject_dir(subject_sha)?;
         fs::create_dir_all(&sd)?;
         let body = encode(receipt);
-        let digest = digest_of(body.as_bytes());
+        let digest = crate::canon::sha512_hex32(body.as_bytes());
         publish_idempotent(&sd, &digest, "json", body.as_bytes())?;
         Ok(digest)
     }
@@ -528,7 +524,7 @@ impl ReceiptStore {
         let sd = self.subject_dir(subject_sha)?;
         fs::create_dir_all(&sd)?;
         let body = encode(receipt);
-        let digest = digest_of(body.as_bytes());
+        let digest = crate::canon::sha512_hex32(body.as_bytes());
         let sig = attestation.to_json();
         match read_existing(&sd.join(format!("{digest}.sig")))? {
             Some(existing) if existing == sig.as_bytes() => {}
@@ -622,7 +618,7 @@ impl ReceiptStore {
         for d in self.list(subject_sha)? {
             let file = format!("{d}.json");
             let bytes = fs::read(sd.join(&file))?;
-            let actual = digest_of(&bytes);
+            let actual = crate::canon::sha512_hex32(&bytes);
             if actual != d {
                 return Err(StoreError::DigestMismatch {
                     file,

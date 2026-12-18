@@ -551,7 +551,13 @@ fn eval_frame(host: &mut Host, body: &[u8]) -> Result<Vec<u8>, RunError> {
         }
     };
 
-    match parsed.get("op").and_then(Value::as_str) {
+    let op = match parsed.get("op") {
+        None | Some(Value::Null) => None,
+        Some(Value::String(s)) => Some(s.as_str()),
+        Some(_) => return Err(RunError::MalformedEnvelope),
+    };
+
+    match op {
         Some("eval") => {
             let payload_b64 = parsed
                 .get("payload_b64")

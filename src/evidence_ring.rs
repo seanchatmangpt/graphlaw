@@ -233,16 +233,6 @@ impl Clock for FixedClock {
     }
 }
 
-fn hex(bytes: &[u8]) -> String {
-    const T: &[u8; 16] = b"0123456789abcdef";
-    let mut s = String::with_capacity(bytes.len() * 2);
-    for &b in bytes {
-        s.push(T[(b >> 4) as usize] as char);
-        s.push(T[(b & 15) as usize] as char);
-    }
-    s
-}
-
 /// Genesis parent digest (all-zero hex).
 const GENESIS: &str = "0000000000000000000000000000000000000000000000000000000000000000";
 
@@ -618,7 +608,7 @@ fn drop_line(
         &format!(
             "\"dropped_count\":{},\"refused_h_query\":\"{}\",\"refused_at_ms\":{},",
             dropped_count,
-            hex(refused_h_query),
+            hex::encode(refused_h_query),
             clock.now_ms()
         ),
         parent,
@@ -817,7 +807,7 @@ fn drain_loop(mut consumer: Consumer<EvidenceSlot>, ctx: DrainCtx<'_>) {
                         "evidence",
                         &format!(
                             "\"h_query\":\"{}\",\"rows_emitted\":{},\"execution_ms\":{},\"cached\":{},\"timestamp_ms\":{},\"pads\":{},",
-                            hex(&slot.desc.h_query),
+                            hex::encode(slot.desc.h_query),
                             slot.desc.rows_emitted,
                             slot.desc.execution_ms,
                             slot.desc.cached,
@@ -1171,7 +1161,7 @@ mod hex_table_tests {
     fn hex_matches_format_reference() {
         let bytes: Vec<u8> = (0..=255u8).collect();
         let reference: String = bytes.iter().map(|b| format!("{b:02x}")).collect();
-        assert_eq!(super::hex(&bytes), reference);
-        assert_eq!(super::hex(&[]), "");
+        assert_eq!(hex::encode(&bytes), reference);
+        assert_eq!(hex::encode([]), "");
     }
 }

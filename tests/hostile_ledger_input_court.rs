@@ -64,7 +64,11 @@ fn forged_counts_are_refused_without_allocation() {
     // Positive control: the identical body with the honest count parses
     // (open succeeds), so in the forged cases ONLY the count can refuse.
     let (ok, _) = open_over("count-control", batch_body("1", &rec).as_bytes());
-    assert!(ok.is_ok(), "control: honest count must open: {ok:?}");
+    assert_eq!(
+        ok.map_err(|e| format!("{e:?}")),
+        Ok(()),
+        "control: honest count must open"
+    );
     // 2 exceeds what the remaining bytes can hold; the others exceed u32 or
     // the buffer by orders of magnitude.
     for count in ["2", "4294967295", "4294967296", "18446744073709551615"] {
@@ -78,7 +82,11 @@ fn forged_counts_are_refused_without_allocation() {
 fn overflowing_record_fields_are_malformed_not_wrapped() {
     let control = batch_body("1", &record("4294967295", "255"));
     let (ok, _) = open_over("fields-control", control.as_bytes());
-    assert!(ok.is_ok(), "control: max in-range fields open: {ok:?}");
+    assert_eq!(
+        ok.map_err(|e| format!("{e:?}")),
+        Ok(()),
+        "control: max in-range fields open"
+    );
     for (tag, rec) in [
         ("rows-wrap", record("4294967296", "0")),
         ("rows-huge", record("18446744073709551615", "0")),
@@ -162,19 +170,18 @@ fn deep_rdf_star_term_is_typed_error() {
     let at_129 = try_canonical_term(&nested(129));
     let at_200 = try_canonical_term(&nested(200));
     let at_100 = try_canonical_term(&nested(100));
-    assert!(at_128.is_ok(), "128 nested triples must admit: {at_128:?}");
+    let at_128 = at_128.expect("128 nested triples must admit");
+    assert!(at_128.contains("http://example.org/x"), "{at_128}");
     assert!(at_129.is_err(), "129 nested triples must refuse");
     assert!(at_200.is_err(), "200 nested triples must refuse");
-    assert!(at_100.is_ok(), "100 nested triples must admit: {at_100:?}");
+    let at_100 = at_100.expect("100 nested triples must admit");
+    assert!(at_100.contains("http://example.org/x"), "{at_100}");
     // The infallible wrapper terminates and agrees with the typed path when shallow.
     assert_eq!(
         canonical_term(&nested(3)),
         try_canonical_term(&nested(3)).unwrap()
     );
-    assert_eq!(
-        canonical_term(&nested(128)),
-        try_canonical_term(&nested(128)).unwrap()
-    );
+    assert_eq!(canonical_term(&nested(128)), at_128);
 }
 
 #[test]

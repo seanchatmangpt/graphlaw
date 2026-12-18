@@ -174,6 +174,17 @@ fn duckdb_str_field<'a>(v: &'a Value, k: &str) -> Result<&'a str, Fail> {
         .ok_or_else(|| duckdb_fail(format!("missing string field `{k}`")))
 }
 
+/// Read an optional string field of a JSON object. Absent or `null` yields
+/// `Ok(None)`; a present non-string value fails closed with a typed `DuckDb`
+/// refusal rather than silently dropping the field.
+fn duckdb_opt_str_field<'a>(v: &'a Value, k: &str) -> Result<Option<&'a str>, Fail> {
+    match v.get(k) {
+        None | Some(Value::Null) => Ok(None),
+        Some(Value::String(s)) => Ok(Some(s.as_str())),
+        Some(_) => Err(duckdb_fail(format!("`{k}` must be a string"))),
+    }
+}
+
 /// Typed refusal for a DuckDB execution failure (`DuckDb` code, GAP-4).
 fn duckdb_fail(message: impl std::fmt::Display) -> Fail {
     fail_with_details(
@@ -583,7 +594,7 @@ fn gate_purrdf_dir<F>(v: &Value, enforce: F) -> Result<Option<std::path::PathBuf
 where
     F: FnOnce(&std::path::Path) -> Result<(), Fail>,
 {
-    let Some(s) = v.get("purrdf_parquet_dir").and_then(Value::as_str) else {
+    let Some(s) = duckdb_opt_str_field(v, "purrdf_parquet_dir")? else {
         return Ok(None);
     };
     let p = std::path::PathBuf::from(s);
@@ -1452,7 +1463,7 @@ pub fn dispatch(v: &Value) -> Result<Value, Fail> {
 /// When a `session` field is present, executes against the named persistent
 /// session connection; otherwise a fresh in-memory connection (back-compat).
 fn exec(v: &Value) -> Result<Value, Fail> {
-    match v.get("session").and_then(Value::as_str) {
+    match duckdb_opt_str_field(v, "session")? {
         Some(name) => {
             let db =
                 {
@@ -1495,7 +1506,7 @@ fn exec_on(v: &Value, db: &GraphLawDuckDB) -> Result<Value, Fail> {
     // text never executes and never mints a receipt. The caller supplies the
     // Turtle AST
     // document; it is compiled by the same `compile_turtle` law the native
-    // builtin uses, so the receipt is BLAKE3(Canon(G_AST) || P_params)
+    // builtin uses, so the receipt is SHA-512[..32](Canon(G_AST) || P_params)
     // (sql-rdf Rec. section 1.4) with canon pinned at compile time.
     if ast.get("text").is_some() {
         return Err(duckdb_fail(
@@ -1737,7 +1748,7 @@ fn stream(v: &Value) -> Result<Value, Fail> {
     let mut nt = String::new();
     for row in &page {
         for t in row.iter() {
-            let line = ntriples_line(t);
+            let line = ntriples_line(t)?;
             let projected = nt.len() + line.len() + 1;
             if projected > MAX_CHUNK_BYTES {
                 // Typed refusal (GAP-4), raised before the page grows past
@@ -1769,21 +1780,21 @@ fn stream(v: &Value) -> Result<Value, Fail> {
 }
 
 /// Render one RDF triple as an N-Triples line.
-fn ntriples_line(t: &RdfTriple) -> String {
+fn ntriples_line(t: &RdfTriple) -> Result<String, Fail> {
     let obj = match &t.object {
         purrdf::TermValue::Iri(i) => format!("<{i}>"),
         purrdf::TermValue::Blank { label, .. } => format!("_:{label}"),
         other => {
             let lit = term_json(other);
             let value = lit["value"].as_str().unwrap_or("");
-            match lit.get("datatype").and_then(Value::as_str) {
+            match duckdb_opt_str_field(&lit, "datatype")? {
                 Some(dt) if dt.ends_with("#string") => format!("\"{}\"", escape_nt(value)),
                 Some(dt) => format!("\"{}\"^^<{dt}>", escape_nt(value)),
                 None => format!("\"{}\"", escape_nt(value)),
             }
         }
     };
-    format!("<{}> <{}> {} .", t.subject, t.predicate, obj)
+    Ok(format!("<{}> <{}> {} .", t.subject, t.predicate, obj))
 }
 
 /// N-Triples string escaping (backslash and quote).
@@ -1823,13 +1834,15 @@ fn open_session(v: &Value) -> Result<Value, Fail> {
 /// `mode: "close"`: drop a cursor and/or a session; unknown handles are
 /// idempotent-ok so a host crash-recovery path cannot wedge on close.
 fn close(v: &Value) -> Result<Value, Fail> {
-    if let Some(cursor) = v.get("cursor").and_then(Value::as_str) {
+    let cursor = duckdb_opt_str_field(v, "cursor")?;
+    let session = duckdb_opt_str_field(v, "session")?;
+    if let Some(cursor) = cursor {
         cursors()
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .remove(cursor);
     }
-    if let Some(session) = v.get("session").and_then(Value::as_str) {
+    if let Some(session) = session {
         sessions()
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
@@ -2535,7 +2548,7 @@ ex:s a sql:SelectStatement ;
         assert_eq!(
             out["doc_hash"].as_str().map(str::len),
             Some(64),
-            "hex BLAKE3 doc_hash: {out}"
+            "hex SHA-512[..32] doc_hash: {out}"
         );
         // Real readback: member 2 (the SELECT) materialized the row 42 that
         // member 1 inserted on the same fresh connection.

@@ -3,7 +3,7 @@
 //! Gates, Chicago-style on real canonicalization output:
 //! - determinism (byte-identical across calls)
 //! - mutation (1-triple change -> different digest)
-//! - cross-check vs the blake3 identity layer (same canonical-input sensitivity)
+//! - cross-check vs the legacy `blake3:`-tagged identity layer wrapping SHA-512[..32] (same canonical-input sensitivity)
 //! - bnode-relabeling invariance (RDFC-1.0's contract)
 //! - G1 format fence: `ni:///sha-512;<86 chars, base64url, no '='>`
 
@@ -40,6 +40,7 @@ fn parse(ttl: &str) -> std::sync::Arc<RdfDataset> {
     purrdf::parse_dataset(ttl.as_bytes(), "text/turtle", None).expect("turtle parses")
 }
 
+/// Formats the legacy `blake3:` identity tag wrapping SHA-512[..32] of canonical N-Quads.
 fn blake3_identity(graph: &RdfDataset) -> String {
     let canon = try_canonicalize(graph).expect("canonicalize");
     format!(
@@ -92,8 +93,9 @@ fn one_triple_mutation_changes_digest() {
 #[test]
 fn cross_check_blake3_identity_moves_together() {
     // Same canonical input sensitivity: mutating the graph must move BOTH the
-    // sha-512 genesis digest and law.rs's blake3 identity in the same direction
-    // (both change), because both digest the same canonical N-Quads bytes.
+    // sha-512 genesis digest and law.rs's legacy `blake3:`-tagged identity
+    // (wrapping SHA-512[..32]) in the same direction (both change), because
+    // both digest the same canonical N-Quads bytes.
     let ga = parse(A);
     let gb = parse(B);
     let (sha_a, blake_a) = (genesis_digest(&ga).unwrap(), blake3_identity(&ga));

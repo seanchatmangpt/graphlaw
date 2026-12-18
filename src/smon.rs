@@ -198,6 +198,17 @@ fn human_text(rec: &Value) -> Option<&str> {
     (origin_kind == "human" && !content.trim().is_empty()).then_some(content)
 }
 
+/// Optional string field on a JSONL record/block. Absent or explicit `null`
+/// returns `None`; any present non-string value panics (fail-closed).
+#[track_caller]
+fn opt_str_field<'a>(v: &'a Value, key: &str) -> Option<&'a str> {
+    match v.get(key) {
+        None | Some(Value::Null) => None,
+        Some(Value::String(s)) => Some(s.as_str()),
+        Some(other) => panic!("smon jsonl: key `{key}` must be a string or null, got {other}"),
+    }
+}
+
 /// Extract turns from a Claude Code session transcript (`.jsonl`). Consecutive
 /// assistant lines sharing a `message.id` are one logical turn; only `text`
 /// blocks count (never thinking or tool_use).
@@ -224,7 +235,7 @@ pub fn turns_from_jsonl(raw: &str, assistant_only: bool) -> Vec<Turn> {
         let Ok(rec) = serde_json::from_str::<Value>(line) else {
             continue;
         };
-        let rtype = rec.get("type").and_then(Value::as_str);
+        let rtype = opt_str_field(&rec, "type");
         if rtype == Some("assistant") {
             let msg = rec.get("message");
             let msgid = msg
@@ -237,8 +248,9 @@ pub fn turns_from_jsonl(raw: &str, assistant_only: bool) -> Vec<Turn> {
             }
             if let Some(blocks) = msg.and_then(|m| m.get("content")).and_then(Value::as_array) {
                 for b in blocks {
-                    if b.get("type").and_then(Value::as_str) == Some("text") {
-                        let t = b.get("text").and_then(Value::as_str).unwrap_or("");
+                    if opt_str_field(b, "type") == Some("text")
+                        && let Some(t) = opt_str_field(b, "text")
+                    {
                         pending.as_mut().expect("set above").1.push(t.to_string());
                     }
                 }
