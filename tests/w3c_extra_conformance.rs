@@ -621,7 +621,7 @@ fn run_suite(suite: &str) -> Option<Report> {
         for f in &files {
             if let Ok(bytes) = std::fs::read(f) {
                 println!(
-                    "PROVENANCE {suite} {} blake3={}",
+                    "PROVENANCE {suite} {} sha512_32={}",
                     f.display(),
                     graphlaw::canon::sha512_hex32(&bytes)
                 );

@@ -137,7 +137,7 @@ fn seed(db: &GraphLawDuckDB) {
         .unwrap();
 }
 
-/// BLAKE3 of the executed SQL plus the ordered table readback. The SQL text
+/// SHA-512[..32] of the executed SQL plus the ordered table readback. The SQL text
 /// alone is not the receipt.
 fn state_receipt(kind: &str) -> [u8; 32] {
     let db = GraphLawDuckDB::open_in_memory().unwrap();
@@ -182,7 +182,7 @@ fn dml_receipts_bind_readback_and_distinguish_statements() {
 }
 
 // ---------------------------------------------------------------------------
-// SQLRDF-04 — rec §7 analytical MERGE + §1.4 H_query = BLAKE3(Canon(G_AST) || P_params)
+// SQLRDF-04 — rec §7 analytical MERGE + §1.4 H_query = SHA-512(Canon(G_AST) || P_params)[..32]
 // ---------------------------------------------------------------------------
 
 /// The section 7 sample graph, verbatim per `docs/reference/sql-rdf-rec.md` §7
@@ -250,7 +250,7 @@ fn section7_merge_graph(status_literal: &str) -> String {
     )
 }
 
-/// BLAKE3 over the RDFC-1.0 canonical form of the AST graph (rec §1.4 Canon(G_AST)).
+/// RDFC-1.0 canonical form bytes of the AST graph (rec §1.4 Canon(G_AST)).
 fn canon_bytes(turtle: &str) -> Vec<u8> {
     let dataset = graphlaw::rdf::parse_dataset(turtle.as_bytes(), "text/turtle", None)
         .expect("AST graph must parse");
@@ -287,8 +287,8 @@ fn params_buffer(params: &[SqlLiteral]) -> Vec<u8> {
 
 /// H_query per rec §1.4, computed independently of the engine.
 fn h_query(turtle: &str, params: &[SqlLiteral]) -> [u8; 32] {
-    // TC-HOT-01 two-node reference: h_ast = BLAKE3(Canon(G_AST)), then
-    // H_query = BLAKE3(h_ast || P_params) (rec section 1.4 first formula).
+    // TC-HOT-01 two-node reference: h_ast = SHA-512(Canon(G_AST))[..32], then
+    // H_query = SHA-512(h_ast || P_params)[..32] (rec section 1.4 first formula).
     let h_ast = graphlaw::canon::sha512_32(&canon_bytes(turtle));
     let mut hasher = Sha512::new();
     hasher.update(&h_ast);
@@ -388,7 +388,7 @@ fn merge_receipt_is_blake3_of_canonical_graph_and_params_not_sql_text() {
     let expected = h_query(&graph, &[SqlLiteral::String("SETTLED".into())]);
     assert_eq!(
         receipt.query_hash, expected,
-        "receipt must be BLAKE3(Canon(G_AST) || P_params)"
+        "receipt must be SHA-512(Canon(G_AST) || P_params)[..32]"
     );
     assert_eq!(receipt.query_hash, replayed.query_hash, "replay must match");
 

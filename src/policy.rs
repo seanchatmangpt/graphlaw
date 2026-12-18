@@ -291,7 +291,19 @@ pub fn admit_parsed(problem: &Problem, policy: &[Entry]) -> Result<PolicyAdmitte
         };
         let mut mass = 0u64;
         let mut next = Vec::new();
+        let mut seen_outcomes: BTreeSet<&str> = BTreeSet::new();
         for o in &e.outcomes {
+            if !seen_outcomes.insert(o.state.as_str()) {
+                return Err(PolicyRefused::new(
+                    PolicyRefusalKind::Malformed,
+                    &s,
+                    &e.action,
+                    format!(
+                        "duplicate outcome state `{}` for `{s}`/`{}`",
+                        o.state, e.action
+                    ),
+                ));
+            }
             let key = (e.action.clone(), s.clone(), o.state.clone());
             if !problem.transitions.contains(&key) {
                 return Err(PolicyRefused::new(
@@ -481,7 +493,9 @@ mod json {
                     probability_ppm: o
                         .get("probability_ppm")
                         .and_then(Value::as_u64)
-                        .ok_or_else(|| malformed("outcome: missing probability_ppm".into()))?,
+                        .ok_or_else(|| {
+                            malformed("outcome: missing or non-u64 integer probability_ppm".into())
+                        })?,
                 });
             }
             out.push(Entry {

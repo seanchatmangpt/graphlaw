@@ -234,9 +234,9 @@ pub(in crate::abi) fn op_datalog_evidence(v: &Value) -> Res<Value> {
     .identity(&mut Memory::new(&mut Resident))
     .map_err(|e| engine_rejected("datalog evidence reason", &e))?;
     let closure_declared = match v.get("closure_declared") {
-        None => true,
+        None | Some(Value::Null) => true,
         Some(Value::Bool(b)) => *b,
-        Some(_) => return Err(bad("`closure_declared` must be a boolean")),
+        Some(_) => return Err(bad("`closure_declared` must be a boolean or null")),
     };
     let scope = NegationScope {
         completeness: completeness_of(v)?,
@@ -366,7 +366,7 @@ pub(in crate::abi) fn op_datalog_check(v: &Value) -> Res<Value> {
     Ok(json!({
         "status": match outcome.status() {
             FolStatus::Complete => "complete",
-            _ => "partial",
+            FolStatus::Partial => "partial",
         },
         "count": answers.len(),
         "answers": answers,

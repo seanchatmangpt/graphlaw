@@ -68,9 +68,9 @@ num-traits = "0.2"
 # Ed25519 receipt/lease attestations (BSD-3-Clause). Exact pin per GOALS.md invariant 3;
 # already resolved in Cargo.lock via purrdf. No RNG: keys come from caller-supplied seeds.
 ed25519-dalek = { version = "=2.2.0", default-features = false, features = ["std"] }
-# Receipt-chain family (src/receipt_chain.rs): BLAKE3 frame/chain hashing,
+# Receipt-chain family (src/receipt_chain.rs): SHA-512[..32] frame/chain hashing,
 # hex hash fields, serde wire shapes. The OcelCausalFrame primitives
-# (99-byte to_hash_bytes packing + BLAKE3 chain rule) are ported verbatim
+# (99-byte to_hash_bytes packing + SHA-512[..32] chain rule) are ported verbatim
 # into src/receipt_chain.rs::frame from bcinr-powl-receipt 26.7.28 — the
 # crates.io dep itself pulls bcinr-powl -> wasm4pm-compat, which is
 # nightly-only and cannot build under graphlaw's pinned stable toolchain.

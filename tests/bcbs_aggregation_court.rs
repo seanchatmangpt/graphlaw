@@ -126,7 +126,7 @@ const SUBSIDIARIES: &[(&str, &str)] = &[
 // ------------------------------------------------------- receipt machinery
 
 /// Seal one execution response as a chained child `ReceiptRecord`: the
-/// response wire bytes are the payload (blake3), the chain rule is the real
+/// response wire bytes are the payload (SHA-512[..32]), the chain rule is the real
 /// `recompute_chain_hash` path.
 fn seal_child(
     prev_chain: [u8; 32],
@@ -161,7 +161,7 @@ fn seal_child(
     record
 }
 
-/// The parent fold: `chain_hash(t+1) = BLAKE3(chain_hash(t) || frame(t+1))`
+/// The parent fold: `chain_hash(t+1) = SHA-512(chain_hash(t) || frame(t+1))[..32]`
 /// over the child chain hashes, each committed via `build_admission_frame`.
 /// Returns the folded digest that becomes the parent record's payload
 /// commitment.

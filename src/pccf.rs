@@ -208,6 +208,17 @@ pub fn verify_pccf_v2(bytes: &[u8]) -> Result<Pccf, PccfRefusal> {
     if version != PCCF_V2_VERSION {
         return Err(PccfRefusal::BadVersion { got: version });
     }
+    let expected = Sha512::digest(&frame.raw[..OFF_ROOT_SEAL]);
+    let mut diff = 0u8;
+    for (a, b) in frame.raw[OFF_ROOT_SEAL..PCCF_LEN]
+        .iter()
+        .zip(expected.iter())
+    {
+        diff |= a ^ b;
+    }
+    if diff != 0 {
+        return Err(PccfRefusal::BadRootDigest);
+    }
     let engine_profile = frame.raw[OFF_ENGINE_PROFILE];
     if !matches!(
         engine_profile,
@@ -255,17 +266,6 @@ pub fn verify_pccf_v2(bytes: &[u8]) -> Result<Pccf, PccfRefusal> {
             cwa_issued,
             return_cutoff,
         });
-    }
-    let expected = Sha512::digest(&frame.raw[..OFF_ROOT_SEAL]);
-    let mut diff = 0u8;
-    for (a, b) in frame.raw[OFF_ROOT_SEAL..PCCF_LEN]
-        .iter()
-        .zip(expected.iter())
-    {
-        diff |= a ^ b;
-    }
-    if diff != 0 {
-        return Err(PccfRefusal::BadRootDigest);
     }
     Ok(frame)
 }

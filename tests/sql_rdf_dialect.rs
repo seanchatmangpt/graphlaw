@@ -1439,18 +1439,23 @@ fn refusal05_where_less_update_is_verbatim_and_pre_engine() {
     let err = compile_turtle(&doc).expect_err("WHERE-less UPDATE must refuse");
     let msg = err.to_string();
     assert!(
-        msg.starts_with("SHACL AST structural violation: Node <<http://example.org/queries#Q>>: "),
+        msg.starts_with("compile refusal: statement '<http://example.org/queries#Q>' "),
         "prefix: {msg}"
     );
     assert!(
         msg.ends_with(
-            "MUST carry a WHERE clause (requires BOTH sql:whereColumn and sql:whereValue)."
+            "requires sql:whereColumn or sql:whereValue (compiler law is stricter than the shape: BOTH predicates are required)"
         ),
         "suffix: {msg}"
     );
     assert!(
         msg.contains("[REFUSAL-05] UnboundedMutationRefusal:"),
         "{msg}"
+    );
+    assert_eq!(err.code, graphlaw::sql_ast::RefusalCode::UnboundedMutation);
+    assert_eq!(
+        err.ctx.shape_id,
+        graphlaw::sql_ast::refusal_arm::UNBOUNDED_MUTATION
     );
     assert!(admit_bytes_tiered(doc.as_bytes(), None, None, None).is_err());
 
@@ -1489,18 +1494,23 @@ fn refusal05_where_less_delete_is_verbatim_and_pre_engine() {
     let err = compile_turtle(&doc).expect_err("WHERE-less DELETE must refuse");
     let msg = err.to_string();
     assert!(
-        msg.starts_with("SHACL AST structural violation: Node <<http://example.org/queries#Q>>: "),
+        msg.starts_with("compile refusal: statement '<http://example.org/queries#Q>' "),
         "prefix: {msg}"
     );
     assert!(
         msg.ends_with(
-            "MUST carry a WHERE clause (requires BOTH sql:whereColumn and sql:whereValue)."
+            "requires sql:whereColumn or sql:whereValue (compiler law is stricter than the shape: BOTH predicates are required)"
         ),
         "suffix: {msg}"
     );
     assert!(
         msg.contains("[REFUSAL-05] UnboundedMutationRefusal:"),
         "{msg}"
+    );
+    assert_eq!(err.code, graphlaw::sql_ast::RefusalCode::UnboundedMutation);
+    assert_eq!(
+        err.ctx.shape_id,
+        graphlaw::sql_ast::refusal_arm::UNBOUNDED_MUTATION
     );
     assert!(admit_bytes_tiered(doc.as_bytes(), None, None, None).is_err());
 

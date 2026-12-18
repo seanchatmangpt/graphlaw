@@ -1876,14 +1876,23 @@ pub fn validate_ast_shacl(turtle_dataset: &str, shapes_ttl: &str) -> Result<(), 
             .first()
             .map(|l| l.value().to_string())
             .unwrap_or_else(|| "violation".into());
-        let typed_arm = message
+        let tag = message
             .split("[REFUSAL-")
             .nth(1)
-            .and_then(|rest| rest.split(']').next())
-            .and_then(|tag| tag.split_whitespace().nth(1))
-            .and_then(refusal_arm::by_marker);
-        let arm = typed_arm.unwrap_or(refusal_arm::SHACL_VIOLATIONS);
-        return Err(AstError::new(RefusalCode::MalformedAst, arm)
+            .and_then(|rest| rest.split(']').next());
+        let (code, arm) = if tag.is_some_and(|t| t.split_whitespace().next() == Some("05")) {
+            (
+                RefusalCode::UnboundedMutation,
+                refusal_arm::UNBOUNDED_MUTATION,
+            )
+        } else {
+            let arm = tag
+                .and_then(|t| t.split_whitespace().nth(1))
+                .and_then(refusal_arm::by_marker)
+                .unwrap_or(refusal_arm::SHACL_VIOLATIONS);
+            (RefusalCode::MalformedAst, arm)
+        };
+        return Err(AstError::new(code, arm)
             .with_ident(&first.focus_node)
             .with_aux_ident(message)
             .with_num(report.results.len()));
@@ -2992,12 +3001,13 @@ impl DatasetReader {
                 }
                 return Ok(lex.to_string());
             }
-            if d.ends_with("integer") {
+            let d_lower = d.to_ascii_lowercase();
+            if d_lower.ends_with("integer") {
                 return Err(AstError::new(RefusalCode::LiteralNotInt, 0)
                     .with_ident(lex)
                     .with_aux_ident(d));
             }
-            if d.ends_with("double") {
+            if d_lower.ends_with("double") {
                 return Err(AstError::new(RefusalCode::LiteralNotFloat, 0)
                     .with_ident(lex)
                     .with_aux_ident(d));
@@ -3017,6 +3027,12 @@ impl DatasetReader {
                 return Ok(lex.to_string());
             }
         }
+        // Plain/untyped literal (`dtype == None`): no unit test in
+        // `src/sql_ast.rs` requires unquoted digits here (all integer/decimal
+        // tests carry explicit `xsd:*` datatypes), but the digit-only fast
+        // path is retained for backward compatibility with untyped numeric
+        // tokens (e.g. bare digits). Non-digit strings are always single-quoted
+        // with `'` doubled.
         if !lex.is_empty() && lex.chars().all(|c| c.is_ascii_digit()) {
             Ok(lex.to_string())
         } else {

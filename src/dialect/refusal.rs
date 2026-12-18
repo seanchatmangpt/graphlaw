@@ -453,10 +453,20 @@ pub(super) fn jsonld_remote_context(bytes: &[u8]) -> bool {
     fn walk(node: &serde_json::Value) -> bool {
         match node {
             serde_json::Value::Array(items) => items.iter().any(walk),
-            serde_json::Value::Object(m) => m.iter().any(|(k, val)| match k.as_str() {
-                "@context" | "@import" => is_remote(val),
-                _ => walk(val),
-            }),
+            serde_json::Value::Object(m) => {
+                // Skip literal value objects (`@value`) and JSON literals (`@type: "@json"`)
+                // so embedded `@context`/`@import` keys are treated as literal data, not
+                // active remote context directives.
+                if m.contains_key("@value")
+                    || m.get("@type").and_then(serde_json::Value::as_str) == Some("@json")
+                {
+                    return false;
+                }
+                m.iter().any(|(k, val)| match k.as_str() {
+                    "@context" | "@import" => is_remote(val),
+                    _ => walk(val),
+                })
+            }
             _ => false,
         }
     }

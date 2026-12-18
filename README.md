@@ -25,8 +25,8 @@ Every command below was executed against this exact tree; expected outputs are r
 
 ```sh
 cargo run --example quickstart_plan
-# plan-action -> blake3:8a0d0202…, c66ea90e…, 3be6530b… (one per action)
-# final state: blake3:3be6530b…  (last receipt child == final state id)
+# plan-action -> ni:///sha-512;… (one per action; graphlaw hashes with sha2::Sha512, zero blake3 crate)
+# final state: ni:///sha-512;…  (last receipt child == final state id)
 
 cargo run --example refused_plan
 # REFUSED at index 1, action `paint` + the unmet triple
@@ -73,9 +73,9 @@ envelope.
 * **Declarative SQL-in-RDF Pushdowns**: Structured analytical reductions are authored as W3C RDF ASTs (`sql-ast.ttl`), validated by a fail-closed SHACL pre-flight gate, and pushed down into DuckDB's vectorized execution engine. 35 statement classes are
   generated from the DuckDB PEG grammar (`ggen/sql-dialect/`), with expression-level
   compilation for SELECT and the command classes, typed `REFUSAL-01..04` refusals, and
-  BLAKE3 receipts binding the canonical AST graph + parameters.
+  SHA-512 receipts (`sha2::Sha512` / `ni:///sha-512;`) binding the canonical AST graph + parameters.
 * **Signed Semantic Compaction**: Massive event bursts reduce to minimal,
-  cryptographically verifiable RDF facts sealed with BLAKE3 execution receipts. Burst
+  cryptographically verifiable RDF facts sealed with SHA-512 (`ni:///sha-512;`) execution receipts. Burst
   sizes and output footprints are workload-dependent; no fixed ratio is asserted. The
   court-witnessed surface is `tests/sieve_court.rs`: a 10^6-row source reduces
   in-engine to 64 result rows inside the default envelope, and any result set over the
@@ -118,7 +118,7 @@ import { createClient } from '@seanchatmangpt/graphlaw'
 ## The law-state loop
 
 `dialect::sniff` routes a document to its owning engine by content. `LawState` is an
-immutable dataset identified by the blake3 of its RDFC-1.0 canonical form.
+immutable dataset identified by the SHA-512 (`sha2::Sha512` / `ni:///sha-512;`) digest of its RDFC-1.0 canonical form.
 `LawState::transition(&Step)` runs an upstream-owned step (SHACL admission, N3
 derivation, RDFS/OWL-RL entailment) and returns the child state with a `Receipt` naming
 the authority; a refused step yields no state. `receipt::record` writes a receipt into
@@ -145,7 +145,7 @@ parse and proof surface is pinned by the N3 engine vendored at `src/n3_engine` (
 
 The `graphlaw-wasm` member builds one artifact for `wasm32-wasip1` (the lib
 facade also compiles clean under `wasm32-unknown-unknown`, WASI-import-free).
-The artifact is pinned by BLAKE3 digest and byte size
+The artifact is pinned by digest and byte size
 (`registry/ARTIFACTS.blake3` `wasm` row + the `priv/graphlaw.wasm.blake3`
 sidecar; checked by `tests/registry_artifacts.rs` and
 `scripts/wasm_audit.sh`). The wire surface is pinned by
@@ -205,7 +205,7 @@ Execution/use of the kernel is governed by the P28 Sovereign Invariant License v
 
 ## Releasing
 
-CI (`.github/workflows/release.yml`) builds and tests, tags `vX.Y.Z`, and creates the GitHub release with `graphlaw.wasm` (plus checksum) whenever a change that bumps the version in `Cargo.toml` reaches `main`. The current version (`Cargo.toml` 26.11.25) depends on purrdf from crates.io 5.1.0 (no git fork), so the crate should be publishable (UNVERIFIED until `cargo publish --dry-run` passes on a clean tree; the current version is not yet published); CI still builds `graphlaw.wasm` release assets. Earlier versions were published to crates.io (the local registry index lists 26.9.28 through 26.10.21, and the 26.10.13 `.crate` is cached; ggen consumes registry 26.10.13). Building `graphlaw` for WASI works directly from the sources: `cargo build -p graphlaw-wasm --target wasm32-wasip1 --profile wasm`.
+CI (`.github/workflows/release.yml`) builds and tests, tags `vX.Y.Z`, and creates the GitHub release with `graphlaw.wasm` (plus checksum) whenever a change that bumps the version in `Cargo.toml` reaches `main`. The current version (`Cargo.toml` 26.12.18) depends on purrdf from crates.io 5.1.0 (no git fork), so the crate should be publishable (UNVERIFIED until `cargo publish --dry-run` passes on a clean tree; the current version is not yet published); CI still builds `graphlaw.wasm` release assets. Earlier versions were published to crates.io (the local registry index lists 26.9.28 through 26.10.21, and the 26.10.13 `.crate` is cached; ggen consumes registry 26.10.13). Building `graphlaw` for WASI works directly from the sources: `cargo build -p graphlaw-wasm --target wasm32-wasip1 --profile wasm`.
 
 ## Production rule
 

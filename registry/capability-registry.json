@@ -676,7 +676,7 @@
       "elixir_module_suffix": "Model.Attestation",
       "fields": [
         {
-          "doc": "Lowercase hex BLAKE3 of the canonical payload.",
+          "doc": "Lowercase hex SHA-512[..32] (first 256 bits) of the canonical payload.",
           "name": "payload_blake3",
           "nullable": false,
           "order": 1,
@@ -5159,8 +5159,8 @@
         "path": "src/duckdb_eval.rs"
       },
       {
-        "blake3": "blake3:b8e932befde644aa570853f07d60d960f4a2768295f5cd25decb1a3a79161737",
-        "bytes": 241827,
+        "blake3": "blake3:322d1529f341a79c70be0dcdd601ff0e2a65787f7b241887a93e661c4a80ef3c",
+        "bytes": 242582,
         "path": "src/sql_ast.rs"
       },
       {
@@ -5186,7 +5186,7 @@
     ],
     "schema": "graphlaw.receipt-surface/1"
   },
-  "receipt_surface_blake3": "blake3:d30dde06ab8d29e3b7c8e000344584f892a9cab31668b7dcd7f4e5f10de01549",
+  "receipt_surface_blake3": "blake3:b5a630c3cf4f67a4c949ef0b5cb4043b203bb8df6e67bc9991fee30d98d50705",
   "refusal_codes": [
     {
       "code": "Refused",
@@ -5822,7 +5822,7 @@
     "owl-rl",
     "d"
   ],
-  "registry_blake3": "blake3:7832ffed96fc2a45f94ad33d157ed6e1c6651a88b9b73d240b1fb84f47c1dc29",
+  "registry_blake3": "blake3:9fd6c70ee923013cd11354261d34c220656be78be6160156226b542a0c500941",
   "schema": "graphlaw.capability-registry/1",
   "surface_blake3": "blake3:cf9cdf23f14bf1fff7b090a8d365e8742f435b088e6f1f1ddc13cbab104760a4"
 }

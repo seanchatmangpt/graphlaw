@@ -637,7 +637,7 @@ const MODELS: &[ModelRow] = &[
                 "string",
                 true,
                 false,
-                "Lowercase hex BLAKE3 of the canonical payload.",
+                "Lowercase hex SHA-512[..32] (first 256 bits) of the canonical payload.",
             ),
             (
                 "key_id",

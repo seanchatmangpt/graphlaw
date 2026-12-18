@@ -9,12 +9,16 @@ crates.io 5.1.0; the workspace stays on calendar versioning.
 
 ## [v26.12.18] - 2026-12-18
 
-Rolls forward the unreleased `v26.12.1` window (purrdf 5.1.0 migration + 25-op ABI
-expansion) plus the 13 commits on `main` (`a544220..d0b2361`), local `wasi-sdk-34`
-DuckDB `wasm32-wasip1` rebuild, `cargo-deny` advisory refresh, `fmt`/`clippy`
-cleanup, `ASSETS.blake3` & registry regeneration, and triage/repair of 90 of 93
-CACP/statutory Rust courts (90 committed + 3 unstaged probe courts blocked on co-tenant
-`../sjira/rules/cacp/` prefix/schema defects).
+Rolls forward the unreleased pre-`v26.12.18` window (previously referred to as
+`v26.12.1`, which was never tagged or released; covers the purrdf 5.1.0 migration +
+25-op ABI expansion) plus the 13 commits on `main` (`a544220..d0b2361`), local
+`wasi-sdk-34` DuckDB `wasm32-wasip1` rebuild, `cargo-deny` advisory refresh,
+`fmt`/`clippy` cleanup, `ASSETS.blake3` & registry regeneration, and triage/repair of
+90 of 93 CACP/statutory Rust courts (90 committed + 3 unstaged probe courts blocked on
+co-tenant `../sjira/rules/cacp/` prefix/schema defects).
+
+Recorded commits in this window also include: `930c03d`, `c463eca`, `9292c2e`,
+`832424b`, `32d179b`, `da9a46b`.
 
 ### Changed
 
@@ -52,7 +56,7 @@ CACP/statutory Rust courts (90 committed + 3 unstaged probe courts blocked on co
 - `scripts/partition_court.sh` reports 9 structural debt violations (50 unclassified files,
   7 G2 axiom drifts, 41 G3 unadmitted leaks) — requires dedicated partition-manifest refresh.
 
-## [v26.11.30] - Unreleased
+## [v26.11.30] - Superseded (folded into v26.12.18)
 
 ### Changed
 
@@ -74,7 +78,7 @@ CACP/statutory Rust courts (90 committed + 3 unstaged probe courts blocked on co
   per-projection receipt. UNVERIFIED until receipts exist; see `docs/DDL.md` and
   `docs/jira/v26.11.30/ARD-PRD.md`.
 
-## [Unreleased]
+## [26.11.25..v26.11.30] - Superseded (previously Unreleased; folded into v26.12.18)
 
 ### Breaking
 
@@ -737,7 +741,7 @@ ERRC release: Eliminate/Reduce/Raise pass over the repo; no semantic changes to 
   malformed generated docs/reference-generated/{how_to,explanation}.md; orphaned
   ggen.toml; dead .gitignore rules.
 
-## [Unreleased]
+## [26.10.12..26.10.13] - Historical (previously Unreleased)
 
 ### Added
 

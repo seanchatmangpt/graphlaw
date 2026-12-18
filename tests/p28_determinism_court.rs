@@ -4,7 +4,7 @@
 //! `docs/reference/sql-rdf-rec.md`) with identical parameters must produce a
 //! 100% byte-identical `H_query` receipt hash across all runs. Two legs:
 //!   * Hash-stability leg: 10,000 iterations recomputing
-//!     `H_query = BLAKE3(Canon(G_AST) || P_params)` over the SAME compiled
+//!     `H_query = SHA-512(Canon(G_AST) || P_params)[..32]` over the SAME compiled
 //!     canon+params — verifies the hash pipeline itself is fold-stable and
 //!     byte-identical on every iteration.
 //!   * End-to-end leg: 1,000 REAL `compile_turtle` compiles of the identical
@@ -167,11 +167,11 @@ fn tc_legal_01_end_to_end_1000_real_compiles_byte_identical() {
 /// SQLRDF-18 Scope decision 3 — epoch-reserved three-term formula court.
 ///
 /// The LICENSE §1.5 three-term identity
-/// `H = BLAKE3(Canon || P_params || ω_context)` reserves ω_context as the
+/// `H = SHA-512(Canon || P_params || ω_context)[..32]` reserves ω_context as the
 /// DEPLOYMENT EPOCH: an immutable, deployment-scoped u64 (ggen build stamp /
 /// deployment id), not ambient hardware state. The landed two-term hash is
 /// the ω_context = 0 (single-deployment) special case. Reserved derivation:
-/// `H³(epoch) = BLAKE3(H² || epoch.to_le_bytes())` — epoch 0 gives the
+/// `H³(epoch) = SHA-512(H² || epoch.to_le_bytes())[..32]` — epoch 0 gives the
 /// reserved single-deployment value (a pure, deterministic function of H²),
 /// any nonzero epoch domain-separates cross-deployment receipts.
 #[test]

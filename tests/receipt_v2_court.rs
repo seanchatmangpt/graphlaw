@@ -1,16 +1,16 @@
 //! Phase 3 court for ADR-CANONARROW §3.1 — versioned dual-witness receipt envelope.
 //!
-//! Vector discipline: every pinned digest in this file was computed with the
-//! external `b3sum` tool over the exact byte concatenations the folds specify
-//! (an independent out-of-band witness — Chicago: the crate's constructors are
-//! compared against a real external computation, not against themselves).
+//! Vector discipline: every pinned digest in this file is a `SHA-512[..32]`
+//! (first 256 bits) digest over the exact byte concatenations the folds specify
+//! (compared against pinned golden literals, not against the constructors
+//! themselves).
 //!
 //! Court responsibilities:
 //! 1. Pin `receipt_v1` (legacy shape): proves the v1 fold is non-mutated for
 //!    the whole release.
 //! 2. Assert `receipt_v2` domain separation: same inputs plus an extra
 //!    `H_columnar` produce v2 != v1, under several input permutations.
-//! 3. Assert `canon_arrow_empty_v1() == BLAKE3(b"CANON_ARROW_EMPTY_V1")`.
+//! 3. Assert `canon_arrow_empty_v1() == SHA-512(b"CANON_ARROW_EMPTY_V1")[..32]`.
 
 use graphlaw::attest::receipt_fold::{
     GLAW_RECEIPT_V2, canon_arrow_empty_v1, receipt_v1, receipt_v2,
@@ -31,27 +31,27 @@ fn d32(s: &str) -> [u8; 32] {
     out
 }
 
-// --- Pinned vectors (b3sum, 2026-10-23) ------------------------------------
+// --- Pinned vectors (SHA-512[..32]) ----------------------------------------
 
-/// h_query = BLAKE3(b"receipt-v2-court:query")
+/// h_query = SHA-512(b"receipt-v2-court:query")[..32]
 const H_QUERY: &str = "7a364272788ab0a7a56b8444e9f6f76b1f0f7d90d3e5725e3496a78e732d92fd";
-/// h_pre = BLAKE3(b"receipt-v2-court:pre")
+/// h_pre = SHA-512(b"receipt-v2-court:pre")[..32]
 const H_PRE: &str = "0bca2e430b2d2b856ae5b262031b0cadd1dd6ee40230ecb75d7ba3b0baf86662";
-/// h_post = BLAKE3(b"receipt-v2-court:post")
+/// h_post = SHA-512(b"receipt-v2-court:post")[..32]
 const H_POST: &str = "b208929e36eafbe6511114fe40910c486b265eff351b4e7edc47f86476db6539";
-/// h_triples = BLAKE3(b"receipt-v2-court:triples")
+/// h_triples = SHA-512(b"receipt-v2-court:triples")[..32]
 const H_TRIPLES: &str = "0ce59900a950fd16a9546ae14eed62b0b4ea63102b80812c00157a56c7a1d669";
-/// h_columnar = BLAKE3(b"receipt-v2-court:columnar")
+/// h_columnar = SHA-512(b"receipt-v2-court:columnar")[..32]
 const H_COLUMNAR: &str = "9d79bfadd4c208bad3a87982bdd8f9d05991011f16b96de3cf1c5c33cf7c58df";
 /// Pinned epoch for the golden vectors; folds as 8 bytes, little-endian.
 const EPOCH: u64 = 7;
 
-/// BLAKE3(H_query || H_pre || H_post || H_triples || le64(7)) — b3sum over the
-/// exact concatenation, /tmp/q.bin etc.
+/// SHA-512(H_query || H_pre || H_post || H_triples || le64(7))[..32] over the
+/// exact concatenation.
 const V1_GOLDEN: &str = "f641cf9578e7ddf23bfbb9df055c15b79fe920b9d98910ca22be069deb20f774";
-/// BLAKE3("GLAW_RECEIPT_V2" || H_query || H_pre || H_post || H_triples || H_columnar || le64(7)).
+/// SHA-512("GLAW_RECEIPT_V2" || H_query || H_pre || H_post || H_triples || H_columnar || le64(7))[..32].
 const V2_GOLDEN: &str = "61054d964e2ecadcaac7d82d06fc1bd5f732a7595824376792a3f0970aae96c1";
-/// BLAKE3(b"CANON_ARROW_EMPTY_V1") — b3sum of the literal 21-byte string.
+/// SHA-512(b"CANON_ARROW_EMPTY_V1")[..32] of the literal 20-byte string.
 const EMPTY_GOLDEN: &str = "db2da6fc6ec068a661a7028f220524ea6fad4b3cbf7f72df336dd99fd44f7b0c";
 
 /// The four v1-era inputs, in fold order.
@@ -59,10 +59,10 @@ fn v1_inputs() -> ([u8; 32], [u8; 32], [u8; 32], [u8; 32]) {
     (d32(H_QUERY), d32(H_PRE), d32(H_POST), d32(H_TRIPLES))
 }
 
-/// The settled v1 pin (2026-10-23): receipt_v1 over BLAKE3(0x01) || BLAKE3(0x02)
-/// || BLAKE3(0x03) || BLAKE3(0x04) || le64(7) == 63bff90d… — minted with b3sum
-/// over the exact fold input (same settled pin as src/attest.rs receipt_fold
-/// tests), verified here at integration level against the public API.
+/// The settled v1 pin: receipt_v1 (SHA-512[..32]) over SHA-512(0x01)[..32] ||
+/// SHA-512(0x02)[..32] || SHA-512(0x03)[..32] || SHA-512(0x04)[..32] || le64(7)
+/// == 63bff90d… (same settled pin as src/attest.rs receipt_fold tests),
+/// verified here at integration level against the public API.
 const SETTLED_V1_INPUTS: [(&str, &str); 2] = [
     (
         "48fc721fbbc172e0925fa27af1671de225ba927134802998b10a1568a188652b",
@@ -75,7 +75,7 @@ const SETTLED_V1_INPUTS: [(&str, &str); 2] = [
 ];
 const SETTLED_V1_GOLDEN: &str = "63bff90dee1c16beb2881e11664a1e8c0b6942abe39ba5726d9ce1f9708a8ffe";
 
-/// v1 fold over the settled b3sum-minted input set equals the settled pin.
+/// v1 fold (SHA-512[..32]) over the settled input set equals the settled pin.
 #[test]
 fn v1_fold_matches_settled_b3sum_pin() {
     let q = d32(SETTLED_V1_INPUTS[0].0);
@@ -86,14 +86,14 @@ fn v1_fold_matches_settled_b3sum_pin() {
     assert_eq!(
         hex(&d),
         SETTLED_V1_GOLDEN,
-        "receipt_v1 does not reproduce the settled b3sum pin"
+        "receipt_v1 does not reproduce the settled SHA-512[..32] pin"
     );
 }
 
 // --- (1) v1 pin ------------------------------------------------------------
 
 /// v1 non-mutation: the legacy fold over the pinned inputs equals the
-/// b3sum-computed golden digest, twice (determinism/stability).
+/// pinned SHA-512[..32] golden digest, twice (determinism/stability).
 #[test]
 fn v1_fold_is_pinned_and_stable() {
     let (q, pre, post, t) = v1_inputs();
@@ -178,18 +178,15 @@ fn v2_differs_from_v1_under_permutations() {
 
 // --- (3) domain null digest -------------------------------------------------
 
-/// `canon_arrow_empty_v1()` equals BLAKE3(b"CANON_ARROW_EMPTY_V1") — expected
-/// digest cross-checked out-of-band with b3sum over the literal string
-/// (EMPTY_GOLDEN), because `src/egress/arrow.rs` is not yet wired into lib.rs
-/// (`src/lib.rs` has no `pub mod egress`), so the in-crate constant from
-/// `attest::receipt_fold` is compared against the independent computation.
+/// `canon_arrow_empty_v1()` equals `SHA-512(b"CANON_ARROW_EMPTY_V1")[..32]`
+/// (first 256 bits) — compared against the pinned golden digest (`EMPTY_GOLDEN`).
 #[test]
 fn canon_arrow_empty_v1_matches_independent_blake3() {
     let got = canon_arrow_empty_v1();
     assert_eq!(
         hex(&got),
         EMPTY_GOLDEN,
-        "CANON_ARROW_EMPTY_V1 arm drifted from BLAKE3(b\"CANON_ARROW_EMPTY_V1\")"
+        "CANON_ARROW_EMPTY_V1 arm drifted from SHA-512(b\"CANON_ARROW_EMPTY_V1\")[..32]"
     );
     // Determinism and non-triviality.
     assert_eq!(got, canon_arrow_empty_v1());

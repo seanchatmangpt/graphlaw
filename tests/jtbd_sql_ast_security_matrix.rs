@@ -157,10 +157,10 @@ fn security_matrix() -> Vec<Cell> {
         Cell {
             name: "update_unbounded_refused",
             expected: ExpectedOutcome::Refused {
-                // SHACL gate intercepts WHERE-less UpdateStatement before compile_command
-                // and wraps the shape's [REFUSAL-05] message inside MalformedAst/SHACL_VIOLATIONS.
-                code: RefusalCode::MalformedAst,
-                shape_id: refusal_arm::SHACL_VIOLATIONS,
+                // SHACL gate now preserves [REFUSAL-05] as RefusalCode::UnboundedMutation
+                // with refusal_arm::UNBOUNDED_MUTATION instead of wrapping it in MalformedAst.
+                code: RefusalCode::UnboundedMutation,
+                shape_id: refusal_arm::UNBOUNDED_MUTATION,
                 message_contains: "[REFUSAL-05] UnboundedMutationRefusal:",
             },
             run: || run_turtle(update_doc("")),

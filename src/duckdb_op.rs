@@ -359,10 +359,13 @@ fn enforce_attach_policy(sql: &str) -> Result<(), Fail> {
 /// The complete wasm32 policy branch, cfg-independent so native courts can
 /// execute it: multi-statement / unterminated input is refused first (a
 /// benign leading statement must not smuggle a later `ATTACH`), then the
-/// unconditional ATTACH refusal. No env read, no filesystem access.
+/// unconditional ATTACH refusal, then `enforce_copy_policy_with(sql, None)` so
+/// wasm32 enforces the exact same `COPY`/extension/path policy guards as
+/// native with an empty (fail-closed) allowlist. No env read.
 pub fn enforce_policy_wasm_branch(sql: &str) -> Result<(), Fail> {
     reject_multi_statement(sql)?;
-    attach_refused_on_wasm(sql)
+    attach_refused_on_wasm(sql)?;
+    enforce_copy_policy_with(sql, None)
 }
 
 /// Unconditional wasm ATTACH refusal (pure, native-testable).

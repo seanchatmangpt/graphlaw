@@ -745,7 +745,7 @@ fn emit_conformance_report() {
                 .filter(|r| r.status == "PROSE-ONLY")
                 .count(),
         );
-        // BLAKE3 of the table text binds the report to the producing binary:
+        // SHA-512[..32] of the table text binds the report to the producing binary:
         // the hash is computed from the exact rows this binary rendered, plus
         // the crate version of the binary that produced them.
         let binding = graphlaw::canon::sha512_hex32(
@@ -756,7 +756,7 @@ fn emit_conformance_report() {
              (CONFORMANCE_REPORT gate). Regenerate: CONFORMANCE_REPORT=docs/reference-generated/\
              sql-rdf-conformance.md cargo test --test sql_rdf_conformance. Never hand-edit. -->\n\n\
              Producer: graphlaw v{} (tests/sql_rdf_conformance.rs)\n\n\
-             {table}{totals}\nTable BLAKE3: `{}`\n",
+             {table}{totals}\nTable SHA-512[..32]: `{}`\n",
             env!("CARGO_PKG_VERSION"),
             binding,
         );

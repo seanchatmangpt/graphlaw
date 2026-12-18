@@ -9,8 +9,8 @@
 //!   `ExecutionReceipt`.
 //! * **Verifier B** is an INDEPENDENT `GraphLawDuckDB` instance (separate
 //!   connection, separate prepared-statement and C1 caches) which re-derives
-//!   `h_ast = BLAKE3(Canon(G_AST))` from the carried canon bytes alone and
-//!   recomputes `H_query` with a FRESH `blake3::Hasher` per fold
+//!   `h_ast = SHA-512(Canon(G_AST))[..32]` from the carried canon bytes alone and
+//!   recomputes `H_query` with a FRESH `Sha512` hasher per fold
 //!   (`fold_params_anchored`) — it never reads A's hasher, receipt, or cache.
 //! * **Cross-check**: both digests must equal the reference formula
 //!   `admitted_statement_hash(Canon(G_AST), P_params)` (the same formula the
@@ -110,7 +110,7 @@ fn wo08_two_verifiers_agree_on_h_query() {
     );
 
     // Reference-formula cross-check (the two-node formula's own in-file
-    // bit-identity target): BLAKE3(Canon(G_AST) || P_params) directly.
+    // bit-identity target): SHA-512(Canon(G_AST) || P_params)[..32] directly.
     let h_ref = admitted_statement_hash(&canon_b, &compiled_a.params);
     assert_eq!(h_a, h_ref, "both digests must match the reference formula");
 

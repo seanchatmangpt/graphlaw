@@ -798,7 +798,7 @@
 
 <https://graphlaw.dev/registry#model/Attestation/payload_blake3>
     a gac:ModelField ;
-    gac:modelFieldDoc "Lowercase hex BLAKE3 of the canonical payload." ;
+    gac:modelFieldDoc "Lowercase hex SHA-512[..32] (first 256 bits) of the canonical payload." ;
     gac:modelFieldName "payload_blake3" ;
     gac:modelFieldNullable false ;
     gac:modelFieldOf <https://graphlaw.dev/registry#model/Attestation> ;
@@ -6344,8 +6344,8 @@
     gac:dialectCount 14 ;
     gac:graphlawVersion "26.12.18" ;
     gac:opCount 39 ;
-    gac:receiptSurfaceBlake3 "blake3:d30dde06ab8d29e3b7c8e000344584f892a9cab31668b7dcd7f4e5f10de01549" ;
-    gac:registryBlake3 "blake3:7832ffed96fc2a45f94ad33d157ed6e1c6651a88b9b73d240b1fb84f47c1dc29" ;
+    gac:receiptSurfaceBlake3 "blake3:b5a630c3cf4f67a4c949ef0b5cb4043b203bb8df6e67bc9991fee30d98d50705" ;
+    gac:registryBlake3 "blake3:9fd6c70ee923013cd11354261d34c220656be78be6160156226b542a0c500941" ;
     gac:schemaId "graphlaw.capability-registry/1" ;
     gac:surfaceBlake3 "blake3:cf9cdf23f14bf1fff7b090a8d365e8742f435b088e6f1f1ddc13cbab104760a4" .
 
