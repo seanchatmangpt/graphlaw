@@ -141,7 +141,7 @@ fn is_total_chain(m: &Method) -> bool {
     }
     let mut seen = vec![false; n - 1];
     for &(b, a) in &m.order {
-        if a != b + 1 || b >= n - 1 {
+        if b >= n - 1 || b.checked_add(1) != Some(a) {
             return false;
         }
         seen[b] = true;

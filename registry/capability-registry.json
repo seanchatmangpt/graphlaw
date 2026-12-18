@@ -5154,13 +5154,13 @@
   "receipt_surface": {
     "files": [
       {
-        "blake3": "blake3:2d967b70afe6723901ffa3254e8fa0c206775d654f0a9acaac0fcbb655a689f5",
-        "bytes": 150284,
+        "blake3": "blake3:f8161b6677acb246c52135a205645178072b137ee442662e468fb89afe4e8a80",
+        "bytes": 150599,
         "path": "src/duckdb_eval.rs"
       },
       {
-        "blake3": "blake3:322d1529f341a79c70be0dcdd601ff0e2a65787f7b241887a93e661c4a80ef3c",
-        "bytes": 242582,
+        "blake3": "blake3:bee14d5d2b9b955b83b8d48d5c9239f3cd78f29bf8528abd1b4d93145d2ee828",
+        "bytes": 246268,
         "path": "src/sql_ast.rs"
       },
       {
@@ -5174,8 +5174,8 @@
         "path": "src/sql_ast/refusals.rs"
       },
       {
-        "blake3": "blake3:a165d0159c858139aa5bd83f4dd7b2f4dbe6bee1c0f98046c21318589c0b4b6c",
-        "bytes": 23633,
+        "blake3": "blake3:18053966aac52dacdda688202dc4f1fcdc890bcc04666cf976d816ff153bc099",
+        "bytes": 23911,
         "path": "src/sql_ast/serializer.rs"
       },
       {
@@ -5186,7 +5186,7 @@
     ],
     "schema": "graphlaw.receipt-surface/1"
   },
-  "receipt_surface_blake3": "blake3:b5a630c3cf4f67a4c949ef0b5cb4043b203bb8df6e67bc9991fee30d98d50705",
+  "receipt_surface_blake3": "blake3:87613becd2f1257610102188561b7e907f1a0cf7c34b541de9001e48d2837621",
   "refusal_codes": [
     {
       "code": "Refused",
@@ -5822,7 +5822,7 @@
     "owl-rl",
     "d"
   ],
-  "registry_blake3": "blake3:9fd6c70ee923013cd11354261d34c220656be78be6160156226b542a0c500941",
+  "registry_blake3": "blake3:7a5a2145749de319f0488af5ef341db090755bb469d85bc787088ab923226973",
   "schema": "graphlaw.capability-registry/1",
   "surface_blake3": "blake3:cf9cdf23f14bf1fff7b090a8d365e8742f435b088e6f1f1ddc13cbab104760a4"
 }

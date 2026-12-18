@@ -7,11 +7,9 @@
 //! row digests the canonical document (same rule as the `registry` and
 //! `surface` rows), so the pretty bytes are never a digest input.
 
-use std::fmt::Write as _;
-
 use serde_json::{Map, Value, json};
 
-use super::emit_json::{blake3_of, canonical, document, sorted_entries};
+use super::emit_json::{blake3_of, canonical, document, write_json};
 
 /// Schema identifier of the MCP manifest document.
 pub const MCP_MANIFEST_SCHEMA: &str = "graphlaw.mcp-manifest/1";
@@ -170,81 +168,11 @@ pub fn mcp_manifest_value() -> Value {
     })
 }
 
-fn escape_json(s: &str, out: &mut String) {
-    out.push('"');
-    for c in s.chars() {
-        match c {
-            '"' => out.push_str("\\\""),
-            '\\' => out.push_str("\\\\"),
-            '\u{8}' => out.push_str("\\b"),
-            '\t' => out.push_str("\\t"),
-            '\n' => out.push_str("\\n"),
-            '\u{c}' => out.push_str("\\f"),
-            '\r' => out.push_str("\\r"),
-            c if (c as u32) < 0x20 => {
-                let _ = write!(out, "\\u{:04x}", c as u32);
-            }
-            c => out.push(c),
-        }
-    }
-    out.push('"');
-}
-
-/// Pretty form of the committed file: sorted keys, 2-space indent, LF. Mirrors
-/// `emit_json::write_json` (that writer is private to its module) with the
-/// same `sorted_entries` ordering, so the two artifacts share one file law.
-fn write_pretty(v: &Value, depth: usize, out: &mut String) {
-    match v {
-        Value::Null => out.push_str("null"),
-        Value::Bool(b) => out.push_str(if *b { "true" } else { "false" }),
-        Value::Number(n) => out.push_str(&n.to_string()),
-        Value::String(s) => escape_json(s, out),
-        Value::Array(a) => {
-            if a.is_empty() {
-                out.push_str("[]");
-                return;
-            }
-            out.push('[');
-            for (i, item) in a.iter().enumerate() {
-                if i > 0 {
-                    out.push(',');
-                }
-                out.push('\n');
-                out.push_str(&" ".repeat(depth + 2));
-                write_pretty(item, depth + 2, out);
-            }
-            out.push('\n');
-            out.push_str(&" ".repeat(depth));
-            out.push(']');
-        }
-        Value::Object(m) => {
-            if m.is_empty() {
-                out.push_str("{}");
-                return;
-            }
-            out.push('{');
-            for (i, (k, item)) in sorted_entries(m).into_iter().enumerate() {
-                if i > 0 {
-                    out.push(',');
-                }
-                out.push('\n');
-                out.push_str(&" ".repeat(depth + 2));
-                escape_json(k, out);
-                out.push_str(": ");
-                write_pretty(item, depth + 2, out);
-            }
-            out.push('\n');
-            out.push_str(&" ".repeat(depth));
-            out.push('}');
-        }
-    }
-}
-
 /// The committed `registry/mcp-manifest.json` bytes: sorted keys, 2-space
 /// indent, LF, single trailing newline.
 pub fn mcp_manifest_pretty() -> String {
     let mut out = String::new();
-    write_pretty(&mcp_manifest_value(), 0, &mut out);
+    write_json(&mcp_manifest_value(), Some(0), &mut out);
     out.push('\n');
     out
 }

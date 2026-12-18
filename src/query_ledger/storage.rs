@@ -210,7 +210,8 @@ impl QueryLedger {
         let mut out = Vec::new();
         let entries = match fs::read_dir(self.dir.join("gaps")) {
             Ok(e) => e,
-            Err(_) => return Ok(out),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(out),
+            Err(e) => return Err(e.into()),
         };
         for e in entries {
             let e = e?;

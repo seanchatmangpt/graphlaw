@@ -93,10 +93,11 @@ fn unmet_goal_not_is_refused_after_the_last_action_and_met_is_admitted() {
     assert_eq!(admitted.state.id(), state(&at("b")).id());
 }
 
-/// Digest of the positive-only plan `a-b` computed independently from the
-/// pre-negation canonical JSON (blake3 of the bytes, outside this crate).
+/// Digest of the positive-only plan `a-b` under the current SHA-512[..32]
+/// digest function (retaining the legacy `blake3:` prefix; re-pinned after the
+/// BLAKE3 -> SHA-512[..32] migration in commit `930c03d`).
 const POSITIVE_DIGEST: &str =
-    "blake3:e16c63901ed5012208d71405fd179ad947da8f849d8c3cb083c26d0ff6e31803";
+    "blake3:0520c4439bef7ca25a7dc433461ac879101a512fc4a3917462f32af2b60d997b";
 
 #[test]
 fn digest_of_an_existing_positive_plan_is_unchanged() {

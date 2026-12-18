@@ -429,11 +429,17 @@ fn sweep_dir(dir: &Path, min_age: std::time::Duration) -> Result<usize, StoreErr
         if !meta.is_file() {
             continue;
         }
-        let age = meta
-            .modified()
-            .ok()
-            .and_then(|m| m.elapsed().ok())
-            .unwrap_or_default();
+        // Propagate real metadata errors instead of treating them as age 0;
+        // only a clock/future-mtime skew (`elapsed()` returning Err) is skipped
+        // so we never delete a temp file whose age cannot be proven >= min_age.
+        let modified = match meta.modified() {
+            Ok(m) => m,
+            Err(err) if err.kind() == std::io::ErrorKind::NotFound => continue,
+            Err(err) => return Err(err.into()),
+        };
+        let Ok(age) = modified.elapsed() else {
+            continue;
+        };
         if age >= min_age {
             match fs::remove_file(e.path()) {
                 Ok(()) => removed += 1,

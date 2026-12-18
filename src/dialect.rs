@@ -542,8 +542,8 @@ pub fn parse_rdf_typed(
         message: "dialect does not denote an RDF dataset".into(),
     };
     let media = dialect.media_type().ok_or_else(unsupported)?;
-    if std::str::from_utf8(bytes).is_err() {
-        return Err(Box::new(ParseRefusal {
+    let text = std::str::from_utf8(bytes).map_err(|_| {
+        Box::new(ParseRefusal {
             dialect,
             engine: dialect.engine(),
             reason: ReasonClass::NotSemanticContent,
@@ -552,8 +552,8 @@ pub fn parse_rdf_typed(
             byte_offset: None,
             snippet: None,
             message: "input is not UTF-8 text".into(),
-        }));
-    }
+        })
+    })?;
     if matches!(dialect, Dialect::JsonLd | Dialect::YamlLd) && refusal::jsonld_remote_context(bytes)
     {
         return Err(Box::new(ParseRefusal {
@@ -570,7 +570,6 @@ pub fn parse_rdf_typed(
     if let Some(r) = refusal::formula_in_rdf_layer(bytes, dialect) {
         return Err(Box::new(r));
     }
-    let text = std::str::from_utf8(bytes).unwrap_or("");
     let ds = purrdf::parse_dataset(bytes, media, base)
         .map_err(|e| Box::new(ParseRefusal::from_purrdf(dialect, text, &e)))?;
     // RDF-star / RDF 1.2 quoted triples live as reifier bindings and

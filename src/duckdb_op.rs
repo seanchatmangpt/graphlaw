@@ -273,8 +273,12 @@ fn params_of(v: &Value) -> Result<Vec<SqlLiteral>, Fail> {
                     Value::Number(n) => {
                         if let Some(i) = n.as_i64() {
                             SqlLiteral::Integer(i)
+                        } else if let Some(f) = n.as_f64() {
+                            SqlLiteral::Float(f)
                         } else {
-                            SqlLiteral::Float(n.as_f64().unwrap_or(0.0))
+                            return Err(duckdb_fail(format!(
+                                "unrepresentable numeric param `{n}`"
+                            )));
                         }
                     }
                     Value::Bool(b) => SqlLiteral::Boolean(*b),

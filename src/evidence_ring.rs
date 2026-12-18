@@ -418,7 +418,7 @@ impl EvidenceRing {
                     )
                 })?
         };
-        *ring.drainer.lock().expect("drainer lock poisoned") = Some(handle);
+        *ring.drainer.lock().unwrap_or_else(|p| p.into_inner()) = Some(handle);
         Ok(ring)
     }
 
@@ -476,7 +476,7 @@ impl EvidenceRing {
     pub fn last_ledger_error(&self) -> Option<String> {
         self.ledger_error
             .lock()
-            .expect("ledger error lock poisoned")
+            .unwrap_or_else(|p| p.into_inner())
             .clone()
     }
 
@@ -489,7 +489,7 @@ impl EvidenceRing {
     pub fn last_write_error(&self) -> Option<RingError> {
         self.write_error
             .lock()
-            .expect("write error lock poisoned")
+            .unwrap_or_else(|p| p.into_inner())
             .as_ref()
             .map(|detail| RingError::BrokenChain {
                 detail: detail.clone(),
@@ -524,7 +524,7 @@ impl EvidenceRing {
         // Sequence minting and enqueue are ONE critical section: minting
         // before the lock lets concurrent callers enqueue out of order and
         // corrupt the NDJSON chain (court: evidence_ring_concurrency_court).
-        let mut guard = self.producer.lock().expect("producer lock poisoned");
+        let mut guard = self.producer.lock().unwrap_or_else(|p| p.into_inner());
         let seq = self.seq_counter.fetch_add(1, Ordering::Relaxed) + 1;
         let Some(producer) = guard.as_mut() else {
             drop(guard);
@@ -600,7 +600,7 @@ fn global_init_guard() -> std::sync::MutexGuard<'static, ()> {
 
 fn consumer_taken(cell: &Mutex<Option<Consumer<EvidenceSlot>>>) -> Consumer<EvidenceSlot> {
     cell.lock()
-        .expect("consumer lock poisoned")
+        .unwrap_or_else(|p| p.into_inner())
         .take()
         .expect("consumer taken exactly once")
 }
@@ -629,7 +629,7 @@ fn drop_line(
 /// of a typed [`RingError::BrokenChain`], surfacing via
 /// [`EvidenceRing::last_write_error`] — never laundered, never panicked.
 fn record_write_error(slot: &Mutex<Option<String>>, detail: String) {
-    let mut guard = slot.lock().expect("write error lock poisoned");
+    let mut guard = slot.lock().unwrap_or_else(|p| p.into_inner());
     if guard.is_none() {
         *guard = Some(detail);
     }
@@ -706,7 +706,7 @@ fn drain_loop(mut consumer: Consumer<EvidenceSlot>, ctx: DrainCtx<'_>) {
         match crate::query_ledger::QueryLedger::open_with_producer(d, producer_next_seq) {
             Ok(l) => *slot = Some(l),
             Err(e) => {
-                *err.lock().expect("ledger error lock poisoned") = Some(e.to_string());
+                *err.lock().unwrap_or_else(|p| p.into_inner()) = Some(e.to_string());
             }
         }
     };
@@ -734,7 +734,7 @@ fn drain_loop(mut consumer: Consumer<EvidenceSlot>, ctx: DrainCtx<'_>) {
             && let Some(l) = slot.as_mut()
             && let Err(e) = l.record_gap(restart_seq + 1, producer_attempted)
         {
-            *ledger_error.lock().expect("ledger error lock poisoned") = Some(e.to_string());
+            *ledger_error.lock().unwrap_or_else(|p| p.into_inner()) = Some(e.to_string());
         }
     }
     if producer_attempted > restart_seq {
@@ -792,14 +792,14 @@ fn drain_loop(mut consumer: Consumer<EvidenceSlot>, ctx: DrainCtx<'_>) {
                         if let Some((_, Some(l))) = ledger.as_mut()
                             && let Err(e) = l.flush()
                         {
-                            *ledger_error.lock().expect("ledger error lock poisoned") =
+                            *ledger_error.lock().unwrap_or_else(|p| p.into_inner()) =
                                 Some(e.to_string());
                         }
                         let count = slot.seq - expected_seq - 1;
                         if let Some((_, Some(l))) = ledger.as_mut()
                             && let Err(e) = l.record_gap(expected_seq + 1, slot.seq - 1)
                         {
-                            *ledger_error.lock().expect("ledger error lock poisoned") =
+                            *ledger_error.lock().unwrap_or_else(|p| p.into_inner()) =
                                 Some(e.to_string());
                         }
                         let (line, child) =
@@ -837,7 +837,7 @@ fn drain_loop(mut consumer: Consumer<EvidenceSlot>, ctx: DrainCtx<'_>) {
             if let Some((_, Some(l))) = ledger.as_mut()
                 && let Err(e) = l.record_batch(&batch)
             {
-                *ledger_error.lock().expect("ledger error lock poisoned") = Some(e.to_string());
+                *ledger_error.lock().unwrap_or_else(|p| p.into_inner()) = Some(e.to_string());
             }
             // RUST-4: a failed batch write NEVER advances the on-disk
             // watermark. The speculative chain head (`parent`) is committed
@@ -892,7 +892,7 @@ fn drain_loop(mut consumer: Consumer<EvidenceSlot>, ctx: DrainCtx<'_>) {
         if let Some((_, Some(l))) = ledger.as_mut()
             && let Err(e) = l.record_gap(covered_seq + 1, final_seq)
         {
-            *ledger_error.lock().expect("ledger error lock poisoned") = Some(e.to_string());
+            *ledger_error.lock().unwrap_or_else(|p| p.into_inner()) = Some(e.to_string());
         }
         let count = final_seq - covered_seq;
         let (line, _child) =
@@ -917,7 +917,7 @@ fn drain_loop(mut consumer: Consumer<EvidenceSlot>, ctx: DrainCtx<'_>) {
     if let Some((_, Some(l))) = ledger.as_mut()
         && let Err(e) = l.flush()
     {
-        *ledger_error.lock().expect("ledger error lock poisoned") = Some(e.to_string());
+        *ledger_error.lock().unwrap_or_else(|p| p.into_inner()) = Some(e.to_string());
     }
 }
 

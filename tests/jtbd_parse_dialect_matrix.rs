@@ -435,3 +435,57 @@ fn jtbd_inline_context_and_json_literal_no_false_positive() {
     let yamlld_inline = b"\"@context\":\n  ex: http://example.org/\n\"@id\": ex:s\nex:p: o\n";
     assert_not_remote_context(yamlld_inline, Dialect::YamlLd, "yamlld::inline_prefix_map");
 }
+
+#[test]
+fn jtbd_yamlld_dos_vectors_fail_closed() {
+    // 1. Self-referential cyclic anchor: &a *a
+    let self_cycle = b"a: &a *a\n\"@context\": *a\n\"@id\": http://e/s\n";
+    assert_remote_context_refused(self_cycle, Dialect::YamlLd, "yamlld::self_cycle_anchor");
+
+    // 2. Mutual alias cycle: &a *b / &b *a
+    let mutual_cycle = b"a: &a *b\nb: &b *a\n\"@context\": *a\n\"@id\": http://e/s\n";
+    assert_remote_context_refused(mutual_cycle, Dialect::YamlLd, "yamlld::mutual_cycle_alias");
+
+    // 3. Deep flow nesting beyond MAX_YAML_DEPTH (64)
+    let depth = 80;
+    let mut deep_flow = String::with_capacity(depth * 2 + 64);
+    deep_flow.push_str("\"@context\": ");
+    for _ in 0..depth {
+        deep_flow.push('[');
+    }
+    deep_flow.push_str("\"ctx.jsonld\"");
+    for _ in 0..depth {
+        deep_flow.push(']');
+    }
+    deep_flow.push_str("\n\"@id\": http://e/s\n");
+    assert_remote_context_refused(
+        deep_flow.as_bytes(),
+        Dialect::YamlLd,
+        "yamlld::deep_flow_nesting",
+    );
+
+    // 4. Exponential DAG alias expansion ("billion laughs"): 2^16 = 65536 > MAX_YAML_STEPS (4096)
+    let mut dag = String::from("n0: &n0 \"ctx.jsonld\"\n");
+    for i in 1..=16 {
+        dag.push_str(&format!("n{i}: &n{i} [*n{}, *n{}]\n", i - 1, i - 1));
+    }
+    dag.push_str("\"@context\": *n16\n\"@id\": http://e/s\n");
+    assert_remote_context_refused(dag.as_bytes(), Dialect::YamlLd, "yamlld::dag_alias_bomb");
+
+    // 5. Anchor table cap exceeded (> MAX_YAML_ANCHORS = 256)
+    let mut many_anchors = String::new();
+    for i in 0..=260 {
+        many_anchors.push_str(&format!("k{i}: &a{i} \"ctx.jsonld\"\n"));
+    }
+    many_anchors.push_str("\"@context\": *a0\n\"@id\": http://e/s\n");
+    assert_remote_context_refused(
+        many_anchors.as_bytes(),
+        Dialect::YamlLd,
+        "yamlld::anchor_cap_exceeded",
+    );
+
+    // 6. Valid inline YAML-LD with a small non-cyclic alias still passes (no false positive).
+    let valid_alias =
+        b"local: &local \"ctx.jsonld\"\n\"@context\": *local\n\"@id\": http://e/s\nhttp://e/p: o\n";
+    assert_not_remote_context(valid_alias, Dialect::YamlLd, "yamlld::valid_local_alias");
+}

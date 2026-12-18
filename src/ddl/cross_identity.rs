@@ -30,6 +30,8 @@ enum Node {
     List(Vec<Node>),
 }
 
+const MAX_SEXP_DEPTH: usize = 64;
+
 fn parse_sexps(file: &str, text: &str) -> Result<Vec<Node>, DdlRefusal> {
     let mut stack: Vec<Vec<Node>> = vec![Vec::new()];
     let mut atom = String::new();
@@ -56,6 +58,11 @@ fn parse_sexps(file: &str, text: &str) -> Result<Vec<Node>, DdlRefusal> {
             }
             '(' => {
                 flush(&mut atom, &mut stack);
+                if stack.len() > MAX_SEXP_DEPTH {
+                    return Err(malformed(format!(
+                        "{file}: s-expression nesting exceeds maximum depth {MAX_SEXP_DEPTH}"
+                    )));
+                }
                 stack.push(Vec::new());
             }
             ')' => {
@@ -780,7 +787,8 @@ fn arrow_class(ty: &serde_json::Value) -> Result<Class, String> {
         "utf8" | "largeutf8" => Class::Str,
         "bool" => Class::Bool,
         "int" => Class::Int {
-            bits: n("bitWidth").ok_or("arrow int without bitWidth")? as u8,
+            bits: u8::try_from(n("bitWidth").ok_or("arrow int without bitWidth")?)
+                .map_err(|_| "arrow int bitWidth out of u8 range")?,
             signed: ty
                 .get("isSigned")
                 .and_then(|v| v.as_bool())
@@ -794,8 +802,10 @@ fn arrow_class(ty: &serde_json::Value) -> Result<Class, String> {
             },
         },
         "decimal" => Class::Dec {
-            p: n("precision").ok_or("arrow decimal without precision")? as u32,
-            s: n("scale").ok_or("arrow decimal without scale")? as u32,
+            p: u32::try_from(n("precision").ok_or("arrow decimal without precision")?)
+                .map_err(|_| "arrow decimal precision out of u32 range")?,
+            s: u32::try_from(n("scale").ok_or("arrow decimal without scale")?)
+                .map_err(|_| "arrow decimal scale out of u32 range")?,
         },
         "date" => Class::Date,
         "time" => Class::Time,

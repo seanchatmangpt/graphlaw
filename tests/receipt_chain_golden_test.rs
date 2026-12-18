@@ -19,7 +19,9 @@ use graphlaw::receipt_chain::{
 /// The committed fixture's `record` object, verbatim JSON. Canonical copy:
 /// `tests/fixtures/fm_chain_009.json`; this pin makes any one-sided edit
 /// fail loudly (shared-fixture drift guard, seam #28).
-const FIXTURE_BLAKE3: &str = "d52282d8c48e9021ff6f78e413d8a79dbffbc6b28e28db9a9d855f5810bb3185";
+/// Pinned to `graphlaw::canon::sha512_hex32` (re-pinned from the pre-`930c03d`
+/// BLAKE3 pin `d52282d8...`).
+const FIXTURE_BLAKE3: &str = "e87c60580894cb5a0c1bf0122ba26d1cd56b392d1439659d1ebc59908d48ad4f";
 
 /// Path of the canonical fixture, relative to CARGO_MANIFEST_DIR.
 const FIXTURE_PATH: &str = "tests/fixtures/fm_chain_009.json";

@@ -875,7 +875,7 @@ pub(super) fn sorted_entries(m: &serde_json::Map<String, Value>) -> BTreeMap<&st
     m.iter().map(|(k, v)| (k.as_str(), v)).collect()
 }
 
-fn write_json(v: &Value, pretty: Option<usize>, out: &mut String) {
+pub(super) fn write_json(v: &Value, pretty: Option<usize>, out: &mut String) {
     match v {
         Value::Null => out.push_str("null"),
         Value::Bool(b) => out.push_str(if *b { "true" } else { "false" }),

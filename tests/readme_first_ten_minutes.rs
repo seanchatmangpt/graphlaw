@@ -23,12 +23,14 @@ fn run_example(name: &str) -> String {
 #[test]
 fn quickstart_plan_matches_readme_hashes() {
     let out = run_example("quickstart_plan");
-    assert!(out.contains("plan-action -> blake3:8a0d0202"), "{out}");
-    assert!(out.contains("plan-action -> blake3:c66ea90e"), "{out}");
-    assert!(out.contains("plan-action -> blake3:3be6530b"), "{out}");
+    // Re-pinned to current SHA-512[..32] output (legacy `blake3:` prefix retained
+    // after the BLAKE3 -> SHA-512[..32] migration in commit `930c03d`).
+    assert!(out.contains("plan-action -> blake3:9ec41fe3"), "{out}");
+    assert!(out.contains("plan-action -> blake3:05bcdb09"), "{out}");
+    assert!(out.contains("plan-action -> blake3:ef135e7e"), "{out}");
     assert!(
         out.contains(
-            "final state: blake3:3be6530bdf3597afdcc5f60a2a7a0c15a952a1e8f8dd440e0a0bf49082e05896"
+            "final state: blake3:ef135e7efcab609a9d02038d4b01e931c11043f5076a0cda9d371be3d89b36e6"
         ),
         "{out}"
     );

@@ -441,6 +441,11 @@ impl Host {
             .call(&mut self.store, (ptr, body.len() as u32))
             .map_err(|e| abi_fault("gl_call", e, self.epoch_ticks))?;
         let (out_ptr, out_len) = ((packed >> 32) as u32, (packed & 0xffff_ffff) as u32);
+        if out_len > WALL_BYTES {
+            return Err(RunError::AbiFault(format!(
+                "guest response length {out_len} exceeds wall limit {WALL_BYTES}"
+            )));
+        }
         let mut out = vec![0u8; out_len as usize];
         self.memory
             .read(&self.store, out_ptr as usize, &mut out)
@@ -509,8 +514,25 @@ fn read_frame(stdin: &mut impl Read) -> Result<Option<Vec<u8>>, RunError> {
 }
 
 fn write_frame(stdout: &mut impl Write, body: &[u8]) -> Result<(), RunError> {
-    let mut buf = Vec::with_capacity(4 + body.len());
-    buf.extend_from_slice(&(body.len() as u32).to_be_bytes());
+    let cap_limit = WALL_BYTES as usize;
+    let len = u32::try_from(body.len()).map_err(|_| RunError::FrameOversize {
+        len: body.len(),
+        cap: cap_limit,
+    })?;
+    if body.len() > cap_limit {
+        return Err(RunError::FrameOversize {
+            len: body.len(),
+            cap: cap_limit,
+        });
+    }
+    let total = 4usize
+        .checked_add(body.len())
+        .ok_or(RunError::FrameOversize {
+            len: body.len(),
+            cap: cap_limit,
+        })?;
+    let mut buf = Vec::with_capacity(total);
+    buf.extend_from_slice(&len.to_be_bytes());
     buf.extend_from_slice(body);
     stdout
         .write_all(&buf)
@@ -534,11 +556,24 @@ fn eval_frame(host: &mut Host, body: &[u8]) -> Result<Vec<u8>, RunError> {
             let payload_b64 = parsed
                 .get("payload_b64")
                 .and_then(Value::as_str)
-                .unwrap_or("");
-            let payload = base64_decode(payload_b64).ok_or(RunError::MalformedEnvelope)?;
-            if payload.len() > WALL_BYTES as usize {
+                .ok_or(RunError::MalformedEnvelope)?;
+            let max_decoded = WALL_BYTES as usize;
+            let max_encoded = (max_decoded / 3) * 4
+                + match max_decoded % 3 {
+                    0 => 0,
+                    1 => 2,
+                    _ => 3,
+                };
+            let encoded_len = payload_b64
+                .bytes()
+                .take_while(|&b| b != b'=')
+                .filter(|b| !matches!(b, b'\n' | b'\r' | b' ' | b'\t'))
+                .count();
+            if encoded_len > max_encoded {
                 return Err(RunError::Trap);
             }
+            let payload =
+                base64_decode(payload_b64, max_decoded).ok_or(RunError::MalformedEnvelope)?;
             let frames_count = parsed
                 .get("predicate_frames")
                 .and_then(Value::as_array)
@@ -573,7 +608,8 @@ fn call_and_decode(host: &mut Host, request_bytes: &[u8]) -> Result<Value, RunEr
 }
 
 /// Base64 decode without an extra dependency (standard alphabet, padding).
-fn base64_decode(s: &str) -> Option<Vec<u8>> {
+/// Enforces `max_decoded` before allocating or pushing output bytes.
+fn base64_decode(s: &str, max_decoded: usize) -> Option<Vec<u8>> {
     const INVALID: u8 = 0xFF;
     let mut table = [INVALID; 256];
     let alphabet = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
@@ -583,7 +619,7 @@ fn base64_decode(s: &str) -> Option<Vec<u8>> {
         i += 1;
     }
     let bytes = s.as_bytes();
-    let mut out = Vec::with_capacity(bytes.len() / 4 * 3);
+    let mut out = Vec::with_capacity((bytes.len() / 4 * 3).min(max_decoded));
     let mut chunk = [0u8; 4];
     let mut n = 0;
     for &c in bytes {
@@ -599,6 +635,9 @@ fn base64_decode(s: &str) -> Option<Vec<u8>> {
         chunk[n] = v;
         n += 1;
         if n == 4 {
+            if out.len().checked_add(3).is_none_or(|l| l > max_decoded) {
+                return None;
+            }
             out.push((chunk[0] << 2) | (chunk[1] >> 4));
             out.push((chunk[1] << 4) | (chunk[2] >> 2));
             out.push((chunk[2] << 6) | chunk[3]);
@@ -608,10 +647,16 @@ fn base64_decode(s: &str) -> Option<Vec<u8>> {
     match n {
         0 => Some(out),
         2 => {
+            if out.len().checked_add(1).is_none_or(|l| l > max_decoded) {
+                return None;
+            }
             out.push((chunk[0] << 2) | (chunk[1] >> 4));
             Some(out)
         }
         3 => {
+            if out.len().checked_add(2).is_none_or(|l| l > max_decoded) {
+                return None;
+            }
             out.push((chunk[0] << 2) | (chunk[1] >> 4));
             out.push((chunk[1] << 4) | (chunk[2] >> 2));
             Some(out)
@@ -620,7 +665,8 @@ fn base64_decode(s: &str) -> Option<Vec<u8>> {
     }
 }
 
-/// BLAKE3 digest of `bytes` as lowercase hex (graphlaw already depends on blake3).
+/// SHA-512[..32] digest of `bytes` as lowercase hex (`graphlaw::canon::sha512_hex32`).
+/// Function name retained for CLI flag compatibility (`--expect-blake3`).
 fn blake3_hex(bytes: &[u8]) -> String {
     graphlaw::canon::sha512_hex32(bytes)
 }

@@ -177,7 +177,8 @@ fn judge(stem: &str, text: &str) -> Result<(&'static str, String), (&'static str
             ));
         }
         one(&props, "dimension").map_err(bad)?;
-        if let Ok(state) = one(&props, "observedState") {
+        if props.contains_key("observedState") {
+            let state = one(&props, "observedState").map_err(bad)?;
             let by_state = match state {
                 "BOUND" | "NONE" | "EVIDENCE_ONLY" | "POWERLESS" | "RDFC-1.0" => "ADMIT",
                 "MISSING" | "DRIFT" | "NON_RDFC" | "NON_NONE" | "DO" | "AUTHORITATIVE" => "REFUSE",

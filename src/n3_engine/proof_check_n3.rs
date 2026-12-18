@@ -2012,6 +2012,7 @@ impl ProofDocument for N3Proof {
 
     fn witnesses(&self) -> (usize, Vec<(String, String)>) {
         let mut applications = Vec::new();
+        let mut failures = Vec::new();
         for step in &self.steps {
             if step.kind == Kind::Rule {
                 let conclusion = match &step.carried {
@@ -2028,8 +2029,9 @@ impl ProofDocument for N3Proof {
                             triple.p == Term::iri(crate::n3_engine::ast::EYERON_UNQUOTE)
                         })
                 }) {
-                    if let Ok(alternatives) = self.rule_applications(step) {
-                        applications.push((&step.conclusion, alternatives));
+                    match self.rule_applications(step) {
+                        Ok(alternatives) => applications.push((&step.conclusion, alternatives)),
+                        Err(detail) => failures.push((describe(&step.conclusion), detail)),
                     }
                 }
             }
@@ -2080,20 +2082,21 @@ impl ProofDocument for N3Proof {
             if choices[cursor] == alternatives.len() {
                 choices[cursor] = 0;
                 if cursor == 0 {
-                    return (examined, failure.into_iter().collect());
+                    if let Some(f) = failure {
+                        failures.push(f);
+                    }
+                    return (examined, failures);
                 }
                 cursor -= 1;
                 registry.undo(undos.pop().expect("one undo per chosen application"));
                 continue;
             }
             if remaining == 0 {
-                return (
-                    examined,
-                    vec![(
-                        describe(statement),
-                        "existential witness verification exceeded its match budget".into(),
-                    )],
-                );
+                failures.push((
+                    describe(statement),
+                    "existential witness verification exceeded its match budget".into(),
+                ));
+                return (examined, failures);
             }
             remaining -= 1;
             let application = &alternatives[choices[cursor]];
@@ -2108,7 +2111,7 @@ impl ProofDocument for N3Proof {
                 }
             }
         }
-        (examined, Vec::new())
+        (examined, failures)
     }
 
     fn query_isolation(&self) -> (usize, Vec<(String, String)>) {

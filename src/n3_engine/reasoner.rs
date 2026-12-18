@@ -5978,15 +5978,19 @@ fn eval_log_langlit(
                 Vec::new()
             }
         }
-        (Term::Var(name), Term::Literal(lit)) if lit.language.is_some() => {
-            let pair = Term::List(vec![
-                Term::Literal(Literal::plain(lit.value.clone())),
-                Term::Literal(Literal::plain(lit.language.clone().unwrap())),
-            ]);
-            bind_one(bindings, name, pair)
-                .into_iter()
-                .map(canonicalize_owned)
-                .collect()
+        (Term::Var(name), Term::Literal(lit)) => {
+            if let Some(lang) = &lit.language {
+                let pair = Term::List(vec![
+                    Term::Literal(Literal::plain(lit.value.clone())),
+                    Term::Literal(Literal::plain(lang.clone())),
+                ]);
+                bind_one(bindings, name, pair)
+                    .into_iter()
+                    .map(canonicalize_owned)
+                    .collect()
+            } else {
+                Vec::new()
+            }
         }
         (Term::Var(_), Term::Var(_)) => vec![bindings.clone()],
         _ => Vec::new(),
@@ -6110,11 +6114,9 @@ fn eval_log_uuid(subject: &Term, object: &Term, bindings: &Bindings) -> Vec<Bind
         Term::Literal(lit) => lit.value.clone(),
         other => format!("{:?}", other).into(),
     };
-    let hex = sha1_hex(name.as_bytes());
+    let digest = sha1_bytes(name.as_bytes());
     let mut bytes = [0u8; 16];
-    for (i, byte) in bytes.iter_mut().enumerate() {
-        *byte = u8::from_str_radix(&hex[2 * i..2 * i + 2], 16).unwrap_or(0);
-    }
+    bytes.copy_from_slice(&digest[..16]);
     bytes[6] = (bytes[6] & 0x0f) | 0x50;
     bytes[8] = (bytes[8] & 0x3f) | 0x80;
     let h: String = bytes.iter().map(|b| format!("{b:02x}")).collect();
@@ -6153,6 +6155,11 @@ fn eval_crypto_sha(subject: &Term, object: &Term, bindings: &Bindings) -> Vec<Bi
 }
 
 fn sha1_hex(data: &[u8]) -> String {
+    let bytes = sha1_bytes(data);
+    bytes.iter().map(|b| format!("{b:02x}")).collect()
+}
+
+fn sha1_bytes(data: &[u8]) -> [u8; 20] {
     let mut h0: u32 = 0x67452301;
     let mut h1: u32 = 0xEFCDAB89;
     let mut h2: u32 = 0x98BADCFE;
@@ -6207,7 +6214,13 @@ fn sha1_hex(data: &[u8]) -> String {
         h3 = h3.wrapping_add(d);
         h4 = h4.wrapping_add(e);
     }
-    format!("{:08x}{:08x}{:08x}{:08x}{:08x}", h0, h1, h2, h3, h4)
+    let mut out = [0u8; 20];
+    out[0..4].copy_from_slice(&h0.to_be_bytes());
+    out[4..8].copy_from_slice(&h1.to_be_bytes());
+    out[8..12].copy_from_slice(&h2.to_be_bytes());
+    out[12..16].copy_from_slice(&h3.to_be_bytes());
+    out[16..20].copy_from_slice(&h4.to_be_bytes());
+    out
 }
 
 fn rdf_or_native_list(term: &Term, bindings: &Bindings, facts: &[Triple]) -> Option<Vec<Term>> {
@@ -9316,10 +9329,19 @@ fn trim_float(value: f64) -> String {
     // `{:e}` gives the same shortest round-trip digits, already split into a
     // mantissa and a power of ten.
     let exponential = format!("{:e}", value.abs());
-    let (mantissa, exponent) = exponential
+    let (mantissa, exponent) = match exponential
         .split_once('e')
-        .expect("{:e} writes an exponent");
-    let exponent: i32 = exponent.parse().expect("{:e} writes an integer exponent");
+        .and_then(|(m, e)| e.parse::<i32>().ok().map(|exp| (m, exp)))
+    {
+        Some(pair) => pair,
+        None => {
+            return if value.is_sign_negative() {
+                format!("-{exponential}")
+            } else {
+                exponential
+            };
+        }
+    };
     let digits: String = mantissa.chars().filter(|c| *c != '.').collect();
     let count = digits.len() as i32;
     // `value` is `0.<digits> * 10^point`: where the decimal point falls.

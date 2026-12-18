@@ -663,13 +663,34 @@ fn is_context_key(raw_key: &str) -> bool {
     )
 }
 
+const MAX_YAML_DEPTH: usize = 64;
+const MAX_YAML_STEPS: usize = 4096;
+const MAX_YAML_ANCHORS: usize = 256;
+
+struct YamlScanBudget<'a> {
+    anchors: &'a std::collections::HashMap<String, String>,
+    active_aliases: Vec<&'a str>,
+    steps: usize,
+}
+
 /// Check a YAML flow/inline value (`"https://..."`, `[a, b]`, `{@import: ...}`,
 /// `*alias`) for remote context IRIs.
+///
+/// Fails closed (returns `true`) on alias cycles, depth overflow, or step
+/// budget exhaustion.
 fn yaml_value_is_remote(
     val: &str,
-    anchors: &std::collections::HashMap<String, String>,
+    budget: &mut YamlScanBudget<'_>,
     in_context: bool,
+    depth: usize,
 ) -> bool {
+    if depth >= MAX_YAML_DEPTH {
+        return true;
+    }
+    budget.steps = budget.steps.saturating_add(1);
+    if budget.steps > MAX_YAML_STEPS {
+        return true;
+    }
     let mut v = val.trim();
     if v.is_empty() {
         return false;
@@ -680,18 +701,24 @@ fn yaml_value_is_remote(
         let _name = parts.next();
         v = parts.next().unwrap_or("").trim();
     }
-    // Resolve YAML alias (`*name`).
+    // Resolve YAML alias (`*name`) with active-alias cycle tracking.
     if let Some(alias) = v.strip_prefix('*') {
         let name = alias.trim_end_matches([',', ']', '}']).trim();
-        if let Some(target) = anchors.get(name) {
-            return yaml_value_is_remote(target, anchors, in_context);
+        if let Some((key, target)) = budget.anchors.get_key_value(name) {
+            if budget.active_aliases.contains(&key.as_str()) {
+                return true;
+            }
+            budget.active_aliases.push(key.as_str());
+            let result = yaml_value_is_remote(target, budget, in_context, depth + 1);
+            budget.active_aliases.pop();
+            return result;
         }
         return false;
     }
     if let Some(inner) = v.strip_prefix('[').and_then(|s| s.strip_suffix(']')) {
         return split_yaml_flow(inner, ',')
             .into_iter()
-            .any(|item| yaml_value_is_remote(item, anchors, in_context));
+            .any(|item| yaml_value_is_remote(item, budget, in_context, depth + 1));
     }
     if let Some(inner) = v.strip_prefix('{').and_then(|s| s.strip_suffix('}')) {
         let mut found = false;
@@ -703,7 +730,7 @@ fn yaml_value_is_remote(
                 let key = unescape_yaml_scalar(k);
                 match key.as_str() {
                     "@context" | "@import" => {
-                        found |= yaml_value_is_remote(entry_val, anchors, true);
+                        found |= yaml_value_is_remote(entry_val, budget, true, depth + 1);
                     }
                     "@type" => {
                         if unescape_yaml_scalar(entry_val) == "@json" {
@@ -712,10 +739,10 @@ fn yaml_value_is_remote(
                     }
                     "@value" => {
                         has_value_key = true;
-                        value_remote |= yaml_value_is_remote(entry_val, anchors, false);
+                        value_remote |= yaml_value_is_remote(entry_val, budget, false, depth + 1);
                     }
                     _ => {
-                        found |= yaml_value_is_remote(entry_val, anchors, false);
+                        found |= yaml_value_is_remote(entry_val, budget, false, depth + 1);
                     }
                 }
             }
@@ -799,6 +826,9 @@ fn yaml_remote_context_fallback(text: &str) -> bool {
             if let (Some(name), Some(target)) = (parts.next(), parts.next()) {
                 let target = target.trim();
                 if !name.is_empty() && !target.is_empty() {
+                    if !anchors.contains_key(name) && anchors.len() >= MAX_YAML_ANCHORS {
+                        return true;
+                    }
                     anchors.insert(name.to_owned(), target.to_owned());
                 }
             }
@@ -807,6 +837,11 @@ fn yaml_remote_context_fallback(text: &str) -> bool {
 
     // Pass 2: scan for `@context` / `@import` directives and block contents.
     // Stack holds `(indent, is_block_scalar)`.
+    let mut budget = YamlScanBudget {
+        anchors: &anchors,
+        active_aliases: Vec::new(),
+        steps: 0,
+    };
     let mut context_stack: Vec<(usize, bool)> = Vec::new();
     for raw_line in text.lines() {
         let line = strip_yaml_comment(raw_line);
@@ -836,7 +871,7 @@ fn yaml_remote_context_fallback(text: &str) -> bool {
         // Flow map/array anywhere on a line (outside block scalar text).
         if !context_stack.last().is_some_and(|&(_, s)| s)
             && (body.starts_with('{') || body.starts_with('['))
-            && yaml_value_is_remote(body, &anchors, false)
+            && yaml_value_is_remote(body, &mut budget, false, 0)
         {
             return true;
         }
@@ -859,7 +894,7 @@ fn yaml_remote_context_fallback(text: &str) -> bool {
                     context_stack.push((effective_indent, true));
                     continue;
                 }
-                if yaml_value_is_remote(val, &anchors, true) {
+                if yaml_value_is_remote(val, &mut budget, true, 0) {
                     return true;
                 }
                 if val.is_empty()
@@ -878,7 +913,7 @@ fn yaml_remote_context_fallback(text: &str) -> bool {
 
         // Sequence item or scalar value directly inside a `@context` block
         // (e.g. `- https://...` or indented `https://...`).
-        if !context_stack.is_empty() && yaml_value_is_remote(body, &anchors, true) {
+        if !context_stack.is_empty() && yaml_value_is_remote(body, &mut budget, true, 0) {
             return true;
         }
     }

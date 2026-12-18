@@ -449,7 +449,12 @@ pub trait RdfAstGraphReader {
         if has_column {
             let (col_name, _) = self
                 .get_datatype_literal(node, "http://graphlaw.org/sql#columnName")
-                .expect("checked above");
+                .ok_or_else(|| {
+                    AstError::MissingProperty(
+                        "http://graphlaw.org/sql#columnName".to_string(),
+                        node.to_string(),
+                    )
+                })?;
             let alias = self
                 .get_datatype_literal(node, "http://graphlaw.org/sql#tableAlias")
                 .map(|(a, _)| a);
@@ -511,7 +516,12 @@ pub trait RdfAstGraphReader {
             let (val_str, dtype) = self
                 .get_datatype_literal(node, "http://graphlaw.org/sql#literalValue")
                 .or_else(|| self.get_datatype_literal(node, "http://graphlaw.org/sql#value"))
-                .expect("checked above");
+                .ok_or_else(|| {
+                    AstError::MissingProperty(
+                        "http://graphlaw.org/sql#literalValue".to_string(),
+                        node.to_string(),
+                    )
+                })?;
             let lit = match dtype.as_deref() {
                 // Typed refusals (LITERAL_NOT_INT / LITERAL_NOT_FLOAT): a
                 // typed literal that fails to parse refuses; it is never
@@ -582,7 +592,12 @@ pub trait RdfAstGraphReader {
             }
             let (alias_name, _) = self
                 .get_datatype_literal(node, "http://graphlaw.org/sql#aliasName")
-                .expect("checked above");
+                .ok_or_else(|| {
+                    AstError::MissingProperty(
+                        "http://graphlaw.org/sql#aliasName".to_string(),
+                        node.to_string(),
+                    )
+                })?;
             let target_expr_node = self
                 .get_single_object(node, "http://graphlaw.org/sql#expression")
                 .ok_or_else(|| {
@@ -602,7 +617,12 @@ pub trait RdfAstGraphReader {
         if has_func_iri {
             let func_node = self
                 .get_single_object(node, "http://graphlaw.org/sql#function")
-                .expect("checked above");
+                .ok_or_else(|| {
+                    AstError::MissingProperty(
+                        "http://graphlaw.org/sql#function".to_string(),
+                        node.to_string(),
+                    )
+                })?;
             let func_iri = self.get_iri(&func_node).ok_or_else(|| {
                 AstError::MissingProperty(
                     "http://graphlaw.org/sql#function".to_string(),
@@ -634,7 +654,12 @@ pub trait RdfAstGraphReader {
         if has_func_name {
             let (fname, _) = self
                 .get_datatype_literal(node, "http://graphlaw.org/sql#functionName")
-                .expect("checked above");
+                .ok_or_else(|| {
+                    AstError::MissingProperty(
+                        "http://graphlaw.org/sql#functionName".to_string(),
+                        node.to_string(),
+                    )
+                })?;
             let function = aggregate_from_name(&fname)?;
             // SQLRDF-25: ROW_NUMBER is zero-argument — sql:arguments is
             // optional (an empty list is admitted); the argument slot carries
@@ -740,7 +765,12 @@ pub trait RdfAstGraphReader {
         if has_window {
             let func_node = self
                 .get_single_object(node, "http://graphlaw.org/sql#windowFunction")
-                .expect("checked above");
+                .ok_or_else(|| {
+                    AstError::MissingProperty(
+                        "http://graphlaw.org/sql#windowFunction".to_string(),
+                        node.to_string(),
+                    )
+                })?;
             // Window functions are legal only in SELECT list, ORDER BY and
             // QUALIFY — mirror of check_aggregate_position (REFUSAL-01,
             // arm WINDOW_FN_POSITION).

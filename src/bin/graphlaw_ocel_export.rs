@@ -42,8 +42,9 @@ struct OcelTrace {
     events: Vec<OcelEvent>,
 }
 
-fn read(path: &str) -> String {
-    std::fs::read_to_string(format!("{}/{path}", env!("CARGO_MANIFEST_DIR"))).expect(path)
+fn read(path: &str) -> Result<String, String> {
+    let full = format!("{}/{path}", env!("CARGO_MANIFEST_DIR"));
+    std::fs::read_to_string(&full).map_err(|e| format!("failed to read {full}: {e}"))
 }
 
 /// Monotonic unix-seconds timestamps from the wall clock (never backwards).
@@ -98,12 +99,24 @@ fn refusal_code(err: &LawError) -> String {
 fn short(err: &LawError) -> String {
     // First line only, truncated — trace attribute, not a log dump.
     let s = err.to_string();
-    let line = s.lines().next().unwrap_or("").to_string();
+    let line = s.lines().next().unwrap_or("");
     if line.len() > 120 {
-        format!("{}...", &line[..120])
+        let mut end = 120;
+        while !line.is_char_boundary(end) {
+            end -= 1;
+        }
+        format!("{}...", &line[..end])
     } else {
-        line
+        line.to_string()
     }
+}
+
+fn capitalize_ascii_first(s: &str) -> String {
+    let mut cap = String::from(s);
+    if let Some(first) = cap.get_mut(0..1) {
+        first.make_ascii_uppercase();
+    }
+    cap
 }
 
 fn sql_quote(s: &str) -> String {
@@ -130,19 +143,13 @@ fn write_ocel2_sqlite(trace: &OcelTrace, path: &str) -> Result<usize, String> {
     object_types.sort_unstable();
     object_types.dedup();
     for t in &event_types {
-        let mut cap = String::from(*t);
-        if let Some(_c) = cap.get_mut(0..1) {
-            cap.get_mut(0..1).unwrap().make_ascii_uppercase();
-        }
+        let cap = capitalize_ascii_first(t);
         sql.push_str(&format!(
             "CREATE TABLE IF NOT EXISTS \"event_{cap}\" (\"ocel_id\" TEXT, \"ocel_time\" TIMESTAMP, \"ocel:activity\" TEXT);\n"
         ));
     }
     for t in &object_types {
-        let mut cap = String::from(*t);
-        if let Some(_c) = cap.get_mut(0..1) {
-            cap.get_mut(0..1).unwrap().make_ascii_uppercase();
-        }
+        let cap = capitalize_ascii_first(t);
         sql.push_str(&format!(
             "CREATE TABLE IF NOT EXISTS \"object_{cap}\" (\"ocel_id\" TEXT);\n"
         ));
@@ -157,8 +164,7 @@ fn write_ocel2_sqlite(trace: &OcelTrace, path: &str) -> Result<usize, String> {
         ),
     ];
     for (kind, cols) in attr_cols {
-        let mut cap = String::from(*kind);
-        cap.get_mut(0..1).unwrap().make_ascii_uppercase();
+        let cap = capitalize_ascii_first(kind);
         for c in cols.iter() {
             sql.push_str(&format!(
                 "ALTER TABLE \"event_{cap}\" ADD COLUMN {c} TEXT;\n"
@@ -171,8 +177,7 @@ fn write_ocel2_sqlite(trace: &OcelTrace, path: &str) -> Result<usize, String> {
         ("authority", &["backend"]),
     ];
     for (kind, cols) in obj_cols {
-        let mut cap = String::from(*kind);
-        cap.get_mut(0..1).unwrap().make_ascii_uppercase();
+        let cap = capitalize_ascii_first(kind);
         for c in cols.iter() {
             sql.push_str(&format!(
                 "ALTER TABLE \"object_{cap}\" ADD COLUMN {c} TEXT;\n"
@@ -186,17 +191,14 @@ fn write_ocel2_sqlite(trace: &OcelTrace, path: &str) -> Result<usize, String> {
             sql_quote(&o.id),
             sql_quote(o.kind)
         ));
-        let mut cap = String::from(o.kind);
-        cap.get_mut(0..1).unwrap().make_ascii_uppercase();
-        let mut row = vec![sql_quote(&o.id)];
-        for name in obj_cols
+        let cap = capitalize_ascii_first(o.kind);
+        let cols = obj_cols
             .iter()
             .find(|(k, _)| **k == *o.kind)
-            .expect("known object type")
-            .1
-            .iter()
-            .copied()
-        {
+            .ok_or_else(|| format!("unknown object type {}", o.kind))?
+            .1;
+        let mut row = vec![sql_quote(&o.id)];
+        for name in cols.iter().copied() {
             let v = o
                 .attrs
                 .iter()
@@ -212,8 +214,7 @@ fn write_ocel2_sqlite(trace: &OcelTrace, path: &str) -> Result<usize, String> {
         ));
     }
     for t in &object_types {
-        let mut cap = String::from(*t);
-        cap.get_mut(0..1).unwrap().make_ascii_uppercase();
+        let cap = capitalize_ascii_first(t);
         sql.push_str(&format!(
             "INSERT INTO \"object_map_type\" VALUES ({}, {});\n",
             sql_quote(t),
@@ -226,8 +227,7 @@ fn write_ocel2_sqlite(trace: &OcelTrace, path: &str) -> Result<usize, String> {
             sql_quote(&e.id),
             sql_quote(e.kind)
         ));
-        let mut cap = String::from(e.kind);
-        cap.get_mut(0..1).unwrap().make_ascii_uppercase();
+        let cap = capitalize_ascii_first(e.kind);
         let cols = attr_cols
             .iter()
             .find(|(k, _)| **k == *e.kind)
@@ -258,8 +258,7 @@ fn write_ocel2_sqlite(trace: &OcelTrace, path: &str) -> Result<usize, String> {
         }
     }
     for t in &event_types {
-        let mut cap = String::from(*t);
-        cap.get_mut(0..1).unwrap().make_ascii_uppercase();
+        let cap = capitalize_ascii_first(t);
         sql.push_str(&format!(
             "INSERT INTO \"event_map_type\" VALUES ({}, {});\n",
             sql_quote(t),
@@ -338,16 +337,14 @@ fn write_ocel2_sqlite(trace: &OcelTrace, path: &str) -> Result<usize, String> {
 /// 2. `s1 --AdmitShacl--> s1`            admit + receipt
 /// 3. `s0 --AdmitShacl--> Err`           refuse (pre-derivation state lacks
 ///    the mandatory ERRC surface)
-fn build_trace() -> OcelTrace {
-    let rules = read("innovation/blue-ocean-triz.n3");
-    let ruleset = validate_n3_rules(rules.as_bytes(), None).expect("rules validate");
-    let shapes = read("innovation/candidate.shacl.ttl");
-    let s0 = LawState::parse(
-        read("innovation/industry-fixture.n3").as_bytes(),
-        Dialect::Turtle,
-        None,
-    )
-    .expect("fixture is plain RDF");
+fn build_trace() -> Result<OcelTrace, String> {
+    let rules = read("innovation/blue-ocean-triz.n3")?;
+    let ruleset = validate_n3_rules(rules.as_bytes(), None)
+        .map_err(|e| format!("rules validate failed: {e}"))?;
+    let shapes = read("innovation/candidate.shacl.ttl")?;
+    let fixture = read("innovation/industry-fixture.n3")?;
+    let s0 = LawState::parse(fixture.as_bytes(), Dialect::Turtle, None)
+        .map_err(|e| format!("fixture is not valid plain RDF: {e}"))?;
 
     let mut events: Vec<OcelEvent> = Vec::new();
     let mut objects: Vec<OcelObject> = Vec::new();
@@ -364,37 +361,42 @@ fn build_trace() -> OcelTrace {
                 authority: &str,
                 events: &mut Vec<OcelEvent>,
                 eid: &mut usize,
-                clock: &mut u64| {
+                clock: &mut u64|
+     -> Result<(), String> {
         let ts = stamp(clock);
         let id = format!("e{eid}");
         *eid += 1;
         let attrs = match activity {
-            "admit" => vec![
-                ("step".to_string(), receipt.unwrap().step.to_string()),
-                ("added".to_string(), receipt.unwrap().added.to_string()),
-                ("parent".to_string(), parent.to_string()),
-                ("child".to_string(), child.to_string()),
-                ("authority".to_string(), authority.to_string()),
-            ],
+            "admit" => {
+                let r = receipt.ok_or_else(|| "missing receipt for admit event".to_string())?;
+                vec![
+                    ("step".to_string(), r.step.to_string()),
+                    ("added".to_string(), r.added.to_string()),
+                    ("parent".to_string(), parent.to_string()),
+                    ("child".to_string(), child.to_string()),
+                    ("authority".to_string(), authority.to_string()),
+                ]
+            }
             "refuse" => vec![
                 ("step".to_string(), "admit:shacl".to_string()),
                 ("code".to_string(), code.unwrap_or_default()),
                 ("detail".to_string(), detail.to_string()),
             ],
-            "receipt" => vec![
-                ("step".to_string(), receipt.unwrap().step.to_string()),
-                ("authority".to_string(), authority.to_string()),
-                ("parent".to_string(), parent.to_string()),
-                ("child".to_string(), child.to_string()),
-                (
-                    "subject".to_string(),
-                    receipt
-                        .unwrap()
-                        .subject_blake3
-                        .clone()
-                        .unwrap_or_else(|| "unset".to_string()),
-                ),
-            ],
+            "receipt" => {
+                let r = receipt.ok_or_else(|| "missing receipt for receipt event".to_string())?;
+                vec![
+                    ("step".to_string(), r.step.to_string()),
+                    ("authority".to_string(), authority.to_string()),
+                    ("parent".to_string(), parent.to_string()),
+                    ("child".to_string(), child.to_string()),
+                    (
+                        "subject".to_string(),
+                        r.subject_blake3
+                            .clone()
+                            .unwrap_or_else(|| "unset".to_string()),
+                    ),
+                ]
+            }
             _ => Vec::new(),
         };
         let subject_id = format!("subject:{subject}");
@@ -412,6 +414,7 @@ fn build_trace() -> OcelTrace {
             attrs,
             rels,
         });
+        Ok(())
     };
 
     // Step 1: DeriveN3.
@@ -436,7 +439,7 @@ fn build_trace() -> OcelTrace {
         &mut events,
         &mut eid,
         &mut clock,
-    );
+    )?;
     emit(
         "receipt",
         Some(&r1),
@@ -452,7 +455,7 @@ fn build_trace() -> OcelTrace {
         &mut events,
         &mut eid,
         &mut clock,
-    );
+    )?;
 
     // Step 2: AdmitShacl on the derived state — conforms.
     let (s2, r2) = s1
@@ -475,7 +478,7 @@ fn build_trace() -> OcelTrace {
         &mut events,
         &mut eid,
         &mut clock,
-    );
+    )?;
     emit(
         "receipt",
         Some(&r2),
@@ -491,7 +494,7 @@ fn build_trace() -> OcelTrace {
         &mut events,
         &mut eid,
         &mut clock,
-    );
+    )?;
 
     // Step 3: refusal path — a shape that requires a predicate no node in
     // the derived state carries, so SHACL reports non-conformance.
@@ -520,7 +523,7 @@ fn build_trace() -> OcelTrace {
         &mut events,
         &mut eid,
         &mut clock,
-    );
+    )?;
 
     // Objects (deduped by id, order-stable).
     let mut seen: Vec<String> = Vec::new();
@@ -546,7 +549,7 @@ fn build_trace() -> OcelTrace {
             });
         }
     }
-    OcelTrace { objects, events }
+    Ok(OcelTrace { objects, events })
 }
 
 fn main() {
@@ -554,7 +557,10 @@ fn main() {
         eprintln!("usage: graphlaw-ocel-export <out.sqlite>");
         std::process::exit(2);
     });
-    let trace = build_trace();
+    let trace = build_trace().unwrap_or_else(|e| {
+        eprintln!("{e}");
+        std::process::exit(2);
+    });
     let n = write_ocel2_sqlite(&trace, &out_path).unwrap_or_else(|e| {
         eprintln!("{e}");
         std::process::exit(2);

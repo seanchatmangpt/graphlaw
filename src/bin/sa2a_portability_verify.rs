@@ -85,7 +85,7 @@ fn main() -> ExitCode {
                 path.display()
             );
         } else {
-            panic!("{} lacks expected disposition", path.display());
+            fail(format!("{} lacks expected disposition", path.display()));
         }
     }
     assert_eq!(
