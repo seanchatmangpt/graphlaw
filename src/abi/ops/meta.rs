@@ -29,19 +29,28 @@ pub(in crate::abi) fn capabilities_with(v: &Value) -> Res<Value> {
         // Gap markers are counted read-only from the ledger's `gaps/` dir; a
         // full QueryLedger::open here would re-verify the chain under the
         // drainer's exclusive handle (racy), so we only read_dir the markers.
+        // Return `None` (JSON `null`) — never a partial count or `Some(0)` —
+        // when opening or iterating `gaps/` fails with an I/O error other than
+        // `NotFound`, so callers can distinguish "zero gaps" from "unreadable".
         let gaps: Option<u64> = match ring.and_then(|r| r.ledger_dir()) {
             None => Some(0),
             Some(d) => match std::fs::read_dir(d.join("gaps")) {
-                Ok(mut entries) => entries
-                    .try_fold(0u64, |n, entry| {
+                Ok(mut entries) => {
+                    match entries.try_fold(0u64, |n, entry| {
                         let name = entry?.file_name().to_string_lossy().into_owned();
                         if name.starts_with("gap-") && name.ends_with(".json") {
                             Ok::<_, std::io::Error>(n + 1)
                         } else {
                             Ok(n)
                         }
-                    })
-                    .ok(),
+                    }) {
+                        Ok(n) => Some(n),
+                        // Mid-iteration I/O error: do not report a partial count
+                        // as `Some(n)` or silently drop it via `.ok()`. Surface as
+                        // `None` (JSON `null`) to preserve the `Option<u64>` contract.
+                        Err(_) => None,
+                    }
+                }
                 Err(e) if e.kind() == std::io::ErrorKind::NotFound => Some(0),
                 Err(_) => None,
             },

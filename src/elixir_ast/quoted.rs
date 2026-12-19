@@ -1200,4 +1200,41 @@ mod tests {
             .expect("depth-60 nested raise must decode on the default 2 MiB test stack");
         assert_eq!(decoded, expr);
     }
+
+    #[test]
+    fn decode_rejects_unknown_unary_and_binary_operators() {
+        let unary = tuple3(
+            "unary",
+            json!(["~"]),
+            vec![expr_to_quoted_json(&ExExpr::Var("x".to_owned()))],
+        );
+        let err = quoted_json_to_expr(&unary).expect_err("unknown unary op must fail");
+        assert_eq!(err.code, RefusalCode::UnsupportedNode);
+
+        let binary = tuple3(
+            "binary",
+            json!(["???"]),
+            vec![
+                expr_to_quoted_json(&ExExpr::Var("a".to_owned())),
+                expr_to_quoted_json(&ExExpr::Var("b".to_owned())),
+            ],
+        );
+        let err = quoted_json_to_expr(&binary).expect_err("unknown binary op must fail");
+        assert_eq!(err.code, RefusalCode::UnsupportedNode);
+    }
+
+    #[test]
+    fn decode_depth_64_nested_unary_succeeds() {
+        let mut expr = ExExpr::Var("x".to_owned());
+        for _ in 0..MAX_EX_AST_DEPTH {
+            expr = ExExpr::Unary {
+                op: UnaryOp::Not,
+                expr: Box::new(expr),
+            };
+        }
+        let encoded = expr_to_quoted_json(&expr);
+        let decoded = quoted_json_to_expr(&encoded)
+            .expect("depth-64 nested unary expression must decode cleanly");
+        assert_eq!(decoded, expr);
+    }
 }

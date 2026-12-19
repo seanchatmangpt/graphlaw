@@ -88,7 +88,8 @@ pub mod egress;
 /// Fail-closed, proof-carrying Elixir AST-in-RDF subsystem.
 #[cfg(feature = "abi")]
 pub mod elixir_ast;
-pub(crate) mod fs_atomic;
+/// Durable atomic file writes via temp-file creation, `sync_all`, rename, and directory sync.
+pub mod fs_atomic;
 pub mod genesis_digest;
 pub mod hooks;
 pub mod law;

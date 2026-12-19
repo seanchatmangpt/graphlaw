@@ -1925,4 +1925,102 @@ mod tests {
         let err = from_turtle(ttl).expect_err("must reject self-cycle");
         assert_eq!(err.code, RefusalCode::MalformedAst);
     }
+
+    #[test]
+    fn rejects_unknown_unary_operator() {
+        let ttl = r#"
+@prefix ex: <http://graphlaw.org/elixir-ast#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+<http://graphlaw.org/elixir-ast/n/0> rdf:type ex:Program .
+<http://graphlaw.org/elixir-ast/n/0> ex:module <http://graphlaw.org/elixir-ast/n/1> .
+<http://graphlaw.org/elixir-ast/n/1> rdf:type ex:Module .
+<http://graphlaw.org/elixir-ast/n/1> ex:index "0"^^xsd:integer .
+<http://graphlaw.org/elixir-ast/n/1> ex:name "A"^^xsd:string .
+<http://graphlaw.org/elixir-ast/n/1> ex:function <http://graphlaw.org/elixir-ast/n/2> .
+<http://graphlaw.org/elixir-ast/n/2> rdf:type ex:Function .
+<http://graphlaw.org/elixir-ast/n/2> ex:index "0"^^xsd:integer .
+<http://graphlaw.org/elixir-ast/n/2> ex:kind "def"^^xsd:string .
+<http://graphlaw.org/elixir-ast/n/2> ex:name "f"^^xsd:string .
+<http://graphlaw.org/elixir-ast/n/2> ex:body <http://graphlaw.org/elixir-ast/n/3> .
+<http://graphlaw.org/elixir-ast/n/3> rdf:type ex:ExprUnary .
+<http://graphlaw.org/elixir-ast/n/3> ex:op "unknown_op"^^xsd:string .
+<http://graphlaw.org/elixir-ast/n/3> ex:expr <http://graphlaw.org/elixir-ast/n/4> .
+<http://graphlaw.org/elixir-ast/n/4> rdf:type ex:ExprVar .
+<http://graphlaw.org/elixir-ast/n/4> ex:name "x"^^xsd:string .
+"#;
+        let err = from_turtle(ttl).expect_err("must reject unknown unary op");
+        assert_eq!(err.code, RefusalCode::BadLiteral);
+    }
+
+    #[test]
+    fn rejects_unknown_binary_operator() {
+        let ttl = r#"
+@prefix ex: <http://graphlaw.org/elixir-ast#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+<http://graphlaw.org/elixir-ast/n/0> rdf:type ex:Program .
+<http://graphlaw.org/elixir-ast/n/0> ex:module <http://graphlaw.org/elixir-ast/n/1> .
+<http://graphlaw.org/elixir-ast/n/1> rdf:type ex:Module .
+<http://graphlaw.org/elixir-ast/n/1> ex:index "0"^^xsd:integer .
+<http://graphlaw.org/elixir-ast/n/1> ex:name "A"^^xsd:string .
+<http://graphlaw.org/elixir-ast/n/1> ex:function <http://graphlaw.org/elixir-ast/n/2> .
+<http://graphlaw.org/elixir-ast/n/2> rdf:type ex:Function .
+<http://graphlaw.org/elixir-ast/n/2> ex:index "0"^^xsd:integer .
+<http://graphlaw.org/elixir-ast/n/2> ex:kind "def"^^xsd:string .
+<http://graphlaw.org/elixir-ast/n/2> ex:name "f"^^xsd:string .
+<http://graphlaw.org/elixir-ast/n/2> ex:body <http://graphlaw.org/elixir-ast/n/3> .
+<http://graphlaw.org/elixir-ast/n/3> rdf:type ex:ExprBinary .
+<http://graphlaw.org/elixir-ast/n/3> ex:op "unknown_op"^^xsd:string .
+<http://graphlaw.org/elixir-ast/n/3> ex:left <http://graphlaw.org/elixir-ast/n/4> .
+<http://graphlaw.org/elixir-ast/n/3> ex:right <http://graphlaw.org/elixir-ast/n/5> .
+<http://graphlaw.org/elixir-ast/n/4> rdf:type ex:ExprVar .
+<http://graphlaw.org/elixir-ast/n/4> ex:name "a"^^xsd:string .
+<http://graphlaw.org/elixir-ast/n/5> rdf:type ex:ExprVar .
+<http://graphlaw.org/elixir-ast/n/5> ex:name "b"^^xsd:string .
+"#;
+        let err = from_turtle(ttl).expect_err("must reject unknown binary op");
+        assert_eq!(err.code, RefusalCode::BadLiteral);
+    }
+
+    #[test]
+    fn rejects_excessive_nesting_depth() {
+        let mut ttl = String::from(
+            r#"
+@prefix ex: <http://graphlaw.org/elixir-ast#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+<http://graphlaw.org/elixir-ast/n/0> rdf:type ex:Program .
+<http://graphlaw.org/elixir-ast/n/0> ex:module <http://graphlaw.org/elixir-ast/n/1> .
+<http://graphlaw.org/elixir-ast/n/1> rdf:type ex:Module .
+<http://graphlaw.org/elixir-ast/n/1> ex:index "0"^^xsd:integer .
+<http://graphlaw.org/elixir-ast/n/1> ex:name "A"^^xsd:string .
+<http://graphlaw.org/elixir-ast/n/1> ex:function <http://graphlaw.org/elixir-ast/n/2> .
+<http://graphlaw.org/elixir-ast/n/2> rdf:type ex:Function .
+<http://graphlaw.org/elixir-ast/n/2> ex:index "0"^^xsd:integer .
+<http://graphlaw.org/elixir-ast/n/2> ex:kind "def"^^xsd:string .
+<http://graphlaw.org/elixir-ast/n/2> ex:name "deep"^^xsd:string .
+<http://graphlaw.org/elixir-ast/n/2> ex:body <http://graphlaw.org/elixir-ast/n/3> .
+"#,
+        );
+        let depth = MAX_EX_AST_DEPTH + 2;
+        for i in 0..depth {
+            let cur = 3 + i;
+            let next = cur + 1;
+            ttl.push_str(&format!(
+                "<http://graphlaw.org/elixir-ast/n/{cur}> rdf:type ex:ExprRaise .\n\
+                 <http://graphlaw.org/elixir-ast/n/{cur}> ex:message <http://graphlaw.org/elixir-ast/n/{next}> .\n"
+            ));
+        }
+        let leaf = 3 + depth;
+        ttl.push_str(&format!(
+            "<http://graphlaw.org/elixir-ast/n/{leaf}> rdf:type ex:ExprVar .\n\
+             <http://graphlaw.org/elixir-ast/n/{leaf}> ex:name \"x\"^^xsd:string .\n"
+        ));
+        let err = from_turtle(&ttl).expect_err("must reject excessive nesting depth");
+        assert_eq!(err.code, RefusalCode::NestingDepth);
+    }
 }

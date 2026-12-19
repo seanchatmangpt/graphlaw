@@ -376,3 +376,120 @@ impl MetricsWalker {
         self.visit_expr(&clause.body, depth);
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::super::ast::{DefKind, ExLiteral, Ident, ModuleName};
+    use super::*;
+
+    fn remote_call(module: &str, name: &str, args: Vec<ExExpr>) -> ExExpr {
+        ExExpr::RemoteCall {
+            module: ModuleName(module.to_owned()),
+            name: Ident(name.to_owned()),
+            args,
+        }
+    }
+
+    #[test]
+    fn analyze_empty_program() {
+        let metrics = analyze_program(&ExProgram { modules: vec![] });
+        assert_eq!(metrics.module_count, 0);
+        assert_eq!(metrics.function_count, 0);
+        assert_eq!(metrics.branch_count, 0);
+        assert_eq!(metrics.cyclomatic_complexity, 0);
+        assert!(metrics.unsafe_calls.is_empty());
+    }
+
+    #[test]
+    fn analyze_program_counts_branches_and_unsafe_calls() {
+        let program = ExProgram {
+            modules: vec![ExModule {
+                name: ModuleName("Demo.Unsafe".to_owned()),
+                moduledoc: None,
+                directives: vec![],
+                struct_def: None,
+                attributes: vec![],
+                functions: vec![
+                    ExFunction {
+                        kind: DefKind::Def,
+                        name: Ident("run".to_owned()),
+                        params: vec![ExPattern::Var("flag".to_owned())],
+                        guard: None,
+                        body: ExExpr::If {
+                            cond: Box::new(ExExpr::Var("flag".to_owned())),
+                            then_branch: Box::new(ExExpr::Block(vec![
+                                remote_call(
+                                    "System",
+                                    "cmd",
+                                    vec![ExExpr::Lit(ExLiteral::String("ls".to_owned()))],
+                                ),
+                                remote_call(
+                                    "Code",
+                                    "eval_string",
+                                    vec![ExExpr::Lit(ExLiteral::String("1 + 1".to_owned()))],
+                                ),
+                            ])),
+                            else_branch: Some(Box::new(remote_call(
+                                ":os",
+                                "cmd",
+                                vec![ExExpr::Lit(ExLiteral::String("id".to_owned()))],
+                            ))),
+                        },
+                        doc: None,
+                        spec: None,
+                    },
+                    ExFunction {
+                        kind: DefKind::Def,
+                        name: Ident("classify".to_owned()),
+                        params: vec![ExPattern::Var("val".to_owned())],
+                        guard: None,
+                        body: ExExpr::Case {
+                            subject: Box::new(ExExpr::Var("val".to_owned())),
+                            clauses: vec![
+                                MatchClause {
+                                    pattern: ExPattern::Var("n".to_owned()),
+                                    guard: Some(ExExpr::Lit(ExLiteral::Bool(true))),
+                                    body: ExExpr::Lit(ExLiteral::Atom("ok".to_owned())),
+                                },
+                                MatchClause {
+                                    pattern: ExPattern::Wildcard,
+                                    guard: None,
+                                    body: ExExpr::Lit(ExLiteral::Atom("err".to_owned())),
+                                },
+                            ],
+                        },
+                        doc: None,
+                        spec: None,
+                    },
+                ],
+            }],
+        };
+
+        let metrics = analyze_program(&program);
+
+        assert_eq!(metrics.module_count, 1);
+        assert_eq!(metrics.function_count, 2);
+        assert_eq!(metrics.branch_count, 4);
+        assert_eq!(metrics.cyclomatic_complexity, 6);
+        assert_eq!(
+            metrics.unsafe_calls,
+            vec![
+                UnsafeCallSite {
+                    module: "Demo.Unsafe".to_owned(),
+                    function: "run".to_owned(),
+                    target: "System.cmd".to_owned(),
+                },
+                UnsafeCallSite {
+                    module: "Demo.Unsafe".to_owned(),
+                    function: "run".to_owned(),
+                    target: "Code.eval_string".to_owned(),
+                },
+                UnsafeCallSite {
+                    module: "Demo.Unsafe".to_owned(),
+                    function: "run".to_owned(),
+                    target: ":os.cmd".to_owned(),
+                },
+            ]
+        );
+    }
+}

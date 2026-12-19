@@ -100,3 +100,44 @@ pub fn compile_turtle(turtle: &str) -> Result<CompiledElixir, ExAstError> {
     let program = from_turtle(turtle)?;
     compile_program(program)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{compile_source, digest_seal};
+    use crate::canon::{sha512_32, sha512_hex32, sha512_ni_digest};
+
+    #[test]
+    fn digest_seal_matches_canon_helpers() {
+        let samples: &[&[u8]] = &[
+            b"",
+            b"graphlaw",
+            b"graphlaw:elixir-ast:seal:v1\0\x01\x00\x00\x00\x00\x00\x00\x00a",
+            &[0x00, 0xff, 0x80, 0x7f, 0x42],
+        ];
+        for &preimage in samples {
+            let (seal, seal_hex, ni_digest) = digest_seal(preimage);
+            assert_eq!(seal, sha512_32(preimage));
+            assert_eq!(seal_hex, sha512_hex32(preimage));
+            assert_eq!(ni_digest, sha512_ni_digest(preimage));
+        }
+    }
+
+    #[test]
+    fn verify_seal_accepts_fresh_and_rejects_flipped_seal_hex() {
+        const SRC: &str = "\
+defmodule Math.Adder do
+  def add(a, b) do
+    a + b
+  end
+end
+";
+        let compiled = compile_source(SRC).expect("valid source must compile");
+        assert!(compiled.verify_seal());
+
+        let mut tampered = compiled;
+        let mut bytes = tampered.seal_hex.into_bytes();
+        bytes[0] = if bytes[0] == b'0' { b'1' } else { b'0' };
+        tampered.seal_hex = String::from_utf8(bytes).expect("valid ASCII hex");
+        assert!(!tampered.verify_seal());
+    }
+}

@@ -16,9 +16,7 @@
 use std::path::PathBuf;
 use std::process::ExitCode;
 
-#[allow(dead_code)]
-#[path = "../fs_atomic.rs"]
-mod fs_atomic;
+use graphlaw::fs_atomic;
 
 use graphlaw::registry::{
     mcp_manifest_blake3, mcp_manifest_pretty, receipt_surface_blake3, registry_blake3,

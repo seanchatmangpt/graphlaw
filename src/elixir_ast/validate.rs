@@ -1054,6 +1054,111 @@ mod tests {
     }
 
     #[test]
+    fn admits_aliased_nested_system_module() {
+        // alias Foo.System, as: S; S.cmd("id", [])
+        let nested_system = base_module(
+            vec![ExDirective {
+                kind: DirectiveKind::Alias,
+                module: ModuleName("Foo.System".to_string()),
+                opts: Some("as: S".to_string()),
+            }],
+            ExExpr::RemoteCall {
+                module: ModuleName("S".to_string()),
+                name: Ident("cmd".to_string()),
+                args: vec![
+                    ExExpr::Lit(ExLiteral::String("id".to_string())),
+                    ExExpr::List(vec![], None),
+                ],
+            },
+            None,
+        );
+        assert!(validate_module(&nested_system).is_ok());
+    }
+
+    #[test]
+    fn rejects_default_short_alias_system_calls() {
+        // alias System; System.cmd("id", [])
+        let default_alias_cmd = base_module(
+            vec![ExDirective {
+                kind: DirectiveKind::Alias,
+                module: ModuleName("System".to_string()),
+                opts: None,
+            }],
+            ExExpr::RemoteCall {
+                module: ModuleName("System".to_string()),
+                name: Ident("cmd".to_string()),
+                args: vec![
+                    ExExpr::Lit(ExLiteral::String("id".to_string())),
+                    ExExpr::List(vec![], None),
+                ],
+            },
+            None,
+        );
+        let err = validate_module(&default_alias_cmd).unwrap_err();
+        assert_eq!(err.code, RefusalCode::UnsafeCall);
+        assert_eq!(err.ctx.shape_id, refusal_arm::UNSAFE_CALL);
+
+        // alias System; System.shell("id")
+        let default_alias_shell = base_module(
+            vec![ExDirective {
+                kind: DirectiveKind::Alias,
+                module: ModuleName("System".to_string()),
+                opts: None,
+            }],
+            ExExpr::RemoteCall {
+                module: ModuleName("System".to_string()),
+                name: Ident("shell".to_string()),
+                args: vec![ExExpr::Lit(ExLiteral::String("id".to_string()))],
+            },
+            None,
+        );
+        let err = validate_module(&default_alias_shell).unwrap_err();
+        assert_eq!(err.code, RefusalCode::UnsafeCall);
+        assert_eq!(err.ctx.shape_id, refusal_arm::UNSAFE_CALL);
+
+        // alias Elixir.System; System.cmd("id", [])
+        let elixir_default_alias = base_module(
+            vec![ExDirective {
+                kind: DirectiveKind::Alias,
+                module: ModuleName("Elixir.System".to_string()),
+                opts: None,
+            }],
+            ExExpr::RemoteCall {
+                module: ModuleName("System".to_string()),
+                name: Ident("cmd".to_string()),
+                args: vec![
+                    ExExpr::Lit(ExLiteral::String("id".to_string())),
+                    ExExpr::List(vec![], None),
+                ],
+            },
+            None,
+        );
+        let err = validate_module(&elixir_default_alias).unwrap_err();
+        assert_eq!(err.code, RefusalCode::UnsafeCall);
+        assert_eq!(err.ctx.shape_id, refusal_arm::UNSAFE_CALL);
+    }
+
+    #[test]
+    fn rejects_imported_code_eval_string() {
+        // import Code; eval_string("1")
+        let imported_code = base_module(
+            vec![ExDirective {
+                kind: DirectiveKind::Import,
+                module: ModuleName("Code".to_string()),
+                opts: None,
+            }],
+            ExExpr::Call {
+                name: Ident("eval_string".to_string()),
+                args: vec![ExExpr::Lit(ExLiteral::String("1".to_string()))],
+            },
+            None,
+        );
+        let err = validate_module(&imported_code).unwrap_err();
+        assert_eq!(err.code, RefusalCode::UnsafeCall);
+        assert_eq!(err.ctx.shape_id, refusal_arm::UNSAFE_CALL);
+    }
+
+    #[test]
     fn validates_empty_program_and_simple_module() {
         assert!(validate_program(&ExProgram { modules: vec![] }).is_ok());
 

@@ -31,7 +31,11 @@ impl std::fmt::Display for DigestError {
     }
 }
 
-impl std::error::Error for DigestError {}
+impl std::error::Error for DigestError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        Some(&self.source)
+    }
+}
 
 /// Compute the Genesis Conservation digest of `graph`:
 /// `ni:///sha-512;<86-char unpadded base64url>` over the RDFC-1.0 canonical
@@ -70,5 +74,20 @@ mod tests {
         assert_eq!(expected_hex, hex);
         assert_eq!(genesis_digest(&g).expect("ni"), ni);
         assert_eq!(hex.len(), 128);
+    }
+
+    #[test]
+    fn digest_error_display_and_source() {
+        use std::error::Error;
+
+        let err = DigestError {
+            source: purrdf::CanonError::Stopped,
+        };
+        let display = err.to_string();
+        assert!(display.starts_with("genesis_digest: canonicalization failed: "));
+        assert!(display.contains(&err.source.to_string()));
+
+        let src = err.source().expect("DigestError::source must return Some");
+        assert_eq!(src.to_string(), err.source.to_string());
     }
 }

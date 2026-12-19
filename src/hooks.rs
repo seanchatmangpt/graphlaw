@@ -262,11 +262,29 @@ impl HookPack {
                 }
                 _ => 0,
             };
+            let trigger = match &r[3] {
+                Some(TermValue::Literal { lexical_form, .. }) => lexical_form.clone(),
+                _ => {
+                    return Err(refuse(
+                        RefusalKind::Unsupported,
+                        format!("{iri}: kh:query must be a literal"),
+                    ));
+                }
+            };
+            let construct = match &r[6] {
+                Some(TermValue::Literal { lexical_form, .. }) => lexical_form.clone(),
+                _ => {
+                    return Err(refuse(
+                        RefusalKind::Unsupported,
+                        format!("{iri}: kh:action kh:query must be a literal"),
+                    ));
+                }
+            };
             hooks.push(Hook {
                 name: lexical(&r[1]).unwrap_or_else(|| local_name(&iri)),
                 iri,
-                trigger: lexical(&r[3]).unwrap_or_default(),
-                construct: lexical(&r[6]).unwrap_or_default(),
+                trigger,
+                construct,
                 priority,
                 effect,
                 reason: lexical(&r[8]),

@@ -265,4 +265,39 @@ mod tests {
             "EXAST-15 (shape=0, node=): unexpected eof"
         );
     }
+
+    #[test]
+    fn refusal_codes_are_unique_and_prefixed() {
+        let all_codes = [
+            RefusalCode::MalformedAst,
+            RefusalCode::InvalidModuleName,
+            RefusalCode::InvalidIdent,
+            RefusalCode::UnsafeCall,
+            RefusalCode::NestingDepth,
+            RefusalCode::NodeLimit,
+            RefusalCode::BadArity,
+            RefusalCode::BadLiteral,
+            RefusalCode::MissingProperty,
+            RefusalCode::DuplicateClause,
+            RefusalCode::UnbalancedDelim,
+            RefusalCode::UnsupportedNode,
+            RefusalCode::ShaclViolation,
+            RefusalCode::SealMismatch,
+            RefusalCode::ParseError,
+        ];
+
+        let mut seen = std::collections::HashSet::with_capacity(all_codes.len());
+        for code in all_codes {
+            let s = code.as_str();
+            assert!(
+                s.starts_with("EXAST-"),
+                "RefusalCode::{code:?} string {s:?} must start with \"EXAST-\""
+            );
+            assert!(
+                seen.insert(s),
+                "duplicate RefusalCode string {s:?} for {code:?}"
+            );
+        }
+        assert_eq!(seen.len(), all_codes.len());
+    }
 }

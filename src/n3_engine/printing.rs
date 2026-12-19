@@ -1,3 +1,4 @@
+use crate::canon::escape_nt_literal_body;
 use crate::n3_engine::ast::*;
 use crate::n3_engine::reasoner::FiredFuse;
 use purrdf_lex::json_escape::{JsonEscapes, push_body};
@@ -433,12 +434,12 @@ fn literal_to_n3(lit: &Literal, prefixes: &BTreeMap<String, String>) -> String {
         }
         Some(dt) => format!(
             "\"{}\"^^{}",
-            escape_string(&lit.value),
+            escape_nt_literal_body(&lit.value),
             compact_iri(dt, prefixes).unwrap_or_else(|| format!("<{}>", dt))
         ),
         None => match &lit.language {
-            Some(lang) => format!("\"{}\"@{}", escape_string(&lit.value), lang),
-            None => format!("\"{}\"", escape_string(&lit.value)),
+            Some(lang) => format!("\"{}\"@{}", escape_nt_literal_body(&lit.value), lang),
+            None => format!("\"{}\"", escape_nt_literal_body(&lit.value)),
         },
     }
 }
@@ -583,13 +584,6 @@ fn sanitize_blank(s: &str) -> String {
         }
     }
     out
-}
-
-// NOTE: `escape_string` is the N3/Turtle *string* escape law (`\"`, `\\`,
-// `\n`, `\r`, `\t`, everything else raw) — it is NOT JSON escaping and must
-// never be swapped for `purrdf_lex::json_escape`. Out of scope here.
-fn escape_string(s: &str) -> String {
-    crate::canon::escape_nt_literal_body(s)
 }
 
 /// Renders a [`Document`] as a human-readable multi-line debug dump.

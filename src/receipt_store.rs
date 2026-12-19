@@ -390,7 +390,7 @@ fn publish(dir: &Path, digest: &str, ext: &str, bytes: &[u8]) -> Result<(), Stor
         let _ = fs::remove_file(&tmp);
         return Err(e.into());
     }
-    fs::File::open(dir)?.sync_all()?;
+    crate::fs_atomic::sync_dir(dir)?;
     Ok(())
 }
 
@@ -405,7 +405,7 @@ fn publish_new(dir: &Path, digest: &str, ext: &str, bytes: &[u8]) -> Result<bool
     let _ = fs::remove_file(&tmp);
     match linked {
         Ok(()) => {
-            fs::File::open(dir)?.sync_all()?;
+            crate::fs_atomic::sync_dir(dir)?;
             Ok(true)
         }
         Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => Ok(false),

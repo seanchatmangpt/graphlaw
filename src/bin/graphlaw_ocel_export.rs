@@ -234,14 +234,15 @@ fn write_ocel2_sqlite(trace: &OcelTrace, path: &str) -> Result<usize, String> {
             .1;
         let mut row = vec![sql_quote(&o.id)];
         for name in cols.iter().copied() {
-            let v = o
+            let v: Option<String> = o
                 .attrs
                 .iter()
                 .find(|(n, _)| n == name)
-                .map(|(_, v)| v.clone())
-                .unwrap_or_default();
-            let _ = name;
-            row.push(sql_quote(&v));
+                .map(|(_, v)| v.clone());
+            row.push(match v {
+                Some(s) => sql_quote(&s),
+                None => "NULL".to_string(),
+            });
         }
         sql.push_str(&format!(
             "INSERT INTO \"object_{cap}\" VALUES ({});\n",
@@ -271,13 +272,15 @@ fn write_ocel2_sqlite(trace: &OcelTrace, path: &str) -> Result<usize, String> {
         let mut row = vec![sql_quote(&e.id), sql_quote(&unix_to_ocel_time(e.time))];
         row.push(sql_quote(e.kind));
         for name in cols.iter().copied() {
-            let v = e
+            let v: Option<String> = e
                 .attrs
                 .iter()
                 .find(|(n, _)| n == name)
-                .map(|(_, v)| v.clone())
-                .unwrap_or_default();
-            row.push(sql_quote(&v));
+                .map(|(_, v)| v.clone());
+            row.push(match v {
+                Some(s) => sql_quote(&s),
+                None => "NULL".to_string(),
+            });
         }
         sql.push_str(&format!(
             "INSERT INTO \"event_{cap}\" VALUES ({});\n",

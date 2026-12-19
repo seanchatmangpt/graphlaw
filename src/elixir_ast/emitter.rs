@@ -678,6 +678,18 @@ mod tests {
     }
 
     #[test]
+    fn escape_quoted_handles_quotes_interpolation_and_controls() {
+        assert_eq!(
+            escape_quoted("#{x}\n\r\t\0\"'\\\x07\x1b\x1f\x7f#", '"'),
+            "\\#{x}\\n\\r\\t\\u{0000}\\\"'\\\\\\u{0007}\\u{001B}\\u{001F}\\u{007F}#"
+        );
+        assert_eq!(
+            escape_quoted("#{y}\n\r\t\0\"'\\\x08\x1f\x7f#z", '\''),
+            "\\#{y}\\n\\r\\t\\u{0000}\"\\'\\\\\\u{0008}\\u{001F}\\u{007F}#z"
+        );
+    }
+
+    #[test]
     fn emits_literals() {
         assert_eq!(emit_literal(&ExLiteral::Integer(-42)), "-42");
         assert_eq!(emit_literal(&ExLiteral::Float("3.14".into())), "3.14");

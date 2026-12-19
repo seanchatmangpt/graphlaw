@@ -1841,19 +1841,18 @@ fn ntriples_line(t: &RdfTriple) -> Result<String, Fail> {
             let value = lit["value"].as_str().unwrap_or("");
             match duckdb_opt_str_field(&lit, "datatype")? {
                 Some("http://www.w3.org/2001/XMLSchema#string") => {
-                    format!("\"{}\"", escape_nt(value))
+                    format!("\"{}\"", crate::canon::escape_nt_literal_body(value))
                 }
-                Some(dt) => format!("\"{}\"^^<{}>", escape_nt(value), validate_nt_iri(dt)?),
-                None => format!("\"{}\"", escape_nt(value)),
+                Some(dt) => format!(
+                    "\"{}\"^^<{}>",
+                    crate::canon::escape_nt_literal_body(value),
+                    validate_nt_iri(dt)?
+                ),
+                None => format!("\"{}\"", crate::canon::escape_nt_literal_body(value)),
             }
         }
     };
     Ok(format!("<{subject}> <{predicate}> {obj} ."))
-}
-
-/// N-Triples string literal body escaping (delegates to `crate::canon`).
-fn escape_nt(s: &str) -> String {
-    crate::canon::escape_nt_literal_body(s)
 }
 
 /// `mode: "open"`: open a named persistent in-memory session connection with
@@ -2802,7 +2801,7 @@ ex:C a sql:CreateStatement ;
     #[test]
     fn escape_nt_blocks_control_and_newline_injection() {
         let evil = "a\r\nb\tc\0d\x08e\x7ff\"g\\h";
-        let escaped = super::escape_nt(evil);
+        let escaped = crate::canon::escape_nt_literal_body(evil);
         assert_eq!(escaped, r#"a\r\nb\tc\u0000d\u0008e\u007Ff\"g\\h"#);
         assert!(!escaped.contains('\n'));
         assert!(!escaped.contains('\r'));

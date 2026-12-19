@@ -131,3 +131,65 @@ pub(crate) fn escape_nt_literal_body(s: &str) -> String {
     }
     o
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn ct_eq_bytes_cases() {
+        assert!(ct_eq_bytes(b"", b""));
+        assert!(ct_eq_bytes(b"graphlaw", b"graphlaw"));
+        assert!(!ct_eq_bytes(&[0xaa, 0x55], &[0xaa, 0x54]));
+        assert!(!ct_eq_bytes(b"ab", b"abc"));
+        assert!(!ct_eq_bytes(b"", b"a"));
+    }
+
+    #[test]
+    fn escape_nt_literal_body_cases() {
+        assert_eq!(escape_nt_literal_body(""), "");
+        assert_eq!(escape_nt_literal_body("\""), "\\\"");
+        assert_eq!(escape_nt_literal_body("\\"), "\\\\");
+        assert_eq!(escape_nt_literal_body("\n"), "\\n");
+        assert_eq!(escape_nt_literal_body("\r"), "\\r");
+        assert_eq!(escape_nt_literal_body("\t"), "\\t");
+        assert_eq!(escape_nt_literal_body("\x00"), "\\u0000");
+        assert_eq!(escape_nt_literal_body("\x1f"), "\\u001F");
+        assert_eq!(escape_nt_literal_body("\x7f"), "\\u007F");
+        assert_eq!(escape_nt_literal_body("hello café 🌍"), "hello café 🌍");
+    }
+
+    #[test]
+    fn base64url_no_pad_alphabet_and_no_padding() {
+        assert_eq!(base64url_no_pad(b""), "");
+        assert_eq!(base64url_no_pad(b"f"), "Zg");
+        assert_eq!(base64url_no_pad(b"fo"), "Zm8");
+        assert_eq!(base64url_no_pad(b"foo"), "Zm9v");
+        let enc = base64url_no_pad(b"\xfb\xff\xfe");
+        assert_eq!(enc, "-__-");
+        for sample in [
+            b"".as_slice(),
+            b"f",
+            b"fo",
+            b"foo",
+            b"\xfb\xff\xfe",
+            b"\xfb\xef",
+        ] {
+            let s = base64url_no_pad(sample);
+            assert!(!s.contains('+'));
+            assert!(!s.contains('/'));
+            assert!(!s.contains('='));
+        }
+    }
+
+    #[test]
+    fn sha512_finish_hex32_matches_sha512_hex32() {
+        let h_empty = Sha512::new();
+        assert_eq!(sha512_finish_hex32(h_empty), sha512_hex32(b""));
+
+        let mut h = Sha512::new();
+        h.update(b"graph");
+        h.update(b"law");
+        assert_eq!(sha512_finish_hex32(h), sha512_hex32(b"graphlaw"));
+    }
+}

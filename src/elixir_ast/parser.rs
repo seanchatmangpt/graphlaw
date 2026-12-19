@@ -3007,4 +3007,75 @@ mod tests {
         let err = parse_expr(&src).expect_err("deep concat chain must refuse with NestingDepth");
         assert_eq!(err.code, RefusalCode::NestingDepth);
     }
+
+    #[test]
+    fn parse_erlang_atom_remote_call() {
+        let expr = parse_expr(":math.sqrt(x)").expect("erlang atom remote call should parse");
+        assert_eq!(
+            expr,
+            ExExpr::RemoteCall {
+                module: ModuleName(":math".to_string()),
+                name: Ident("sqrt".to_string()),
+                args: vec![ExExpr::Var("x".to_string())],
+            }
+        );
+    }
+
+    #[test]
+    fn parse_bracketless_defstruct_with_defaults() {
+        let module = parse_module("defmodule Sample do\n  defstruct name: \"x\", count: 0\nend")
+            .expect("bracketless defstruct should parse");
+        assert_eq!(
+            module.struct_def,
+            Some(vec![
+                ExStructField {
+                    name: Ident("name".to_string()),
+                    default: Some(ExExpr::Lit(ExLiteral::String("x".to_string()))),
+                },
+                ExStructField {
+                    name: Ident("count".to_string()),
+                    default: Some(ExExpr::Lit(ExLiteral::Integer(0))),
+                },
+            ])
+        );
+    }
+
+    #[test]
+    fn parse_multiline_pipe() {
+        let expr = parse_expr("x\n  |> foo()").expect("multiline pipe should parse");
+        assert_eq!(
+            expr,
+            ExExpr::Pipe {
+                left: Box::new(ExExpr::Var("x".to_string())),
+                right: Box::new(ExExpr::Call {
+                    name: Ident("foo".to_string()),
+                    args: Vec::new(),
+                }),
+            }
+        );
+    }
+
+    #[test]
+    fn parse_case_clause_body_after_newline() {
+        let expr = parse_expr("case x do\n  :ok ->\n    1\n  _ ->\n    2\nend")
+            .expect("case clause body after arrow newline should parse");
+        assert_eq!(
+            expr,
+            ExExpr::Case {
+                subject: Box::new(ExExpr::Var("x".to_string())),
+                clauses: vec![
+                    MatchClause {
+                        pattern: ExPattern::Lit(ExLiteral::Atom("ok".to_string())),
+                        guard: None,
+                        body: ExExpr::Lit(ExLiteral::Integer(1)),
+                    },
+                    MatchClause {
+                        pattern: ExPattern::Wildcard,
+                        guard: None,
+                        body: ExExpr::Lit(ExLiteral::Integer(2)),
+                    },
+                ],
+            }
+        );
+    }
 }

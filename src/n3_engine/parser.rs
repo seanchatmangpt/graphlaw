@@ -501,18 +501,27 @@ impl Parser {
                 TokenKind::AtVersion | TokenKind::Version => self.parse_version()?,
                 TokenKind::AtForAll | TokenKind::AtForSome => self.parse_quantifier()?,
                 TokenKind::LBrace => {
-                    self.scopes.last_mut().unwrap().started = true;
+                    self.scopes
+                        .last_mut()
+                        .expect("scope stack initialized at parser entry")
+                        .started = true;
                     self.parse_formula_statement()?;
                 }
                 TokenKind::Boolean(true) => {
-                    self.scopes.last_mut().unwrap().started = true;
+                    self.scopes
+                        .last_mut()
+                        .expect("scope stack initialized at parser entry")
+                        .started = true;
                     self.parse_true_formula_statement()?;
                 }
                 TokenKind::Dot => {
                     self.advance();
                 }
                 _ => {
-                    self.scopes.last_mut().unwrap().started = true;
+                    self.scopes
+                        .last_mut()
+                        .expect("scope stack initialized at parser entry")
+                        .started = true;
                     let source = self.source_ref_at(self.peek().offset);
                     let facts = self.parse_triples_sequence()?;
                     self.add_facts(facts, source);
@@ -520,7 +529,11 @@ impl Parser {
                 }
             }
         }
-        let root = self.scopes.pop().unwrap().graph;
+        let root = self
+            .scopes
+            .pop()
+            .expect("scope stack initialized at parser entry")
+            .graph;
         self.doc.universals = root.universals;
         self.doc.existentials = root.existentials;
         Ok(self.doc)
@@ -1061,7 +1074,10 @@ impl Parser {
                 self.parse_quantifier()?;
                 continue;
             }
-            self.scopes.last_mut().unwrap().started = true;
+            self.scopes
+                .last_mut()
+                .expect("scope stack initialized at parser entry")
+                .started = true;
             triples.extend(self.parse_triples_sequence()?);
             if self.check(&TokenKind::Dot) {
                 self.advance();
@@ -1073,7 +1089,11 @@ impl Parser {
             }
         }
         self.expect(TokenKind::RBrace)?;
-        let mut graph = self.scopes.pop().unwrap().graph;
+        let mut graph = self
+            .scopes
+            .pop()
+            .expect("scope stack initialized at parser entry")
+            .graph;
         graph.triples = triples;
         Ok(graph)
     }
@@ -1971,21 +1991,27 @@ impl Parser {
     }
 
     fn scoped_blank(&mut self, label: String) -> Term {
-        if let Some(term) = self.scopes.last().unwrap().blanks.get(&label) {
+        if let Some(term) = self
+            .scopes
+            .last()
+            .expect("scope stack initialized at parser entry")
+            .blanks
+            .get(&label)
+        {
             return term.clone();
         }
         let term = Term::blank(label.clone());
         if let Term::Blank(name) = &term {
             self.scopes
                 .last_mut()
-                .unwrap()
+                .expect("scope stack initialized at parser entry")
                 .graph
                 .existentials
                 .insert(name.clone());
         }
         self.scopes
             .last_mut()
-            .unwrap()
+            .expect("scope stack initialized at parser entry")
             .blanks
             .insert(label, term.clone());
         term
@@ -1994,7 +2020,10 @@ impl Parser {
     fn parse_quantifier(&mut self) -> Result<()> {
         let token = self.advance().clone();
         let universal = matches!(token.kind, TokenKind::AtForAll);
-        let scope = self.scopes.last().unwrap();
+        let scope = self
+            .scopes
+            .last()
+            .expect("scope stack initialized at parser entry");
         if scope.started {
             return Err(EyeronError::at(
                 "quantifiers must precede the first triple of their graph",
@@ -2038,7 +2067,10 @@ impl Parser {
                     break candidate.into();
                 }
             };
-            let scope = self.scopes.last_mut().unwrap();
+            let scope = self
+                .scopes
+                .last_mut()
+                .expect("scope stack initialized at parser entry");
             let term = if universal {
                 scope.graph.universals.insert(id.clone());
                 Term::var(id)
@@ -2063,7 +2095,7 @@ impl Parser {
             if !self.profile.is_rdf12() {
                 self.scopes
                     .last_mut()
-                    .unwrap()
+                    .expect("scope stack initialized at parser entry")
                     .graph
                     .existentials
                     .insert(name.clone());
