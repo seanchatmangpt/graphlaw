@@ -1231,8 +1231,8 @@ mod proof_pipeline {
 
     use graphlaw::n3::proof_check_n3::check_proof;
     use graphlaw::n3::{
-        CompletionStatus, Document, Graph, ReasonerOptions, Term, parse_n3, proof_to_n3,
-        reason_document,
+        CompletionStatus, Document, Graph, ReasonerOptions, Term, parse_n3, parse_n3_with_source,
+        proof_to_n3, reason_document,
     };
 
     const LABEL: &str = "n3_proof_pipeline_court.n3";
@@ -1262,7 +1262,7 @@ mod proof_pipeline {
     const CLAIM_TAMPERED: &str = ":daffy :is :animal";
 
     fn chain_document() -> Document {
-        parse_n3(CHAIN_SOURCE, None).expect("chain fixture parses")
+        parse_n3_with_source(CHAIN_SOURCE, None, Some(LABEL)).expect("chain fixture parses")
     }
 
     fn emitted_proof(document: &Document) -> String {

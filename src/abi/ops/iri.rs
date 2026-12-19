@@ -104,6 +104,10 @@ fn host_item(input: &str) -> Value {
             "host": host,
             "port": port,
             "host_kind": kind,
+            "is_hostname": false,
+            "is_idn_hostname": false,
+            "ascii": null,
+            "mapped": null,
         });
     }
     json!({

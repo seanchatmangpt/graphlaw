@@ -923,6 +923,8 @@ impl Decoder {
             }
         };
 
+        self.check_depth_and_cycles(root)?;
+
         let mut active = HashSet::new();
         let mut count = 0usize;
         self.enter(root, 0, &mut active, &mut count)?;
@@ -935,6 +937,62 @@ impl Decoder {
         }
         active.remove(root);
         Ok(ExProgram { modules })
+    }
+
+    /// Iteratively checks nesting depth, total node visits, and cycles without
+    /// growing the call stack.
+    fn check_depth_and_cycles(&self, root: &str) -> Result<(), ExAstError> {
+        let mut active: HashSet<&str> = HashSet::new();
+        let mut count = 0usize;
+        let mut stack: Vec<(&str, usize, bool)> = vec![(root, 0, false)];
+
+        while let Some((node, depth, exiting)) = stack.pop() {
+            if exiting {
+                active.remove(node);
+                continue;
+            }
+            if depth > MAX_EX_AST_DEPTH {
+                return Err(ExAstError::new(
+                    RefusalCode::NestingDepth,
+                    refusal_arm::NESTING_DEPTH,
+                    node,
+                    format!(
+                        "AST nesting depth {depth} exceeds MAX_EX_AST_DEPTH ({MAX_EX_AST_DEPTH})"
+                    ),
+                ));
+            }
+            count += 1;
+            if count > MAX_EX_NODES {
+                return Err(ExAstError::new(
+                    RefusalCode::NodeLimit,
+                    refusal_arm::NODE_LIMIT,
+                    node,
+                    format!("AST node count {count} exceeds MAX_EX_NODES ({MAX_EX_NODES})"),
+                ));
+            }
+            if !active.insert(node) {
+                return Err(ExAstError::new(
+                    RefusalCode::MalformedAst,
+                    refusal_arm::MALFORMED_AST,
+                    node,
+                    format!("cycle detected at node {node}"),
+                ));
+            }
+            stack.push((node, depth, true));
+            if let Some(preds) = self.outgoing.get(node) {
+                for (pred, objs) in preds {
+                    if pred == RDF_TYPE {
+                        continue;
+                    }
+                    for obj in objs {
+                        if let RdfTerm::Iri(child) = obj {
+                            stack.push((child.as_str(), depth + 1, false));
+                        }
+                    }
+                }
+            }
+        }
+        Ok(())
     }
 
     fn decode_module(
@@ -1343,20 +1401,63 @@ impl Decoder {
                 format!("unsupported expression rdf:type {ty}"),
             )
         })?;
-        let expr = match local {
-            "ExprVar" => ExExpr::Var(self.req_str(node, "name")?),
+        let expr = self.decode_expr_by_local(local, &ty, node, depth, active, count)?;
+        active.remove(node);
+        Ok(expr)
+    }
+
+    fn decode_expr_by_local(
+        &self,
+        local: &str,
+        ty: &str,
+        node: &str,
+        depth: usize,
+        active: &mut HashSet<String>,
+        count: &mut usize,
+    ) -> Result<ExExpr, ExAstError> {
+        match local {
+            "ExprVar" | "ExprLit" | "ExprAlias" | "ExprTuple" | "ExprList" | "ExprModuleAttr"
+            | "ExprRaise" => self.decode_expr_basic(local, node, depth, active, count),
+            "ExprMap" | "ExprKeyword" | "ExprStruct" | "ExprUnary" | "ExprBinary" | "ExprPipe"
+            | "ExprAccess" => self.decode_expr_compound(local, node, depth, active, count),
+            "ExprCall" | "ExprRemoteCall" | "ExprCase" | "ExprCond" | "ExprWith" | "ExprIf"
+            | "ExprFn" | "ExprBlock" => self.decode_expr_control(local, node, depth, active, count),
+            _ => Err(ExAstError::new(
+                RefusalCode::UnsupportedNode,
+                refusal_arm::UNSUPPORTED_NODE,
+                node,
+                format!("unsupported expression node type {ty}"),
+            )),
+        }
+    }
+
+    fn decode_expr_basic(
+        &self,
+        local: &str,
+        node: &str,
+        depth: usize,
+        active: &mut HashSet<String>,
+        count: &mut usize,
+    ) -> Result<ExExpr, ExAstError> {
+        match local {
+            "ExprVar" => Ok(ExExpr::Var(self.req_str(node, "name")?)),
             "ExprLit" => {
                 let l_iri = self.req_iri(node, "literal")?;
-                ExExpr::Lit(self.decode_literal(&l_iri, depth + 1, active, count)?)
+                Ok(ExExpr::Lit(self.decode_literal(
+                    &l_iri,
+                    depth + 1,
+                    active,
+                    count,
+                )?))
             }
-            "ExprAlias" => ExExpr::Alias(ModuleName(self.req_str(node, "module")?)),
+            "ExprAlias" => Ok(ExExpr::Alias(ModuleName(self.req_str(node, "module")?))),
             "ExprTuple" => {
                 let iris = self.ordered_iris(node, "item")?;
                 let mut items = Vec::with_capacity(iris.len());
                 for i in iris {
                     items.push(self.decode_expr(&i, depth + 1, active, count)?);
                 }
-                ExExpr::Tuple(items)
+                Ok(ExExpr::Tuple(items))
             }
             "ExprList" => {
                 let iris = self.ordered_iris(node, "item")?;
@@ -1368,8 +1469,36 @@ impl Decoder {
                     Some(t) => Some(Box::new(self.decode_expr(&t, depth + 1, active, count)?)),
                     None => None,
                 };
-                ExExpr::List(items, tail)
+                Ok(ExExpr::List(items, tail))
             }
+            "ExprModuleAttr" => {
+                let name = Ident(self.req_str(node, "name")?);
+                let value = match self.opt_iri(node, "value")? {
+                    Some(v) => Some(Box::new(self.decode_expr(&v, depth + 1, active, count)?)),
+                    None => None,
+                };
+                Ok(ExExpr::ModuleAttr { name, value })
+            }
+            "ExprRaise" => {
+                let m_iri = self.req_iri(node, "message")?;
+                let message = self.decode_expr(&m_iri, depth + 1, active, count)?;
+                Ok(ExExpr::Raise {
+                    message: Box::new(message),
+                })
+            }
+            _ => unreachable!("handled by decode_expr_by_local"),
+        }
+    }
+
+    fn decode_expr_compound(
+        &self,
+        local: &str,
+        node: &str,
+        depth: usize,
+        active: &mut HashSet<String>,
+        count: &mut usize,
+    ) -> Result<ExExpr, ExAstError> {
+        match local {
             "ExprMap" => {
                 let iris = self.ordered_iris(node, "entry")?;
                 let mut entries = Vec::with_capacity(iris.len());
@@ -1383,7 +1512,7 @@ impl Decoder {
                     active.remove(&e);
                     entries.push((k, v));
                 }
-                ExExpr::Map(entries)
+                Ok(ExExpr::Map(entries))
             }
             "ExprKeyword" => {
                 let iris = self.ordered_iris(node, "entry")?;
@@ -1397,7 +1526,7 @@ impl Decoder {
                     active.remove(&e);
                     entries.push((k, v));
                 }
-                ExExpr::Keyword(entries)
+                Ok(ExExpr::Keyword(entries))
             }
             "ExprStruct" => {
                 let module = ModuleName(self.req_str(node, "module")?);
@@ -1412,16 +1541,16 @@ impl Decoder {
                     active.remove(&f);
                     fields.push((k, v));
                 }
-                ExExpr::Struct { module, fields }
+                Ok(ExExpr::Struct { module, fields })
             }
             "ExprUnary" => {
                 let op = parse_unary_op(&self.req_str(node, "op")?, node)?;
                 let inner_iri = self.req_iri(node, "expr")?;
                 let inner = self.decode_expr(&inner_iri, depth + 1, active, count)?;
-                ExExpr::Unary {
+                Ok(ExExpr::Unary {
                     op,
                     expr: Box::new(inner),
-                }
+                })
             }
             "ExprBinary" => {
                 let op = parse_binary_op(&self.req_str(node, "op")?, node)?;
@@ -1429,12 +1558,45 @@ impl Decoder {
                 let r_iri = self.req_iri(node, "right")?;
                 let left = self.decode_expr(&l_iri, depth + 1, active, count)?;
                 let right = self.decode_expr(&r_iri, depth + 1, active, count)?;
-                ExExpr::Binary {
+                Ok(ExExpr::Binary {
                     op,
                     left: Box::new(left),
                     right: Box::new(right),
-                }
+                })
             }
+            "ExprPipe" => {
+                let l_iri = self.req_iri(node, "left")?;
+                let r_iri = self.req_iri(node, "right")?;
+                let left = self.decode_expr(&l_iri, depth + 1, active, count)?;
+                let right = self.decode_expr(&r_iri, depth + 1, active, count)?;
+                Ok(ExExpr::Pipe {
+                    left: Box::new(left),
+                    right: Box::new(right),
+                })
+            }
+            "ExprAccess" => {
+                let t_iri = self.req_iri(node, "target")?;
+                let k_iri = self.req_iri(node, "key")?;
+                let target = self.decode_expr(&t_iri, depth + 1, active, count)?;
+                let key = self.decode_expr(&k_iri, depth + 1, active, count)?;
+                Ok(ExExpr::Access {
+                    target: Box::new(target),
+                    key: Box::new(key),
+                })
+            }
+            _ => unreachable!("handled by decode_expr_by_local"),
+        }
+    }
+
+    fn decode_expr_control(
+        &self,
+        local: &str,
+        node: &str,
+        depth: usize,
+        active: &mut HashSet<String>,
+        count: &mut usize,
+    ) -> Result<ExExpr, ExAstError> {
+        match local {
             "ExprCall" => {
                 let name = Ident(self.req_str(node, "name")?);
                 let iris = self.ordered_iris(node, "arg")?;
@@ -1442,7 +1604,7 @@ impl Decoder {
                 for a in iris {
                     args.push(self.decode_expr(&a, depth + 1, active, count)?);
                 }
-                ExExpr::Call { name, args }
+                Ok(ExExpr::Call { name, args })
             }
             "ExprRemoteCall" => {
                 let module = ModuleName(self.req_str(node, "module")?);
@@ -1452,17 +1614,7 @@ impl Decoder {
                 for a in iris {
                     args.push(self.decode_expr(&a, depth + 1, active, count)?);
                 }
-                ExExpr::RemoteCall { module, name, args }
-            }
-            "ExprPipe" => {
-                let l_iri = self.req_iri(node, "left")?;
-                let r_iri = self.req_iri(node, "right")?;
-                let left = self.decode_expr(&l_iri, depth + 1, active, count)?;
-                let right = self.decode_expr(&r_iri, depth + 1, active, count)?;
-                ExExpr::Pipe {
-                    left: Box::new(left),
-                    right: Box::new(right),
-                }
+                Ok(ExExpr::RemoteCall { module, name, args })
             }
             "ExprCase" => {
                 let s_iri = self.req_iri(node, "subject")?;
@@ -1472,10 +1624,10 @@ impl Decoder {
                 for c in c_iris {
                     clauses.push(self.decode_match_clause(&c, depth + 1, active, count)?);
                 }
-                ExExpr::Case {
+                Ok(ExExpr::Case {
                     subject: Box::new(subject),
                     clauses,
-                }
+                })
             }
             "ExprCond" => {
                 let c_iris = self.ordered_iris(node, "clause")?;
@@ -1483,7 +1635,7 @@ impl Decoder {
                 for c in c_iris {
                     clauses.push(self.decode_cond_clause(&c, depth + 1, active, count)?);
                 }
-                ExExpr::Cond { clauses }
+                Ok(ExExpr::Cond { clauses })
             }
             "ExprWith" => {
                 let c_iris = self.ordered_iris(node, "clause")?;
@@ -1498,11 +1650,11 @@ impl Decoder {
                 for c in e_iris {
                     else_clauses.push(self.decode_match_clause(&c, depth + 1, active, count)?);
                 }
-                ExExpr::With {
+                Ok(ExExpr::With {
                     clauses,
                     body: Box::new(body),
                     else_clauses,
-                }
+                })
             }
             "ExprIf" => {
                 let c_iri = self.req_iri(node, "cond")?;
@@ -1513,11 +1665,11 @@ impl Decoder {
                     Some(e) => Some(Box::new(self.decode_expr(&e, depth + 1, active, count)?)),
                     None => None,
                 };
-                ExExpr::If {
+                Ok(ExExpr::If {
                     cond: Box::new(cond),
                     then_branch: Box::new(then_branch),
                     else_branch,
-                }
+                })
             }
             "ExprFn" => {
                 let c_iris = self.ordered_iris(node, "clause")?;
@@ -1525,7 +1677,7 @@ impl Decoder {
                 for c in c_iris {
                     clauses.push(self.decode_fn_clause(&c, depth + 1, active, count)?);
                 }
-                ExExpr::Fn { clauses }
+                Ok(ExExpr::Fn { clauses })
             }
             "ExprBlock" => {
                 let iris = self.ordered_iris(node, "item")?;
@@ -1533,44 +1685,10 @@ impl Decoder {
                 for i in iris {
                     items.push(self.decode_expr(&i, depth + 1, active, count)?);
                 }
-                ExExpr::Block(items)
+                Ok(ExExpr::Block(items))
             }
-            "ExprAccess" => {
-                let t_iri = self.req_iri(node, "target")?;
-                let k_iri = self.req_iri(node, "key")?;
-                let target = self.decode_expr(&t_iri, depth + 1, active, count)?;
-                let key = self.decode_expr(&k_iri, depth + 1, active, count)?;
-                ExExpr::Access {
-                    target: Box::new(target),
-                    key: Box::new(key),
-                }
-            }
-            "ExprModuleAttr" => {
-                let name = Ident(self.req_str(node, "name")?);
-                let value = match self.opt_iri(node, "value")? {
-                    Some(v) => Some(Box::new(self.decode_expr(&v, depth + 1, active, count)?)),
-                    None => None,
-                };
-                ExExpr::ModuleAttr { name, value }
-            }
-            "ExprRaise" => {
-                let m_iri = self.req_iri(node, "message")?;
-                let message = self.decode_expr(&m_iri, depth + 1, active, count)?;
-                ExExpr::Raise {
-                    message: Box::new(message),
-                }
-            }
-            _ => {
-                return Err(ExAstError::new(
-                    RefusalCode::UnsupportedNode,
-                    refusal_arm::UNSUPPORTED_NODE,
-                    node,
-                    format!("unsupported expression node type {ty}"),
-                ));
-            }
-        };
-        active.remove(node);
-        Ok(expr)
+            _ => unreachable!("handled by decode_expr_by_local"),
+        }
     }
 }
 
