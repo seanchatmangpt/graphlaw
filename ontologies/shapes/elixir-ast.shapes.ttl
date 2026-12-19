@@ -1,0 +1,139 @@
+# elixir-ast.shapes.ttl - W3C SHACL shapes for the Elixir AST ontology.
+# Namespace ex: <http://graphlaw.org/elixir-ast#>. Zero blank-node targets; named property shapes.
+
+@prefix ex: <http://graphlaw.org/elixir-ast#> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+ex:ProgramShape a sh:NodeShape ;
+    sh:targetClass ex:Program ;
+    sh:property ex:ProgramShape-module .
+
+ex:ProgramShape-module a sh:PropertyShape ;
+    sh:path ex:module ;
+    sh:class ex:Module ;
+    sh:message "[EXAST-01] Program ex:module values must be instances of ex:Module." .
+
+ex:ModuleShape a sh:NodeShape ;
+    sh:targetClass ex:Module ;
+    sh:property ex:ModuleShape-name .
+
+ex:ModuleShape-name a sh:PropertyShape ;
+    sh:path ex:name ;
+    sh:minCount 1 ;
+    sh:maxCount 1 ;
+    sh:datatype xsd:string ;
+    sh:pattern "^([A-Z][A-Za-z0-9_]*(\\.[A-Z][A-Za-z0-9_]*)*|:[a-z][a-z0-9_]*)$" ;
+    sh:message "[EXAST-02] Module must have exactly one xsd:string ex:name matching an Elixir alias or Erlang atom module name." .
+
+ex:FunctionShape a sh:NodeShape ;
+    sh:targetClass ex:Function ;
+    sh:property ex:FunctionShape-name, ex:FunctionShape-kind, ex:FunctionShape-body .
+
+ex:FunctionShape-name a sh:PropertyShape ;
+    sh:path ex:name ;
+    sh:minCount 1 ;
+    sh:maxCount 1 ;
+    sh:datatype xsd:string ;
+    sh:pattern "^[a-z_][a-zA-Z0-9_]*[?!]?$" ;
+    sh:message "[EXAST-03] Function must have exactly one xsd:string ex:name matching ^[a-z_][a-zA-Z0-9_]*[?!]?$." .
+
+ex:FunctionShape-kind a sh:PropertyShape ;
+    sh:path ex:kind ;
+    sh:minCount 1 ;
+    sh:maxCount 1 ;
+    sh:in ( "def" "defp" "defmacro" "defmacrop" ) ;
+    sh:message "[EXAST-04] Function ex:kind must be exactly one of: def, defp, defmacro, defmacrop." .
+
+ex:FunctionShape-body a sh:PropertyShape ;
+    sh:path ex:body ;
+    sh:minCount 1 ;
+    sh:maxCount 1 ;
+    sh:message "[EXAST-05] Function must have exactly one ex:body." .
+
+ex:RemoteCallShape a sh:NodeShape ;
+    sh:targetClass ex:ExprRemoteCall ;
+    sh:property ex:RemoteCallShape-module, ex:RemoteCallShape-name .
+
+ex:RemoteCallShape-module a sh:PropertyShape ;
+    sh:path ex:module ;
+    sh:minCount 1 ;
+    sh:maxCount 1 ;
+    sh:message "[EXAST-06] ExprRemoteCall must have exactly one ex:module." .
+
+ex:RemoteCallShape-name a sh:PropertyShape ;
+    sh:path ex:name ;
+    sh:minCount 1 ;
+    sh:maxCount 1 ;
+    sh:message "[EXAST-07] ExprRemoteCall must have exactly one ex:name." .
+
+ex:DirectiveShape a sh:NodeShape ;
+    sh:targetClass ex:Directive ;
+    sh:property ex:DirectiveShape-kind, ex:DirectiveShape-module .
+
+ex:DirectiveShape-kind a sh:PropertyShape ;
+    sh:path ex:kind ;
+    sh:minCount 1 ;
+    sh:maxCount 1 ;
+    sh:in ( "alias" "import" "require" "use" ) ;
+    sh:message "[EXAST-08] Directive ex:kind must be exactly one of: alias, import, require, use." .
+
+ex:DirectiveShape-module a sh:PropertyShape ;
+    sh:path ex:module ;
+    sh:minCount 1 ;
+    sh:maxCount 1 ;
+    sh:message "[EXAST-09] Directive must have exactly one ex:module." .
+
+ex:IfExprShape a sh:NodeShape ;
+    sh:targetClass ex:ExprIf ;
+    sh:property ex:IfExprShape-cond, ex:IfExprShape-then .
+
+ex:IfExprShape-cond a sh:PropertyShape ;
+    sh:path ex:cond ;
+    sh:minCount 1 ;
+    sh:maxCount 1 ;
+    sh:message "[EXAST-10] ExprIf must have exactly one ex:cond." .
+
+ex:IfExprShape-then a sh:PropertyShape ;
+    sh:path ex:then ;
+    sh:minCount 1 ;
+    sh:maxCount 1 ;
+    sh:message "[EXAST-11] ExprIf must have exactly one ex:then." .
+
+ex:PipeExprShape a sh:NodeShape ;
+    sh:targetClass ex:ExprPipe ;
+    sh:property ex:PipeExprShape-left, ex:PipeExprShape-right .
+
+ex:PipeExprShape-left a sh:PropertyShape ;
+    sh:path ex:left ;
+    sh:minCount 1 ;
+    sh:maxCount 1 ;
+    sh:message "[EXAST-12] ExprPipe must have exactly one ex:left." .
+
+ex:PipeExprShape-right a sh:PropertyShape ;
+    sh:path ex:right ;
+    sh:minCount 1 ;
+    sh:maxCount 1 ;
+    sh:message "[EXAST-13] ExprPipe must have exactly one ex:right." .
+
+ex:BinaryExprShape a sh:NodeShape ;
+    sh:targetClass ex:ExprBinary ;
+    sh:property ex:BinaryExprShape-op, ex:BinaryExprShape-left, ex:BinaryExprShape-right .
+
+ex:BinaryExprShape-op a sh:PropertyShape ;
+    sh:path ex:op ;
+    sh:minCount 1 ;
+    sh:maxCount 1 ;
+    sh:message "[EXAST-14] ExprBinary must have exactly one ex:op." .
+
+ex:BinaryExprShape-left a sh:PropertyShape ;
+    sh:path ex:left ;
+    sh:minCount 1 ;
+    sh:maxCount 1 ;
+    sh:message "[EXAST-15] ExprBinary must have exactly one ex:left." .
+
+ex:BinaryExprShape-right a sh:PropertyShape ;
+    sh:path ex:right ;
+    sh:minCount 1 ;
+    sh:maxCount 1 ;
+    sh:message "[EXAST-16] ExprBinary must have exactly one ex:right." .

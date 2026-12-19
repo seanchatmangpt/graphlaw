@@ -85,6 +85,8 @@ pub mod canon;
 pub mod dialect;
 /// CanonArrow dual-witness columnar egress (ADR-CANONARROW).
 pub mod egress;
+/// Fail-closed, proof-carrying Elixir AST-in-RDF subsystem.
+pub mod elixir_ast;
 pub(crate) mod fs_atomic;
 pub mod genesis_digest;
 pub mod hooks;

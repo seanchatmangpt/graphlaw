@@ -1,0 +1,354 @@
+@prefix rdf:  <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix owl:  <http://www.w3.org/2002/07/owl#> .
+@prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
+@prefix ex:   <http://graphlaw.org/elixir-ast#> .
+
+# Zero blank nodes: ordered collections use explicit nodes indexed by ex:index.
+
+<http://graphlaw.org/elixir-ast> a owl:Ontology ;
+    rdfs:label "GraphLaw Elixir AST Ontology" ;
+    rdfs:comment "Declarative OWL/RDFS vocabulary for Elixir Abstract Syntax Trees as addressable RDF graphs with zero blank nodes." ;
+    owl:versionInfo "1.0.0" .
+
+# =============================================================================
+# Program & Module Structure Classes
+# =============================================================================
+
+ex:Program a owl:Class ;
+    rdfs:label "Program" ;
+    rdfs:comment "Top-level Elixir compilation unit containing one or more modules." .
+
+ex:Module a owl:Class ;
+    rdfs:label "Module" ;
+    rdfs:comment "Elixir defmodule declaration containing directives, struct fields, attributes, and functions." .
+
+ex:Directive a owl:Class ;
+    rdfs:label "Directive" ;
+    rdfs:comment "Elixir module directive such as alias, import, require, or use." .
+
+ex:StructField a owl:Class ;
+    rdfs:label "Struct Field" ;
+    rdfs:comment "Field declaration inside a module defstruct definition." .
+
+ex:Function a owl:Class ;
+    rdfs:label "Function" ;
+    rdfs:comment "Elixir function or macro definition (def, defp, defmacro, defmacrop, etc.)." .
+
+ex:Attribute a owl:Class ;
+    rdfs:label "Attribute" ;
+    rdfs:comment "Elixir module attribute declaration (@name value)." .
+
+# =============================================================================
+# Expression Classes
+# =============================================================================
+
+ex:Expr a owl:Class ;
+    rdfs:label "Expression" ;
+    rdfs:comment "Abstract superclass of all Elixir AST expression nodes." .
+
+ex:VarExpr a owl:Class ;
+    rdfs:subClassOf ex:Expr ;
+    rdfs:label "Variable Expression" ;
+    rdfs:comment "Reference to a local variable identifier." .
+
+ex:LitExpr a owl:Class ;
+    rdfs:subClassOf ex:Expr ;
+    rdfs:label "Literal Expression" ;
+    rdfs:comment "Literal value including integers, floats, atoms, strings, booleans, nil, and sigils." .
+
+ex:AliasExpr a owl:Class ;
+    rdfs:subClassOf ex:Expr ;
+    rdfs:label "Alias Expression" ;
+    rdfs:comment "Module alias reference (e.g., Foo.Bar)." .
+
+ex:TupleExpr a owl:Class ;
+    rdfs:subClassOf ex:Expr ;
+    rdfs:label "Tuple Expression" ;
+    rdfs:comment "Tuple construction expression ({a, b, ...})." .
+
+ex:ListExpr a owl:Class ;
+    rdfs:subClassOf ex:Expr ;
+    rdfs:label "List Expression" ;
+    rdfs:comment "List construction expression ([a, b] or [head | tail])." .
+
+ex:MapExpr a owl:Class ;
+    rdfs:subClassOf ex:Expr ;
+    rdfs:label "Map Expression" ;
+    rdfs:comment "Map literal or update expression (%{k => v})." .
+
+ex:KeywordExpr a owl:Class ;
+    rdfs:subClassOf ex:Expr ;
+    rdfs:label "Keyword List Expression" ;
+    rdfs:comment "Keyword list expression ([k: v, ...])." .
+
+ex:StructExpr a owl:Class ;
+    rdfs:subClassOf ex:Expr ;
+    rdfs:label "Struct Expression" ;
+    rdfs:comment "Struct construction or update expression (%Mod{field: value})." .
+
+ex:UnaryExpr a owl:Class ;
+    rdfs:subClassOf ex:Expr ;
+    rdfs:label "Unary Expression" ;
+    rdfs:comment "Unary operator application (e.g., not, !, -, +)." .
+
+ex:BinaryExpr a owl:Class ;
+    rdfs:subClassOf ex:Expr ;
+    rdfs:label "Binary Expression" ;
+    rdfs:comment "Binary operator application (e.g., +, -, ==, =, and, or)." .
+
+ex:CallExpr a owl:Class ;
+    rdfs:subClassOf ex:Expr ;
+    rdfs:label "Local Call Expression" ;
+    rdfs:comment "Unqualified local function or macro call (name(args...))." .
+
+ex:RemoteCallExpr a owl:Class ;
+    rdfs:subClassOf ex:Expr ;
+    rdfs:label "Remote Call Expression" ;
+    rdfs:comment "Qualified remote function or macro call (target.name(args...))." .
+
+ex:PipeExpr a owl:Class ;
+    rdfs:subClassOf ex:Expr ;
+    rdfs:label "Pipe Expression" ;
+    rdfs:comment "Pipeline operator expression (left |> right)." .
+
+ex:CaseExpr a owl:Class ;
+    rdfs:subClassOf ex:Expr ;
+    rdfs:label "Case Expression" ;
+    rdfs:comment "Pattern-matching case expression (case subject do clauses end)." .
+
+ex:CondExpr a owl:Class ;
+    rdfs:subClassOf ex:Expr ;
+    rdfs:label "Cond Expression" ;
+    rdfs:comment "Multi-branch conditional expression (cond do clauses end)." .
+
+ex:WithExpr a owl:Class ;
+    rdfs:subClassOf ex:Expr ;
+    rdfs:label "With Expression" ;
+    rdfs:comment "Chained pattern-matching with expression (with clauses do body else elseClauses end)." .
+
+ex:IfExpr a owl:Class ;
+    rdfs:subClassOf ex:Expr ;
+    rdfs:label "If Expression" ;
+    rdfs:comment "Conditional branching expression (if cond do thenBranch else elseBranch end)." .
+
+ex:FnExpr a owl:Class ;
+    rdfs:subClassOf ex:Expr ;
+    rdfs:label "Anonymous Function Expression" ;
+    rdfs:comment "Anonymous function literal (fn clauses end)." .
+
+ex:BlockExpr a owl:Class ;
+    rdfs:subClassOf ex:Expr ;
+    rdfs:label "Block Expression" ;
+    rdfs:comment "Sequential block of expressions evaluated in order." .
+
+ex:AccessExpr a owl:Class ;
+    rdfs:subClassOf ex:Expr ;
+    rdfs:label "Access Expression" ;
+    rdfs:comment "Bracket access expression (target[key])." .
+
+ex:ModuleAttrExpr a owl:Class ;
+    rdfs:subClassOf ex:Expr ;
+    rdfs:label "Module Attribute Expression" ;
+    rdfs:comment "Reference to a module attribute within an expression (@name)." .
+
+ex:RaiseExpr a owl:Class ;
+    rdfs:subClassOf ex:Expr ;
+    rdfs:label "Raise Expression" ;
+    rdfs:comment "Exception raising expression (raise message)." .
+
+# =============================================================================
+# Pattern & Clause Classes
+# =============================================================================
+
+ex:Pattern a owl:Class ;
+    rdfs:label "Pattern" ;
+    rdfs:comment "Pattern node matched in function heads, case clauses, and with clauses." .
+
+ex:MatchClause a owl:Class ;
+    rdfs:label "Match Clause" ;
+    rdfs:comment "Case or with-else branch with pattern, optional guard, and body expression." .
+
+ex:CondClause a owl:Class ;
+    rdfs:label "Cond Clause" ;
+    rdfs:comment "Cond branch pairing a condition expression with a body expression." .
+
+ex:WithClause a owl:Class ;
+    rdfs:label "With Clause" ;
+    rdfs:comment "With-chain match clause pairing a pattern with a right-hand expression." .
+
+ex:FnClause a owl:Class ;
+    rdfs:label "Function Clause" ;
+    rdfs:comment "Anonymous function clause with parameter patterns, optional guard, and body." .
+
+# =============================================================================
+# Object Properties
+# =============================================================================
+
+ex:module a owl:ObjectProperty ;
+    rdfs:domain ex:Program ;
+    rdfs:range ex:Module ;
+    rdfs:comment "Links a program to a module it contains." .
+
+ex:directive a owl:ObjectProperty ;
+    rdfs:domain ex:Module ;
+    rdfs:range ex:Directive ;
+    rdfs:comment "Links a module to a directive declaration." .
+
+ex:structField a owl:ObjectProperty ;
+    rdfs:domain ex:Module ;
+    rdfs:range ex:StructField ;
+    rdfs:comment "Links a module to a defstruct field declaration." .
+
+ex:default a owl:ObjectProperty ;
+    rdfs:domain ex:StructField ;
+    rdfs:range ex:Expr ;
+    rdfs:comment "Default value expression for a struct field." .
+
+ex:attribute a owl:ObjectProperty ;
+    rdfs:domain ex:Module ;
+    rdfs:range ex:Attribute ;
+    rdfs:comment "Links a module to a module attribute declaration." .
+
+ex:function a owl:ObjectProperty ;
+    rdfs:domain ex:Module ;
+    rdfs:range ex:Function ;
+    rdfs:comment "Links a module to a function or macro definition." .
+
+ex:param a owl:ObjectProperty ;
+    rdfs:range ex:Pattern ;
+    rdfs:comment "Parameter pattern of a function definition or anonymous function clause." .
+
+ex:guard a owl:ObjectProperty ;
+    rdfs:range ex:Expr ;
+    rdfs:comment "Optional guard expression on a function definition, match clause, or fn clause." .
+
+ex:body a owl:ObjectProperty ;
+    rdfs:range ex:Expr ;
+    rdfs:comment "Body expression of a function, clause, or block." .
+
+ex:arg a owl:ObjectProperty ;
+    rdfs:range ex:Expr ;
+    rdfs:comment "Argument expression passed to a call, unary operator, or raise expression." .
+
+ex:left a owl:ObjectProperty ;
+    rdfs:range ex:Expr ;
+    rdfs:comment "Left-hand operand of a binary or pipe expression." .
+
+ex:right a owl:ObjectProperty ;
+    rdfs:range ex:Expr ;
+    rdfs:comment "Right-hand operand of a binary or pipe expression." .
+
+ex:subject a owl:ObjectProperty ;
+    rdfs:domain ex:CaseExpr ;
+    rdfs:range ex:Expr ;
+    rdfs:comment "Scrutinee expression matched by a case expression." .
+
+ex:clause a owl:ObjectProperty ;
+    rdfs:comment "Branch clause of a case, cond, with, or anonymous function expression." .
+
+ex:elseClause a owl:ObjectProperty ;
+    rdfs:domain ex:WithExpr ;
+    rdfs:range ex:MatchClause ;
+    rdfs:comment "Fallback match clause in the else block of a with expression." .
+
+ex:pattern a owl:ObjectProperty ;
+    rdfs:range ex:Pattern ;
+    rdfs:comment "Pattern matched by a match clause or with clause." .
+
+ex:cond a owl:ObjectProperty ;
+    rdfs:range ex:Expr ;
+    rdfs:comment "Condition expression evaluated by a cond clause or if expression." .
+
+ex:thenBranch a owl:ObjectProperty ;
+    rdfs:domain ex:IfExpr ;
+    rdfs:range ex:Expr ;
+    rdfs:comment "Expression evaluated when an if condition is truthy." .
+
+ex:elseBranch a owl:ObjectProperty ;
+    rdfs:domain ex:IfExpr ;
+    rdfs:range ex:Expr ;
+    rdfs:comment "Expression evaluated when an if condition is falsy." .
+
+ex:element a owl:ObjectProperty ;
+    rdfs:range ex:Expr ;
+    rdfs:comment "Member expression of a tuple, list, or block expression." .
+
+ex:tail a owl:ObjectProperty ;
+    rdfs:domain ex:ListExpr ;
+    rdfs:range ex:Expr ;
+    rdfs:comment "Tail expression of an improper or cons list ([head | tail])." .
+
+ex:target a owl:ObjectProperty ;
+    rdfs:range ex:Expr ;
+    rdfs:comment "Receiver or target expression of a remote call, access expression, or struct expression." .
+
+ex:message a owl:ObjectProperty ;
+    rdfs:domain ex:RaiseExpr ;
+    rdfs:range ex:Expr ;
+    rdfs:comment "Exception or message expression of a raise expression." .
+
+# =============================================================================
+# Polymorphic Properties
+# =============================================================================
+
+ex:key a rdf:Property ;
+    rdfs:comment "Key of a map entry, keyword list entry, struct field update, or access expression." .
+
+ex:value a rdf:Property ;
+    rdfs:comment "Value of a module attribute, map entry, keyword list entry, or struct field update." .
+
+# =============================================================================
+# Datatype Properties
+# =============================================================================
+
+ex:name a owl:DatatypeProperty ;
+    rdfs:range xsd:string ;
+    rdfs:comment "Identifier or symbol name of a module, function, variable, attribute, call, directive, or field." .
+
+ex:moduledoc a owl:DatatypeProperty ;
+    rdfs:domain ex:Module ;
+    rdfs:range xsd:string ;
+    rdfs:comment "Documentation string attached via @moduledoc." .
+
+ex:doc a owl:DatatypeProperty ;
+    rdfs:domain ex:Function ;
+    rdfs:range xsd:string ;
+    rdfs:comment "Documentation string attached via @doc." .
+
+ex:spec a owl:DatatypeProperty ;
+    rdfs:domain ex:Function ;
+    rdfs:range xsd:string ;
+    rdfs:comment "Typespec source text attached via @spec." .
+
+ex:kind a owl:DatatypeProperty ;
+    rdfs:range xsd:string ;
+    rdfs:comment "Kind of directive (alias, import, require, use) or function definition (def, defp, defmacro, defmacrop)." .
+
+ex:op a owl:DatatypeProperty ;
+    rdfs:range xsd:string ;
+    rdfs:comment "Operator token of a unary or binary expression." .
+
+ex:index a owl:DatatypeProperty ;
+    rdfs:range xsd:nonNegativeInteger ;
+    rdfs:comment "Zero-based ordinal index for ordered child nodes without blank nodes." .
+
+ex:litKind a owl:DatatypeProperty ;
+    rdfs:domain ex:LitExpr ;
+    rdfs:range xsd:string ;
+    rdfs:comment "Literal category (integer, float, atom, string, charlist, boolean, nil, sigil)." .
+
+ex:litValue a owl:DatatypeProperty ;
+    rdfs:domain ex:LitExpr ;
+    rdfs:range xsd:string ;
+    rdfs:comment "Lexical value of a literal expression." .
+
+ex:sigil a owl:DatatypeProperty ;
+    rdfs:domain ex:LitExpr ;
+    rdfs:range xsd:string ;
+    rdfs:comment "Sigil character or identifier for a sigil literal (e.g., r, s, w, c)." .
+
+ex:modifiers a owl:DatatypeProperty ;
+    rdfs:domain ex:LitExpr ;
+    rdfs:range xsd:string ;
+    rdfs:comment "Modifier flags trailing a sigil literal (e.g., i, u, m)." .
