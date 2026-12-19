@@ -124,7 +124,13 @@ fn jtbd_abi_matrix() {
         .to_string();
         let (resp, elapsed_us) = call_timed(req.as_bytes());
         assert_eq!(resp.get("ok").and_then(Value::as_bool), Some(true));
-        assert_eq!(resp.get("action").and_then(Value::as_str), Some("parse"));
+        assert_eq!(
+            resp.get("action")
+                .expect("iri_valid: missing action")
+                .as_str()
+                .expect("iri_valid: action must be a string"),
+            "parse"
+        );
         assert_eq!(resp.get("count").and_then(Value::as_u64), Some(1));
         assert_eq!(
             resp.get("results").and_then(Value::as_array).map(Vec::len),
@@ -136,17 +142,47 @@ fn jtbd_abi_matrix() {
             .expect("iri_valid: missing results[0]");
         assert_eq!(item.get("ok").and_then(Value::as_bool), Some(true));
         assert_eq!(
-            item.get("iri").and_then(Value::as_str),
-            Some("https://example.org/a/b?c=1#d")
+            item.get("iri")
+                .expect("iri_valid: missing iri")
+                .as_str()
+                .expect("iri_valid: iri must be a string"),
+            "https://example.org/a/b?c=1#d"
         );
-        assert_eq!(item.get("scheme").and_then(Value::as_str), Some("https"));
         assert_eq!(
-            item.get("authority").and_then(Value::as_str),
-            Some("example.org")
+            item.get("scheme")
+                .expect("iri_valid: missing scheme")
+                .as_str()
+                .expect("iri_valid: scheme must be a string"),
+            "https"
         );
-        assert_eq!(item.get("path").and_then(Value::as_str), Some("/a/b"));
-        assert_eq!(item.get("query").and_then(Value::as_str), Some("c=1"));
-        assert_eq!(item.get("fragment").and_then(Value::as_str), Some("d"));
+        assert_eq!(
+            item.get("authority")
+                .expect("iri_valid: missing authority")
+                .as_str()
+                .expect("iri_valid: authority must be a string"),
+            "example.org"
+        );
+        assert_eq!(
+            item.get("path")
+                .expect("iri_valid: missing path")
+                .as_str()
+                .expect("iri_valid: path must be a string"),
+            "/a/b"
+        );
+        assert_eq!(
+            item.get("query")
+                .expect("iri_valid: missing query")
+                .as_str()
+                .expect("iri_valid: query must be a string"),
+            "c=1"
+        );
+        assert_eq!(
+            item.get("fragment")
+                .expect("iri_valid: missing fragment")
+                .as_str()
+                .expect("iri_valid: fragment must be a string"),
+            "d"
+        );
         assert!(
             !resp.to_string().contains("blake3:"),
             "unexpected `blake3:` inside iri_valid response: {resp}"
@@ -167,7 +203,13 @@ fn jtbd_abi_matrix() {
         .to_string();
         let (resp, elapsed_us) = call_timed(req.as_bytes());
         assert_eq!(resp.get("ok").and_then(Value::as_bool), Some(true));
-        assert_eq!(resp.get("action").and_then(Value::as_str), Some("host"));
+        assert_eq!(
+            resp.get("action")
+                .expect("iri_invalid_host_ok_false: missing action")
+                .as_str()
+                .expect("iri_invalid_host_ok_false: action must be a string"),
+            "host"
+        );
         assert_eq!(resp.get("count").and_then(Value::as_u64), Some(1));
         assert_eq!(
             resp.get("results").and_then(Value::as_array).map(Vec::len),
@@ -183,12 +225,18 @@ fn jtbd_abi_matrix() {
             "expected per-item ok: false for invalid host, got {item}"
         );
         assert_eq!(
-            item.get("code").and_then(Value::as_str),
-            Some("host-invalid")
+            item.get("code")
+                .expect("iri_invalid_host_ok_false: missing code")
+                .as_str()
+                .expect("iri_invalid_host_ok_false: code must be a string"),
+            "host-invalid"
         );
         assert_eq!(
-            item.get("host_kind").and_then(Value::as_str),
-            Some("invalid")
+            item.get("host_kind")
+                .expect("iri_invalid_host_ok_false: missing host_kind")
+                .as_str()
+                .expect("iri_invalid_host_ok_false: host_kind must be a string"),
+            "invalid"
         );
         assert!(
             item.get("message")
@@ -221,7 +269,13 @@ fn jtbd_abi_matrix() {
             Some(true),
             "carrier_roundtrip_ok failed: {resp}"
         );
-        assert_eq!(resp.get("codec").and_then(Value::as_str), Some("json"));
+        assert_eq!(
+            resp.get("codec")
+                .expect("carrier_roundtrip_ok: missing codec")
+                .as_str()
+                .expect("carrier_roundtrip_ok: codec must be a string"),
+            "json"
+        );
         let root = resp
             .get("root")
             .and_then(Value::as_str)

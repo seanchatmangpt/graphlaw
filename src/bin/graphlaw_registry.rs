@@ -247,6 +247,9 @@ fn check() -> ExitCode {
 
 fn write_atomic(path: &Path, body: &str) -> std::io::Result<()> {
     use std::io::Write;
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static SEQ: AtomicU64 = AtomicU64::new(0);
+
     let parent = path
         .parent()
         .filter(|p| !p.as_os_str().is_empty())
@@ -255,9 +258,21 @@ fn write_atomic(path: &Path, body: &str) -> std::io::Result<()> {
         .file_name()
         .map(|n| n.to_string_lossy())
         .unwrap_or_default();
-    let tmp = parent.join(format!(".{file_name}.tmp.{}", std::process::id()));
+    let pid = std::process::id();
+    let (tmp, mut f) = loop {
+        let seq = SEQ.fetch_add(1, Ordering::Relaxed);
+        let candidate = parent.join(format!(".{file_name}.tmp.{pid}.{seq}"));
+        match std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&candidate)
+        {
+            Ok(file) => break (candidate, file),
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            Err(e) => return Err(e),
+        }
+    };
     let res = (|| -> std::io::Result<()> {
-        let mut f = std::fs::File::create(&tmp)?;
         f.write_all(body.as_bytes())?;
         f.sync_all()?;
         drop(f);

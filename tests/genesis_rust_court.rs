@@ -88,7 +88,11 @@ fn op_datalog_strata_and_16_refusal_classes() {
         Some(true),
         "datalog failed: {dl_resp}"
     );
-    let derived = dl_resp.get("nquads").and_then(|v| v.as_str()).unwrap_or("");
+    let derived = dl_resp
+        .get("nquads")
+        .expect("datalog response missing `nquads`")
+        .as_str()
+        .expect("datalog response `nquads` must be a string");
     for code in [
         "0xE801", "0xE802", "0xE803", "0xE804", "0xE301", "0xE805", "0xE808", "0xE809", "0xE80A",
         "0xE80B", "0xE550", "0xE80C", "0xE806", "0xE807", "0xE302", "0xE502",

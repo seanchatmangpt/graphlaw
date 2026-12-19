@@ -5666,7 +5666,7 @@
 
 <https://graphlaw.dev/registry#refusal-code/DuckDb/message>
     a gac:CapabilityField ;
-    gac:fieldDoc "Diagnostic text from the DuckDB substrate (ABI op `duckdb`; dispatches inside the graphlaw-wasm unit on every target (in-module, not host-only) but stays off the hashed 14-op table for digest stability)." ;
+    gac:fieldDoc "Diagnostic text from the DuckDB substrate (ABI op `duckdb`; dispatches inside the graphlaw-wasm unit on every target (in-module, not host-only) but stays off the hashed 39-op table for digest stability)." ;
     gac:fieldName "message" ;
     gac:fieldNullable false ;
     gac:fieldOrder 1 ;
@@ -6345,7 +6345,7 @@
     gac:graphlawVersion "26.12.18" ;
     gac:opCount 39 ;
     gac:receiptSurfaceBlake3 "blake3:87613becd2f1257610102188561b7e907f1a0cf7c34b541de9001e48d2837621" ;
-    gac:registryBlake3 "blake3:7a5a2145749de319f0488af5ef341db090755bb469d85bc787088ab923226973" ;
+    gac:registryBlake3 "blake3:54a9dd8da29a877bf1a330c3f520a95be269676f922724b84f5b66611d8a178e" ;
     gac:schemaId "graphlaw.capability-registry/1" ;
     gac:surfaceBlake3 "blake3:cf9cdf23f14bf1fff7b090a8d365e8742f435b088e6f1f1ddc13cbab104760a4" .
 

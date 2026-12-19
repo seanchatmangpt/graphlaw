@@ -242,7 +242,7 @@ fn child_digest(parent: &str, body: &str) -> String {
     let mut h = Sha512::new();
     h.update(parent.as_bytes());
     h.update(body.as_bytes());
-    hex::encode(&h.finalize()[..32])
+    crate::canon::sha512_finish_hex32(h)
 }
 
 /// Canonical NDJSON ledger line: fixed key order, no whitespace.

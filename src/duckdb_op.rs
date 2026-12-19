@@ -1779,22 +1779,41 @@ fn stream(v: &Value) -> Result<Value, Fail> {
     }))
 }
 
+/// Validate an IRI before interpolating it into `<...>` in N-Triples output.
+fn validate_nt_iri(s: &str) -> Result<&str, Fail> {
+    if s.is_empty()
+        || s.bytes().any(|b| {
+            b <= 0x20
+                || b == 0x7f
+                || matches!(
+                    b,
+                    b'<' | b'>' | b'"' | b'{' | b'}' | b'|' | b'^' | b'`' | b'\\'
+                )
+        })
+    {
+        return Err(duckdb_fail("invalid IRI for N-Triples output"));
+    }
+    Ok(s)
+}
+
 /// Render one RDF triple as an N-Triples line.
 fn ntriples_line(t: &RdfTriple) -> Result<String, Fail> {
+    let subject = validate_nt_iri(&t.subject)?;
+    let predicate = validate_nt_iri(&t.predicate)?;
     let obj = match &t.object {
-        purrdf::TermValue::Iri(i) => format!("<{i}>"),
+        purrdf::TermValue::Iri(i) => format!("<{}>", validate_nt_iri(i)?),
         purrdf::TermValue::Blank { label, .. } => format!("_:{label}"),
         other => {
             let lit = term_json(other);
             let value = lit["value"].as_str().unwrap_or("");
             match duckdb_opt_str_field(&lit, "datatype")? {
                 Some(dt) if dt.ends_with("#string") => format!("\"{}\"", escape_nt(value)),
-                Some(dt) => format!("\"{}\"^^<{dt}>", escape_nt(value)),
+                Some(dt) => format!("\"{}\"^^<{}>", escape_nt(value), validate_nt_iri(dt)?),
                 None => format!("\"{}\"", escape_nt(value)),
             }
         }
     };
-    Ok(format!("<{}> <{}> {} .", t.subject, t.predicate, obj))
+    Ok(format!("<{subject}> <{predicate}> {obj} ."))
 }
 
 /// N-Triples string literal body escaping (delegates to `crate::canon`).
@@ -2706,5 +2725,44 @@ ex:C a sql:CreateStatement ;
             crate::dialect::parse_rdf_typed(nt.as_bytes(), crate::dialect::Dialect::NTriples, None)
                 .expect("escaped N-Triples line must parse cleanly");
         assert_eq!(parsed.quad_count(), 1);
+    }
+
+    #[test]
+    fn validate_nt_iri_and_ntriples_line_reject_malformed_iris() {
+        let bad = [
+            "",
+            "http://evil/a> <http://evil/p",
+            "http://evil/a b",
+            "http://evil/\x00",
+            "http://evil/\x7f",
+            "http://evil/<",
+            "http://evil/\"",
+            "http://evil/{}",
+            "http://evil/|a",
+            "http://evil/^a",
+            "http://evil/`a",
+            "http://evil/\\a",
+        ];
+        for iri in bad {
+            assert!(super::validate_nt_iri(iri).is_err(), "must reject {iri:?}");
+        }
+        assert!(super::validate_nt_iri("http://example.org/ok").is_ok());
+
+        let t = super::RdfTriple {
+            subject: "http://evil/a> <http://evil/p".to_string(),
+            predicate: "http://example.org/p".to_string(),
+            object: purrdf::TermValue::Iri("http://example.org/o".to_string()),
+        };
+        assert!(super::ntriples_line(&t).is_err());
+
+        let ok = super::RdfTriple {
+            subject: "http://example.org/s".to_string(),
+            predicate: "http://example.org/p".to_string(),
+            object: purrdf::TermValue::Iri("http://example.org/o".to_string()),
+        };
+        assert_eq!(
+            super::ntriples_line(&ok).expect("valid triple"),
+            "<http://example.org/s> <http://example.org/p> <http://example.org/o> ."
+        );
     }
 }

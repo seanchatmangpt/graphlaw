@@ -37,7 +37,7 @@ pub enum RefusalKind {
     /// The embedded DuckDB execution substrate (ABI op `duckdb`, linked into
     /// the wasm module) failed or the request misused it. Never traps:
     /// the caller gets this typed refusal instead. Absence from the hashed
-    /// 14-op list is not this refusal and is not REFUSAL-04.
+    /// 39-op list is not this refusal and is not REFUSAL-04.
     DuckDb,
     /// SNIFF-01 (`docs/refusals.md`): the document is bare SQL — a leading
     /// SQL keyword plus a clause keyword with none of the SPARQL markers
@@ -199,7 +199,7 @@ impl Refusal {
             | P::ValidationStackMargin { .. } => RefusalKind::ResourceLimit,
             _ => RefusalKind::EngineRejected,
         };
-        Self::purrdf(kind, format!("shacl processor refused: {p:?}"))
+        Self::purrdf(kind, format!("shacl processor refused: {p}"))
     }
 
     /// A SPARQL host input (clock, entropy) had no installed host source: the
@@ -373,6 +373,14 @@ pub(super) fn formula_in_rdf_layer(bytes: &[u8], dialect: Dialect) -> Option<Par
 /// Unicode escapes, sibling `@context` on `@value` / `@type: "@json"` objects,
 /// YAML list prefixes, folded/literal block scalars, flow maps, and anchors/
 /// aliases are all handled without silently overwriting or bypassing.
+///
+/// Because this predicate returns `bool`, the YAML fallback fails closed
+/// (returns `true`, refusing the document) whenever it cannot prove the input
+/// is strictly local: alias cycles, unresolved aliases, conflicting anchor
+/// redefinitions, recursion depth >= [`MAX_YAML_DEPTH`], scan steps >
+/// [`MAX_YAML_STEPS`], or more than [`MAX_YAML_ANCHORS`] anchors. Failing
+/// closed prevents adversarial YAML payloads from exhausting the scanner or
+/// smuggling a remote `@context` past the no-fetch guard.
 pub(super) fn jsonld_remote_context(bytes: &[u8]) -> bool {
     let Ok(raw_text) = std::str::from_utf8(bytes) else {
         return false;

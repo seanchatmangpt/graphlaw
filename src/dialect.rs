@@ -433,7 +433,7 @@ pub fn check_typed(
                     col: None,
                     byte_offset: None,
                     snippet: None,
-                    message: format!("{e:?}"),
+                    message: e.to_string(),
                 })
             }),
         Dialect::ShExC => {
@@ -446,7 +446,7 @@ pub fn check_typed(
                     col: None,
                     byte_offset: None,
                     snippet: None,
-                    message: format!("{e:?}"),
+                    message: e.to_string(),
                 })
             })?;
             purrdf::shex::check_structure(&s).map_err(|e| {
@@ -458,7 +458,11 @@ pub fn check_typed(
                     col: None,
                     byte_offset: None,
                     snippet: None,
-                    message: format!("{e:?}"),
+                    message: e
+                        .iter()
+                        .map(ToString::to_string)
+                        .collect::<Vec<_>>()
+                        .join("; "),
                 })
             })
         }
@@ -486,7 +490,7 @@ pub fn check_typed(
                     col: None,
                     byte_offset: None,
                     snippet: None,
-                    message: format!("{e:?}"),
+                    message: e.to_string(),
                 })
             })?;
             purrdf::shex::check_structure(&s).map_err(|e| {
@@ -498,7 +502,11 @@ pub fn check_typed(
                     col: None,
                     byte_offset: None,
                     snippet: None,
-                    message: format!("{e:?}"),
+                    message: e
+                        .iter()
+                        .map(ToString::to_string)
+                        .collect::<Vec<_>>()
+                        .join("; "),
                 })
             })
         }
@@ -542,7 +550,7 @@ pub fn parse_rdf_typed(
         message: "dialect does not denote an RDF dataset".into(),
     };
     let media = dialect.media_type().ok_or_else(unsupported)?;
-    let text = std::str::from_utf8(bytes).map_err(|_| {
+    let text = std::str::from_utf8(bytes).map_err(|e| {
         Box::new(ParseRefusal {
             dialect,
             engine: dialect.engine(),
@@ -551,7 +559,7 @@ pub fn parse_rdf_typed(
             col: None,
             byte_offset: None,
             snippet: None,
-            message: "input is not UTF-8 text".into(),
+            message: format!("input is not UTF-8 text: {e}"),
         })
     })?;
     if matches!(dialect, Dialect::JsonLd | Dialect::YamlLd) && refusal::jsonld_remote_context(bytes)

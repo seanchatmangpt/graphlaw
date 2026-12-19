@@ -344,19 +344,52 @@ fn decode(bytes: &[u8]) -> Option<Receipt> {
 
 static TMP_SEQ: AtomicU64 = AtomicU64::new(0);
 
+/// Exclusively create a unique `.tmp-*` file in `dir`, write `bytes`, and fsync it.
+/// Retries with a fresh sequence number on `AlreadyExists` instead of truncating an
+/// existing file. Removes the temp file if writing or fsyncing fails.
+fn write_temp_file(
+    dir: &Path,
+    digest: &str,
+    ext: &str,
+    bytes: &[u8],
+) -> Result<PathBuf, StoreError> {
+    use std::io::Write;
+    let pid = std::process::id();
+    let (tmp, mut f) = {
+        let mut attempt = 0u32;
+        loop {
+            let seq = TMP_SEQ.fetch_add(1, Ordering::SeqCst);
+            let tmp = dir.join(format!(".tmp-{digest}-{ext}-{pid}-{seq}"));
+            match fs::OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .open(&tmp)
+            {
+                Ok(f) => break (tmp, f),
+                Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists && attempt < 1024 => {
+                    attempt += 1;
+                }
+                Err(e) => return Err(e.into()),
+            }
+        }
+    };
+    if let Err(e) = f.write_all(bytes).and_then(|()| f.sync_all()) {
+        drop(f);
+        let _ = fs::remove_file(&tmp);
+        return Err(e.into());
+    }
+    Ok(tmp)
+}
+
 /// Write `bytes` to a unique temp name, fsync it, rename to `<digest>.<ext>`,
 /// then fsync the parent directory.
 fn publish(dir: &Path, digest: &str, ext: &str, bytes: &[u8]) -> Result<(), StoreError> {
-    use std::io::Write;
-    let seq = TMP_SEQ.fetch_add(1, Ordering::SeqCst);
-    let tmp = dir.join(format!(".tmp-{digest}-{ext}-{}-{seq}", std::process::id()));
+    let tmp = write_temp_file(dir, digest, ext, bytes)?;
     let dest = dir.join(format!("{digest}.{ext}"));
-    {
-        let mut f = fs::File::create(&tmp)?;
-        f.write_all(bytes)?;
-        f.sync_all()?;
+    if let Err(e) = fs::rename(&tmp, &dest) {
+        let _ = fs::remove_file(&tmp);
+        return Err(e.into());
     }
-    fs::rename(&tmp, &dest)?;
     fs::File::open(dir)?.sync_all()?;
     Ok(())
 }
@@ -366,15 +399,8 @@ fn publish(dir: &Path, digest: &str, ext: &str, bytes: &[u8]) -> Result<(), Stor
 /// replacing). `Ok(true)` when this call created it, `Ok(false)` when a file was
 /// already there (left untouched).
 fn publish_new(dir: &Path, digest: &str, ext: &str, bytes: &[u8]) -> Result<bool, StoreError> {
-    use std::io::Write;
-    let seq = TMP_SEQ.fetch_add(1, Ordering::SeqCst);
-    let tmp = dir.join(format!(".tmp-{digest}-{ext}-{}-{seq}", std::process::id()));
+    let tmp = write_temp_file(dir, digest, ext, bytes)?;
     let dest = dir.join(format!("{digest}.{ext}"));
-    {
-        let mut f = fs::File::create(&tmp)?;
-        f.write_all(bytes)?;
-        f.sync_all()?;
-    }
     let linked = fs::hard_link(&tmp, &dest);
     let _ = fs::remove_file(&tmp);
     match linked {

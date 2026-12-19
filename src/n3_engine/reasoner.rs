@@ -6114,7 +6114,9 @@ fn eval_log_uuid(subject: &Term, object: &Term, bindings: &Bindings) -> Vec<Bind
         Term::Literal(lit) => lit.value.clone(),
         other => format!("{:?}", other).into(),
     };
-    let digest = sha1_bytes(name.as_bytes());
+    let Some(digest) = sha1_bytes(name.as_bytes()) else {
+        return Vec::new();
+    };
     let mut bytes = [0u8; 16];
     bytes.copy_from_slice(&digest[..16]);
     bytes[6] = (bytes[6] & 0x0f) | 0x50;
@@ -6146,20 +6148,33 @@ fn stable_term_hash(term: &Term) -> String {
     format!("{:016x}", h)
 }
 
+/// Legacy N3 `crypto:sha` compatibility builtin only (non-cryptographic).
+///
+/// SHA-1 is collision-broken and must not be used for security, integrity,
+/// or authentication guarantees.
 fn eval_crypto_sha(subject: &Term, object: &Term, bindings: &Bindings) -> Vec<Bindings> {
     let Some(text) = string_value(&resolve(subject, bindings)) else {
         return Vec::new();
     };
-    let digest = sha1_hex(text.as_bytes());
+    let Some(digest) = sha1_hex(text.as_bytes()) else {
+        return Vec::new();
+    };
     bind_string_result(object, digest, bindings)
 }
 
-fn sha1_hex(data: &[u8]) -> String {
-    let bytes = sha1_bytes(data);
-    bytes.iter().map(|b| format!("{b:02x}")).collect()
+fn sha1_hex(data: &[u8]) -> Option<String> {
+    let bytes = sha1_bytes(data)?;
+    Some(bytes.iter().map(|b| format!("{b:02x}")).collect())
 }
 
-fn sha1_bytes(data: &[u8]) -> [u8; 20] {
+/// Maximum input length accepted by the legacy SHA-1 helper, matching
+/// `crate::abi::MAX_REQUEST_BYTES` so `data.to_vec()` cannot allocate unbounded memory.
+const MAX_SHA1_INPUT_BYTES: usize = crate::abi::MAX_REQUEST_BYTES;
+
+fn sha1_bytes(data: &[u8]) -> Option<[u8; 20]> {
+    if data.len() > MAX_SHA1_INPUT_BYTES {
+        return None;
+    }
     let mut h0: u32 = 0x67452301;
     let mut h1: u32 = 0xEFCDAB89;
     let mut h2: u32 = 0x98BADCFE;
@@ -6220,7 +6235,7 @@ fn sha1_bytes(data: &[u8]) -> [u8; 20] {
     out[8..12].copy_from_slice(&h2.to_be_bytes());
     out[12..16].copy_from_slice(&h3.to_be_bytes());
     out[16..20].copy_from_slice(&h4.to_be_bytes());
-    out
+    Some(out)
 }
 
 fn rdf_or_native_list(term: &Term, bindings: &Bindings, facts: &[Triple]) -> Option<Vec<Term>> {

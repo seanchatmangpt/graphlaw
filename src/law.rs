@@ -518,7 +518,7 @@ impl Lease {
     /// caller-supplied `now_unix`. **Proves nothing about who issued the lease
     /// or what time it is**; production callers use [`SignedLease::authorize`].
     pub fn authorize(&self, step: &str, required: Ceiling, now_unix: u64) -> Result<(), LawError> {
-        let reason = if now_unix >= self.expires_unix {
+        let reason = if self.issued_unix > self.expires_unix || now_unix >= self.expires_unix {
             LeaseReason::Expired
         } else if !self.scope.iter().any(|s| s == step) {
             LeaseReason::OutOfScope

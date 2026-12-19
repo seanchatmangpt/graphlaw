@@ -226,15 +226,21 @@ fn census_names_set_equal_with_registry_limit_meta() {
     // n3-scope rows with a machine refusal name, as a set.
     let mut registry_names: std::collections::BTreeSet<&str> = std::collections::BTreeSet::new();
     for (key, entry) in meta {
-        let scope = entry.get("scope").and_then(Value::as_str);
-        let refusal = entry.get("refusal_name").and_then(Value::as_str);
-        if scope == Some("n3") {
+        let scope = entry
+            .get("scope")
+            .unwrap_or_else(|| panic!("limit_meta[{key}] missing `scope`"))
+            .as_str()
+            .unwrap_or_else(|| panic!("limit_meta[{key}].scope must be a string"));
+        if scope == "n3" {
             assert!(
                 key.starts_with("n3_max_"),
                 "n3-scope limit {key} off-family"
             );
-            let refusal =
-                refusal.unwrap_or_else(|| panic!("n3-scope limit {key} carries no refusal_name"));
+            let refusal = entry
+                .get("refusal_name")
+                .unwrap_or_else(|| panic!("n3-scope limit {key} carries no refusal_name"))
+                .as_str()
+                .unwrap_or_else(|| panic!("n3-scope limit {key}.refusal_name must be a string"));
             registry_names.insert(refusal);
         }
     }

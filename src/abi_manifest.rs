@@ -221,25 +221,12 @@ pub fn manifest_json_pretty() -> String {
 /// # Errors
 /// Propagates filesystem errors.
 pub fn write_manifest(path: &std::path::Path) -> std::io::Result<()> {
-    use std::io::Write;
     // Atomic replace: the abi_manifest_court runs `write_manifest` concurrently
     // with `manifest_is_byte_identical_or_classified_additive` reading the same
     // committed file; an in-place truncate raced a reader into
     // "EOF while parsing a value" (witnessed under full-suite parallel load).
     // Write-fsync-rename-fsync(dir) never exposes a truncated or torn file.
-    let tmp = path.with_extension("json.tmp");
-    {
-        let mut f = std::fs::File::create(&tmp)?;
-        f.write_all(manifest_json_pretty().as_bytes())?;
-        f.sync_all()?;
-    }
-    std::fs::rename(&tmp, path)?;
-    if let Some(parent) = path.parent()
-        && !parent.as_os_str().is_empty()
-    {
-        std::fs::File::open(parent)?.sync_all()?;
-    }
-    Ok(())
+    crate::fs_atomic::atomic_write(path, manifest_json_pretty().as_bytes())
 }
 
 #[cfg(test)]
@@ -266,5 +253,55 @@ mod tests {
             expected += f.len;
         }
         assert_eq!(expected, 99);
+    }
+
+    #[test]
+    fn write_manifest_writes_atomically_without_leaving_tmp() {
+        let dir =
+            std::env::temp_dir().join(format!("graphlaw-abi-manifest-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).expect("create temp dir");
+        let target = dir.join("abi-manifest.json");
+
+        write_manifest(&target).expect("write manifest");
+
+        let written = std::fs::read_to_string(&target).expect("read manifest");
+        assert_eq!(written, manifest_json_pretty());
+
+        let entries: Vec<_> = std::fs::read_dir(&dir)
+            .expect("read dir")
+            .map(|e| e.expect("entry").file_name())
+            .collect();
+        assert_eq!(entries, vec![std::ffi::OsString::from("abi-manifest.json")]);
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn write_manifest_cleans_up_tmp_on_rename_failure() {
+        let dir = std::env::temp_dir().join(format!(
+            "graphlaw-abi-manifest-err-test-{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        let target = dir.join("is-a-dir");
+        std::fs::create_dir_all(&target).expect("create target dir");
+
+        let err = write_manifest(&target).expect_err("rename over dir must fail");
+        assert!(matches!(
+            err.kind(),
+            std::io::ErrorKind::IsADirectory
+                | std::io::ErrorKind::PermissionDenied
+                | std::io::ErrorKind::InvalidInput
+                | std::io::ErrorKind::Other
+        ));
+
+        let entries: Vec<_> = std::fs::read_dir(&dir)
+            .expect("read dir")
+            .map(|e| e.expect("entry").file_name())
+            .collect();
+        assert_eq!(entries, vec![std::ffi::OsString::from("is-a-dir")]);
+
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

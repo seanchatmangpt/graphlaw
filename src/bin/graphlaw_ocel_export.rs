@@ -123,6 +123,41 @@ fn sql_quote(s: &str) -> String {
     format!("'{}'", s.replace('\'', "''"))
 }
 
+fn reserve_tmp_path(
+    parent: &std::path::Path,
+    file_name: &str,
+) -> std::io::Result<std::path::PathBuf> {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static SEQ: AtomicU64 = AtomicU64::new(0);
+    let pid = std::process::id();
+    for _ in 0..1024 {
+        let seq = SEQ.fetch_add(1, Ordering::Relaxed);
+        let candidate = parent.join(format!(".{file_name}.tmp.{pid}.{seq}"));
+        match std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&candidate)
+        {
+            Ok(_file) => return Ok(candidate),
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            Err(e) => return Err(e),
+        }
+    }
+    Err(std::io::Error::new(
+        std::io::ErrorKind::AlreadyExists,
+        format!("exhausted temporary file candidates for {file_name}"),
+    ))
+}
+
+fn cleanup_sqlite_tmp(tmp: &std::path::Path) {
+    let _ = std::fs::remove_file(tmp);
+    for suffix in ["-journal", "-wal", "-shm"] {
+        let mut sidecar = tmp.as_os_str().to_os_string();
+        sidecar.push(suffix);
+        let _ = std::fs::remove_file(std::path::PathBuf::from(sidecar));
+    }
+}
+
 /// Emit the trace to `path` as a pm4py-OCEL2-SQLite-schema database via the
 /// system sqlite3 CLI. Returns the count of events written.
 fn write_ocel2_sqlite(trace: &OcelTrace, path: &str) -> Result<usize, String> {
@@ -276,7 +311,8 @@ fn write_ocel2_sqlite(trace: &OcelTrace, path: &str) -> Result<usize, String> {
         .file_name()
         .ok_or_else(|| format!("invalid output path: {path}"))?
         .to_string_lossy();
-    let tmp = parent.join(format!(".{file_name}.tmp.{}", std::process::id()));
+    let tmp = reserve_tmp_path(parent, &file_name)
+        .map_err(|e| format!("ocel export temp file creation failed for {path}: {e}"))?;
 
     let mut child = Command::new("sqlite3")
         .arg(&tmp)
@@ -285,7 +321,7 @@ fn write_ocel2_sqlite(trace: &OcelTrace, path: &str) -> Result<usize, String> {
         .stderr(std::process::Stdio::piped())
         .spawn()
         .map_err(|e| {
-            let _ = std::fs::remove_file(&tmp);
+            cleanup_sqlite_tmp(&tmp);
             format!(
                 "REFUSAL-04 CAPABILITY: cannot execute system sqlite3 CLI ({e}); \
                  OCEL v2 export requires it to write the pm4py-schema database"
@@ -300,15 +336,15 @@ fn write_ocel2_sqlite(trace: &OcelTrace, path: &str) -> Result<usize, String> {
     if let Err(e) = write_res {
         let _ = child.kill();
         let _ = child.wait();
-        let _ = std::fs::remove_file(&tmp);
+        cleanup_sqlite_tmp(&tmp);
         return Err(format!("sqlite3 stdin write failed: {e}"));
     }
     let out = child.wait_with_output().map_err(|e| {
-        let _ = std::fs::remove_file(&tmp);
+        cleanup_sqlite_tmp(&tmp);
         format!("sqlite3 wait: {e}")
     })?;
     if !out.status.success() {
-        let _ = std::fs::remove_file(&tmp);
+        cleanup_sqlite_tmp(&tmp);
         return Err(format!(
             "sqlite3 exited {:?}: {}",
             out.status.code(),
@@ -321,7 +357,7 @@ fn write_ocel2_sqlite(trace: &OcelTrace, path: &str) -> Result<usize, String> {
         Ok(())
     })();
     if let Err(e) = publish {
-        let _ = std::fs::remove_file(&tmp);
+        cleanup_sqlite_tmp(&tmp);
         return Err(format!("ocel export publish failed for {path}: {e}"));
     }
     std::fs::File::open(parent)

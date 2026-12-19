@@ -137,37 +137,15 @@ pub(crate) fn check_limit(name: &str, observed: usize, max: usize) -> Res<()> {
     Ok(())
 }
 
-/// Maximum bracket nesting of a JSON text (string-aware, no allocation).
-fn json_depth(b: &[u8]) -> usize {
-    let (mut depth, mut max, mut in_str, mut esc) = (0usize, 0usize, false, false);
-    for &c in b {
-        if in_str {
-            if esc {
-                esc = false;
-            } else if c == b'\\' {
-                esc = true;
-            } else if c == b'"' {
-                in_str = false;
-            }
-            continue;
-        }
-        match c {
-            b'"' => in_str = true,
-            b'[' | b'{' => {
-                depth += 1;
-                max = max.max(depth);
-            }
-            b']' | b'}' => depth = depth.saturating_sub(1),
-            _ => {}
-        }
-    }
-    max
-}
-
-/// Longest numeric token outside JSON strings (same token rule as the Elixir
-/// scanner: digits, a leading `-`, and `. e E + -` once a token has started).
-fn max_number_token(b: &[u8]) -> usize {
-    let (mut cur, mut max, mut in_str, mut esc) = (0usize, 0usize, false, false);
+/// Single-pass scan for maximum bracket nesting and longest numeric token
+/// outside JSON strings (no allocation, exact maxima).
+///
+/// The numeric token rule mirrors the Elixir scanner: digits, a leading `-`,
+/// and `. e E + -` once a token has started.
+fn scan_json_limits(b: &[u8]) -> (usize, usize) {
+    let (mut depth, mut max_depth) = (0usize, 0usize);
+    let (mut num_cur, mut max_num) = (0usize, 0usize);
+    let (mut in_str, mut esc) = (false, false);
     for &c in b {
         if in_str {
             if esc {
@@ -182,16 +160,25 @@ fn max_number_token(b: &[u8]) -> usize {
         match c {
             b'"' => {
                 in_str = true;
-                cur = 0;
+                num_cur = 0;
             }
-            b'0'..=b'9' => cur += 1,
-            b'-' if cur == 0 => cur = 1,
-            b'.' | b'e' | b'E' | b'+' | b'-' if cur > 0 => cur += 1,
-            _ => cur = 0,
+            b'[' | b'{' => {
+                depth += 1;
+                max_depth = max_depth.max(depth);
+                num_cur = 0;
+            }
+            b']' | b'}' => {
+                depth = depth.saturating_sub(1);
+                num_cur = 0;
+            }
+            b'0'..=b'9' => num_cur += 1,
+            b'-' if num_cur == 0 => num_cur = 1,
+            b'.' | b'e' | b'E' | b'+' | b'-' if num_cur > 0 => num_cur += 1,
+            _ => num_cur = 0,
         }
-        max = max.max(cur);
+        max_num = max_num.max(num_cur);
     }
-    max
+    (max_depth, max_num)
 }
 
 /// Response for a request that exceeds `MAX_REQUEST_BYTES` (used by the wasm shim).
@@ -232,13 +219,10 @@ fn bad(message: impl Into<String>) -> Fail {
 /// Handle one request; always returns a JSON document.
 pub fn call(request: &[u8]) -> Vec<u8> {
     let out = check_limit("request_bytes", request.len(), MAX_REQUEST_BYTES)
-        .and_then(|()| check_limit("json_depth", json_depth(request), MAX_JSON_DEPTH))
         .and_then(|()| {
-            check_limit(
-                "number_digits",
-                max_number_token(request),
-                MAX_NUMBER_DIGITS,
-            )
+            let (depth, number_digits) = scan_json_limits(request);
+            check_limit("json_depth", depth, MAX_JSON_DEPTH)?;
+            check_limit("number_digits", number_digits, MAX_NUMBER_DIGITS)
         })
         .and_then(|()| {
             serde_json::from_slice::<Value>(request)
@@ -310,7 +294,11 @@ pub fn dialect_by_name(name: &str) -> Result<Dialect, Refusal> {
         "shexj" => Dialect::ShExJ,
         "sparql" | "rq" => Dialect::Sparql,
         "sql" => Dialect::SqlRdf,
-        other => return Err(bad_refusal(format!("unknown dialect `{other}`"))),
+        other => {
+            return Err(bad_refusal(format!(
+                "unknown dialect `{other}`; expected one of: turtle, trig, ntriples, nquads, rdfxml, jsonld, yamlld, trix, hextuples, n3, shexc, shexj, sparql, sql"
+            )));
+        }
     })
 }
 
@@ -372,7 +360,8 @@ fn nquads_of(ds: &RdfDataset) -> Res<String> {
     let bytes =
         purrdf::serialize_dataset(ds, "application/n-quads", purrdf::SerializeGraph::Dataset)
             .map_err(|e| Refusal::engine(Dialect::NQuads, e))?;
-    Ok(String::from_utf8(bytes).map_err(|e| Refusal::engine(Dialect::NQuads, e))?)
+    Ok(String::from_utf8(bytes)
+        .map_err(|e| Refusal::engine_display(Dialect::NQuads, e.utf8_error()))?)
 }
 fn dispatch(v: &Value) -> Res<Value> {
     match str_field(v, "op")? {
@@ -421,7 +410,9 @@ fn dispatch(v: &Value) -> Res<Value> {
         // W1.1: gated by feature duckdb (typed refusal, never fake success)
         #[cfg(not(feature = "duckdb"))]
         "duckdb" => Err(bad("duckdb op requires feature duckdb")),
-        other => Err(bad(format!("unknown op `{other}`"))),
+        other => Err(bad(format!(
+            "unknown op `{other}`; call op \"capabilities\" to list supported ops"
+        ))),
     }
 }
 

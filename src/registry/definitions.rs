@@ -1176,7 +1176,7 @@ pub const REFUSAL_CODES: &[RefusalCodeRow] = &[
         fields: &[req(
             "message",
             "string",
-            "Diagnostic text from the DuckDB substrate (ABI op `duckdb`; dispatches inside the graphlaw-wasm unit on every target (in-module, not host-only) but stays off the hashed 14-op table for digest stability).",
+            "Diagnostic text from the DuckDB substrate (ABI op `duckdb`; dispatches inside the graphlaw-wasm unit on every target (in-module, not host-only) but stays off the hashed 39-op table for digest stability).",
         )],
     },
     RefusalCodeRow {
