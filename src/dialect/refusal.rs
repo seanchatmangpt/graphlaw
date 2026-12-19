@@ -393,12 +393,14 @@ pub(super) fn jsonld_remote_context(bytes: &[u8]) -> bool {
 }
 
 fn is_remote_iri(s: &str) -> bool {
-    // Strip surrounding whitespace and ASCII tabs/newlines (ignored by WHATWG URL
-    // parsers inside schemes/hosts) so `ht\ttp://...` cannot slip past.
+    // Strip Unicode whitespace, ASCII C0 control characters (0x00..=0x20, which
+    // includes \t/\n/\r/space), and DEL (0x7f) — WHATWG URL parsers trim C0/space
+    // and strip ASCII tabs/newlines, so control prefixes/infixes like `\x01//...`
+    // or `\x08http:...` cannot slip past.
     let cleaned: String = s
         .trim()
         .chars()
-        .filter(|c| !matches!(c, '\t' | '\n' | '\r'))
+        .filter(|c| !c.is_whitespace() && !matches!(*c as u32, 0x00..=0x20 | 0x7f))
         .collect();
     if cleaned.is_empty() {
         return false;
@@ -1060,4 +1062,31 @@ fn yaml_remote_context_fallback(text: &str) -> bool {
         }
     }
     false
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_remote_iri;
+
+    #[test]
+    fn is_remote_iri_strips_c0_controls_and_del() {
+        assert!(is_remote_iri("\x01//evil.example/ctx"));
+        assert!(is_remote_iri("\x08http:evil"));
+        assert!(is_remote_iri("\x1fdata:text/plain,x"));
+        assert!(is_remote_iri("\x7f//evil.example/ctx"));
+        assert!(is_remote_iri("\x00https://evil.example/ctx"));
+        assert!(is_remote_iri("ht\x09tp://evil.example/ctx"));
+        assert!(is_remote_iri("\u{00a0}//evil.example/ctx"));
+    }
+
+    #[test]
+    fn is_remote_iri_allows_relative_and_fragment_paths() {
+        assert!(!is_remote_iri(""));
+        assert!(!is_remote_iri("   \x01\x7f\t\n  "));
+        assert!(!is_remote_iri("context.jsonld"));
+        assert!(!is_remote_iri("./context.jsonld"));
+        assert!(!is_remote_iri("../schemas/ctx.jsonld"));
+        assert!(!is_remote_iri("#local-context"));
+        assert!(!is_remote_iri("/local/path/ctx.jsonld"));
+    }
 }

@@ -1976,7 +1976,10 @@ impl Parser {
         if matches!(self.peek_kind(), TokenKind::Eq) {
             self.advance();
             self.bump_node()?;
-            let right = self.parse_match()?;
+            self.enter()?;
+            let right = self.parse_match();
+            self.leave();
+            let right = right?;
             Ok(ExExpr::Binary {
                 op: BinaryOp::Match,
                 left: Box::new(left),
@@ -2093,7 +2096,10 @@ impl Parser {
         };
         self.advance();
         self.bump_node()?;
-        let right = self.parse_concat()?;
+        self.enter()?;
+        let right = self.parse_concat();
+        self.leave();
+        let right = right?;
         Ok(ExExpr::Binary {
             op,
             left: Box::new(left),
@@ -2168,7 +2174,10 @@ impl Parser {
                 })?;
                 return Ok(ExExpr::Lit(ExLiteral::Integer(neg)));
             }
-            let expr = self.parse_unary()?;
+            self.enter()?;
+            let expr = self.parse_unary();
+            self.leave();
+            let expr = expr?;
             return Ok(ExExpr::Unary {
                 op,
                 expr: Box::new(expr),
@@ -2971,5 +2980,31 @@ fn format_token(kind: &TokenKind) -> String {
         TokenKind::Newline => "\n".to_string(),
         TokenKind::Semicolon => ";".to_string(),
         TokenKind::Eof => String::new(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parse_unary_respects_nesting_depth() {
+        let src = format!("{}true", "!".repeat(200));
+        let err = parse_expr(&src).expect_err("deep unary chain must refuse with NestingDepth");
+        assert_eq!(err.code, RefusalCode::NestingDepth);
+    }
+
+    #[test]
+    fn parse_match_respects_nesting_depth() {
+        let src = format!("{}1", "a = ".repeat(200));
+        let err = parse_expr(&src).expect_err("deep match chain must refuse with NestingDepth");
+        assert_eq!(err.code, RefusalCode::NestingDepth);
+    }
+
+    #[test]
+    fn parse_concat_respects_nesting_depth() {
+        let src = format!("{}b", "a <> ".repeat(200));
+        let err = parse_expr(&src).expect_err("deep concat chain must refuse with NestingDepth");
+        assert_eq!(err.code, RefusalCode::NestingDepth);
     }
 }

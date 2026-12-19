@@ -137,6 +137,20 @@ impl UnaryOp {
             Self::Capture => "&",
         }
     }
+
+    /// Parses an Elixir surface unary operator spelling.
+    #[must_use]
+    pub fn parse_str(s: &str) -> Option<Self> {
+        match s {
+            "not" => Some(Self::Not),
+            "!" => Some(Self::Bang),
+            "-" => Some(Self::Neg),
+            "+" => Some(Self::Pos),
+            "bnot" => Some(Self::Bnot),
+            "&" => Some(Self::Capture),
+            _ => None,
+        }
+    }
 }
 
 /// Binary infix operator.
@@ -216,6 +230,36 @@ impl BinaryOp {
             Self::ListSub => "--",
             Self::In => "in",
             Self::NotIn => "not in",
+        }
+    }
+
+    /// Parses an Elixir surface binary operator spelling.
+    #[must_use]
+    pub fn parse_str(s: &str) -> Option<Self> {
+        match s {
+            "+" => Some(Self::Add),
+            "-" => Some(Self::Sub),
+            "*" => Some(Self::Mul),
+            "/" => Some(Self::Div),
+            "=" => Some(Self::Match),
+            "==" => Some(Self::Eq),
+            "!=" => Some(Self::Neq),
+            "===" => Some(Self::StrictEq),
+            "!==" => Some(Self::StrictNeq),
+            "<" => Some(Self::Lt),
+            "<=" => Some(Self::Le),
+            ">" => Some(Self::Gt),
+            ">=" => Some(Self::Ge),
+            "and" => Some(Self::And),
+            "or" => Some(Self::Or),
+            "&&" => Some(Self::AndAlso),
+            "||" => Some(Self::OrElse),
+            "<>" => Some(Self::Concat),
+            "++" => Some(Self::ListConcat),
+            "--" => Some(Self::ListSub),
+            "in" => Some(Self::In),
+            "not in" => Some(Self::NotIn),
+            _ => None,
         }
     }
 }

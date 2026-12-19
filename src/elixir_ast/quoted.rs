@@ -652,6 +652,27 @@ impl Decoder {
         let (form, meta, args) = self.expect_tuple3(v, "expr")?;
 
         match form {
+            "var" | "lit" | "__aliases__" | "{}" | "[]" | "@" | "raise" => {
+                self.decode_expr_basic(form, meta, args, depth)
+            }
+            "%{}" | "keyword" | "%" | "unary" | "binary" | "|>" | "access" => {
+                self.decode_expr_compound(form, meta, args, depth)
+            }
+            "call" | "." | "case" | "cond" | "with" | "if" | "fn" | "__block__" => {
+                self.decode_expr_control(form, meta, args, depth)
+            }
+            _ => Err(unsupported(form, "unknown expression form in quoted AST")),
+        }
+    }
+
+    fn decode_expr_basic(
+        &mut self,
+        form: &str,
+        meta: &[Value],
+        args: &[Value],
+        depth: usize,
+    ) -> Result<ExExpr, ExAstError> {
+        match form {
             "var" => {
                 Self::expect_exact_len(meta, 0, form)?;
                 Self::expect_exact_len(args, 1, form)?;
@@ -688,6 +709,31 @@ impl Decoder {
                 let tail = self.decode_opt_expr(&args[1], depth + 1)?.map(Box::new);
                 Ok(ExExpr::List(elems, tail))
             }
+            "@" => {
+                Self::expect_exact_len(meta, 0, form)?;
+                Self::expect_exact_len(args, 2, form)?;
+                let name = Ident(Self::expect_str(&args[0], form)?.to_owned());
+                let value = self.decode_opt_expr(&args[1], depth + 1)?.map(Box::new);
+                Ok(ExExpr::ModuleAttr { name, value })
+            }
+            "raise" => {
+                Self::expect_exact_len(meta, 0, form)?;
+                Self::expect_exact_len(args, 1, form)?;
+                let message = Box::new(self.decode_expr(&args[0], depth + 1)?);
+                Ok(ExExpr::Raise { message })
+            }
+            _ => Err(unsupported(form, "unknown expression form in quoted AST")),
+        }
+    }
+
+    fn decode_expr_compound(
+        &mut self,
+        form: &str,
+        meta: &[Value],
+        args: &[Value],
+        depth: usize,
+    ) -> Result<ExExpr, ExAstError> {
+        match form {
             "%{}" => {
                 Self::expect_exact_len(meta, 0, form)?;
                 let mut entries = Vec::with_capacity(args.len());
@@ -747,6 +793,32 @@ impl Decoder {
                 let right = Box::new(self.decode_expr(&args[1], depth + 1)?);
                 Ok(ExExpr::Binary { op, left, right })
             }
+            "|>" => {
+                Self::expect_exact_len(meta, 0, form)?;
+                Self::expect_exact_len(args, 2, form)?;
+                let left = Box::new(self.decode_expr(&args[0], depth + 1)?);
+                let right = Box::new(self.decode_expr(&args[1], depth + 1)?);
+                Ok(ExExpr::Pipe { left, right })
+            }
+            "access" => {
+                Self::expect_exact_len(meta, 0, form)?;
+                Self::expect_exact_len(args, 2, form)?;
+                let target = Box::new(self.decode_expr(&args[0], depth + 1)?);
+                let key = Box::new(self.decode_expr(&args[1], depth + 1)?);
+                Ok(ExExpr::Access { target, key })
+            }
+            _ => Err(unsupported(form, "unknown expression form in quoted AST")),
+        }
+    }
+
+    fn decode_expr_control(
+        &mut self,
+        form: &str,
+        meta: &[Value],
+        args: &[Value],
+        depth: usize,
+    ) -> Result<ExExpr, ExAstError> {
+        match form {
             "call" => {
                 Self::expect_exact_len(meta, 1, form)?;
                 let name = Ident(Self::expect_str(&meta[0], form)?.to_owned());
@@ -772,13 +844,6 @@ impl Decoder {
                     name,
                     args: call_args,
                 })
-            }
-            "|>" => {
-                Self::expect_exact_len(meta, 0, form)?;
-                Self::expect_exact_len(args, 2, form)?;
-                let left = Box::new(self.decode_expr(&args[0], depth + 1)?);
-                let right = Box::new(self.decode_expr(&args[1], depth + 1)?);
-                Ok(ExExpr::Pipe { left, right })
             }
             "case" => {
                 Self::expect_exact_len(meta, 0, form)?;
@@ -846,26 +911,6 @@ impl Decoder {
                     exprs.push(self.decode_expr(item, depth + 1)?);
                 }
                 Ok(ExExpr::Block(exprs))
-            }
-            "access" => {
-                Self::expect_exact_len(meta, 0, form)?;
-                Self::expect_exact_len(args, 2, form)?;
-                let target = Box::new(self.decode_expr(&args[0], depth + 1)?);
-                let key = Box::new(self.decode_expr(&args[1], depth + 1)?);
-                Ok(ExExpr::Access { target, key })
-            }
-            "@" => {
-                Self::expect_exact_len(meta, 0, form)?;
-                Self::expect_exact_len(args, 2, form)?;
-                let name = Ident(Self::expect_str(&args[0], form)?.to_owned());
-                let value = self.decode_opt_expr(&args[1], depth + 1)?.map(Box::new);
-                Ok(ExExpr::ModuleAttr { name, value })
-            }
-            "raise" => {
-                Self::expect_exact_len(meta, 0, form)?;
-                Self::expect_exact_len(args, 1, form)?;
-                let message = Box::new(self.decode_expr(&args[0], depth + 1)?);
-                Ok(ExExpr::Raise { message })
             }
             _ => Err(unsupported(form, "unknown expression form in quoted AST")),
         }
@@ -1113,43 +1158,11 @@ impl Decoder {
 }
 
 fn parse_unary_op(s: &str) -> Result<UnaryOp, ExAstError> {
-    match s {
-        "not" => Ok(UnaryOp::Not),
-        "!" => Ok(UnaryOp::Bang),
-        "-" => Ok(UnaryOp::Neg),
-        "+" => Ok(UnaryOp::Pos),
-        "bnot" => Ok(UnaryOp::Bnot),
-        "&" => Ok(UnaryOp::Capture),
-        _ => Err(unsupported(s, "unknown unary operator in quoted AST")),
-    }
+    UnaryOp::parse_str(s).ok_or_else(|| unsupported(s, "unknown unary operator in quoted AST"))
 }
 
 fn parse_binary_op(s: &str) -> Result<BinaryOp, ExAstError> {
-    match s {
-        "+" => Ok(BinaryOp::Add),
-        "-" => Ok(BinaryOp::Sub),
-        "*" => Ok(BinaryOp::Mul),
-        "/" => Ok(BinaryOp::Div),
-        "=" => Ok(BinaryOp::Match),
-        "==" => Ok(BinaryOp::Eq),
-        "!=" => Ok(BinaryOp::Neq),
-        "===" => Ok(BinaryOp::StrictEq),
-        "!==" => Ok(BinaryOp::StrictNeq),
-        "<" => Ok(BinaryOp::Lt),
-        "<=" => Ok(BinaryOp::Le),
-        ">" => Ok(BinaryOp::Gt),
-        ">=" => Ok(BinaryOp::Ge),
-        "and" => Ok(BinaryOp::And),
-        "or" => Ok(BinaryOp::Or),
-        "&&" => Ok(BinaryOp::AndAlso),
-        "||" => Ok(BinaryOp::OrElse),
-        "<>" => Ok(BinaryOp::Concat),
-        "++" => Ok(BinaryOp::ListConcat),
-        "--" => Ok(BinaryOp::ListSub),
-        "in" => Ok(BinaryOp::In),
-        "not in" => Ok(BinaryOp::NotIn),
-        _ => Err(unsupported(s, "unknown binary operator in quoted AST")),
-    }
+    BinaryOp::parse_str(s).ok_or_else(|| unsupported(s, "unknown binary operator in quoted AST"))
 }
 
 fn malformed(node: &str, detail: impl Into<String>) -> ExAstError {
@@ -1168,4 +1181,23 @@ fn unsupported(node: &str, detail: impl Into<String>) -> ExAstError {
         node,
         detail,
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn decode_depth_60_nested_raise_on_default_stack() {
+        let mut expr = ExExpr::Var("boom".to_owned());
+        for _ in 0..60 {
+            expr = ExExpr::Raise {
+                message: Box::new(expr),
+            };
+        }
+        let encoded = expr_to_quoted_json(&expr);
+        let decoded = quoted_json_to_expr(&encoded)
+            .expect("depth-60 nested raise must decode on the default 2 MiB test stack");
+        assert_eq!(decoded, expr);
+    }
 }

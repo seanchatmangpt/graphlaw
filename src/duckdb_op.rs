@@ -1409,6 +1409,18 @@ pub fn enforce_attach_policy_with(sql: &str, roots: Option<&str>) -> Result<(), 
     if roots.is_empty() {
         return Err(outside(&raw));
     }
+    // Local absolute paths only: remote URLs (`s3://`, `http://`, ...) and
+    // relative paths are refused deliberately, not by canonicalize failure.
+    if !raw.starts_with('/') || raw.contains("://") {
+        return Err(outside(&raw));
+    }
+    let raw_path = std::path::Path::new(&raw);
+    if raw_path
+        .components()
+        .any(|c| c == std::path::Component::ParentDir)
+    {
+        return Err(outside(&raw));
+    }
     // Canonicalize is best-effort and load-bearing: a path that does not
     // resolve (missing file, `:memory:`, relative junk) is refused.
     let canonical = std::fs::canonicalize(&raw).map_err(|_| outside(&raw))?;
@@ -1419,7 +1431,10 @@ pub fn enforce_attach_policy_with(sql: &str, roots: Option<&str>) -> Result<(), 
         if let Ok(croot) = std::fs::canonicalize(root) {
             // Path::starts_with is component-wise, so `/roots/a2b` cannot
             // satisfy the sibling-prefix `/roots/a`.
-            if canonical.starts_with(&croot) {
+            if canonical.starts_with(&croot)
+                && (no_symlink_below(raw_path, std::path::Path::new(root))
+                    || no_symlink_below(raw_path, &croot))
+            {
                 return Ok(());
             }
         }
@@ -1515,7 +1530,9 @@ fn exec_on(v: &Value, db: &GraphLawDuckDB) -> Result<Value, Fail> {
     }
     let turtle = duckdb_str_field(ast, "turtle")?;
     if let Some(d) = ast.get("dialect") {
-        let d = d.as_str().unwrap_or("");
+        let d = d
+            .as_str()
+            .ok_or_else(|| duckdb_fail("`ast.dialect` must be a string"))?;
         if !d.is_empty() && !d.eq_ignore_ascii_case("duckdb") {
             return Err(duckdb_fail(format!("unsupported ast dialect `{d}`")));
         }
@@ -1796,18 +1813,36 @@ fn validate_nt_iri(s: &str) -> Result<&str, Fail> {
     Ok(s)
 }
 
+/// Validate a blank-node label before interpolating it into `_:{label}` in N-Triples output.
+fn validate_nt_blank_label(s: &str) -> Result<&str, Fail> {
+    let bytes = s.as_bytes();
+    if bytes.is_empty()
+        || !(bytes[0].is_ascii_alphanumeric() || bytes[0] == b'_')
+        || !bytes
+            .iter()
+            .all(|&b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
+    {
+        return Err(duckdb_fail("invalid blank node label for N-Triples output"));
+    }
+    Ok(s)
+}
+
 /// Render one RDF triple as an N-Triples line.
 fn ntriples_line(t: &RdfTriple) -> Result<String, Fail> {
     let subject = validate_nt_iri(&t.subject)?;
     let predicate = validate_nt_iri(&t.predicate)?;
     let obj = match &t.object {
         purrdf::TermValue::Iri(i) => format!("<{}>", validate_nt_iri(i)?),
-        purrdf::TermValue::Blank { label, .. } => format!("_:{label}"),
+        purrdf::TermValue::Blank { label, .. } => {
+            format!("_:{}", validate_nt_blank_label(label)?)
+        }
         other => {
             let lit = term_json(other);
             let value = lit["value"].as_str().unwrap_or("");
             match duckdb_opt_str_field(&lit, "datatype")? {
-                Some(dt) if dt.ends_with("#string") => format!("\"{}\"", escape_nt(value)),
+                Some("http://www.w3.org/2001/XMLSchema#string") => {
+                    format!("\"{}\"", escape_nt(value))
+                }
                 Some(dt) => format!("\"{}\"^^<{}>", escape_nt(value), validate_nt_iri(dt)?),
                 None => format!("\"{}\"", escape_nt(value)),
             }
@@ -2506,6 +2541,57 @@ ex:C a sql:CreateStatement ;
         let _ = std::fs::remove_dir_all(&root);
     }
 
+    #[test]
+    fn attach_policy_rejects_relative_parent_uri_and_symlink() {
+        let root = format!("/tmp/graphlaw-ja8-attach-root-{}", std::process::id());
+        let _ = std::fs::remove_dir_all(&root);
+        let sub = format!("{root}/sub");
+        std::fs::create_dir_all(&sub).unwrap();
+        let db_path = format!("{root}/inside.duckdb");
+        drop(frozen_duckdb::Connection::open(&db_path).unwrap());
+
+        // Normal file inside allowlisted root is admitted.
+        let ok_sql = format!("ATTACH '{db_path}' AS ok_db");
+        enforce_attach_policy_with(&ok_sql, Some(&root)).expect("inside-root file admits");
+
+        // Relative path is refused.
+        let err = enforce_attach_policy_with("ATTACH 'inside.duckdb' AS rel_db", Some(&root))
+            .expect_err("relative path must be refused");
+        assert!(format!("{err:?}").contains("inside.duckdb"), "{err:?}");
+
+        // `..` traversal is refused even when it resolves back inside root.
+        let dotdot = format!("{sub}/../inside.duckdb");
+        let dotdot_sql = format!("ATTACH '{dotdot}' AS dd_db");
+        let err = enforce_attach_policy_with(&dotdot_sql, Some(&root))
+            .expect_err("parent-dir traversal must be refused");
+        assert!(format!("{err:?}").contains(&dotdot), "{err:?}");
+
+        // URI scheme (`://`) is refused.
+        for uri in [
+            "s3://bucket/inside.duckdb",
+            "https://example.com/inside.duckdb",
+            "file:///tmp/inside.duckdb",
+        ] {
+            let uri_sql = format!("ATTACH '{uri}' AS uri_db");
+            let err = enforce_attach_policy_with(&uri_sql, Some(&root))
+                .expect_err("URI scheme must be refused");
+            assert!(format!("{err:?}").contains(uri), "{err:?}");
+        }
+
+        // Symlink below allowlisted root is refused even when pointing inside root.
+        #[cfg(unix)]
+        {
+            let link_path = format!("{root}/link.duckdb");
+            std::os::unix::fs::symlink(&db_path, &link_path).unwrap();
+            let link_sql = format!("ATTACH '{link_path}' AS sym_db");
+            let err = enforce_attach_policy_with(&link_sql, Some(&root))
+                .expect_err("symlink below root must be refused");
+            assert!(format!("{err:?}").contains(&link_path), "{err:?}");
+        }
+
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
     // -----------------------------------------------------------------------
     // SQLRDF-23 (op half, lane G6) courts: `"document":true` exec over real
     // frozen-duckdb via compile_turtle_document + eval_ast_document. Chicago:
@@ -2764,5 +2850,128 @@ ex:C a sql:CreateStatement ;
             super::ntriples_line(&ok).expect("valid triple"),
             "<http://example.org/s> <http://example.org/p> <http://example.org/o> ."
         );
+    }
+
+    #[test]
+    fn validate_nt_blank_label_and_ntriples_line_reject_malformed_bnodes() {
+        let bad = [
+            "",
+            "b0 . <http://evil/s> <http://evil/p> <http://evil/o>",
+            "b 0",
+            "b\n0",
+            "b\r0",
+            "b\t0",
+            "b\x000",
+            "b\x7f0",
+            "b.0",
+            ".b0",
+            "-b0",
+            "b<0",
+            "b>0",
+            "b\"0",
+            "b\\0",
+            "b0é",
+        ];
+        for label in bad {
+            assert!(
+                super::validate_nt_blank_label(label).is_err(),
+                "must reject blank label {label:?}"
+            );
+            let t = super::RdfTriple {
+                subject: "http://example.org/s".to_string(),
+                predicate: "http://example.org/p".to_string(),
+                object: purrdf::TermValue::Blank {
+                    label: label.to_string(),
+                    scope: purrdf::BlankScope(0),
+                },
+            };
+            assert!(
+                super::ntriples_line(&t).is_err(),
+                "ntriples_line must reject blank label {label:?}"
+            );
+        }
+
+        for good in ["b0", "node_1", "_foo-2", "Z9"] {
+            let t = super::RdfTriple {
+                subject: "http://example.org/s".to_string(),
+                predicate: "http://example.org/p".to_string(),
+                object: purrdf::TermValue::Blank {
+                    label: good.to_string(),
+                    scope: purrdf::BlankScope(0),
+                },
+            };
+            assert_eq!(
+                super::ntriples_line(&t).expect("valid blank node"),
+                format!("<http://example.org/s> <http://example.org/p> _:{good} .")
+            );
+        }
+    }
+
+    #[test]
+    fn ntriples_line_requires_exact_xsd_string_datatype() {
+        let xsd_str = super::RdfTriple {
+            subject: "http://example.org/s".to_string(),
+            predicate: "http://example.org/p".to_string(),
+            object: purrdf::TermValue::Literal {
+                lexical_form: "hello".to_string(),
+                datatype: "http://www.w3.org/2001/XMLSchema#string".to_string(),
+                language: None,
+                direction: None,
+            },
+        };
+        assert_eq!(
+            super::ntriples_line(&xsd_str).expect("valid xsd:string literal"),
+            "<http://example.org/s> <http://example.org/p> \"hello\" ."
+        );
+
+        let custom_str = super::RdfTriple {
+            subject: "http://example.org/s".to_string(),
+            predicate: "http://example.org/p".to_string(),
+            object: purrdf::TermValue::Literal {
+                lexical_form: "hello".to_string(),
+                datatype: "http://example.org/custom#string".to_string(),
+                language: None,
+                direction: None,
+            },
+        };
+        assert_eq!(
+            super::ntriples_line(&custom_str).expect("valid custom #string literal"),
+            "<http://example.org/s> <http://example.org/p> \"hello\"^^<http://example.org/custom#string> ."
+        );
+    }
+
+    #[test]
+    fn exec_rejects_non_string_ast_dialect() {
+        let turtle = r#"
+@prefix sql: <http://graphlaw.org/sql#> .
+@prefix ex: <http://example.org/dialect#> .
+ex:C a sql:CreateStatement ;
+    sql:statementIndex 1 ;
+    sql:targetTable "dialect_test" ;
+    sql:assignColumn "id" .
+"#;
+        for bad_dialect in [
+            json!(123),
+            json!(true),
+            json!(null),
+            json!(["duckdb"]),
+            json!({"name": "duckdb"}),
+        ] {
+            let out = crate::abi::call_json(&json!({
+                "op": "duckdb",
+                "mode": "exec",
+                "query_ast": "urn:dialect-test",
+                "ast": {"turtle": turtle, "dialect": bad_dialect},
+                "subject_prefix": "urn:row/",
+                "vocab_prefix": "urn:p/",
+            }));
+            assert_eq!(out["ok"], serde_json::Value::Bool(false), "{out}");
+            assert_eq!(out["error"]["kind"], "DuckDb", "{out}");
+            let msg = out["error"]["details"]["message"].as_str().unwrap_or("");
+            assert!(
+                msg.contains("`ast.dialect` must be a string"),
+                "expected non-string ast.dialect refusal, got: {out}"
+            );
+        }
     }
 }

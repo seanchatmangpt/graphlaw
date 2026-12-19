@@ -1723,53 +1723,25 @@ fn parse_def_kind(s: &str, node: &str) -> Result<DefKind, ExAstError> {
 }
 
 fn parse_unary_op(s: &str, node: &str) -> Result<UnaryOp, ExAstError> {
-    match s {
-        "not" => Ok(UnaryOp::Not),
-        "!" => Ok(UnaryOp::Bang),
-        "-" => Ok(UnaryOp::Neg),
-        "+" => Ok(UnaryOp::Pos),
-        "bnot" => Ok(UnaryOp::Bnot),
-        "&" => Ok(UnaryOp::Capture),
-        _ => Err(ExAstError::new(
+    UnaryOp::parse_str(s).ok_or_else(|| {
+        ExAstError::new(
             RefusalCode::BadLiteral,
             refusal_arm::BAD_LITERAL,
             node,
             format!("unknown unary operator '{s}'"),
-        )),
-    }
+        )
+    })
 }
 
 fn parse_binary_op(s: &str, node: &str) -> Result<BinaryOp, ExAstError> {
-    match s {
-        "+" => Ok(BinaryOp::Add),
-        "-" => Ok(BinaryOp::Sub),
-        "*" => Ok(BinaryOp::Mul),
-        "/" => Ok(BinaryOp::Div),
-        "=" => Ok(BinaryOp::Match),
-        "==" => Ok(BinaryOp::Eq),
-        "!=" => Ok(BinaryOp::Neq),
-        "===" => Ok(BinaryOp::StrictEq),
-        "!==" => Ok(BinaryOp::StrictNeq),
-        "<" => Ok(BinaryOp::Lt),
-        "<=" => Ok(BinaryOp::Le),
-        ">" => Ok(BinaryOp::Gt),
-        ">=" => Ok(BinaryOp::Ge),
-        "and" => Ok(BinaryOp::And),
-        "or" => Ok(BinaryOp::Or),
-        "&&" => Ok(BinaryOp::AndAlso),
-        "||" => Ok(BinaryOp::OrElse),
-        "<>" => Ok(BinaryOp::Concat),
-        "++" => Ok(BinaryOp::ListConcat),
-        "--" => Ok(BinaryOp::ListSub),
-        "in" => Ok(BinaryOp::In),
-        "not in" => Ok(BinaryOp::NotIn),
-        _ => Err(ExAstError::new(
+    BinaryOp::parse_str(s).ok_or_else(|| {
+        ExAstError::new(
             RefusalCode::BadLiteral,
             refusal_arm::BAD_LITERAL,
             node,
             format!("unknown binary operator '{s}'"),
-        )),
-    }
+        )
+    })
 }
 
 #[cfg(test)]

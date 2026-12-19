@@ -1,6 +1,6 @@
 //! Proof-carrying compilation and SHA-512[..32] sealing for Elixir AST programs.
 
-use crate::canon::{ct_eq_bytes, sha512_32, sha512_hex32, sha512_ni_digest};
+use crate::canon::{base64url_no_pad, ct_eq_bytes, sha512_32, sha512_bytes};
 
 use super::ast::ExProgram;
 use super::emitter::emit_program;
@@ -26,6 +26,16 @@ fn seal_preimage(turtle: &str, source: &str) -> Vec<u8> {
     buf
 }
 
+/// Compute `(admission_seal, seal_hex, ni_digest)` in a single SHA-512 pass over `preimage`.
+fn digest_seal(preimage: &[u8]) -> ([u8; 32], String, String) {
+    let full = sha512_bytes(preimage);
+    let mut seal = [0u8; 32];
+    seal.copy_from_slice(&full[..32]);
+    let seal_hex = hex::encode(seal);
+    let ni_digest = format!("ni:///sha-512;{}", base64url_no_pad(&full));
+    (seal, seal_hex, ni_digest)
+}
+
 /// Validated Elixir AST program paired with its canonical source, RDF Turtle graph,
 /// and domain-separated SHA-512[..32] admission seal.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -49,9 +59,7 @@ impl CompiledElixir {
     /// and verify all three in constant time.
     pub fn verify_seal(&self) -> bool {
         let preimage = seal_preimage(&self.turtle, &self.source);
-        let expected_seal = sha512_32(&preimage);
-        let expected_hex = sha512_hex32(&preimage);
-        let expected_ni = sha512_ni_digest(&preimage);
+        let (expected_seal, expected_hex, expected_ni) = digest_seal(&preimage);
         ct_eq_bytes(&self.admission_seal, &expected_seal)
             && ct_eq_bytes(self.seal_hex.as_bytes(), expected_hex.as_bytes())
             && ct_eq_bytes(self.ni_digest.as_bytes(), expected_ni.as_bytes())
@@ -70,9 +78,7 @@ pub fn compile_program(program: ExProgram) -> Result<CompiledElixir, ExAstError>
     let source = emit_program(&program);
     let turtle = to_turtle(&program);
     let preimage = seal_preimage(&turtle, &source);
-    let admission_seal = sha512_32(&preimage);
-    let seal_hex = sha512_hex32(&preimage);
-    let ni_digest = sha512_ni_digest(&preimage);
+    let (admission_seal, seal_hex, ni_digest) = digest_seal(&preimage);
     Ok(CompiledElixir {
         program,
         source,

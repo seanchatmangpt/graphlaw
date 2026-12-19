@@ -13,8 +13,12 @@
 //! from what the Rust table emits (including the four owned ARTIFACTS rows).
 //! Exit codes: 0 ok, 1 drift, 2 usage or I/O error.
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::process::ExitCode;
+
+#[allow(dead_code)]
+#[path = "../fs_atomic.rs"]
+mod fs_atomic;
 
 use graphlaw::registry::{
     mcp_manifest_blake3, mcp_manifest_pretty, receipt_surface_blake3, registry_blake3,
@@ -245,48 +249,6 @@ fn check() -> ExitCode {
     }
 }
 
-fn write_atomic(path: &Path, body: &str) -> std::io::Result<()> {
-    use std::io::Write;
-    use std::sync::atomic::{AtomicU64, Ordering};
-    static SEQ: AtomicU64 = AtomicU64::new(0);
-
-    let parent = path
-        .parent()
-        .filter(|p| !p.as_os_str().is_empty())
-        .unwrap_or_else(|| Path::new("."));
-    let file_name = path
-        .file_name()
-        .map(|n| n.to_string_lossy())
-        .unwrap_or_default();
-    let pid = std::process::id();
-    let (tmp, mut f) = loop {
-        let seq = SEQ.fetch_add(1, Ordering::Relaxed);
-        let candidate = parent.join(format!(".{file_name}.tmp.{pid}.{seq}"));
-        match std::fs::OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .open(&candidate)
-        {
-            Ok(file) => break (candidate, file),
-            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
-            Err(e) => return Err(e),
-        }
-    };
-    let res = (|| -> std::io::Result<()> {
-        f.write_all(body.as_bytes())?;
-        f.sync_all()?;
-        drop(f);
-        std::fs::rename(&tmp, path)?;
-        Ok(())
-    })();
-    if let Err(e) = res {
-        let _ = std::fs::remove_file(&tmp);
-        return Err(e);
-    }
-    std::fs::File::open(parent)?.sync_all()?;
-    Ok(())
-}
-
 fn write() -> ExitCode {
     let dir = registry_dir();
     // Compute and validate ARTIFACTS.blake3 before creating/writing any file.
@@ -310,12 +272,12 @@ fn write() -> ExitCode {
         ("mcp-manifest.json", mcp_manifest_pretty()),
     ] {
         let target = dir.join(file);
-        if let Err(e) = write_atomic(&target, &body) {
+        if let Err(e) = fs_atomic::atomic_write(&target, body.as_bytes()) {
             return usage(&format!("cannot write {file}: {e}"));
         }
         println!("wrote {}", target.display());
     }
-    if let Err(e) = write_atomic(&artifacts_path, &artifacts_body) {
+    if let Err(e) = fs_atomic::atomic_write(&artifacts_path, artifacts_body.as_bytes()) {
         return usage(&format!("cannot write {ARTIFACTS_FILE}: {e}"));
     }
     println!("repinned {}", artifacts_path.display());

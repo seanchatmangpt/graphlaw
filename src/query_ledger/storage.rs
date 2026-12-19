@@ -1,14 +1,13 @@
 use std::collections::BTreeMap;
 use std::fs;
-use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use super::batch::{
     Aggregate, ChainState, Cur, Descriptor, FLUSH_AGE_MS, FLUSH_COUNT, GENESIS, LedgerError,
     encode_agg, encode_batch, fold_batch, parse_agg, parse_batch,
 };
+use crate::fs_atomic::{atomic_write, atomic_write_nodirsync, sync_dir};
 use crate::receipt_store::esc;
 
 /// Now in ms since Unix epoch.
@@ -99,7 +98,7 @@ impl QueryLedger {
         fs::create_dir_all(&gaps)?;
         let file = gaps.join(format!("gap-{first}.json"));
         let body = format!("{{\"missing_first_seq\":{first},\"missing_last_seq\":{last}}}");
-        atomic_write(&file, body.as_bytes())
+        atomic_write(&file, body.as_bytes()).map_err(Into::into)
     }
 
     /// Buffer one descriptor; flushes at [`FLUSH_COUNT`] or [`FLUSH_AGE_MS`].
@@ -590,7 +589,7 @@ fn write_chain_file(
         body.push_str(&esc(agg));
     }
     body.push_str("}}");
-    atomic_write(&dir.join("chain.json"), body.as_bytes())
+    atomic_write(&dir.join("chain.json"), body.as_bytes()).map_err(Into::into)
 }
 
 /// Crash recovery. A crash between the batch-file writes and the chain.json
@@ -643,79 +642,5 @@ fn recover_orphans(dir: &Path) -> Result<(), LedgerError> {
         }
     }
     sync_dir(&q)?;
-    sync_dir(dir)
-}
-
-static TMP_SEQ: AtomicU64 = AtomicU64::new(0);
-
-fn sync_dir(dir: &Path) -> Result<(), LedgerError> {
-    #[cfg(unix)]
-    {
-        let dir = if dir.as_os_str().is_empty() {
-            Path::new(".")
-        } else {
-            dir
-        };
-        fs::File::open(dir)?.sync_all()?;
-    }
-    #[cfg(not(unix))]
-    {
-        let _ = dir;
-    }
-    Ok(())
-}
-
-fn write_tmp_and_rename(path: &Path, bytes: &[u8]) -> Result<(), LedgerError> {
-    let file_name = path
-        .file_name()
-        .ok_or_else(|| {
-            std::io::Error::new(std::io::ErrorKind::InvalidInput, "path has no file name")
-        })?
-        .to_string_lossy();
-    let parent = match path.parent() {
-        Some(p) if !p.as_os_str().is_empty() => p,
-        _ => Path::new("."),
-    };
-    let pid = std::process::id();
-    let (tmp, mut f) = loop {
-        let seq = TMP_SEQ.fetch_add(1, Ordering::Relaxed);
-        let candidate = parent.join(format!(".{file_name}.tmp.{pid}.{seq}"));
-        match fs::OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .open(&candidate)
-        {
-            Ok(f) => break (candidate, f),
-            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
-            Err(e) => return Err(e.into()),
-        }
-    };
-    let res = (|| -> Result<(), LedgerError> {
-        f.write_all(bytes)?;
-        f.sync_all()?;
-        drop(f);
-        fs::rename(&tmp, path)?;
-        Ok(())
-    })();
-    if res.is_err() {
-        let _ = fs::remove_file(&tmp);
-    }
-    res
-}
-
-/// Durable write: file fsync, rename, then parent-directory fsync.
-fn atomic_write(path: &Path, bytes: &[u8]) -> Result<(), LedgerError> {
-    write_tmp_and_rename(path, bytes)?;
-    let parent = match path.parent() {
-        Some(p) if !p.as_os_str().is_empty() => p,
-        _ => Path::new("."),
-    };
-    sync_dir(parent)?;
-    Ok(())
-}
-
-/// As `atomic_write` but the caller issues the directory fsync once for a
-/// group of files.
-fn atomic_write_nodirsync(path: &Path, bytes: &[u8]) -> Result<(), LedgerError> {
-    write_tmp_and_rename(path, bytes)
+    sync_dir(dir).map_err(Into::into)
 }

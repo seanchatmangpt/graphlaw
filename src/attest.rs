@@ -18,6 +18,7 @@ use ed25519_dalek::{
     Signature, Signer, SigningKey as DalekSigning, VerifyingKey as DalekVerifying,
 };
 
+use crate::canon::sha512_hex32;
 use crate::law::{Lease, Receipt, SignedLease};
 
 /// Why an attestation was refused.
@@ -100,10 +101,6 @@ pub fn lease_digest(payload: &[u8]) -> String {
 /// ```
 pub fn hex_decode(s: &str) -> Option<Vec<u8>> {
     hex::decode(s).ok()
-}
-
-fn sha512_hex32(bytes: &[u8]) -> String {
-    crate::canon::sha512_hex32(bytes)
 }
 
 fn malformed(m: impl Into<String>) -> AttestError {

@@ -6169,7 +6169,10 @@ fn sha1_hex(data: &[u8]) -> Option<String> {
 
 /// Maximum input length accepted by the legacy SHA-1 helper, matching
 /// `crate::abi::MAX_REQUEST_BYTES` so `data.to_vec()` cannot allocate unbounded memory.
+#[cfg(feature = "abi")]
 const MAX_SHA1_INPUT_BYTES: usize = crate::abi::MAX_REQUEST_BYTES;
+#[cfg(not(feature = "abi"))]
+const MAX_SHA1_INPUT_BYTES: usize = 16 * 1024 * 1024;
 
 fn sha1_bytes(data: &[u8]) -> Option<[u8; 20]> {
     if data.len() > MAX_SHA1_INPUT_BYTES {

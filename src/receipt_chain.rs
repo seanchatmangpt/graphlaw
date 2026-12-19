@@ -800,7 +800,7 @@ pub mod validator {
         fn now_ns(&self) -> u64 {
             SystemTime::now()
                 .duration_since(UNIX_EPOCH)
-                .unwrap_or_default()
+                .expect("system clock is before UNIX_EPOCH")
                 .as_nanos() as u64
         }
     }

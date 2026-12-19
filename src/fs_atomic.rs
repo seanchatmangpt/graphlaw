@@ -23,9 +23,14 @@ impl Drop for TempGuard<'_> {
 }
 
 /// Flushes directory metadata to durable storage on Unix; no-op on non-Unix targets.
-pub(crate) fn sync_dir(dir: &Path) -> io::Result<()> {
+pub fn sync_dir(dir: &Path) -> io::Result<()> {
     #[cfg(unix)]
     {
+        let dir = if dir.as_os_str().is_empty() {
+            Path::new(".")
+        } else {
+            dir
+        };
         let handle = fs::File::open(dir)?;
         handle.sync_all()
     }
@@ -50,7 +55,17 @@ pub(crate) fn normalized_parent(path: &Path) -> &Path {
 /// on [`io::ErrorKind::AlreadyExists`]), unlinks it on drop if any step before rename
 /// fails, writes all bytes, calls `sync_all()`, closes the handle, renames over `path`,
 /// and calls [`sync_dir`] on the normalized parent directory.
-pub(crate) fn atomic_write(path: &Path, bytes: &[u8]) -> io::Result<()> {
+pub fn atomic_write(path: &Path, bytes: &[u8]) -> io::Result<()> {
+    atomic_write_inner(path, bytes, true)
+}
+
+/// As [`atomic_write`], but skips the parent-directory `sync_all()` so callers
+/// writing a batch of files can call [`sync_dir`] once after the group.
+pub(crate) fn atomic_write_nodirsync(path: &Path, bytes: &[u8]) -> io::Result<()> {
+    atomic_write_inner(path, bytes, false)
+}
+
+fn atomic_write_inner(path: &Path, bytes: &[u8], dir_sync: bool) -> io::Result<()> {
     let file_name = path
         .file_name()
         .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "target path has no file name"))?
@@ -98,7 +113,10 @@ pub(crate) fn atomic_write(path: &Path, bytes: &[u8]) -> io::Result<()> {
     drop(file);
     fs::rename(&tmp_path, path)?;
     guard.armed = false;
-    sync_dir(parent)
+    if dir_sync {
+        sync_dir(parent)?;
+    }
+    Ok(())
 }
 
 #[cfg(test)]

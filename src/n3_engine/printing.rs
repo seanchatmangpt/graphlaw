@@ -319,7 +319,7 @@ fn explicit_graph_for_printing(graph: &Graph) -> (Vec<String>, Vec<Triple>) {
     ] {
         for name in names {
             // Byte encoding gives an injective, legal IRI even for standardized-apart names.
-            let encoded: String = name.bytes().map(|b| format!("{:02x}", b)).collect();
+            let encoded = hex::encode(name.as_bytes());
             let iri = format!("urn:eyeron:quantified:{encoded}");
             declarations.push(format!("{keyword} <{iri}> ."));
             replacements.insert(

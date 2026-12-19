@@ -3,9 +3,11 @@
 //! Enforces naming rules, literal sanity, nesting depth and node-count bounds,
 //! arity/parameter/clause limits, and a fail-closed denylist of unsafe calls.
 
+use std::collections::BTreeMap;
+
 use super::ast::{
-    ExExpr, ExFunction, ExLiteral, ExModule, ExPattern, ExProgram, Ident, MAX_EX_ARITY,
-    MAX_EX_AST_DEPTH, MAX_EX_CLAUSES, MAX_EX_NODES, MAX_EX_PARAMS, ModuleName,
+    DirectiveKind, ExExpr, ExFunction, ExLiteral, ExModule, ExPattern, ExProgram, Ident,
+    MAX_EX_ARITY, MAX_EX_AST_DEPTH, MAX_EX_CLAUSES, MAX_EX_NODES, MAX_EX_PARAMS, ModuleName,
 };
 use super::refusals::{ExAstError, RefusalCode, refusal_arm};
 
@@ -89,6 +91,60 @@ fn validate_no_nul(text: &str, node_label: &str, kind: &str) -> Result<(), ExAst
         ));
     }
     Ok(())
+}
+
+/// Rejects NUL bytes and CR/LF newlines inside single-line metadata strings
+/// (such as directive options and `@spec` headers) to block newline code injection
+/// into emitted Elixir source.
+fn validate_no_nul_or_newline(text: &str, node_label: &str, kind: &str) -> Result<(), ExAstError> {
+    if text.contains(['\0', '\n', '\r']) {
+        return Err(ExAstError::new(
+            RefusalCode::BadLiteral,
+            refusal_arm::BAD_LITERAL,
+            node_label,
+            format!("{kind} contains NUL byte or newline"),
+        ));
+    }
+    Ok(())
+}
+
+/// Extracts the alias short name from an `alias` directive's `opts` string
+/// (for example `"as: S"` yields `Some("S")`).
+fn parse_alias_as_opt(opts: &str) -> Option<&str> {
+    for part in opts.split(',') {
+        let trimmed = part.trim();
+        if let Some(rest) = trimmed.strip_prefix("as:") {
+            let target = rest.trim();
+            if !target.is_empty() {
+                return Some(target);
+            }
+        }
+    }
+    None
+}
+
+/// Per-module directive scope used to resolve `alias` and `import` targets
+/// when checking for unsafe calls.
+#[derive(Default)]
+struct ModuleScope {
+    /// Maps alias short name (e.g. `"S"`) to target module name (e.g. `"System"`).
+    aliases: BTreeMap<String, String>,
+    /// Imported module names whose unqualified calls must pass [`is_unsafe_remote_call`].
+    imports: Vec<String>,
+}
+
+impl ModuleScope {
+    fn resolve_alias(&self, module: &str) -> String {
+        if let Some(target) = self.aliases.get(module) {
+            return target.clone();
+        }
+        if let Some((head, tail)) = module.split_once('.')
+            && let Some(target) = self.aliases.get(head)
+        {
+            return format!("{target}.{tail}");
+        }
+        module.to_string()
+    }
 }
 
 /// Validates an Elixir module alias name or Erlang atom module name.
@@ -266,14 +322,19 @@ pub fn is_unsafe_remote_call(module: &str, name: &str) -> bool {
             name,
             "eval_string"
                 | "eval_quoted"
+                | "eval_quoted_with_env"
                 | "eval_file"
+                | "require_file"
                 | "compile_string"
                 | "compile_quoted"
                 | "compile_file"
         ),
         ":os" => name == "cmd",
         "System" => matches!(name, "cmd" | "shell"),
-        ":erlang" => matches!(name, "binary_to_term" | "open_port"),
+        ":erlang" => matches!(
+            name,
+            "binary_to_term" | "open_port" | "apply" | "binary_to_atom" | "list_to_atom"
+        ),
         "String" => name == "to_atom",
         "Kernel" => name == "apply",
         _ => false,
@@ -334,6 +395,16 @@ pub fn validate_pattern(
 /// Validates an [`ExExpr`] recursively, enforcing depth, node-count, arity, clause,
 /// parameter, naming, literal, and unsafe-call invariants.
 pub fn validate_expr(expr: &ExExpr, depth: usize, nodes: &mut usize) -> Result<(), ExAstError> {
+    validate_expr_with_scope(expr, depth, nodes, &ModuleScope::default())
+}
+
+/// Validates an [`ExExpr`] recursively within a module's `alias`/`import` scope.
+fn validate_expr_with_scope(
+    expr: &ExExpr,
+    depth: usize,
+    nodes: &mut usize,
+    scope: &ModuleScope,
+) -> Result<(), ExAstError> {
     check_depth(depth, "expr")?;
     bump_nodes(nodes, "expr")?;
 
@@ -343,30 +414,30 @@ pub fn validate_expr(expr: &ExExpr, depth: usize, nodes: &mut usize) -> Result<(
         ExExpr::Alias(module) => validate_module_name(module),
         ExExpr::Tuple(items) | ExExpr::Block(items) => {
             for item in items {
-                validate_expr(item, depth + 1, nodes)?;
+                validate_expr_with_scope(item, depth + 1, nodes, scope)?;
             }
             Ok(())
         }
         ExExpr::List(items, tail) => {
             for item in items {
-                validate_expr(item, depth + 1, nodes)?;
+                validate_expr_with_scope(item, depth + 1, nodes, scope)?;
             }
             if let Some(t) = tail {
-                validate_expr(t, depth + 1, nodes)?;
+                validate_expr_with_scope(t, depth + 1, nodes, scope)?;
             }
             Ok(())
         }
         ExExpr::Map(entries) => {
             for (k, v) in entries {
-                validate_expr(k, depth + 1, nodes)?;
-                validate_expr(v, depth + 1, nodes)?;
+                validate_expr_with_scope(k, depth + 1, nodes, scope)?;
+                validate_expr_with_scope(v, depth + 1, nodes, scope)?;
             }
             Ok(())
         }
         ExExpr::Keyword(entries) => {
             for (k, v) in entries {
                 validate_ident(k)?;
-                validate_expr(v, depth + 1, nodes)?;
+                validate_expr_with_scope(v, depth + 1, nodes, scope)?;
             }
             Ok(())
         }
@@ -374,14 +445,16 @@ pub fn validate_expr(expr: &ExExpr, depth: usize, nodes: &mut usize) -> Result<(
             validate_module_name(module)?;
             for (field, value) in fields {
                 validate_ident(field)?;
-                validate_expr(value, depth + 1, nodes)?;
+                validate_expr_with_scope(value, depth + 1, nodes, scope)?;
             }
             Ok(())
         }
-        ExExpr::Unary { expr: inner, .. } => validate_expr(inner, depth + 1, nodes),
+        ExExpr::Unary { expr: inner, .. } => {
+            validate_expr_with_scope(inner, depth + 1, nodes, scope)
+        }
         ExExpr::Binary { left, right, .. } => {
-            validate_expr(left, depth + 1, nodes)?;
-            validate_expr(right, depth + 1, nodes)
+            validate_expr_with_scope(left, depth + 1, nodes, scope)?;
+            validate_expr_with_scope(right, depth + 1, nodes, scope)
         }
         ExExpr::Call { name, args } => {
             validate_ident(name)?;
@@ -396,16 +469,26 @@ pub fn validate_expr(expr: &ExExpr, depth: usize, nodes: &mut usize) -> Result<(
                     ),
                 ));
             }
-            if name.as_str() == "apply" && args.len() == 3 {
+            if name.as_str() == "apply" && (args.len() == 2 || args.len() == 3) {
                 return Err(ExAstError::new(
                     RefusalCode::UnsafeCall,
                     refusal_arm::UNSAFE_CALL,
-                    "apply/3",
-                    "local call to apply/3 is forbidden",
+                    format!("apply/{}", args.len()),
+                    format!("local call to apply/{} is forbidden", args.len()),
                 ));
             }
+            for imported in &scope.imports {
+                if is_unsafe_remote_call(imported, name.as_str()) {
+                    return Err(ExAstError::new(
+                        RefusalCode::UnsafeCall,
+                        refusal_arm::UNSAFE_CALL,
+                        format!("{imported}.{}/{}", name.as_str(), args.len()),
+                        "unqualified call to imported unsafe function is forbidden",
+                    ));
+                }
+            }
             for arg in args {
-                validate_expr(arg, depth + 1, nodes)?;
+                validate_expr_with_scope(arg, depth + 1, nodes, scope)?;
             }
             Ok(())
         }
@@ -423,22 +506,23 @@ pub fn validate_expr(expr: &ExExpr, depth: usize, nodes: &mut usize) -> Result<(
                     ),
                 ));
             }
-            if is_unsafe_remote_call(module.as_str(), name.as_str()) {
+            let resolved = scope.resolve_alias(module.as_str());
+            if is_unsafe_remote_call(&resolved, name.as_str()) {
                 return Err(ExAstError::new(
                     RefusalCode::UnsafeCall,
                     refusal_arm::UNSAFE_CALL,
-                    format!("{}.{}/{}", module.as_str(), name.as_str(), args.len()),
+                    format!("{resolved}.{}/{}", name.as_str(), args.len()),
                     "remote call is forbidden by safety policy",
                 ));
             }
             for arg in args {
-                validate_expr(arg, depth + 1, nodes)?;
+                validate_expr_with_scope(arg, depth + 1, nodes, scope)?;
             }
             Ok(())
         }
         ExExpr::Pipe { left, right } => {
-            validate_expr(left, depth + 1, nodes)?;
-            validate_expr(right, depth + 1, nodes)
+            validate_expr_with_scope(left, depth + 1, nodes, scope)?;
+            validate_expr_with_scope(right, depth + 1, nodes, scope)
         }
         ExExpr::Case { subject, clauses } => {
             if clauses.len() > MAX_EX_CLAUSES {
@@ -452,13 +536,13 @@ pub fn validate_expr(expr: &ExExpr, depth: usize, nodes: &mut usize) -> Result<(
                     ),
                 ));
             }
-            validate_expr(subject, depth + 1, nodes)?;
+            validate_expr_with_scope(subject, depth + 1, nodes, scope)?;
             for clause in clauses {
                 validate_pattern(&clause.pattern, depth + 1, nodes)?;
                 if let Some(guard) = &clause.guard {
-                    validate_expr(guard, depth + 1, nodes)?;
+                    validate_expr_with_scope(guard, depth + 1, nodes, scope)?;
                 }
-                validate_expr(&clause.body, depth + 1, nodes)?;
+                validate_expr_with_scope(&clause.body, depth + 1, nodes, scope)?;
             }
             Ok(())
         }
@@ -475,8 +559,8 @@ pub fn validate_expr(expr: &ExExpr, depth: usize, nodes: &mut usize) -> Result<(
                 ));
             }
             for clause in clauses {
-                validate_expr(&clause.condition, depth + 1, nodes)?;
-                validate_expr(&clause.body, depth + 1, nodes)?;
+                validate_expr_with_scope(&clause.condition, depth + 1, nodes, scope)?;
+                validate_expr_with_scope(&clause.body, depth + 1, nodes, scope)?;
             }
             Ok(())
         }
@@ -495,15 +579,15 @@ pub fn validate_expr(expr: &ExExpr, depth: usize, nodes: &mut usize) -> Result<(
             }
             for clause in clauses {
                 validate_pattern(&clause.pattern, depth + 1, nodes)?;
-                validate_expr(&clause.expr, depth + 1, nodes)?;
+                validate_expr_with_scope(&clause.expr, depth + 1, nodes, scope)?;
             }
-            validate_expr(body, depth + 1, nodes)?;
+            validate_expr_with_scope(body, depth + 1, nodes, scope)?;
             for clause in else_clauses {
                 validate_pattern(&clause.pattern, depth + 1, nodes)?;
                 if let Some(guard) = &clause.guard {
-                    validate_expr(guard, depth + 1, nodes)?;
+                    validate_expr_with_scope(guard, depth + 1, nodes, scope)?;
                 }
-                validate_expr(&clause.body, depth + 1, nodes)?;
+                validate_expr_with_scope(&clause.body, depth + 1, nodes, scope)?;
             }
             Ok(())
         }
@@ -512,10 +596,10 @@ pub fn validate_expr(expr: &ExExpr, depth: usize, nodes: &mut usize) -> Result<(
             then_branch,
             else_branch,
         } => {
-            validate_expr(cond, depth + 1, nodes)?;
-            validate_expr(then_branch, depth + 1, nodes)?;
+            validate_expr_with_scope(cond, depth + 1, nodes, scope)?;
+            validate_expr_with_scope(then_branch, depth + 1, nodes, scope)?;
             if let Some(eb) = else_branch {
-                validate_expr(eb, depth + 1, nodes)?;
+                validate_expr_with_scope(eb, depth + 1, nodes, scope)?;
             }
             Ok(())
         }
@@ -547,29 +631,33 @@ pub fn validate_expr(expr: &ExExpr, depth: usize, nodes: &mut usize) -> Result<(
                     validate_pattern(param, depth + 1, nodes)?;
                 }
                 if let Some(guard) = &clause.guard {
-                    validate_expr(guard, depth + 1, nodes)?;
+                    validate_expr_with_scope(guard, depth + 1, nodes, scope)?;
                 }
-                validate_expr(&clause.body, depth + 1, nodes)?;
+                validate_expr_with_scope(&clause.body, depth + 1, nodes, scope)?;
             }
             Ok(())
         }
         ExExpr::Access { target, key } => {
-            validate_expr(target, depth + 1, nodes)?;
-            validate_expr(key, depth + 1, nodes)
+            validate_expr_with_scope(target, depth + 1, nodes, scope)?;
+            validate_expr_with_scope(key, depth + 1, nodes, scope)
         }
         ExExpr::ModuleAttr { name, value } => {
             validate_ident(name)?;
             if let Some(v) = value {
-                validate_expr(v, depth + 1, nodes)?;
+                validate_expr_with_scope(v, depth + 1, nodes, scope)?;
             }
             Ok(())
         }
-        ExExpr::Raise { message } => validate_expr(message, depth + 1, nodes),
+        ExExpr::Raise { message } => validate_expr_with_scope(message, depth + 1, nodes, scope),
     }
 }
 
-/// Validates a single [`ExFunction`] against a shared node budget.
-fn validate_function(func: &ExFunction, nodes: &mut usize) -> Result<(), ExAstError> {
+/// Validates a single [`ExFunction`] against a shared node budget and module directive scope.
+fn validate_function(
+    func: &ExFunction,
+    nodes: &mut usize,
+    scope: &ModuleScope,
+) -> Result<(), ExAstError> {
     bump_nodes(nodes, "function")?;
     validate_ident(&func.name)?;
 
@@ -589,15 +677,15 @@ fn validate_function(func: &ExFunction, nodes: &mut usize) -> Result<(), ExAstEr
         validate_pattern(param, 1, nodes)?;
     }
     if let Some(guard) = &func.guard {
-        validate_expr(guard, 1, nodes)?;
+        validate_expr_with_scope(guard, 1, nodes, scope)?;
     }
-    validate_expr(&func.body, 1, nodes)?;
+    validate_expr_with_scope(&func.body, 1, nodes, scope)?;
 
     if let Some(doc) = &func.doc {
         validate_no_nul(doc, func.name.as_str(), "@doc")?;
     }
     if let Some(spec) = &func.spec {
-        validate_no_nul(spec, func.name.as_str(), "@spec")?;
+        validate_no_nul_or_newline(spec, func.name.as_str(), "@spec")?;
     }
 
     Ok(())
@@ -612,11 +700,36 @@ fn validate_module_with_budget(m: &ExModule, nodes: &mut usize) -> Result<(), Ex
         validate_no_nul(doc, m.name.as_str(), "@moduledoc")?;
     }
 
+    let mut scope = ModuleScope::default();
     for directive in &m.directives {
         bump_nodes(nodes, "directive")?;
         validate_module_name(&directive.module)?;
         if let Some(opts) = &directive.opts {
-            validate_no_nul(opts, directive.module.as_str(), "directive opts")?;
+            validate_no_nul_or_newline(opts, directive.module.as_str(), "directive opts")?;
+        }
+
+        let raw_mod = directive.module.as_str();
+        match directive.kind {
+            DirectiveKind::Alias => {
+                let alias_name = directive
+                    .opts
+                    .as_deref()
+                    .and_then(parse_alias_as_opt)
+                    .or_else(|| {
+                        if raw_mod.starts_with(':') {
+                            None
+                        } else {
+                            raw_mod.rsplit('.').next()
+                        }
+                    });
+                if let Some(name) = alias_name {
+                    scope.aliases.insert(name.to_string(), raw_mod.to_string());
+                }
+            }
+            DirectiveKind::Import => {
+                scope.imports.push(raw_mod.to_string());
+            }
+            DirectiveKind::Require | DirectiveKind::Use => {}
         }
     }
 
@@ -625,7 +738,7 @@ fn validate_module_with_budget(m: &ExModule, nodes: &mut usize) -> Result<(), Ex
             bump_nodes(nodes, "struct_field")?;
             validate_ident(&field.name)?;
             if let Some(default) = &field.default {
-                validate_expr(default, 1, nodes)?;
+                validate_expr_with_scope(default, 1, nodes, &scope)?;
             }
         }
     }
@@ -633,11 +746,11 @@ fn validate_module_with_budget(m: &ExModule, nodes: &mut usize) -> Result<(), Ex
     for (name, value) in &m.attributes {
         bump_nodes(nodes, "attribute")?;
         validate_ident(name)?;
-        validate_expr(value, 1, nodes)?;
+        validate_expr_with_scope(value, 1, nodes, &scope)?;
     }
 
     for func in &m.functions {
-        validate_function(func, nodes)?;
+        validate_function(func, nodes, &scope)?;
     }
 
     Ok(())
@@ -762,7 +875,9 @@ mod tests {
         for (m, f) in [
             ("Code", "eval_string"),
             ("Code", "eval_quoted"),
+            ("Code", "eval_quoted_with_env"),
             ("Code", "eval_file"),
+            ("Code", "require_file"),
             ("Code", "compile_string"),
             ("Code", "compile_quoted"),
             ("Code", "compile_file"),
@@ -771,6 +886,9 @@ mod tests {
             ("System", "shell"),
             (":erlang", "binary_to_term"),
             (":erlang", "open_port"),
+            (":erlang", "apply"),
+            (":erlang", "binary_to_atom"),
+            (":erlang", "list_to_atom"),
             ("String", "to_atom"),
             ("Kernel", "apply"),
         ] {
@@ -779,7 +897,7 @@ mod tests {
         assert!(!is_unsafe_remote_call("Enum", "map"));
 
         let mut nodes = 0;
-        let local_apply = ExExpr::Call {
+        let local_apply_3 = ExExpr::Call {
             name: Ident("apply".to_string()),
             args: vec![
                 ExExpr::Alias(ModuleName("Enum".to_string())),
@@ -787,9 +905,152 @@ mod tests {
                 ExExpr::List(vec![], None),
             ],
         };
-        let err = validate_expr(&local_apply, 0, &mut nodes).unwrap_err();
+        let err = validate_expr(&local_apply_3, 0, &mut nodes).unwrap_err();
         assert_eq!(err.code, RefusalCode::UnsafeCall);
         assert_eq!(err.ctx.shape_id, refusal_arm::UNSAFE_CALL);
+
+        let mut nodes = 0;
+        let local_apply_2 = ExExpr::Call {
+            name: Ident("apply".to_string()),
+            args: vec![ExExpr::Var("f".to_string()), ExExpr::List(vec![], None)],
+        };
+        let err = validate_expr(&local_apply_2, 0, &mut nodes).unwrap_err();
+        assert_eq!(err.code, RefusalCode::UnsafeCall);
+        assert_eq!(err.ctx.shape_id, refusal_arm::UNSAFE_CALL);
+    }
+
+    fn base_module(directives: Vec<ExDirective>, body: ExExpr, spec: Option<String>) -> ExModule {
+        ExModule {
+            name: ModuleName("MyApp.Test".to_string()),
+            moduledoc: None,
+            directives,
+            struct_def: None,
+            attributes: vec![],
+            functions: vec![ExFunction {
+                kind: DefKind::Def,
+                name: Ident("run".to_string()),
+                params: vec![],
+                guard: None,
+                body,
+                doc: None,
+                spec,
+            }],
+        }
+    }
+
+    #[test]
+    fn rejects_newlines_in_directive_opts_and_spec() {
+        for bad in ["as: S\nSystem.cmd(\"id\", [])", "as: S\rbad", "as: S\0bad"] {
+            let m = base_module(
+                vec![ExDirective {
+                    kind: DirectiveKind::Alias,
+                    module: ModuleName("MyApp.Safe".to_string()),
+                    opts: Some(bad.to_string()),
+                }],
+                ExExpr::Lit(ExLiteral::Atom("ok".to_string())),
+                None,
+            );
+            let err = validate_module(&m).unwrap_err();
+            assert_eq!(err.code, RefusalCode::BadLiteral, "opts={bad:?}");
+        }
+
+        for bad in [
+            "run() :: :ok\nSystem.cmd(\"id\", [])",
+            "run() :: :ok\rbad",
+            "run() :: :ok\0",
+        ] {
+            let m = base_module(
+                vec![],
+                ExExpr::Lit(ExLiteral::Atom("ok".to_string())),
+                Some(bad.to_string()),
+            );
+            let err = validate_module(&m).unwrap_err();
+            assert_eq!(err.code, RefusalCode::BadLiteral, "spec={bad:?}");
+        }
+    }
+
+    #[test]
+    fn rejects_aliased_and_imported_unsafe_calls() {
+        // alias System, as: S; S.cmd("id", [])
+        let aliased_system = base_module(
+            vec![ExDirective {
+                kind: DirectiveKind::Alias,
+                module: ModuleName("System".to_string()),
+                opts: Some("as: S".to_string()),
+            }],
+            ExExpr::RemoteCall {
+                module: ModuleName("S".to_string()),
+                name: Ident("cmd".to_string()),
+                args: vec![
+                    ExExpr::Lit(ExLiteral::String("id".to_string())),
+                    ExExpr::List(vec![], None),
+                ],
+            },
+            None,
+        );
+        let err = validate_module(&aliased_system).unwrap_err();
+        assert_eq!(err.code, RefusalCode::UnsafeCall);
+        assert_eq!(err.ctx.shape_id, refusal_arm::UNSAFE_CALL);
+
+        // alias Code, as: C; C.eval_string("1")
+        let aliased_code = base_module(
+            vec![ExDirective {
+                kind: DirectiveKind::Alias,
+                module: ModuleName("Code".to_string()),
+                opts: Some("as: C".to_string()),
+            }],
+            ExExpr::RemoteCall {
+                module: ModuleName("C".to_string()),
+                name: Ident("eval_string".to_string()),
+                args: vec![ExExpr::Lit(ExLiteral::String("1".to_string()))],
+            },
+            None,
+        );
+        let err = validate_module(&aliased_code).unwrap_err();
+        assert_eq!(err.code, RefusalCode::UnsafeCall);
+        assert_eq!(err.ctx.shape_id, refusal_arm::UNSAFE_CALL);
+
+        // import System; cmd("id", [])
+        let imported_system = base_module(
+            vec![ExDirective {
+                kind: DirectiveKind::Import,
+                module: ModuleName("System".to_string()),
+                opts: None,
+            }],
+            ExExpr::Call {
+                name: Ident("cmd".to_string()),
+                args: vec![
+                    ExExpr::Lit(ExLiteral::String("id".to_string())),
+                    ExExpr::List(vec![], None),
+                ],
+            },
+            None,
+        );
+        let err = validate_module(&imported_system).unwrap_err();
+        assert_eq!(err.code, RefusalCode::UnsafeCall);
+        assert_eq!(err.ctx.shape_id, refusal_arm::UNSAFE_CALL);
+
+        // Safe alias & import continue to pass.
+        let safe = base_module(
+            vec![
+                ExDirective {
+                    kind: DirectiveKind::Alias,
+                    module: ModuleName("MyApp.Repo".to_string()),
+                    opts: None,
+                },
+                ExDirective {
+                    kind: DirectiveKind::Import,
+                    module: ModuleName("Enum".to_string()),
+                    opts: Some("only: [map: 2]".to_string()),
+                },
+            ],
+            ExExpr::Call {
+                name: Ident("map".to_string()),
+                args: vec![ExExpr::List(vec![], None), ExExpr::Var("f".to_string())],
+            },
+            None,
+        );
+        assert!(validate_module(&safe).is_ok());
     }
 
     #[test]
