@@ -8,12 +8,10 @@
 //! included files). Provenance: the ontology in `ontology/statements.ttl` is
 //! extracted from the `Statement` rule of frozen DuckDB PEG commit `b6013f7aa2`.
 //!
-//! Pinned by the court `generated_kinds_match_the_peg_statement_rule`
+//! Pinned by the court `generated_kinds_match_the_committed_grammar`
 //! (tests/duckdb_statement_kinds.rs), which asserts the generated kinds equal
-//! the names parsed from the frozen `.gram` grammar file; that court has an
-//! environmental precondition — the checkout of the grammar must exist at
-//! `GRAM` (frozen-duckdb path), else the court panics loudly, never silently
-//! skips.
+//! the names parsed from the committed `ggen/sql-dialect/ontology/statements.ttl`
+//! grammar ontology.
 
 include!("../ggen/sql-dialect/sql_statement_kinds.rs");
 include!("../ggen/sql-dialect/sql_extensions.rs");

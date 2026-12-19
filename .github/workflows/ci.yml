@@ -362,14 +362,14 @@ jobs:
       - name: Audit Cargo.lock
         run: cargo audit
 
-  # External oracle: the IN-REPO pytest suites (tests_py + the pm4pytest BCBS
-  # driver in tests/) running against the binaries this repo just built.
-  # Chicago-style: real subprocesses, no mocks. Binary resolution: both
-  # conftest.py files derive the repo root from __file__ (GRAPHLAW_REPO is
-  # NOT an override — zero references in tests/ or tests_py/, witnessed
-  # 2026-10-24); GRAPHLAW_TARGET_DIR is the LANE ROOT (tests/conftest.py
-  # joins debug/ itself), so it points at <workspace>/target, never
-  # <workspace>/target/debug. tests_py/conftest.py hardcodes REPO/target/debug
+  # External oracle: the IN-REPO pytest suites (tests_py, including the
+  # pm4pytest BCBS driver in tests_py/bcbs/) running against the binaries this
+  # repo just built. Chicago-style: real subprocesses, no mocks. Binary
+  # resolution: both conftest.py files derive the repo root from __file__
+  # (GRAPHLAW_REPO is NOT an override — zero references in tests_py/,
+  # witnessed 2026-10-24); GRAPHLAW_TARGET_DIR is the LANE ROOT
+  # (tests_py/bcbs/conftest.py joins debug/ itself), so it points at
+  # <workspace>/target, never <workspace>/target/debug. tests_py/conftest.py hardcodes REPO/target/debug
   # for its own bins, matching the default target dir of the build step below.
   # Allow-failure until the suite is stable; flip continue-on-error to false
   # once it has been green across several CI runs.
@@ -390,7 +390,7 @@ jobs:
       # "Could NOT find CURL"; install it before the build runs.
       - name: Install libcurl dev + pkg-config (frozen-duckdb-sys host cmake)
         run: sudo apt-get update && sudo apt-get install -y libcurl4-openssl-dev pkg-config
-      # The BCBS driver conftest (tests/conftest.py) builds the DuckDB-linked
+      # The BCBS driver conftest (tests_py/bcbs/conftest.py) builds the DuckDB-linked
       # wasm artifact itself, which needs WASI_SDK_PATH and the compiled
       # duckdb wasm archives — stage them with the same composite action.
       - name: Stage WASI SDK + duckdb wasm archives
@@ -408,8 +408,8 @@ jobs:
       - name: Run in-repo pytest suite
         env:
           GRAPHLAW_TARGET_DIR: ${{ github.workspace }}/target
-        run: pytest tests_py -v
+        run: pytest tests_py --ignore=tests_py/bcbs -v
       - name: Run BCBS aggregation pytest court
         env:
           GRAPHLAW_TARGET_DIR: ${{ github.workspace }}/target
-        run: pytest tests/test_bcbs_aggregation.py -v
+        run: pytest tests_py/bcbs/test_bcbs_aggregation.py -v

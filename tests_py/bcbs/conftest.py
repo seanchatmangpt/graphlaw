@@ -1,4 +1,4 @@
-"""Lane conftest for the pm4pytest BCBS 239 driver (tests/test_bcbs_aggregation.py).
+"""Lane conftest for the pm4pytest BCBS 239 driver (tests_py/bcbs/test_bcbs_aggregation.py).
 
 Honors GRAPHLAW_TARGET_DIR: every binary the driver consumes is built into the
 lane root (default `target-lane-pm1`) so concurrent lanes never collide. All
@@ -14,7 +14,7 @@ import subprocess
 
 import pytest
 
-REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 WASI_SDK = os.environ.get(
     "WASI_SDK_PATH",

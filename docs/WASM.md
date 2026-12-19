@@ -28,7 +28,7 @@ Build command (root of the repository):
 # crates.io publication UNVERIFIED — Cargo.lock still resolves 2.0.2) internally
 # bridges musl and WASI open flag bitmasks. The wrap shim
 # (tests/fixtures/wasm-shim/glaw_wrap_shim.c/.o) is REQUIRED while Cargo.lock
-# resolves 2.0.2 — see tests/conftest.py WRAP_RUSTFLAGS.
+# resolves 2.0.2 — see tests_py/bcbs/conftest.py WRAP_RUSTFLAGS.
 #
 # WASI_SDK_PATH points at the unpacked engine cache or wasi-sdk root: its
 # sysroot carries the C++ runtime matching libduckdb.a.
