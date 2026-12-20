@@ -1,0 +1,261 @@
+# arrow-blackboard.shapes.ttl - W3C SHACL shapes for the CanonArrow blackboard egress ontology.
+# Namespace bb: <https://graphlaw.dev/arrow-blackboard#>.
+# Aligned with src/egress/arrow.rs (ArrowEgressHeader, 128-byte repr(C, align(64)), magic GLAWARRW).
+# Zero blank nodes: all NodeShape and PropertyShape resources are named IRIs.
+
+@prefix bb: <http://graphlaw.org/arrow-blackboard#> .
+@prefix bbsh: <https://graphlaw.dev/arrow-blackboard/shapes#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+<https://graphlaw.dev/arrow-blackboard/shapes> a owl:Ontology ;
+    rdfs:label "CanonArrow Blackboard SHACL Shapes" ;
+    rdfs:comment "Validates bb:ArrowEgressHeader, bb:BlackboardSlab, bb:ColumnDescriptor, and bb:DualWitnessSeal instances with zero blank-node targets." .
+
+# ---------------------------------------------------------------------------
+# bb:ArrowEgressHeader
+# ---------------------------------------------------------------------------
+
+bbsh:ArrowEgressHeaderShape a sh:NodeShape ;
+    sh:targetClass bb:ArrowEgressHeader ;
+    sh:nodeKind sh:IRI ;
+    sh:property bbsh:ArrowEgressHeader-magic,
+        bbsh:ArrowEgressHeader-schemaVersion,
+        bbsh:ArrowEgressHeader-flags,
+        bbsh:ArrowEgressHeader-batchCount,
+        bbsh:ArrowEgressHeader-payloadOffset,
+        bbsh:ArrowEgressHeader-payloadByteLen,
+        bbsh:ArrowEgressHeader-totalByteLen,
+        bbsh:ArrowEgressHeader-triplesDigest,
+        bbsh:ArrowEgressHeader-columnarDigest .
+
+bbsh:ArrowEgressHeader-magic a sh:PropertyShape ;
+    sh:path bb:magic ;
+    sh:minCount 1 ;
+    sh:maxCount 1 ;
+    sh:datatype xsd:string ;
+    sh:hasValue "GLAWARRW" ;
+    sh:message "[BB-01] ArrowEgressHeader must have bb:magic equal to \"GLAWARRW\"." .
+
+bbsh:ArrowEgressHeader-schemaVersion a sh:PropertyShape ;
+    sh:path bb:schemaVersion ;
+    sh:minCount 1 ;
+    sh:maxCount 1 ;
+    sh:datatype xsd:integer ;
+    sh:hasValue 2 ;
+    sh:message "[BB-02] ArrowEgressHeader must have xsd:integer bb:schemaVersion equal to 2." .
+
+bbsh:ArrowEgressHeader-flags a sh:PropertyShape ;
+    sh:path bb:flags ;
+    sh:minCount 1 ;
+    sh:maxCount 1 ;
+    sh:datatype xsd:integer ;
+    sh:minInclusive 0 ;
+    sh:maxInclusive 7 ;
+    sh:message "[BB-03] ArrowEgressHeader bb:flags must be an xsd:integer in [0, 7] (bits 0..2)." .
+
+bbsh:ArrowEgressHeader-batchCount a sh:PropertyShape ;
+    sh:path bb:batchCount ;
+    sh:minCount 1 ;
+    sh:maxCount 1 ;
+    sh:datatype xsd:integer ;
+    sh:minInclusive 0 ;
+    sh:message "[BB-04] ArrowEgressHeader bb:batchCount must be a non-negative xsd:integer." .
+
+bbsh:ArrowEgressHeader-payloadOffset a sh:PropertyShape ;
+    sh:path bb:payloadOffset ;
+    sh:minCount 1 ;
+    sh:maxCount 1 ;
+    sh:datatype xsd:integer ;
+    sh:hasValue 128 ;
+    sh:message "[BB-05] ArrowEgressHeader must have xsd:integer bb:payloadOffset equal to 128." .
+
+bbsh:ArrowEgressHeader-payloadByteLen a sh:PropertyShape ;
+    sh:path bb:payloadByteLen ;
+    sh:minCount 1 ;
+    sh:maxCount 1 ;
+    sh:datatype xsd:integer ;
+    sh:minInclusive 0 ;
+    sh:message "[BB-06] ArrowEgressHeader bb:payloadByteLen must be a non-negative xsd:integer." .
+
+bbsh:ArrowEgressHeader-totalByteLen a sh:PropertyShape ;
+    sh:path bb:totalByteLen ;
+    sh:minCount 1 ;
+    sh:maxCount 1 ;
+    sh:datatype xsd:integer ;
+    sh:minInclusive 192 ;
+    sh:message "[BB-07] ArrowEgressHeader bb:totalByteLen must be at least 192 (128-byte header + 64-byte trailing pad)." .
+
+bbsh:ArrowEgressHeader-triplesDigest a sh:PropertyShape ;
+    sh:path bb:triplesDigest ;
+    sh:minCount 1 ;
+    sh:maxCount 1 ;
+    sh:datatype xsd:string ;
+    sh:pattern "^[0-9a-f]{64}$" ;
+    sh:message "[BB-08] ArrowEgressHeader bb:triplesDigest must be a 64-character lowercase hex string." .
+
+bbsh:ArrowEgressHeader-columnarDigest a sh:PropertyShape ;
+    sh:path bb:columnarDigest ;
+    sh:minCount 1 ;
+    sh:maxCount 1 ;
+    sh:datatype xsd:string ;
+    sh:pattern "^[0-9a-f]{64}$" ;
+    sh:message "[BB-09] ArrowEgressHeader bb:columnarDigest must be a 64-character lowercase hex string." .
+
+# ---------------------------------------------------------------------------
+# bb:BlackboardSlab
+# ---------------------------------------------------------------------------
+
+bbsh:BlackboardSlabShape a sh:NodeShape ;
+    sh:targetClass bb:BlackboardSlab ;
+    sh:nodeKind sh:IRI ;
+    sh:property bbsh:BlackboardSlab-header,
+        bbsh:BlackboardSlab-epoch,
+        bbsh:BlackboardSlab-seq,
+        bbsh:BlackboardSlab-rowCount,
+        bbsh:BlackboardSlab-column,
+        bbsh:BlackboardSlab-witnessSeal .
+
+bbsh:BlackboardSlab-header a sh:PropertyShape ;
+    sh:path bb:header ;
+    sh:minCount 1 ;
+    sh:maxCount 1 ;
+    sh:nodeKind sh:IRI ;
+    sh:class bb:ArrowEgressHeader ;
+    sh:message "[BB-10] BlackboardSlab must reference exactly one IRI bb:ArrowEgressHeader via bb:header." .
+
+bbsh:BlackboardSlab-epoch a sh:PropertyShape ;
+    sh:path bb:epoch ;
+    sh:minCount 1 ;
+    sh:maxCount 1 ;
+    sh:datatype xsd:integer ;
+    sh:minInclusive 0 ;
+    sh:message "[BB-11] BlackboardSlab bb:epoch must be a non-negative xsd:integer." .
+
+bbsh:BlackboardSlab-seq a sh:PropertyShape ;
+    sh:path bb:seq ;
+    sh:minCount 1 ;
+    sh:maxCount 1 ;
+    sh:datatype xsd:integer ;
+    sh:minInclusive 0 ;
+    sh:message "[BB-12] BlackboardSlab bb:seq must be a non-negative xsd:integer." .
+
+bbsh:BlackboardSlab-rowCount a sh:PropertyShape ;
+    sh:path bb:rowCount ;
+    sh:minCount 1 ;
+    sh:maxCount 1 ;
+    sh:datatype xsd:integer ;
+    sh:minInclusive 0 ;
+    sh:message "[BB-13] BlackboardSlab bb:rowCount must be a non-negative xsd:integer." .
+
+bbsh:BlackboardSlab-column a sh:PropertyShape ;
+    sh:path bb:column ;
+    sh:nodeKind sh:IRI ;
+    sh:class bb:ColumnDescriptor ;
+    sh:message "[BB-14] BlackboardSlab bb:column values must be IRI instances of bb:ColumnDescriptor." .
+
+bbsh:BlackboardSlab-witnessSeal a sh:PropertyShape ;
+    sh:path bb:witnessSeal ;
+    sh:minCount 1 ;
+    sh:maxCount 1 ;
+    sh:nodeKind sh:IRI ;
+    sh:class bb:DualWitnessSeal ;
+    sh:message "[BB-15] BlackboardSlab must reference exactly one IRI bb:DualWitnessSeal via bb:witnessSeal." .
+
+# ---------------------------------------------------------------------------
+# bb:ColumnDescriptor
+# ---------------------------------------------------------------------------
+
+bbsh:ColumnDescriptorShape a sh:NodeShape ;
+    sh:targetClass bb:ColumnDescriptor ;
+    sh:nodeKind sh:IRI ;
+    sh:property bbsh:ColumnDescriptor-columnName,
+        bbsh:ColumnDescriptor-columnIndex,
+        bbsh:ColumnDescriptor-arrowType,
+        bbsh:ColumnDescriptor-nullable .
+
+bbsh:ColumnDescriptor-columnName a sh:PropertyShape ;
+    sh:path bb:columnName ;
+    sh:minCount 1 ;
+    sh:maxCount 1 ;
+    sh:datatype xsd:string ;
+    sh:minLength 1 ;
+    sh:message "[BB-16] ColumnDescriptor must have exactly one non-empty xsd:string bb:columnName." .
+
+bbsh:ColumnDescriptor-columnIndex a sh:PropertyShape ;
+    sh:path bb:columnIndex ;
+    sh:minCount 1 ;
+    sh:maxCount 1 ;
+    sh:datatype xsd:integer ;
+    sh:minInclusive 0 ;
+    sh:message "[BB-17] ColumnDescriptor bb:columnIndex must be a non-negative xsd:integer." .
+
+bbsh:ColumnDescriptor-arrowType a sh:PropertyShape ;
+    sh:path bb:arrowType ;
+    sh:minCount 1 ;
+    sh:maxCount 1 ;
+    sh:datatype xsd:string ;
+    sh:minLength 1 ;
+    sh:message "[BB-18] ColumnDescriptor must have exactly one non-empty xsd:string bb:arrowType." .
+
+bbsh:ColumnDescriptor-nullable a sh:PropertyShape ;
+    sh:path bb:nullable ;
+    sh:minCount 1 ;
+    sh:maxCount 1 ;
+    sh:datatype xsd:boolean ;
+    sh:message "[BB-19] ColumnDescriptor must have exactly one xsd:boolean bb:nullable flag." .
+
+# ---------------------------------------------------------------------------
+# bb:DualWitnessSeal
+# ---------------------------------------------------------------------------
+
+bbsh:DualWitnessSealShape a sh:NodeShape ;
+    sh:targetClass bb:DualWitnessSeal ;
+    sh:nodeKind sh:IRI ;
+    sh:property bbsh:DualWitnessSeal-triplesDigest,
+        bbsh:DualWitnessSeal-columnarDigest,
+        bbsh:DualWitnessSeal-epoch,
+        bbsh:DualWitnessSeal-seq,
+        bbsh:DualWitnessSeal-rowCount .
+
+bbsh:DualWitnessSeal-triplesDigest a sh:PropertyShape ;
+    sh:path bb:triplesDigest ;
+    sh:minCount 1 ;
+    sh:maxCount 1 ;
+    sh:datatype xsd:string ;
+    sh:pattern "^[0-9a-f]{64}$" ;
+    sh:message "[BB-20] DualWitnessSeal bb:triplesDigest must be a 64-character lowercase hex string." .
+
+bbsh:DualWitnessSeal-columnarDigest a sh:PropertyShape ;
+    sh:path bb:columnarDigest ;
+    sh:minCount 1 ;
+    sh:maxCount 1 ;
+    sh:datatype xsd:string ;
+    sh:pattern "^[0-9a-f]{64}$" ;
+    sh:message "[BB-21] DualWitnessSeal bb:columnarDigest must be a 64-character lowercase hex string." .
+
+bbsh:DualWitnessSeal-epoch a sh:PropertyShape ;
+    sh:path bb:epoch ;
+    sh:minCount 1 ;
+    sh:maxCount 1 ;
+    sh:datatype xsd:integer ;
+    sh:minInclusive 0 ;
+    sh:message "[BB-22] DualWitnessSeal bb:epoch must be a non-negative xsd:integer." .
+
+bbsh:DualWitnessSeal-seq a sh:PropertyShape ;
+    sh:path bb:seq ;
+    sh:minCount 1 ;
+    sh:maxCount 1 ;
+    sh:datatype xsd:integer ;
+    sh:minInclusive 0 ;
+    sh:message "[BB-23] DualWitnessSeal bb:seq must be a non-negative xsd:integer." .
+
+bbsh:DualWitnessSeal-rowCount a sh:PropertyShape ;
+    sh:path bb:rowCount ;
+    sh:minCount 1 ;
+    sh:maxCount 1 ;
+    sh:datatype xsd:integer ;
+    sh:minInclusive 0 ;
+    sh:message "[BB-24] DualWitnessSeal bb:rowCount must be a non-negative xsd:integer." .

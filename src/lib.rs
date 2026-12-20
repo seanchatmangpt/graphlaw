@@ -81,6 +81,8 @@ pub mod abi;
 pub mod abi_manifest;
 pub mod admission;
 pub mod attest;
+/// 64-byte aligned Arrow Blackboard (`GLAWARRW` v2) slab, arena, and atomic directory exchange.
+pub mod blackboard;
 pub mod canon;
 pub mod dialect;
 /// CanonArrow dual-witness columnar egress (ADR-CANONARROW).

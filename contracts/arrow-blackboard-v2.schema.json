@@ -1,0 +1,169 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://graphlaw.dev/contracts/arrow-blackboard-v2.schema.json",
+  "title": "GLAWARRW v2 Arrow Blackboard Slab Manifest & Exchange Envelope",
+  "description": "Canonical JSON Schema (Draft 2020-12) for the GLAWARRW v2 dual-witness columnar egress slab manifest and blackboard exchange envelope. Wire framing matches src/egress/arrow.rs (ArrowEgressHeader): 128-byte 64-byte-aligned little-endian header (magic at 0..8, schema_version at 8..10, flags at 10..12, batch_count at 12..16, payload_offset at 16..20, payload_byte_len at 20..28, total_byte_len at 28..36, triples_digest at 36..68, columnar_digest at 68..100, zero-filled reserved region at 100..128) + payload region (payload_byte_len bytes) + 64-byte zero trailing pad. Invariant: total_byte_len == payload_byte_len + 128 + 64.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "magic",
+    "schema_version",
+    "flags",
+    "batch_count",
+    "payload_offset",
+    "payload_byte_len",
+    "total_byte_len",
+    "triples_digest",
+    "columnar_digest",
+    "epoch",
+    "seq",
+    "columns"
+  ],
+  "properties": {
+    "magic": {
+      "type": "string",
+      "const": "GLAWARRW",
+      "description": "Wire magic string matching ArrowEgressHeader::MAGIC (8 bytes at wire offsets 0..8)."
+    },
+    "schema_version": {
+      "type": "integer",
+      "const": 2,
+      "description": "Wire schema version matching ArrowEgressHeader::SCHEMA_VERSION (0x0002, u16 LE at wire offsets 8..10)."
+    },
+    "flags": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 7,
+      "description": "Bitmask of defined ArrowEgressHeader flags (u16 LE at wire offsets 10..12; undefined bits refused per ArrowEgressHeader::FLAGS_MASK = 0x0007): bit 0 (1) = FLAG_HAS_NULLS, bit 1 (2) = FLAG_BIG_ENDIAN, bit 2 (4) = FLAG_STRICT_PROJECTION_ORDER."
+    },
+    "batch_count": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 4294967295,
+      "description": "Number of Apache Arrow record batches in the payload region (u32 LE at wire offsets 12..16)."
+    },
+    "payload_offset": {
+      "type": "integer",
+      "const": 128,
+      "description": "Byte offset of the payload region from start of slab; always 128 (u32 LE at wire offsets 16..20)."
+    },
+    "payload_byte_len": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 18446744073709551615,
+      "description": "Byte length of the Arrow payload region (u64 LE at wire offsets 20..28)."
+    },
+    "total_byte_len": {
+      "type": "integer",
+      "minimum": 192,
+      "maximum": 18446744073709551615,
+      "description": "Total slab byte length including 128-byte header, payload_byte_len bytes of payload, and 64-byte zero trailing pad (u64 LE at wire offsets 28..36). Must equal payload_byte_len + 128 + 64 without u64 overflow."
+    },
+    "triples_digest": {
+      "$ref": "#/$defs/HexDigest32",
+      "description": "Hex-encoded SHA-512[..32] digest over the triples-side witness (32 bytes at wire offsets 36..68)."
+    },
+    "columnar_digest": {
+      "$ref": "#/$defs/HexDigest32",
+      "description": "Hex-encoded SHA-512[..32] digest over the payload region, or SHA-512[..32](b\"CANON_ARROW_EMPTY_V1\") for non-tabular empty results (32 bytes at wire offsets 68..100)."
+    },
+    "epoch": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 18446744073709551615,
+      "description": "Monotonic blackboard exchange epoch identifier (u64)."
+    },
+    "seq": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 18446744073709551615,
+      "description": "Monotonic slab sequence number within the exchange epoch (u64)."
+    },
+    "columns": {
+      "type": "array",
+      "description": "Ordered column schema descriptors for the Arrow record batches in the payload region. When FLAG_STRICT_PROJECTION_ORDER (bit 2) is set, order must match the canonical query projection order.",
+      "items": {
+        "$ref": "#/$defs/ColumnDescriptor"
+      }
+    },
+    "trailing_pad_bytes": {
+      "type": "integer",
+      "const": 64,
+      "description": "Size of the mandatory zero-filled trailing padding region immediately following the payload (always 64 bytes)."
+    },
+    "reserved_region_zero": {
+      "type": "boolean",
+      "const": true,
+      "description": "Attests that wire header reserved bytes at offsets 100..128 are all zero."
+    },
+    "flag_names": {
+      "type": "array",
+      "description": "Optional symbolic names corresponding to bits set in flags.",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "enum": [
+          "HAS_NULLS",
+          "BIG_ENDIAN",
+          "STRICT_PROJECTION_ORDER"
+        ]
+      }
+    }
+  },
+  "$defs": {
+    "HexDigest32": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "minLength": 64,
+      "maxLength": 64,
+      "description": "Lowercase hexadecimal encoding of a 32-byte truncated SHA-512 digest (SHA-512[..32])."
+    },
+    "ColumnDescriptor": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "arrow_type",
+        "nullable"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Column field name."
+        },
+        "arrow_type": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Canonical Apache Arrow logical data type descriptor (e.g. Utf8, Int64, UInt64, Float64, Boolean, Binary, LargeUtf8, Timestamp)."
+        },
+        "nullable": {
+          "type": "boolean",
+          "description": "Whether the column may contain null entries."
+        },
+        "null_count": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 18446744073709551615,
+          "description": "Optional count of null values across all record batches in the slab."
+        },
+        "dictionary_encoded": {
+          "type": "boolean",
+          "description": "Optional indicator that the column uses Arrow dictionary encoding."
+        },
+        "byte_offset": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 18446744073709551615,
+          "description": "Optional byte offset of this column buffer relative to payload_offset."
+        },
+        "byte_len": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 18446744073709551615,
+          "description": "Optional byte length of this column buffer within the payload region."
+        }
+      }
+    }
+  }
+}

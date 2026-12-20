@@ -1,0 +1,516 @@
+@prefix bb:   <http://graphlaw.org/arrow-blackboard#> .
+@prefix owl:  <http://www.w3.org/2002/07/owl#> .
+@prefix rdf:  <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
+
+<http://graphlaw.org/arrow-blackboard#>
+    a owl:Ontology ;
+    rdfs:label "Graphlaw Arrow Blackboard Ontology"@en ;
+    rdfs:comment "OWL/RDFS ontology modeling the CanonArrow dual-witness egress wire header (src/egress/arrow.rs), blackboard arena/slab memory layout, column descriptors, validity bitmaps, dual-witness seals, and H0-H3 horizons. Zero blank nodes."@en ;
+    owl:versionInfo "0.1.0" ;
+    bb:specSource "src/egress/arrow.rs" ,
+                  "src/blackboard.rs" ,
+                  "docs/archive/jira/v26.10.22/ADR-canonarrow-dual-witness-egress.md" .
+
+# =============================================================================
+# Core Classes
+# =============================================================================
+
+bb:BlackboardArena
+    a owl:Class ;
+    rdfs:label "BlackboardArena"@en ;
+    rdfs:comment "64-byte-aligned linear memory arena hosting one or more BlackboardSlab allocations across guest/host view-pinning boundaries."@en .
+
+bb:BlackboardSlab
+    a owl:Class ;
+    rdfs:label "BlackboardSlab"@en ;
+    rdfs:comment "Contiguous, 64-byte-aligned slab inside a BlackboardArena containing an ArrowEgressHeader, uncompressed columnar payload, and trailing zero padding."@en .
+
+bb:ArrowEgressHeader
+    a owl:Class ;
+    rdfs:label "ArrowEgressHeader"@en ;
+    rdfs:comment "Fixed 128-byte, 64-byte-aligned wire header (#[repr(C, align(64))]) for the CanonArrow dual-witness columnar egress payload (src/egress/arrow.rs)."@en ;
+    bb:headerSizeBytes "128"^^xsd:unsignedInt ;
+    bb:alignmentBytes "64"^^xsd:unsignedInt ;
+    bb:trailingPaddingBytes "64"^^xsd:unsignedInt ;
+    bb:wireMagic "GLAWARRW" ;
+    bb:wireSchemaVersion "2"^^xsd:unsignedShort ;
+    bb:fixedPayloadOffset "128"^^xsd:unsignedInt .
+
+bb:ColumnDescriptor
+    a owl:Class ;
+    rdfs:label "ColumnDescriptor"@en ;
+    rdfs:comment "Deterministic descriptor for a single projected column inside an ArrowEgress payload, preserving declared AST projection order."@en .
+
+bb:ValidityBitmap
+    a owl:Class ;
+    rdfs:label "ValidityBitmap"@en ;
+    rdfs:comment "Deterministic Arrow null validity bitmap for a column; unset bits are 0b0 and unused trailing bits are zero-filled."@en .
+
+bb:DualWitnessSeal
+    a owl:Class ;
+    rdfs:label "DualWitnessSeal"@en ;
+    rdfs:comment "Cryptographic dual-witness seal binding triplesDigest and columnarDigest (or CANON_ARROW_EMPTY_V1 for non-tabular results) under receipt_v2."@en ;
+    bb:emptyDomainTag "CANON_ARROW_EMPTY_V1" .
+
+bb:Horizon
+    a owl:Class ;
+    rdfs:label "Horizon"@en ;
+    rdfs:comment "Execution and visibility horizon tier (H0 through H3) governing slab lifetime, mutability, and sealing state."@en .
+
+bb:HeaderFlag
+    a owl:Class ;
+    rdfs:label "HeaderFlag"@en ;
+    rdfs:comment "Named bit flag defined for ArrowEgressHeader.flags (FLAGS_MASK = 0x0007)."@en .
+
+bb:HeaderError
+    a owl:Class ;
+    rdfs:label "HeaderError"@en ;
+    rdfs:comment "Typed admission refusal for ArrowEgressHeader::from_bytes (src/egress/arrow.rs)."@en .
+
+# =============================================================================
+# Horizon Individuals (H0..H3)
+# =============================================================================
+
+bb:H0
+    a bb:Horizon , owl:NamedIndividual ;
+    rdfs:label "H0"@en ;
+    rdfs:comment "Horizon 0: scratch / in-flight guest allocation prior to layout finalization."@en ;
+    bb:horizonRank "0"^^xsd:unsignedInt ;
+    bb:horizonCode "H0" .
+
+bb:H1
+    a bb:Horizon , owl:NamedIndividual ;
+    rdfs:label "H1"@en ;
+    rdfs:comment "Horizon 1: assembled uncompressed columnar slab awaiting dual-witness digest sealing."@en ;
+    bb:horizonRank "1"^^xsd:unsignedInt ;
+    bb:horizonCode "H1" .
+
+bb:H2
+    a bb:Horizon , owl:NamedIndividual ;
+    rdfs:label "H2"@en ;
+    rdfs:comment "Horizon 2: sealed and view-pinned immutable slab admitted for host zero-copy inspection."@en ;
+    bb:horizonRank "2"^^xsd:unsignedInt ;
+    bb:horizonCode "H2" .
+
+bb:H3
+    a bb:Horizon , owl:NamedIndividual ;
+    rdfs:label "H3"@en ;
+    rdfs:comment "Horizon 3: retired slab released back to the arena after receipt verification completes."@en ;
+    bb:horizonRank "3"^^xsd:unsignedInt ;
+    bb:horizonCode "H3" .
+
+# =============================================================================
+# ArrowEgressHeader Flag Individuals (matching src/egress/arrow.rs)
+# =============================================================================
+
+bb:FlagHasNulls
+    a bb:HeaderFlag , owl:NamedIndividual ;
+    rdfs:label "FLAG_HAS_NULLS"@en ;
+    rdfs:comment "Bit 0 (1 << 0): payload contains one or more null values with active ValidityBitmap buffers."@en ;
+    bb:flagBit "0"^^xsd:unsignedShort ;
+    bb:flagMask "1"^^xsd:unsignedShort .
+
+bb:FlagBigEndian
+    a bb:HeaderFlag , owl:NamedIndividual ;
+    rdfs:label "FLAG_BIG_ENDIAN"@en ;
+    rdfs:comment "Bit 1 (1 << 1): big-endian payload marker."@en ;
+    bb:flagBit "1"^^xsd:unsignedShort ;
+    bb:flagMask "2"^^xsd:unsignedShort .
+
+bb:FlagStrictProjectionOrder
+    a bb:HeaderFlag , owl:NamedIndividual ;
+    rdfs:label "FLAG_STRICT_PROJECTION_ORDER"@en ;
+    rdfs:comment "Bit 2 (1 << 2): column order strictly matches the admitted AST projection order."@en ;
+    bb:flagBit "2"^^xsd:unsignedShort ;
+    bb:flagMask "4"^^xsd:unsignedShort .
+
+# =============================================================================
+# ArrowEgressHeader Error Individuals (matching ArrowEgressHeaderError)
+# =============================================================================
+
+bb:ErrBadMagic
+    a bb:HeaderError , owl:NamedIndividual ;
+    rdfs:label "BadMagic"@en ;
+    rdfs:comment "Wire magic did not match GLAWARRW."@en .
+
+bb:ErrBadSchemaVersion
+    a bb:HeaderError , owl:NamedIndividual ;
+    rdfs:label "BadSchemaVersion"@en ;
+    rdfs:comment "Unknown wire schema version (expected 0x0002)."@en .
+
+bb:ErrBadFlags
+    a bb:HeaderError , owl:NamedIndividual ;
+    rdfs:label "BadFlags"@en ;
+    rdfs:comment "Undefined flag bits set outside FLAGS_MASK."@en .
+
+bb:ErrBadPayloadOffset
+    a bb:HeaderError , owl:NamedIndividual ;
+    rdfs:label "BadPayloadOffset"@en ;
+    rdfs:comment "Declared payload_offset was not 128."@en .
+
+bb:ErrBadTotalLen
+    a bb:HeaderError , owl:NamedIndividual ;
+    rdfs:label "BadTotalLen"@en ;
+    rdfs:comment "total_byte_len inconsistent with payload_byte_len + 128 + 64."@en .
+
+bb:ErrReservedNotZero
+    a bb:HeaderError , owl:NamedIndividual ;
+    rdfs:label "ReservedNotZero"@en ;
+    rdfs:comment "Wire reserved region (offsets 100..128) was not zero-filled."@en .
+
+# =============================================================================
+# Object Properties
+# =============================================================================
+
+bb:hasSlab
+    a owl:ObjectProperty ;
+    rdfs:label "hasSlab"@en ;
+    rdfs:comment "Links a BlackboardArena to a BlackboardSlab allocated within it."@en ;
+    rdfs:domain bb:BlackboardArena ;
+    rdfs:range bb:BlackboardSlab .
+
+bb:hasHeader
+    a owl:ObjectProperty , owl:FunctionalProperty ;
+    rdfs:label "hasHeader"@en ;
+    rdfs:comment "Links a BlackboardSlab to its 128-byte ArrowEgressHeader."@en ;
+    rdfs:domain bb:BlackboardSlab ;
+    rdfs:range bb:ArrowEgressHeader .
+
+bb:hasColumn
+    a owl:ObjectProperty ;
+    rdfs:label "hasColumn"@en ;
+    rdfs:comment "Links a BlackboardSlab to a ColumnDescriptor in its Arrow IPC payload."@en ;
+    rdfs:domain bb:BlackboardSlab ;
+    rdfs:range bb:ColumnDescriptor .
+
+bb:hasValidityBitmap
+    a owl:ObjectProperty , owl:FunctionalProperty ;
+    rdfs:label "hasValidityBitmap"@en ;
+    rdfs:comment "Links a ColumnDescriptor to its deterministic ValidityBitmap."@en ;
+    rdfs:domain bb:ColumnDescriptor ;
+    rdfs:range bb:ValidityBitmap .
+
+bb:hasSeal
+    a owl:ObjectProperty , owl:FunctionalProperty ;
+    rdfs:label "hasSeal"@en ;
+    rdfs:comment "Links a BlackboardSlab to its DualWitnessSeal."@en ;
+    rdfs:domain bb:BlackboardSlab ;
+    rdfs:range bb:DualWitnessSeal .
+
+bb:hasHorizon
+    a owl:ObjectProperty , owl:FunctionalProperty ;
+    rdfs:label "hasHorizon"@en ;
+    rdfs:comment "Assigns a BlackboardSlab to its current Horizon (H0..H3)."@en ;
+    rdfs:domain bb:BlackboardSlab ;
+    rdfs:range bb:Horizon .
+
+bb:hasFlag
+    a owl:ObjectProperty ;
+    rdfs:label "hasFlag"@en ;
+    rdfs:comment "Links an ArrowEgressHeader to an active HeaderFlag bit."@en ;
+    rdfs:domain bb:ArrowEgressHeader ;
+    rdfs:range bb:HeaderFlag .
+
+bb:nextHorizon
+    a owl:ObjectProperty , owl:FunctionalProperty ;
+    rdfs:label "nextHorizon"@en ;
+    rdfs:comment "Linear progression between consecutive Horizon tiers."@en ;
+    rdfs:domain bb:Horizon ;
+    rdfs:range bb:Horizon .
+
+bb:H0 bb:nextHorizon bb:H1 .
+bb:H1 bb:nextHorizon bb:H2 .
+bb:H2 bb:nextHorizon bb:H3 .
+
+# =============================================================================
+# Datatype Properties — ArrowEgressHeader Wire Fields (src/egress/arrow.rs)
+# =============================================================================
+
+bb:magic
+    a owl:DatatypeProperty , owl:FunctionalProperty ;
+    rdfs:label "magic"@en ;
+    rdfs:comment "8-byte wire magic identifier at offsets 0..8; constant b\"GLAWARRW\"."@en ;
+    rdfs:domain bb:ArrowEgressHeader ;
+    rdfs:range xsd:string ;
+    bb:wireOffset "0"^^xsd:unsignedInt ;
+    bb:wireWidth "8"^^xsd:unsignedInt .
+
+bb:schemaVersion
+    a owl:DatatypeProperty , owl:FunctionalProperty ;
+    rdfs:label "schema_version"@en ;
+    rdfs:comment "Little-endian u16 wire schema version at offsets 8..10; constant 0x0002."@en ;
+    rdfs:domain bb:ArrowEgressHeader ;
+    rdfs:range xsd:unsignedShort ;
+    bb:wireOffset "8"^^xsd:unsignedInt ;
+    bb:wireWidth "2"^^xsd:unsignedInt .
+
+bb:flags
+    a owl:DatatypeProperty , owl:FunctionalProperty ;
+    rdfs:label "flags"@en ;
+    rdfs:comment "Little-endian u16 flag bitfield at offsets 10..12 (bit0 HasNulls, bit1 BigEndian, bit2 StrictProjectionOrder)."@en ;
+    rdfs:domain bb:ArrowEgressHeader ;
+    rdfs:range xsd:unsignedShort ;
+    bb:wireOffset "10"^^xsd:unsignedInt ;
+    bb:wireWidth "2"^^xsd:unsignedInt .
+
+bb:batchCount
+    a owl:DatatypeProperty , owl:FunctionalProperty ;
+    rdfs:label "batch_count"@en ;
+    rdfs:comment "Little-endian u32 record batch count at offsets 12..16."@en ;
+    rdfs:domain bb:ArrowEgressHeader ;
+    rdfs:range xsd:unsignedInt ;
+    bb:wireOffset "12"^^xsd:unsignedInt ;
+    bb:wireWidth "4"^^xsd:unsignedInt .
+
+bb:payloadOffset
+    a owl:DatatypeProperty , owl:FunctionalProperty ;
+    rdfs:label "payload_offset"@en ;
+    rdfs:comment "Little-endian u32 byte offset of the payload region at offsets 16..20; always 128."@en ;
+    rdfs:domain bb:ArrowEgressHeader ;
+    rdfs:range xsd:unsignedInt ;
+    bb:wireOffset "16"^^xsd:unsignedInt ;
+    bb:wireWidth "4"^^xsd:unsignedInt .
+
+bb:payloadByteLen
+    a owl:DatatypeProperty , owl:FunctionalProperty ;
+    rdfs:label "payload_byte_len"@en ;
+    rdfs:comment "Little-endian u64 length of the payload region in bytes at offsets 20..28."@en ;
+    rdfs:domain bb:ArrowEgressHeader ;
+    rdfs:range xsd:unsignedLong ;
+    bb:wireOffset "20"^^xsd:unsignedInt ;
+    bb:wireWidth "8"^^xsd:unsignedInt .
+
+bb:totalByteLen
+    a owl:DatatypeProperty , owl:FunctionalProperty ;
+    rdfs:label "total_byte_len"@en ;
+    rdfs:comment "Little-endian u64 total length (payload + 128 header + 64 trailing padding) at offsets 28..36."@en ;
+    rdfs:domain bb:ArrowEgressHeader ;
+    rdfs:range xsd:unsignedLong ;
+    bb:wireOffset "28"^^xsd:unsignedInt ;
+    bb:wireWidth "8"^^xsd:unsignedInt .
+
+bb:triplesDigest
+    a owl:DatatypeProperty , owl:FunctionalProperty ;
+    rdfs:label "triples_digest"@en ;
+    rdfs:comment "32-byte SHA-512[..32] digest over the triples-side witness at header offsets 36..68."@en ;
+    rdfs:domain bb:ArrowEgressHeader ;
+    rdfs:range xsd:hexBinary ;
+    bb:wireOffset "36"^^xsd:unsignedInt ;
+    bb:wireWidth "32"^^xsd:unsignedInt .
+
+bb:columnarDigest
+    a owl:DatatypeProperty , owl:FunctionalProperty ;
+    rdfs:label "columnar_digest"@en ;
+    rdfs:comment "32-byte SHA-512[..32] digest over the payload region at header offsets 68..100 (or SHA-512-32(b\"CANON_ARROW_EMPTY_V1\") when non-tabular)."@en ;
+    rdfs:domain bb:ArrowEgressHeader ;
+    rdfs:range xsd:hexBinary ;
+    bb:wireOffset "68"^^xsd:unsignedInt ;
+    bb:wireWidth "32"^^xsd:unsignedInt .
+
+bb:reserved
+    a owl:DatatypeProperty , owl:FunctionalProperty ;
+    rdfs:label "reserved"@en ;
+    rdfs:comment "Zero-filled reserved tail; 24-byte struct field in repr(C, align(64)) and wire offsets 100..128 (28 bytes zero-filled in to_bytes/from_bytes)."@en ;
+    rdfs:domain bb:ArrowEgressHeader ;
+    rdfs:range xsd:hexBinary ;
+    bb:wireOffset "100"^^xsd:unsignedInt ;
+    bb:wireWidth "28"^^xsd:unsignedInt .
+
+# =============================================================================
+# Datatype Properties — Arena, Slab, Column, Bitmap, Seal, Horizon, Metadata
+# =============================================================================
+
+bb:arenaCapacityBytes
+    a owl:DatatypeProperty , owl:FunctionalProperty ;
+    rdfs:label "arenaCapacityBytes"@en ;
+    rdfs:domain bb:BlackboardArena ;
+    rdfs:range xsd:unsignedLong .
+
+bb:arenaUsedBytes
+    a owl:DatatypeProperty , owl:FunctionalProperty ;
+    rdfs:label "arenaUsedBytes"@en ;
+    rdfs:domain bb:BlackboardArena ;
+    rdfs:range xsd:unsignedLong .
+
+bb:slabOffset
+    a owl:DatatypeProperty , owl:FunctionalProperty ;
+    rdfs:label "slabOffset"@en ;
+    rdfs:domain bb:BlackboardSlab ;
+    rdfs:range xsd:unsignedLong .
+
+bb:slabByteLen
+    a owl:DatatypeProperty , owl:FunctionalProperty ;
+    rdfs:label "slabByteLen"@en ;
+    rdfs:domain bb:BlackboardSlab ;
+    rdfs:range xsd:unsignedLong .
+
+bb:slabPinned
+    a owl:DatatypeProperty , owl:FunctionalProperty ;
+    rdfs:label "slabPinned"@en ;
+    rdfs:comment "True while the host holds an immutable read-only pinned slice preventing memory.grow re-entry."@en ;
+    rdfs:domain bb:BlackboardSlab ;
+    rdfs:range xsd:boolean .
+
+bb:columnOrdinal
+    a owl:DatatypeProperty , owl:FunctionalProperty ;
+    rdfs:label "columnOrdinal"@en ;
+    rdfs:comment "Zero-based column position matching declared AST projection order."@en ;
+    rdfs:domain bb:ColumnDescriptor ;
+    rdfs:range xsd:unsignedInt .
+
+bb:columnName
+    a owl:DatatypeProperty , owl:FunctionalProperty ;
+    rdfs:label "columnName"@en ;
+    rdfs:domain bb:ColumnDescriptor ;
+    rdfs:range xsd:string .
+
+bb:columnTypeName
+    a owl:DatatypeProperty , owl:FunctionalProperty ;
+    rdfs:label "columnTypeName"@en ;
+    rdfs:domain bb:ColumnDescriptor ;
+    rdfs:range xsd:string .
+
+bb:nullable
+    a owl:DatatypeProperty , owl:FunctionalProperty ;
+    rdfs:label "nullable"@en ;
+    rdfs:domain bb:ColumnDescriptor ;
+    rdfs:range xsd:boolean .
+
+bb:dataOffset
+    a owl:DatatypeProperty , owl:FunctionalProperty ;
+    rdfs:label "dataOffset"@en ;
+    rdfs:domain bb:ColumnDescriptor ;
+    rdfs:range xsd:unsignedLong .
+
+bb:dataByteLen
+    a owl:DatatypeProperty , owl:FunctionalProperty ;
+    rdfs:label "dataByteLen"@en ;
+    rdfs:domain bb:ColumnDescriptor ;
+    rdfs:range xsd:unsignedLong .
+
+bb:bitmapOffset
+    a owl:DatatypeProperty , owl:FunctionalProperty ;
+    rdfs:label "bitmapOffset"@en ;
+    rdfs:domain bb:ValidityBitmap ;
+    rdfs:range xsd:unsignedLong .
+
+bb:bitmapByteLen
+    a owl:DatatypeProperty , owl:FunctionalProperty ;
+    rdfs:label "bitmapByteLen"@en ;
+    rdfs:domain bb:ValidityBitmap ;
+    rdfs:range xsd:unsignedLong .
+
+bb:bitCount
+    a owl:DatatypeProperty , owl:FunctionalProperty ;
+    rdfs:label "bitCount"@en ;
+    rdfs:domain bb:ValidityBitmap ;
+    rdfs:range xsd:unsignedLong .
+
+bb:nullCount
+    a owl:DatatypeProperty , owl:FunctionalProperty ;
+    rdfs:label "nullCount"@en ;
+    rdfs:domain bb:ValidityBitmap ;
+    rdfs:range xsd:unsignedLong .
+
+bb:trailingBitsZeroed
+    a owl:DatatypeProperty , owl:FunctionalProperty ;
+    rdfs:label "trailingBitsZeroed"@en ;
+    rdfs:domain bb:ValidityBitmap ;
+    rdfs:range xsd:boolean .
+
+bb:sealTriplesDigest
+    a owl:DatatypeProperty , owl:FunctionalProperty ;
+    rdfs:label "sealTriplesDigest"@en ;
+    rdfs:domain bb:DualWitnessSeal ;
+    rdfs:range xsd:hexBinary .
+
+bb:sealColumnarDigest
+    a owl:DatatypeProperty , owl:FunctionalProperty ;
+    rdfs:label "sealColumnarDigest"@en ;
+    rdfs:domain bb:DualWitnessSeal ;
+    rdfs:range xsd:hexBinary .
+
+bb:receiptDigest
+    a owl:DatatypeProperty , owl:FunctionalProperty ;
+    rdfs:label "receiptDigest"@en ;
+    rdfs:domain bb:DualWitnessSeal ;
+    rdfs:range xsd:hexBinary .
+
+bb:sealedAtEpoch
+    a owl:DatatypeProperty , owl:FunctionalProperty ;
+    rdfs:label "sealedAtEpoch"@en ;
+    rdfs:domain bb:DualWitnessSeal ;
+    rdfs:range xsd:unsignedLong .
+
+bb:emptyDomainTag
+    a owl:DatatypeProperty ;
+    rdfs:label "emptyDomainTag"@en ;
+    rdfs:range xsd:string .
+
+bb:horizonRank
+    a owl:DatatypeProperty , owl:FunctionalProperty ;
+    rdfs:label "horizonRank"@en ;
+    rdfs:domain bb:Horizon ;
+    rdfs:range xsd:unsignedInt .
+
+bb:horizonCode
+    a owl:DatatypeProperty , owl:FunctionalProperty ;
+    rdfs:label "horizonCode"@en ;
+    rdfs:domain bb:Horizon ;
+    rdfs:range xsd:string .
+
+bb:flagBit
+    a owl:DatatypeProperty , owl:FunctionalProperty ;
+    rdfs:label "flagBit"@en ;
+    rdfs:domain bb:HeaderFlag ;
+    rdfs:range xsd:unsignedShort .
+
+bb:flagMask
+    a owl:DatatypeProperty , owl:FunctionalProperty ;
+    rdfs:label "flagMask"@en ;
+    rdfs:domain bb:HeaderFlag ;
+    rdfs:range xsd:unsignedShort .
+
+bb:headerSizeBytes
+    a owl:DatatypeProperty ;
+    rdfs:label "headerSizeBytes"@en ;
+    rdfs:range xsd:unsignedInt .
+
+bb:alignmentBytes
+    a owl:DatatypeProperty ;
+    rdfs:label "alignmentBytes"@en ;
+    rdfs:range xsd:unsignedInt .
+
+bb:trailingPaddingBytes
+    a owl:DatatypeProperty ;
+    rdfs:label "trailingPaddingBytes"@en ;
+    rdfs:range xsd:unsignedInt .
+
+bb:wireMagic
+    a owl:DatatypeProperty ;
+    rdfs:label "wireMagic"@en ;
+    rdfs:range xsd:string .
+
+bb:wireSchemaVersion
+    a owl:DatatypeProperty ;
+    rdfs:label "wireSchemaVersion"@en ;
+    rdfs:range xsd:unsignedShort .
+
+bb:fixedPayloadOffset
+    a owl:DatatypeProperty ;
+    rdfs:label "fixedPayloadOffset"@en ;
+    rdfs:range xsd:unsignedInt .
+
+bb:wireOffset
+    a owl:AnnotationProperty ;
+    rdfs:label "wireOffset"@en .
+
+bb:wireWidth
+    a owl:AnnotationProperty ;
+    rdfs:label "wireWidth"@en .
+
+bb:specSource
+    a owl:AnnotationProperty ;
+    rdfs:label "specSource"@en .

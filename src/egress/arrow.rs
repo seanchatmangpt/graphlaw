@@ -52,6 +52,8 @@ impl ArrowEgressHeader {
     pub const SCHEMA_VERSION: u16 = 0x0002;
     /// Byte offset of the payload region.
     pub const PAYLOAD_OFFSET: u32 = 128;
+    /// Trailing zero-padding size in bytes.
+    pub const TRAILING_PAD: usize = 64;
 
     /// flags bit0
     pub const FLAG_HAS_NULLS: u16 = 1 << 0;
@@ -132,6 +134,62 @@ impl ArrowEgressHeader {
             reserved: [0u8; 24],
         })
     }
+
+    /// Frame a payload into `[128B header][payload][64B zero pad]`.
+    pub fn frame_bytes(&self, payload: &[u8]) -> Result<Vec<u8>, ArrowEgressHeaderError> {
+        if self.payload_offset != Self::PAYLOAD_OFFSET {
+            return Err(ArrowEgressHeaderError::BadPayloadOffset(
+                self.payload_offset,
+            ));
+        }
+        let payload_len = payload.len() as u64;
+        if self.payload_byte_len != payload_len {
+            return Err(ArrowEgressHeaderError::BadLength);
+        }
+        let expected_total = payload_len.checked_add(Self::SIZE as u64 + Self::TRAILING_PAD as u64);
+        if expected_total != Some(self.total_byte_len) {
+            return Err(ArrowEgressHeaderError::BadTotalLen {
+                payload_byte_len: self.payload_byte_len,
+                total_byte_len: self.total_byte_len,
+            });
+        }
+        if self.reserved != [0u8; 24] {
+            return Err(ArrowEgressHeaderError::ReservedNotZero);
+        }
+        let mut out = Vec::with_capacity(Self::SIZE + payload.len() + Self::TRAILING_PAD);
+        out.extend_from_slice(&self.to_bytes());
+        out.extend_from_slice(payload);
+        out.resize(Self::SIZE + payload.len() + Self::TRAILING_PAD, 0);
+        Ok(out)
+    }
+
+    /// Parse and verify a framed payload `[128B header][payload][64B zero pad]`.
+    pub fn unframe_and_verify(frame: &[u8]) -> Result<(Self, &[u8]), ArrowEgressHeaderError> {
+        if frame.len() < Self::SIZE + Self::TRAILING_PAD {
+            return Err(ArrowEgressHeaderError::BadLength);
+        }
+        let header_bytes: &[u8; Self::SIZE] = frame[..Self::SIZE]
+            .try_into()
+            .map_err(|_| ArrowEgressHeaderError::BadLength)?;
+        let header = Self::from_bytes(header_bytes)?;
+        if header.total_byte_len != frame.len() as u64 {
+            return Err(ArrowEgressHeaderError::BadTotalLen {
+                payload_byte_len: header.payload_byte_len,
+                total_byte_len: header.total_byte_len,
+            });
+        }
+        let payload_end = frame.len() - Self::TRAILING_PAD;
+        let payload = &frame[Self::SIZE..payload_end];
+        let pad = &frame[payload_end..];
+        if pad.iter().any(|&b| b != 0) {
+            return Err(ArrowEgressHeaderError::TrailingPadNotZero);
+        }
+        let actual_digest = crate::canon::sha512_32(payload);
+        if !crate::canon::ct_eq_bytes(&actual_digest, &header.columnar_digest) {
+            return Err(ArrowEgressHeaderError::DigestMismatch);
+        }
+        Ok((header, payload))
+    }
 }
 
 impl ArrowEgressHeader {
@@ -161,6 +219,12 @@ pub enum ArrowEgressHeaderError {
     },
     /// Reserved region was not zero-filled.
     ReservedNotZero,
+    /// Frame or payload byte length was invalid.
+    BadLength,
+    /// Payload `SHA-512[..32]` did not match `columnar_digest`.
+    DigestMismatch,
+    /// Trailing 64-byte padding was not zero-filled.
+    TrailingPadNotZero,
 }
 
 /// Domain null digest: `H_columnar_empty = SHA-512-32(b"CANON_ARROW_EMPTY_V1")`
@@ -256,6 +320,101 @@ mod tests {
         assert_eq!(
             ArrowEgressHeader::from_bytes(&bytes),
             Err(ArrowEgressHeaderError::ReservedNotZero)
+        );
+    }
+
+    #[test]
+    fn frame_and_unframe_round_trip() {
+        let payload = b"canonarrow-payload-bytes";
+        let digest = crate::canon::sha512_32(payload);
+        let h = ArrowEgressHeader {
+            magic: ArrowEgressHeader::MAGIC,
+            schema_version: ArrowEgressHeader::SCHEMA_VERSION,
+            flags: ArrowEgressHeader::FLAG_STRICT_PROJECTION_ORDER,
+            batch_count: 1,
+            payload_offset: ArrowEgressHeader::PAYLOAD_OFFSET,
+            payload_byte_len: payload.len() as u64,
+            total_byte_len: (ArrowEgressHeader::SIZE
+                + payload.len()
+                + ArrowEgressHeader::TRAILING_PAD) as u64,
+            triples_digest: [0x33; 32],
+            columnar_digest: digest,
+            reserved: [0u8; 24],
+        };
+        let frame = h.frame_bytes(payload).expect("frame_bytes");
+        assert_eq!(
+            frame.len(),
+            ArrowEgressHeader::SIZE + payload.len() + ArrowEgressHeader::TRAILING_PAD
+        );
+        assert!(
+            frame[frame.len() - ArrowEgressHeader::TRAILING_PAD..]
+                .iter()
+                .all(|&b| b == 0)
+        );
+
+        let (parsed, out_payload) =
+            ArrowEgressHeader::unframe_and_verify(&frame).expect("unframe_and_verify");
+        assert_eq!(parsed, h);
+        assert_eq!(out_payload, payload);
+    }
+
+    #[test]
+    fn unframe_refuses_one_bit_payload_tamper() {
+        let payload = b"tamper-me";
+        let h = ArrowEgressHeader {
+            magic: ArrowEgressHeader::MAGIC,
+            schema_version: ArrowEgressHeader::SCHEMA_VERSION,
+            flags: 0,
+            batch_count: 1,
+            payload_offset: ArrowEgressHeader::PAYLOAD_OFFSET,
+            payload_byte_len: payload.len() as u64,
+            total_byte_len: (ArrowEgressHeader::SIZE
+                + payload.len()
+                + ArrowEgressHeader::TRAILING_PAD) as u64,
+            triples_digest: [0u8; 32],
+            columnar_digest: crate::canon::sha512_32(payload),
+            reserved: [0u8; 24],
+        };
+        let mut frame = h.frame_bytes(payload).expect("frame_bytes");
+        frame[ArrowEgressHeader::SIZE] ^= 0x01;
+        assert_eq!(
+            ArrowEgressHeader::unframe_and_verify(&frame),
+            Err(ArrowEgressHeaderError::DigestMismatch)
+        );
+    }
+
+    #[test]
+    fn unframe_refuses_nonzero_trailing_pad() {
+        let payload = b"pad-check";
+        let h = ArrowEgressHeader {
+            magic: ArrowEgressHeader::MAGIC,
+            schema_version: ArrowEgressHeader::SCHEMA_VERSION,
+            flags: 0,
+            batch_count: 1,
+            payload_offset: ArrowEgressHeader::PAYLOAD_OFFSET,
+            payload_byte_len: payload.len() as u64,
+            total_byte_len: (ArrowEgressHeader::SIZE
+                + payload.len()
+                + ArrowEgressHeader::TRAILING_PAD) as u64,
+            triples_digest: [0u8; 32],
+            columnar_digest: crate::canon::sha512_32(payload),
+            reserved: [0u8; 24],
+        };
+        let mut frame = h.frame_bytes(payload).expect("frame_bytes");
+        let last = frame.len() - 1;
+        frame[last] = 0x01;
+        assert_eq!(
+            ArrowEgressHeader::unframe_and_verify(&frame),
+            Err(ArrowEgressHeaderError::TrailingPadNotZero)
+        );
+    }
+
+    #[test]
+    fn unframe_refuses_truncated_frame() {
+        let short = [0u8; ArrowEgressHeader::SIZE + ArrowEgressHeader::TRAILING_PAD - 1];
+        assert_eq!(
+            ArrowEgressHeader::unframe_and_verify(&short),
+            Err(ArrowEgressHeaderError::BadLength)
         );
     }
 
