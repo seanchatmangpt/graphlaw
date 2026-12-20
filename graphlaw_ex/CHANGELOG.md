@@ -7,7 +7,9 @@ versions matching `mix.exs`.
 
 - Version moves from `26.11.25` to `26.12.1` (`mix.exs`), aligned with the workspace
   `Cargo.toml` and the root `CHANGELOG.md` `[v26.12.1]` entry (purrdf 5.1.0 from crates.io).
-  The `priv/graphlaw/MANIFEST.json` pins are regenerated from the 26.12.1 engine build.
+  Engine artifacts (`priv/graphlaw/MANIFEST.json`, `lib/graphlaw_ex/capability/registry.ex`)
+  still pin engine `26.11.25`; the pins were NOT regenerated from a `26.12.1` engine build —
+  only the package version in `mix.exs` moved to `26.12.1`.
 
 ## 26.11.25
 
