@@ -1,0 +1,165 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://graphlaw.dev/contracts/loop-0xauto-v26.12.19.schema.json",
+  "title": "LOOP-0xAUTO v26.12.19 Receipt & Chain Schema",
+  "description": "Canonical JSON Schema (Draft 2020-12) defining LoopReceipt and LoopChain for the LOOP-0xAUTO v26.12.19 fail-closed autonomous execution loop. Enforces single-WIP trunk discipline (wip_active <= 1, wip_ceiling == 1), 64-hex digest chaining (prev_digest -> state_digest), bounded state transitions, and non-negative replan_depth.",
+  "oneOf": [
+    {
+      "$ref": "#/$defs/LoopReceipt"
+    },
+    {
+      "$ref": "#/$defs/LoopChain"
+    }
+  ],
+  "$defs": {
+    "HexDigest32": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "minLength": 64,
+      "maxLength": 64,
+      "description": "Lowercase hexadecimal encoding of a 32-byte digest (64 hex characters)."
+    },
+    "LoopState": {
+      "type": "string",
+      "enum": [
+        "sense",
+        "ingest",
+        "validate",
+        "mutate",
+        "verify",
+        "commit",
+        "rollback",
+        "refused"
+      ],
+      "description": "Canonical LOOP-0xAUTO v26.12.19 lifecycle state."
+    },
+    "LoopReceipt": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "epoch",
+        "seq",
+        "state",
+        "prev_digest",
+        "state_digest",
+        "replan_depth",
+        "wip_active",
+        "wip_ceiling"
+      ],
+      "properties": {
+        "protocol": {
+          "type": "string",
+          "const": "LOOP-0xAUTO",
+          "description": "Optional protocol identifier."
+        },
+        "schema_version": {
+          "type": "string",
+          "const": "v26.12.19",
+          "description": "Optional contract version identifier."
+        },
+        "epoch": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 18446744073709551615,
+          "description": "Monotonic loop epoch identifier (u64)."
+        },
+        "seq": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 18446744073709551615,
+          "description": "Monotonic receipt sequence number within the epoch (u64)."
+        },
+        "state": {
+          "$ref": "#/$defs/LoopState",
+          "description": "Current LOOP-0xAUTO state recorded by this receipt."
+        },
+        "prev_digest": {
+          "$ref": "#/$defs/HexDigest32",
+          "description": "64-hex digest of the immediately preceding receipt state (or zero/genesis digest when seq == 0)."
+        },
+        "state_digest": {
+          "$ref": "#/$defs/HexDigest32",
+          "description": "64-hex digest attesting the state snapshot at this receipt."
+        },
+        "replan_depth": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Non-negative count of replan transitions taken within the current loop iteration."
+        },
+        "wip_active": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "Number of active in-flight work items; must not exceed wip_ceiling (1)."
+        },
+        "wip_ceiling": {
+          "type": "integer",
+          "const": 1,
+          "description": "Hard trunk WIP ceiling; always 1 under LOOP-0xAUTO v26.12.19."
+        },
+        "refusal_code": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Optional deterministic refusal code when state is 'refused'."
+        },
+        "reason": {
+          "type": "string",
+          "description": "Optional human-readable diagnostic reason for rollback or refusal."
+        },
+        "timestamp_ns": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Optional monotonic or Unix epoch timestamp in nanoseconds."
+        }
+      }
+    },
+    "LoopChain": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "epoch",
+        "wip_ceiling",
+        "receipts"
+      ],
+      "properties": {
+        "protocol": {
+          "type": "string",
+          "const": "LOOP-0xAUTO",
+          "description": "Optional protocol identifier."
+        },
+        "schema_version": {
+          "type": "string",
+          "const": "v26.12.19",
+          "description": "Optional contract version identifier."
+        },
+        "epoch": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 18446744073709551615,
+          "description": "Monotonic loop epoch identifier shared by the chain (u64)."
+        },
+        "wip_ceiling": {
+          "type": "integer",
+          "const": 1,
+          "description": "Hard trunk WIP ceiling for the chain; always 1 under LOOP-0xAUTO v26.12.19."
+        },
+        "genesis_digest": {
+          "$ref": "#/$defs/HexDigest32",
+          "description": "Optional 64-hex genesis digest anchoring receipts[0].prev_digest."
+        },
+        "head_digest": {
+          "$ref": "#/$defs/HexDigest32",
+          "description": "Optional 64-hex digest matching the final receipt's state_digest."
+        },
+        "receipts": {
+          "type": "array",
+          "minItems": 1,
+          "description": "Ordered sequence of LoopReceipt entries linked by prev_digest -> state_digest.",
+          "items": {
+            "$ref": "#/$defs/LoopReceipt"
+          }
+        }
+      }
+    }
+  }
+}

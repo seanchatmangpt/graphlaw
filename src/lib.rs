@@ -81,6 +81,8 @@ pub mod abi;
 pub mod abi_manifest;
 pub mod admission;
 pub mod attest;
+/// Deterministic `LOOP-0xAUTO` v26.12.19 autonomic cybernetic loop state machine and receipt chain.
+pub mod autonomic_loop;
 /// 64-byte aligned Arrow Blackboard (`GLAWARRW` v2) slab, arena, and atomic directory exchange.
 pub mod blackboard;
 pub mod canon;

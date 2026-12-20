@@ -1,0 +1,96 @@
+# loop-0xauto-v26.12.19.shapes.ttl - W3C SHACL shapes for the 0xAUTO loop ontology.
+# Namespace loop: <http://graphlaw.org/loop-0xauto#>.
+# Zero blank nodes: all NodeShape and PropertyShape resources are named IRIs,
+# and closed enumerations use sh:pattern instead of RDF list sh:in.
+
+@prefix loop: <http://graphlaw.org/loop-0xauto#> .
+@prefix loopsh: <http://graphlaw.org/loop-0xauto/shapes#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+<http://graphlaw.org/loop-0xauto/shapes> a owl:Ontology ;
+    rdfs:label "0xAUTO Loop SHACL Shapes (v26.12.19)" ;
+    rdfs:comment "Validates loop:LoopReceipt instances with strictly zero blank nodes and zero blank-node targets." .
+
+# ---------------------------------------------------------------------------
+# loop:LoopReceipt
+# ---------------------------------------------------------------------------
+
+loopsh:LoopReceiptShape a sh:NodeShape ;
+    sh:targetClass loop:LoopReceipt ;
+    sh:nodeKind sh:IRI ;
+    sh:property loopsh:LoopReceipt-epoch,
+        loopsh:LoopReceipt-seq,
+        loopsh:LoopReceipt-replanDepth,
+        loopsh:LoopReceipt-wipActive,
+        loopsh:LoopReceipt-wipCeiling,
+        loopsh:LoopReceipt-state,
+        loopsh:LoopReceipt-prevDigest,
+        loopsh:LoopReceipt-stateDigest .
+
+loopsh:LoopReceipt-epoch a sh:PropertyShape ;
+    sh:path loop:epoch ;
+    sh:minCount 1 ;
+    sh:maxCount 1 ;
+    sh:datatype xsd:integer ;
+    sh:minInclusive 0 ;
+    sh:message "[LOOP-01] LoopReceipt loop:epoch must be a single non-negative xsd:integer." .
+
+loopsh:LoopReceipt-seq a sh:PropertyShape ;
+    sh:path loop:seq ;
+    sh:minCount 1 ;
+    sh:maxCount 1 ;
+    sh:datatype xsd:integer ;
+    sh:minInclusive 0 ;
+    sh:message "[LOOP-02] LoopReceipt loop:seq must be a single non-negative xsd:integer." .
+
+loopsh:LoopReceipt-replanDepth a sh:PropertyShape ;
+    sh:path loop:replanDepth ;
+    sh:minCount 1 ;
+    sh:maxCount 1 ;
+    sh:datatype xsd:integer ;
+    sh:minInclusive 0 ;
+    sh:message "[LOOP-03] LoopReceipt loop:replanDepth must be a single non-negative xsd:integer." .
+
+loopsh:LoopReceipt-wipActive a sh:PropertyShape ;
+    sh:path loop:wipActive ;
+    sh:minCount 1 ;
+    sh:maxCount 1 ;
+    sh:datatype xsd:integer ;
+    sh:minInclusive 0 ;
+    sh:maxInclusive 1 ;
+    sh:message "[LOOP-04] LoopReceipt loop:wipActive must be a single xsd:integer in [0, 1]." .
+
+loopsh:LoopReceipt-wipCeiling a sh:PropertyShape ;
+    sh:path loop:wipCeiling ;
+    sh:minCount 1 ;
+    sh:maxCount 1 ;
+    sh:datatype xsd:integer ;
+    sh:hasValue 1 ;
+    sh:message "[LOOP-05] LoopReceipt loop:wipCeiling must be a single xsd:integer equal to 1." .
+
+loopsh:LoopReceipt-state a sh:PropertyShape ;
+    sh:path loop:state ;
+    sh:minCount 1 ;
+    sh:maxCount 1 ;
+    sh:datatype xsd:string ;
+    sh:pattern "^(sense|ingest|validate|mutate|verify|commit|rollback|refused)$" ;
+    sh:message "[LOOP-06] LoopReceipt loop:state must be one of: sense, ingest, validate, mutate, verify, commit, rollback, refused." .
+
+loopsh:LoopReceipt-prevDigest a sh:PropertyShape ;
+    sh:path loop:prevDigest ;
+    sh:minCount 1 ;
+    sh:maxCount 1 ;
+    sh:datatype xsd:string ;
+    sh:pattern "^[0-9a-f]{64}$" ;
+    sh:message "[LOOP-07] LoopReceipt loop:prevDigest must be a 64-character lowercase hex string." .
+
+loopsh:LoopReceipt-stateDigest a sh:PropertyShape ;
+    sh:path loop:stateDigest ;
+    sh:minCount 1 ;
+    sh:maxCount 1 ;
+    sh:datatype xsd:string ;
+    sh:pattern "^[0-9a-f]{64}$" ;
+    sh:message "[LOOP-08] LoopReceipt loop:stateDigest must be a 64-character lowercase hex string." .

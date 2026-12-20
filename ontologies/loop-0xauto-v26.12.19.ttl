@@ -1,0 +1,557 @@
+@prefix loop: <http://graphlaw.org/loop-0xauto#> .
+@prefix owl:  <http://www.w3.org/2002/07/owl#> .
+@prefix rdf:  <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
+
+<http://graphlaw.org/loop-0xauto#>
+    a owl:Ontology ;
+    rdfs:label "Graphlaw 0xAUTO Loop Ontology"@en ;
+    rdfs:comment "OWL/RDFS ontology modeling the 0xAUTO autonomous closed-loop engine: LoopEngine, LoopState (Sense, Ingest, Validate, Mutate, Verify, Commit, Rollback, Refused), LoopReceipt, Transition, WipCeiling, ReplanBudget, and RedWitness. Zero blank nodes."@en ;
+    owl:versionInfo "26.12.19" .
+
+# =============================================================================
+# Core Classes
+# =============================================================================
+
+loop:LoopEngine
+    a owl:Class ;
+    rdfs:label "LoopEngine"@en ;
+    rdfs:comment "Deterministic closed-loop execution engine governing state transitions, WIP ceiling enforcement, replan budget accounting, red-witness verification, and receipt emission under fail-closed semantics."@en .
+
+loop:LoopState
+    a owl:Class ;
+    rdfs:label "LoopState"@en ;
+    rdfs:comment "Discrete named lifecycle state in the 0xAUTO autonomous execution loop."@en .
+
+loop:LoopReceipt
+    a owl:Class ;
+    rdfs:label "LoopReceipt"@en ;
+    rdfs:comment "Immutable, hash-chained cryptographic receipt attesting to a completed or refused Transition within a LoopEngine."@en .
+
+loop:Transition
+    a owl:Class ;
+    rdfs:label "Transition"@en ;
+    rdfs:comment "Declared directed edge between a source LoopState and a target LoopState, gated by guard conditions, optional RedWitness proof, and receipt emission."@en .
+
+loop:WipCeiling
+    a owl:Class ;
+    rdfs:label "WipCeiling"@en ;
+    rdfs:comment "Work-in-progress concurrency bound limiting the number of simultaneous in-flight mutations admitted by a LoopEngine."@en .
+
+loop:ReplanBudget
+    a owl:Class ;
+    rdfs:label "ReplanBudget"@en ;
+    rdfs:comment "Finite retry/replan allowance limiting how many Verify-to-Sense or Rollback-to-Sense replanning cycles a LoopEngine may execute before refusing."@en .
+
+loop:RedWitness
+    a owl:Class ;
+    rdfs:label "RedWitness"@en ;
+    rdfs:comment "Adversarial non-vacuity proof demonstrating that a mutation or fault causes the verification court to flip from pass to fail against the real subject."@en .
+
+# =============================================================================
+# LoopState Individuals
+# =============================================================================
+
+loop:Sense
+    a loop:LoopState , owl:NamedIndividual ;
+    rdfs:label "Sense"@en ;
+    rdfs:comment "Initial observation state: gather signals, drift events, or candidate work items from the environment."@en ;
+    loop:stateCode "SENSE" ;
+    loop:stateRank "0"^^xsd:unsignedInt ;
+    loop:isTerminalState "false"^^xsd:boolean ;
+    loop:isRefusalState "false"^^xsd:boolean ;
+    loop:isFailureState "false"^^xsd:boolean .
+
+loop:Ingest
+    a loop:LoopState , owl:NamedIndividual ;
+    rdfs:label "Ingest"@en ;
+    rdfs:comment "Parse, normalize, and admit observed payloads into the engine's canonical representation."@en ;
+    loop:stateCode "INGEST" ;
+    loop:stateRank "1"^^xsd:unsignedInt ;
+    loop:isTerminalState "false"^^xsd:boolean ;
+    loop:isRefusalState "false"^^xsd:boolean ;
+    loop:isFailureState "false"^^xsd:boolean .
+
+loop:Validate
+    a loop:LoopState , owl:NamedIndividual ;
+    rdfs:label "Validate"@en ;
+    rdfs:comment "Check structural, policy, SHACL/schema, WipCeiling, and ReplanBudget preconditions prior to any mutation."@en ;
+    loop:stateCode "VALIDATE" ;
+    loop:stateRank "2"^^xsd:unsignedInt ;
+    loop:isTerminalState "false"^^xsd:boolean ;
+    loop:isRefusalState "false"^^xsd:boolean ;
+    loop:isFailureState "false"^^xsd:boolean .
+
+loop:Mutate
+    a loop:LoopState , owl:NamedIndividual ;
+    rdfs:label "Mutate"@en ;
+    rdfs:comment "Apply a single bounded, reversible mutation while holding a WipCeiling slot."@en ;
+    loop:stateCode "MUTATE" ;
+    loop:stateRank "3"^^xsd:unsignedInt ;
+    loop:isTerminalState "false"^^xsd:boolean ;
+    loop:isRefusalState "false"^^xsd:boolean ;
+    loop:isFailureState "false"^^xsd:boolean .
+
+loop:Verify
+    a loop:LoopState , owl:NamedIndividual ;
+    rdfs:label "Verify"@en ;
+    rdfs:comment "Execute verification courts and RedWitness non-vacuity checks against the mutated artifact."@en ;
+    loop:stateCode "VERIFY" ;
+    loop:stateRank "4"^^xsd:unsignedInt ;
+    loop:isTerminalState "false"^^xsd:boolean ;
+    loop:isRefusalState "false"^^xsd:boolean ;
+    loop:isFailureState "false"^^xsd:boolean .
+
+loop:Commit
+    a loop:LoopState , owl:NamedIndividual ;
+    rdfs:label "Commit"@en ;
+    rdfs:comment "Terminal success state: finalize verified mutation, release WipCeiling slot, and seal LoopReceipt."@en ;
+    loop:stateCode "COMMIT" ;
+    loop:stateRank "5"^^xsd:unsignedInt ;
+    loop:isTerminalState "true"^^xsd:boolean ;
+    loop:isRefusalState "false"^^xsd:boolean ;
+    loop:isFailureState "false"^^xsd:boolean .
+
+loop:Rollback
+    a loop:LoopState , owl:NamedIndividual ;
+    rdfs:label "Rollback"@en ;
+    rdfs:comment "Compensating recovery state: revert an unverified or failed mutation and restore baseline state before replanning or refusing."@en ;
+    loop:stateCode "ROLLBACK" ;
+    loop:stateRank "6"^^xsd:unsignedInt ;
+    loop:isTerminalState "false"^^xsd:boolean ;
+    loop:isRefusalState "false"^^xsd:boolean ;
+    loop:isFailureState "true"^^xsd:boolean .
+
+loop:Refused
+    a loop:LoopState , owl:NamedIndividual ;
+    rdfs:label "Refused"@en ;
+    rdfs:comment "Terminal fail-closed refusal state: no mutation committed, refusal code recorded in LoopReceipt."@en ;
+    loop:stateCode "REFUSED" ;
+    loop:stateRank "7"^^xsd:unsignedInt ;
+    loop:isTerminalState "true"^^xsd:boolean ;
+    loop:isRefusalState "true"^^xsd:boolean ;
+    loop:isFailureState "true"^^xsd:boolean .
+
+# =============================================================================
+# Object Properties
+# =============================================================================
+
+loop:hasCurrentState
+    a owl:ObjectProperty ;
+    rdfs:label "hasCurrentState"@en ;
+    rdfs:comment "Current LoopState occupied by a LoopEngine."@en ;
+    rdfs:domain loop:LoopEngine ;
+    rdfs:range loop:LoopState .
+
+loop:hasWipCeiling
+    a owl:ObjectProperty ;
+    rdfs:label "hasWipCeiling"@en ;
+    rdfs:comment "WipCeiling enforced by a LoopEngine."@en ;
+    rdfs:domain loop:LoopEngine ;
+    rdfs:range loop:WipCeiling .
+
+loop:hasReplanBudget
+    a owl:ObjectProperty ;
+    rdfs:label "hasReplanBudget"@en ;
+    rdfs:comment "ReplanBudget tracked by a LoopEngine."@en ;
+    rdfs:domain loop:LoopEngine ;
+    rdfs:range loop:ReplanBudget .
+
+loop:allowsTransition
+    a owl:ObjectProperty ;
+    rdfs:label "allowsTransition"@en ;
+    rdfs:comment "Admissible Transition recognized by a LoopEngine."@en ;
+    rdfs:domain loop:LoopEngine ;
+    rdfs:range loop:Transition .
+
+loop:emitsReceipt
+    a owl:ObjectProperty ;
+    rdfs:label "emitsReceipt"@en ;
+    rdfs:comment "LoopReceipt emitted by a LoopEngine upon executing or refusing a Transition."@en ;
+    rdfs:domain loop:LoopEngine ;
+    rdfs:range loop:LoopReceipt .
+
+loop:fromState
+    a owl:ObjectProperty ;
+    rdfs:label "fromState"@en ;
+    rdfs:comment "Source LoopState of a Transition."@en ;
+    rdfs:domain loop:Transition ;
+    rdfs:range loop:LoopState .
+
+loop:toState
+    a owl:ObjectProperty ;
+    rdfs:label "toState"@en ;
+    rdfs:comment "Target LoopState of a Transition."@en ;
+    rdfs:domain loop:Transition ;
+    rdfs:range loop:LoopState .
+
+loop:receiptForTransition
+    a owl:ObjectProperty ;
+    rdfs:label "receiptForTransition"@en ;
+    rdfs:comment "Transition attested by a LoopReceipt."@en ;
+    rdfs:domain loop:LoopReceipt ;
+    rdfs:range loop:Transition .
+
+loop:receiptWitness
+    a owl:ObjectProperty ;
+    rdfs:label "receiptWitness"@en ;
+    rdfs:comment "RedWitness bound into a LoopReceipt for verification or commit attestation."@en ;
+    rdfs:domain loop:LoopReceipt ;
+    rdfs:range loop:RedWitness .
+
+# =============================================================================
+# Datatype Properties
+# =============================================================================
+
+loop:engineId
+    a owl:DatatypeProperty ;
+    rdfs:label "engineId"@en ;
+    rdfs:comment "Stable identifier of a LoopEngine instance."@en ;
+    rdfs:domain loop:LoopEngine ;
+    rdfs:range xsd:string .
+
+loop:stateCode
+    a owl:DatatypeProperty ;
+    rdfs:label "stateCode"@en ;
+    rdfs:comment "Canonical uppercase identifier for a LoopState."@en ;
+    rdfs:domain loop:LoopState ;
+    rdfs:range xsd:string .
+
+loop:stateRank
+    a owl:DatatypeProperty ;
+    rdfs:label "stateRank"@en ;
+    rdfs:comment "Ordinal rank of a LoopState in the canonical lifecycle."@en ;
+    rdfs:domain loop:LoopState ;
+    rdfs:range xsd:unsignedInt .
+
+loop:isTerminalState
+    a owl:DatatypeProperty ;
+    rdfs:label "isTerminalState"@en ;
+    rdfs:comment "True when no outgoing Transition is permitted from this LoopState."@en ;
+    rdfs:domain loop:LoopState ;
+    rdfs:range xsd:boolean .
+
+loop:isRefusalState
+    a owl:DatatypeProperty ;
+    rdfs:label "isRefusalState"@en ;
+    rdfs:comment "True when the LoopState represents a fail-closed refusal outcome."@en ;
+    rdfs:domain loop:LoopState ;
+    rdfs:range xsd:boolean .
+
+loop:isFailureState
+    a owl:DatatypeProperty ;
+    rdfs:label "isFailureState"@en ;
+    rdfs:comment "True when the LoopState represents rollback or refusal rather than forward commit."@en ;
+    rdfs:domain loop:LoopState ;
+    rdfs:range xsd:boolean .
+
+loop:transitionCode
+    a owl:DatatypeProperty ;
+    rdfs:label "transitionCode"@en ;
+    rdfs:comment "Canonical identifier of a Transition edge."@en ;
+    rdfs:domain loop:Transition ;
+    rdfs:range xsd:string .
+
+loop:transitionGuard
+    a owl:DatatypeProperty ;
+    rdfs:label "transitionGuard"@en ;
+    rdfs:comment "Declarative guard predicate required to admit a Transition."@en ;
+    rdfs:domain loop:Transition ;
+    rdfs:range xsd:string .
+
+loop:requiresReceipt
+    a owl:DatatypeProperty ;
+    rdfs:label "requiresReceipt"@en ;
+    rdfs:comment "True when executing the Transition must emit a sealed LoopReceipt."@en ;
+    rdfs:domain loop:Transition ;
+    rdfs:range xsd:boolean .
+
+loop:requiresRedWitness
+    a owl:DatatypeProperty ;
+    rdfs:label "requiresRedWitness"@en ;
+    rdfs:comment "True when executing the Transition requires a flipped RedWitness proof."@en ;
+    rdfs:domain loop:Transition ;
+    rdfs:range xsd:boolean .
+
+loop:consumesReplanBudget
+    a owl:DatatypeProperty ;
+    rdfs:label "consumesReplanBudget"@en ;
+    rdfs:comment "True when taking the Transition decrements remainingReplans on the engine's ReplanBudget."@en ;
+    rdfs:domain loop:Transition ;
+    rdfs:range xsd:boolean .
+
+loop:maxConcurrentWip
+    a owl:DatatypeProperty ;
+    rdfs:label "maxConcurrentWip"@en ;
+    rdfs:comment "Maximum allowed concurrent in-flight mutations."@en ;
+    rdfs:domain loop:WipCeiling ;
+    rdfs:range xsd:unsignedInt .
+
+loop:activeWipCount
+    a owl:DatatypeProperty ;
+    rdfs:label "activeWipCount"@en ;
+    rdfs:comment "Current count of active in-flight mutations."@en ;
+    rdfs:domain loop:WipCeiling ;
+    rdfs:range xsd:unsignedInt .
+
+loop:wipExceededRefusalCode
+    a owl:DatatypeProperty ;
+    rdfs:label "wipExceededRefusalCode"@en ;
+    rdfs:comment "Refusal code emitted when activeWipCount would exceed maxConcurrentWip."@en ;
+    rdfs:domain loop:WipCeiling ;
+    rdfs:range xsd:string .
+
+loop:maxReplans
+    a owl:DatatypeProperty ;
+    rdfs:label "maxReplans"@en ;
+    rdfs:comment "Initial maximum number of replan cycles permitted."@en ;
+    rdfs:domain loop:ReplanBudget ;
+    rdfs:range xsd:unsignedInt .
+
+loop:remainingReplans
+    a owl:DatatypeProperty ;
+    rdfs:label "remainingReplans"@en ;
+    rdfs:comment "Number of replan cycles still available before fail-closed refusal."@en ;
+    rdfs:domain loop:ReplanBudget ;
+    rdfs:range xsd:unsignedInt .
+
+loop:replanExhaustedRefusalCode
+    a owl:DatatypeProperty ;
+    rdfs:label "replanExhaustedRefusalCode"@en ;
+    rdfs:comment "Refusal code emitted when a replan transition is requested with remainingReplans equal to zero."@en ;
+    rdfs:domain loop:ReplanBudget ;
+    rdfs:range xsd:string .
+
+loop:receiptDigest
+    a owl:DatatypeProperty ;
+    rdfs:label "receiptDigest"@en ;
+    rdfs:comment "Hex-encoded SHA-256 or BLAKE3 digest sealing the LoopReceipt payload."@en ;
+    rdfs:domain loop:LoopReceipt ;
+    rdfs:range xsd:string .
+
+loop:receiptPreviousDigest
+    a owl:DatatypeProperty ;
+    rdfs:label "receiptPreviousDigest"@en ;
+    rdfs:comment "Digest of the immediately preceding LoopReceipt in the engine's hash chain."@en ;
+    rdfs:domain loop:LoopReceipt ;
+    rdfs:range xsd:string .
+
+loop:receiptTimestamp
+    a owl:DatatypeProperty ;
+    rdfs:label "receiptTimestamp"@en ;
+    rdfs:comment "UTC timestamp when the LoopReceipt was sealed."@en ;
+    rdfs:domain loop:LoopReceipt ;
+    rdfs:range xsd:dateTime .
+
+loop:receiptOutcome
+    a owl:DatatypeProperty ;
+    rdfs:label "receiptOutcome"@en ;
+    rdfs:comment "Outcome label recorded by the LoopReceipt (e.g., COMMITTED, ROLLED_BACK, REFUSED)."@en ;
+    rdfs:domain loop:LoopReceipt ;
+    rdfs:range xsd:string .
+
+loop:receiptRefusalCode
+    a owl:DatatypeProperty ;
+    rdfs:label "receiptRefusalCode"@en ;
+    rdfs:comment "Optional refusal code recorded when receiptOutcome is REFUSED."@en ;
+    rdfs:domain loop:LoopReceipt ;
+    rdfs:range xsd:string .
+
+loop:witnessTarget
+    a owl:DatatypeProperty ;
+    rdfs:label "witnessTarget"@en ;
+    rdfs:comment "Identifier or path of the real subject under adversarial test."@en ;
+    rdfs:domain loop:RedWitness ;
+    rdfs:range xsd:string .
+
+loop:witnessBaselineDigest
+    a owl:DatatypeProperty ;
+    rdfs:label "witnessBaselineDigest"@en ;
+    rdfs:comment "Digest of the unmutated subject before applying the red witness fault."@en ;
+    rdfs:domain loop:RedWitness ;
+    rdfs:range xsd:string .
+
+loop:witnessMutatedDigest
+    a owl:DatatypeProperty ;
+    rdfs:label "witnessMutatedDigest"@en ;
+    rdfs:comment "Digest of the mutated subject used to prove court non-vacuity."@en ;
+    rdfs:domain loop:RedWitness ;
+    rdfs:range xsd:string .
+
+loop:witnessFlipped
+    a owl:DatatypeProperty ;
+    rdfs:label "witnessFlipped"@en ;
+    rdfs:comment "True when the verification court flipped from pass to fail on the mutated subject."@en ;
+    rdfs:domain loop:RedWitness ;
+    rdfs:range xsd:boolean .
+
+loop:witnessVerdict
+    a owl:DatatypeProperty ;
+    rdfs:label "witnessVerdict"@en ;
+    rdfs:comment "Court verdict produced by the red witness run (e.g., NON_VACUOUS, VACUOUS, ERROR)."@en ;
+    rdfs:domain loop:RedWitness ;
+    rdfs:range xsd:string .
+
+loop:witnessCommand
+    a owl:DatatypeProperty ;
+    rdfs:label "witnessCommand"@en ;
+    rdfs:comment "Exact deterministic command executed to evaluate the RedWitness."@en ;
+    rdfs:domain loop:RedWitness ;
+    rdfs:range xsd:string .
+
+# =============================================================================
+# Canonical Transition Individuals
+# =============================================================================
+
+loop:T_SenseToIngest
+    a loop:Transition , owl:NamedIndividual ;
+    rdfs:label "Sense -> Ingest"@en ;
+    rdfs:comment "Advance newly sensed signals into canonical ingestion."@en ;
+    loop:transitionCode "T_SENSE_INGEST" ;
+    loop:fromState loop:Sense ;
+    loop:toState loop:Ingest ;
+    loop:transitionGuard "signal_present" ;
+    loop:requiresReceipt "true"^^xsd:boolean ;
+    loop:requiresRedWitness "false"^^xsd:boolean ;
+    loop:consumesReplanBudget "false"^^xsd:boolean .
+
+loop:T_IngestToValidate
+    a loop:Transition , owl:NamedIndividual ;
+    rdfs:label "Ingest -> Validate"@en ;
+    rdfs:comment "Submit normalized payload to schema, policy, WIP, and budget validation."@en ;
+    loop:transitionCode "T_INGEST_VALIDATE" ;
+    loop:fromState loop:Ingest ;
+    loop:toState loop:Validate ;
+    loop:transitionGuard "payload_normalized" ;
+    loop:requiresReceipt "true"^^xsd:boolean ;
+    loop:requiresRedWitness "false"^^xsd:boolean ;
+    loop:consumesReplanBudget "false"^^xsd:boolean .
+
+loop:T_IngestToRefused
+    a loop:Transition , owl:NamedIndividual ;
+    rdfs:label "Ingest -> Refused"@en ;
+    rdfs:comment "Fail closed when an observed payload cannot be parsed or admitted."@en ;
+    loop:transitionCode "T_INGEST_REFUSED" ;
+    loop:fromState loop:Ingest ;
+    loop:toState loop:Refused ;
+    loop:transitionGuard "ingest_malformed" ;
+    loop:requiresReceipt "true"^^xsd:boolean ;
+    loop:requiresRedWitness "false"^^xsd:boolean ;
+    loop:consumesReplanBudget "false"^^xsd:boolean .
+
+loop:T_ValidateToMutate
+    a loop:Transition , owl:NamedIndividual ;
+    rdfs:label "Validate -> Mutate"@en ;
+    rdfs:comment "Acquire a WipCeiling slot and begin bounded mutation after preconditions pass."@en ;
+    loop:transitionCode "T_VALIDATE_MUTATE" ;
+    loop:fromState loop:Validate ;
+    loop:toState loop:Mutate ;
+    loop:transitionGuard "preconditions_satisfied_and_wip_available" ;
+    loop:requiresReceipt "true"^^xsd:boolean ;
+    loop:requiresRedWitness "false"^^xsd:boolean ;
+    loop:consumesReplanBudget "false"^^xsd:boolean .
+
+loop:T_ValidateToRefused
+    a loop:Transition , owl:NamedIndividual ;
+    rdfs:label "Validate -> Refused"@en ;
+    rdfs:comment "Fail closed when policy validation fails, WipCeiling is saturated, or ReplanBudget is exhausted."@en ;
+    loop:transitionCode "T_VALIDATE_REFUSED" ;
+    loop:fromState loop:Validate ;
+    loop:toState loop:Refused ;
+    loop:transitionGuard "validation_failed_or_wip_exceeded_or_budget_exhausted" ;
+    loop:requiresReceipt "true"^^xsd:boolean ;
+    loop:requiresRedWitness "false"^^xsd:boolean ;
+    loop:consumesReplanBudget "false"^^xsd:boolean .
+
+loop:T_MutateToVerify
+    a loop:Transition , owl:NamedIndividual ;
+    rdfs:label "Mutate -> Verify"@en ;
+    rdfs:comment "Submit mutated artifact to verification courts and RedWitness evaluation."@en ;
+    loop:transitionCode "T_MUTATE_VERIFY" ;
+    loop:fromState loop:Mutate ;
+    loop:toState loop:Verify ;
+    loop:transitionGuard "mutation_applied" ;
+    loop:requiresReceipt "true"^^xsd:boolean ;
+    loop:requiresRedWitness "false"^^xsd:boolean ;
+    loop:consumesReplanBudget "false"^^xsd:boolean .
+
+loop:T_MutateToRollback
+    a loop:Transition , owl:NamedIndividual ;
+    rdfs:label "Mutate -> Rollback"@en ;
+    rdfs:comment "Trigger compensating rollback when a mutation aborts before verification."@en ;
+    loop:transitionCode "T_MUTATE_ROLLBACK" ;
+    loop:fromState loop:Mutate ;
+    loop:toState loop:Rollback ;
+    loop:transitionGuard "mutation_aborted" ;
+    loop:requiresReceipt "true"^^xsd:boolean ;
+    loop:requiresRedWitness "false"^^xsd:boolean ;
+    loop:consumesReplanBudget "false"^^xsd:boolean .
+
+loop:T_VerifyToCommit
+    a loop:Transition , owl:NamedIndividual ;
+    rdfs:label "Verify -> Commit"@en ;
+    rdfs:comment "Commit mutation only after verification passes with a non-vacuous RedWitness."@en ;
+    loop:transitionCode "T_VERIFY_COMMIT" ;
+    loop:fromState loop:Verify ;
+    loop:toState loop:Commit ;
+    loop:transitionGuard "courts_green_and_red_witness_flipped" ;
+    loop:requiresReceipt "true"^^xsd:boolean ;
+    loop:requiresRedWitness "true"^^xsd:boolean ;
+    loop:consumesReplanBudget "false"^^xsd:boolean .
+
+loop:T_VerifyToRollback
+    a loop:Transition , owl:NamedIndividual ;
+    rdfs:label "Verify -> Rollback"@en ;
+    rdfs:comment "Revert mutation when verification fails or RedWitness is vacuous."@en ;
+    loop:transitionCode "T_VERIFY_ROLLBACK" ;
+    loop:fromState loop:Verify ;
+    loop:toState loop:Rollback ;
+    loop:transitionGuard "court_failed_or_red_witness_vacuous" ;
+    loop:requiresReceipt "true"^^xsd:boolean ;
+    loop:requiresRedWitness "false"^^xsd:boolean ;
+    loop:consumesReplanBudget "false"^^xsd:boolean .
+
+loop:T_RollbackToSense
+    a loop:Transition , owl:NamedIndividual ;
+    rdfs:label "Rollback -> Sense"@en ;
+    rdfs:comment "Replan from Sense after rollback succeeds and ReplanBudget remains positive."@en ;
+    loop:transitionCode "T_ROLLBACK_SENSE" ;
+    loop:fromState loop:Rollback ;
+    loop:toState loop:Sense ;
+    loop:transitionGuard "rollback_complete_and_replan_budget_positive" ;
+    loop:requiresReceipt "true"^^xsd:boolean ;
+    loop:requiresRedWitness "false"^^xsd:boolean ;
+    loop:consumesReplanBudget "true"^^xsd:boolean .
+
+loop:T_RollbackToRefused
+    a loop:Transition , owl:NamedIndividual ;
+    rdfs:label "Rollback -> Refused"@en ;
+    rdfs:comment "Fail closed after rollback when ReplanBudget is exhausted or rollback is unrecoverable."@en ;
+    loop:transitionCode "T_ROLLBACK_REFUSED" ;
+    loop:fromState loop:Rollback ;
+    loop:toState loop:Refused ;
+    loop:transitionGuard "replan_budget_exhausted_or_rollback_unrecoverable" ;
+    loop:requiresReceipt "true"^^xsd:boolean ;
+    loop:requiresRedWitness "false"^^xsd:boolean ;
+    loop:consumesReplanBudget "false"^^xsd:boolean .
+
+# =============================================================================
+# Canonical Constraint Defaults
+# =============================================================================
+
+loop:DefaultWipCeiling
+    a loop:WipCeiling , owl:NamedIndividual ;
+    rdfs:label "DefaultWipCeiling"@en ;
+    rdfs:comment "Default trunk-only WIP ceiling enforcing wip_ceiling = 1."@en ;
+    loop:maxConcurrentWip "1"^^xsd:unsignedInt ;
+    loop:activeWipCount "0"^^xsd:unsignedInt ;
+    loop:wipExceededRefusalCode "0xE0A1" .
+
+loop:DefaultReplanBudget
+    a loop:ReplanBudget , owl:NamedIndividual ;
+    rdfs:label "DefaultReplanBudget"@en ;
+    rdfs:comment "Default bounded replan budget allowing up to 3 replan cycles before refusal."@en ;
+    loop:maxReplans "3"^^xsd:unsignedInt ;
+    loop:remainingReplans "3"^^xsd:unsignedInt ;
+    loop:replanExhaustedRefusalCode "0xE0A2" .
