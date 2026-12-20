@@ -16,6 +16,7 @@ import argparse
 import json
 import re
 import sys
+import unicodedata
 from pathlib import Path
 from typing import Any
 
@@ -43,6 +44,32 @@ _BANNED_PATTERNS = tuple(
     )
     for phrase in BANNED_OVERCLAIMS
 )
+
+_MARKDOWN_MARKER_RE = re.compile(r"[*~`]+")
+_WORD_SEPARATOR_RE = re.compile(r"[-_\u2010-\u2015\u2212]+")
+_WHITESPACE_RE = re.compile(r"\s+")
+
+
+def _normalize_variants(text: str) -> tuple[str, ...]:
+    """Return canonicalized text variants resistant to formatting/invisible evasion."""
+    nfkc = unicodedata.normalize("NFKC", text)
+    # Variant 1: strip invisible format chars (e.g. ZWSP/ZWNJ/ZWJ/soft hyphen)
+    # so split single words like "invuln\u200berable" collapse back together.
+    cf_stripped = "".join(ch for ch in nfkc if unicodedata.category(ch) != "Cf")
+    # Variant 2: replace invisible format chars with spaces so phrases separated
+    # by zero-width/soft-hyphen chars like "breach\u200bimpossible" still match.
+    cf_spaced = "".join(
+        " " if unicodedata.category(ch) == "Cf" else ch for ch in nfkc
+    )
+
+    variants: list[str] = []
+    for raw in (cf_stripped, cf_spaced):
+        cleaned = _MARKDOWN_MARKER_RE.sub("", raw)
+        cleaned = _WORD_SEPARATOR_RE.sub(" ", cleaned)
+        cleaned = _WHITESPACE_RE.sub(" ", cleaned).strip()
+        if cleaned and cleaned not in variants:
+            variants.append(cleaned)
+    return tuple(variants)
 
 _DEFENSIBLE_ANGLES = {
     "cve": (
@@ -144,8 +171,9 @@ def find_banned_overclaims(fields: list[tuple[str, str]]) -> list[dict[str, str]
     for field_name, text in fields:
         if not text:
             continue
+        variants = _normalize_variants(text)
         for phrase, pattern in _BANNED_PATTERNS:
-            if pattern.search(text):
+            if any(pattern.search(variant) for variant in variants):
                 matches.append({"field": field_name, "phrase": phrase})
     return matches
 
@@ -278,7 +306,11 @@ def main(argv: list[str] | None = None) -> int:
 
     matches = find_banned_overclaims(
         [
+            ("signal_id", signal["signal_id"]),
+            ("source", signal["source"]),
             ("summary", signal["summary"]),
+            ("refusal_code", signal["refusal_code"] or ""),
+            ("evidence_cmd", signal["evidence_cmd"] or ""),
             ("claims_text", args.claims_text),
         ]
     )

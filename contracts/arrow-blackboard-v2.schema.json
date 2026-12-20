@@ -50,8 +50,8 @@
     "payload_byte_len": {
       "type": "integer",
       "minimum": 0,
-      "maximum": 18446744073709551615,
-      "description": "Byte length of the Arrow payload region (u64 LE at wire offsets 20..28)."
+      "maximum": 18446744073709551423,
+      "description": "Byte length of the Arrow payload region (u64 LE at wire offsets 20..28; max u64::MAX - 192 so payload_byte_len + 128 + 64 does not overflow u64)."
     },
     "total_byte_len": {
       "type": "integer",

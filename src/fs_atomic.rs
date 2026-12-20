@@ -41,12 +41,21 @@ pub fn sync_dir(dir: &Path) -> io::Result<()> {
     }
 }
 
-/// Returns the parent directory of `path`, mapping `None` or an empty parent to `"."`.
+/// Returns the parent directory of `path`.
+///
+/// Maps root-only paths (such as `"/"` or `"///"`) to `"/"`, and maps `None`
+/// or an empty parent on relative paths to `"."`.
 pub(crate) fn normalized_parent(path: &Path) -> &Path {
     match path.parent() {
         Some(parent) if !parent.as_os_str().is_empty() => parent,
+        None if path.is_absolute() => Path::new("/"),
         _ => Path::new("."),
     }
+}
+
+fn has_trailing_separator(path: &Path) -> bool {
+    let bytes = path.as_os_str().as_encoded_bytes();
+    bytes.ends_with(b"/") || (cfg!(windows) && bytes.ends_with(b"\\"))
 }
 
 /// Atomically writes `bytes` to `path` via a unique sibling temp file.
@@ -66,6 +75,12 @@ pub(crate) fn atomic_write_nodirsync(path: &Path, bytes: &[u8]) -> io::Result<()
 }
 
 fn atomic_write_inner(path: &Path, bytes: &[u8], dir_sync: bool) -> io::Result<()> {
+    if has_trailing_separator(path) {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "target path must not end with a directory separator",
+        ));
+    }
     let file_name = path
         .file_name()
         .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "target path has no file name"))?
@@ -73,7 +88,7 @@ fn atomic_write_inner(path: &Path, bytes: &[u8], dir_sync: bool) -> io::Result<(
     let parent = normalized_parent(path);
     let pid = std::process::id();
 
-    let (tmp_path, mut file) = {
+    let (tmp_path, file) = {
         let mut created = None;
         for _ in 0..MAX_TEMP_ATTEMPTS {
             let seq = TEMP_SEQ.fetch_add(1, Ordering::Relaxed);
@@ -107,6 +122,8 @@ fn atomic_write_inner(path: &Path, bytes: &[u8], dir_sync: bool) -> io::Result<(
         path: &tmp_path,
         armed: true,
     };
+    // Rebind after `guard` so `file` is dropped (closed) before `TempGuard::drop` unlinks it.
+    let mut file = file;
 
     file.write_all(bytes)?;
     file.sync_all()?;
@@ -166,5 +183,92 @@ mod tests {
             normalized_parent(Path::new("sub/receipt.json")),
             Path::new("sub")
         );
+        assert_eq!(
+            normalized_parent(Path::new("/receipt.json")),
+            Path::new("/")
+        );
+        assert_eq!(normalized_parent(Path::new("/")), Path::new("/"));
+        assert_eq!(normalized_parent(Path::new("///")), Path::new("/"));
+    }
+
+    #[test]
+    fn atomic_write_rejects_invalid_target_paths() {
+        let dir = unique_test_dir("invalid");
+        let trailing = dir.join("target").to_string_lossy().to_string() + "/";
+        let dot = dir.join(".");
+        let dotdot = dir.join("..");
+        let invalid = [
+            Path::new(""),
+            Path::new("/"),
+            Path::new("."),
+            Path::new(".."),
+            Path::new("///"),
+            Path::new(&trailing),
+            dot.as_path(),
+            dotdot.as_path(),
+        ];
+
+        for path in invalid {
+            let err = atomic_write(path, b"data").expect_err("expected InvalidInput");
+            assert_eq!(err.kind(), io::ErrorKind::InvalidInput, "path={path:?}");
+            let err = atomic_write_nodirsync(path, b"data").expect_err("expected InvalidInput");
+            assert_eq!(err.kind(), io::ErrorKind::InvalidInput, "path={path:?}");
+        }
+
+        let entries: Vec<_> = fs::read_dir(&dir)
+            .expect("read dir")
+            .map(|e| e.expect("dir entry").file_name())
+            .collect();
+        assert!(entries.is_empty(), "leftover temp files: {entries:?}");
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn atomic_write_nodirsync_writes_and_cleans_temp_files() {
+        let dir = unique_test_dir("nodirsync");
+        let target = dir.join("batch.bin");
+
+        atomic_write_nodirsync(&target, b"batch-payload").expect("nodirsync write");
+        sync_dir(&dir).expect("sync dir");
+        assert_eq!(fs::read(&target).expect("read"), b"batch-payload");
+
+        let entries: Vec<_> = fs::read_dir(&dir)
+            .expect("read dir")
+            .map(|e| e.expect("dir entry").file_name())
+            .collect();
+        assert_eq!(entries, vec![std::ffi::OsString::from("batch.bin")]);
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn temp_guard_cleans_up_when_rename_fails_on_directory_target() {
+        let dir = unique_test_dir("rename-fail");
+        let target_dir = dir.join("existing_dir");
+        fs::create_dir(&target_dir).expect("create target dir");
+
+        let err = atomic_write(&target_dir, b"cannot-overwrite-dir")
+            .expect_err("rename over directory must fail");
+        assert_ne!(err.kind(), io::ErrorKind::InvalidInput);
+
+        let entries: Vec<_> = fs::read_dir(&dir)
+            .expect("read dir")
+            .map(|e| e.expect("dir entry").file_name())
+            .collect();
+        assert_eq!(entries, vec![std::ffi::OsString::from("existing_dir")]);
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn sync_dir_handles_valid_empty_and_missing_paths() {
+        let dir = unique_test_dir("sync-dir");
+        sync_dir(&dir).expect("sync existing dir");
+        sync_dir(Path::new("")).expect("sync empty path as current dir");
+        let err = sync_dir(&dir.join("does-not-exist")).expect_err("sync missing dir");
+        assert_eq!(err.kind(), io::ErrorKind::NotFound);
+
+        let _ = fs::remove_dir_all(&dir);
     }
 }

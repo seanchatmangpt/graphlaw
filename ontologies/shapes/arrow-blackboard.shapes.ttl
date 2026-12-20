@@ -1,5 +1,5 @@
 # arrow-blackboard.shapes.ttl - W3C SHACL shapes for the CanonArrow blackboard egress ontology.
-# Namespace bb: <https://graphlaw.dev/arrow-blackboard#>.
+# Namespace bb: <http://graphlaw.org/arrow-blackboard#>.
 # Aligned with src/egress/arrow.rs (ArrowEgressHeader, 128-byte repr(C, align(64)), magic GLAWARRW).
 # Zero blank nodes: all NodeShape and PropertyShape resources are named IRIs.
 
@@ -62,7 +62,8 @@ bbsh:ArrowEgressHeader-batchCount a sh:PropertyShape ;
     sh:maxCount 1 ;
     sh:datatype xsd:integer ;
     sh:minInclusive 0 ;
-    sh:message "[BB-04] ArrowEgressHeader bb:batchCount must be a non-negative xsd:integer." .
+    sh:maxInclusive 4294967295 ;
+    sh:message "[BB-04] ArrowEgressHeader bb:batchCount must be a u32 xsd:integer in [0, 4294967295]." .
 
 bbsh:ArrowEgressHeader-payloadOffset a sh:PropertyShape ;
     sh:path bb:payloadOffset ;
@@ -78,7 +79,8 @@ bbsh:ArrowEgressHeader-payloadByteLen a sh:PropertyShape ;
     sh:maxCount 1 ;
     sh:datatype xsd:integer ;
     sh:minInclusive 0 ;
-    sh:message "[BB-06] ArrowEgressHeader bb:payloadByteLen must be a non-negative xsd:integer." .
+    sh:maxInclusive 18446744073709551423 ;
+    sh:message "[BB-06] ArrowEgressHeader bb:payloadByteLen must be a u64 xsd:integer in [0, 18446744073709551423] (u64::MAX - 192)." .
 
 bbsh:ArrowEgressHeader-totalByteLen a sh:PropertyShape ;
     sh:path bb:totalByteLen ;
@@ -86,7 +88,8 @@ bbsh:ArrowEgressHeader-totalByteLen a sh:PropertyShape ;
     sh:maxCount 1 ;
     sh:datatype xsd:integer ;
     sh:minInclusive 192 ;
-    sh:message "[BB-07] ArrowEgressHeader bb:totalByteLen must be at least 192 (128-byte header + 64-byte trailing pad)." .
+    sh:maxInclusive 18446744073709551615 ;
+    sh:message "[BB-07] ArrowEgressHeader bb:totalByteLen must be a u64 xsd:integer in [192, 18446744073709551615] (128-byte header + payload + 64-byte trailing pad)." .
 
 bbsh:ArrowEgressHeader-triplesDigest a sh:PropertyShape ;
     sh:path bb:triplesDigest ;
@@ -132,7 +135,8 @@ bbsh:BlackboardSlab-epoch a sh:PropertyShape ;
     sh:maxCount 1 ;
     sh:datatype xsd:integer ;
     sh:minInclusive 0 ;
-    sh:message "[BB-11] BlackboardSlab bb:epoch must be a non-negative xsd:integer." .
+    sh:maxInclusive 18446744073709551615 ;
+    sh:message "[BB-11] BlackboardSlab bb:epoch must be a u64 xsd:integer in [0, 18446744073709551615]." .
 
 bbsh:BlackboardSlab-seq a sh:PropertyShape ;
     sh:path bb:seq ;
@@ -140,7 +144,8 @@ bbsh:BlackboardSlab-seq a sh:PropertyShape ;
     sh:maxCount 1 ;
     sh:datatype xsd:integer ;
     sh:minInclusive 0 ;
-    sh:message "[BB-12] BlackboardSlab bb:seq must be a non-negative xsd:integer." .
+    sh:maxInclusive 18446744073709551615 ;
+    sh:message "[BB-12] BlackboardSlab bb:seq must be a u64 xsd:integer in [0, 18446744073709551615]." .
 
 bbsh:BlackboardSlab-rowCount a sh:PropertyShape ;
     sh:path bb:rowCount ;
@@ -148,7 +153,8 @@ bbsh:BlackboardSlab-rowCount a sh:PropertyShape ;
     sh:maxCount 1 ;
     sh:datatype xsd:integer ;
     sh:minInclusive 0 ;
-    sh:message "[BB-13] BlackboardSlab bb:rowCount must be a non-negative xsd:integer." .
+    sh:maxInclusive 18446744073709551615 ;
+    sh:message "[BB-13] BlackboardSlab bb:rowCount must be a u64 xsd:integer in [0, 18446744073709551615]." .
 
 bbsh:BlackboardSlab-column a sh:PropertyShape ;
     sh:path bb:column ;
@@ -242,7 +248,8 @@ bbsh:DualWitnessSeal-epoch a sh:PropertyShape ;
     sh:maxCount 1 ;
     sh:datatype xsd:integer ;
     sh:minInclusive 0 ;
-    sh:message "[BB-22] DualWitnessSeal bb:epoch must be a non-negative xsd:integer." .
+    sh:maxInclusive 18446744073709551615 ;
+    sh:message "[BB-22] DualWitnessSeal bb:epoch must be a u64 xsd:integer in [0, 18446744073709551615]." .
 
 bbsh:DualWitnessSeal-seq a sh:PropertyShape ;
     sh:path bb:seq ;
@@ -250,7 +257,8 @@ bbsh:DualWitnessSeal-seq a sh:PropertyShape ;
     sh:maxCount 1 ;
     sh:datatype xsd:integer ;
     sh:minInclusive 0 ;
-    sh:message "[BB-23] DualWitnessSeal bb:seq must be a non-negative xsd:integer." .
+    sh:maxInclusive 18446744073709551615 ;
+    sh:message "[BB-23] DualWitnessSeal bb:seq must be a u64 xsd:integer in [0, 18446744073709551615]." .
 
 bbsh:DualWitnessSeal-rowCount a sh:PropertyShape ;
     sh:path bb:rowCount ;
@@ -258,4 +266,5 @@ bbsh:DualWitnessSeal-rowCount a sh:PropertyShape ;
     sh:maxCount 1 ;
     sh:datatype xsd:integer ;
     sh:minInclusive 0 ;
-    sh:message "[BB-24] DualWitnessSeal bb:rowCount must be a non-negative xsd:integer." .
+    sh:maxInclusive 18446744073709551615 ;
+    sh:message "[BB-24] DualWitnessSeal bb:rowCount must be a u64 xsd:integer in [0, 18446744073709551615]." .

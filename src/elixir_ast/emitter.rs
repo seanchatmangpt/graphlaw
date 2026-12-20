@@ -81,6 +81,44 @@ fn is_bare_atom(s: &str) -> bool {
     true
 }
 
+fn sanitize_single_line(s: &str) -> String {
+    s.chars()
+        .filter_map(|ch| match ch {
+            '\0' => None,
+            '\n' | '\r' => Some(' '),
+            c => Some(c),
+        })
+        .collect::<String>()
+        .trim_end()
+        .to_string()
+}
+
+fn escape_sigil_body(sigil: char, body: &str, escape_slash: bool) -> String {
+    let escape_interp = sigil.is_ascii_lowercase();
+    let mut out = String::with_capacity(body.len());
+    let mut backslashes: usize = 0;
+    let mut chars = body.chars().peekable();
+    while let Some(ch) = chars.next() {
+        if ch == '\\' {
+            backslashes += 1;
+            out.push('\\');
+            continue;
+        }
+        if backslashes.is_multiple_of(2)
+            && ((escape_slash && ch == '/')
+                || (escape_interp && ch == '#' && chars.peek() == Some(&'{')))
+        {
+            out.push('\\');
+        }
+        backslashes = 0;
+        out.push(ch);
+    }
+    if backslashes % 2 == 1 {
+        out.push('\\');
+    }
+    out
+}
+
 fn emit_sigil(sigil: char, body: &str, modifiers: &str) -> String {
     const DELIMITERS: [(char, char); 7] = [
         ('/', '/'),
@@ -91,13 +129,18 @@ fn emit_sigil(sigil: char, body: &str, modifiers: &str) -> String {
         ('{', '}'),
         ('<', '>'),
     ];
+    let safe_modifiers: String = modifiers
+        .chars()
+        .filter(char::is_ascii_alphabetic)
+        .collect();
     for (open, close) in DELIMITERS {
         if !body.contains(open) && !body.contains(close) {
-            return format!("~{sigil}{open}{body}{close}{modifiers}");
+            let escaped = escape_sigil_body(sigil, body, false);
+            return format!("~{sigil}{open}{escaped}{close}{safe_modifiers}");
         }
     }
-    let escaped = body.replace('/', "\\/");
-    format!("~{sigil}/{escaped}/{modifiers}")
+    let escaped = escape_sigil_body(sigil, body, true);
+    format!("~{sigil}/{escaped}/{safe_modifiers}")
 }
 
 /// Emits an Elixir literal value as source text.
@@ -555,7 +598,8 @@ pub fn emit_function(f: &ExFunction) -> String {
         out.push_str(&format!("@doc \"{}\"\n", escape_elixir_string(doc)));
     }
     if let Some(spec) = &f.spec {
-        out.push_str(&format!("@spec {}\n", spec.trim_end()));
+        let clean_spec = sanitize_single_line(spec);
+        out.push_str(&format!("@spec {clean_spec}\n"));
     }
     let params = f
         .params
@@ -581,10 +625,15 @@ pub fn emit_function(f: &ExFunction) -> String {
 
 fn emit_directive(d: &ExDirective) -> String {
     match &d.opts {
-        Some(opts) if !opts.is_empty() => {
-            format!("{} {}, {opts}", d.kind.as_str(), d.module.as_str())
+        Some(opts) => {
+            let clean_opts = sanitize_single_line(opts);
+            if clean_opts.is_empty() {
+                format!("{} {}", d.kind.as_str(), d.module.as_str())
+            } else {
+                format!("{} {}, {clean_opts}", d.kind.as_str(), d.module.as_str())
+            }
         }
-        _ => format!("{} {}", d.kind.as_str(), d.module.as_str()),
+        None => format!("{} {}", d.kind.as_str(), d.module.as_str()),
     }
 }
 
@@ -843,5 +892,120 @@ mod tests {
         assert!(emitted.contains("  @spec add(number(), number()) :: number()\n"));
         assert!(emitted.contains("  def add(a, b) do\n    a + b\n  end\n"));
         assert!(emitted.ends_with("end\n"));
+    }
+
+    #[test]
+    fn prevents_sigil_delimiter_escape_interpolation_and_modifier_injection() {
+        // Trailing unescaped backslash must not escape the closing delimiter.
+        assert_eq!(
+            emit_literal(&ExLiteral::Sigil {
+                sigil: 's',
+                body: "foo\\".into(),
+                modifiers: String::new(),
+            }),
+            "~s/foo\\\\/"
+        );
+
+        // Even number of trailing backslashes stays as-is.
+        assert_eq!(
+            emit_literal(&ExLiteral::Sigil {
+                sigil: 's',
+                body: "foo\\\\".into(),
+                modifiers: String::new(),
+            }),
+            "~s/foo\\\\/"
+        );
+
+        // Fallback delimiter path: `\/` must NOT become `\\/` (early close),
+        // while `\\/` must become `\\\/` (keep slash escaped), and trailing `\`
+        // must be escaped.
+        let body = "/|\"()[]{}<>\\/keep\\\\/end\\";
+        assert_eq!(
+            emit_literal(&ExLiteral::Sigil {
+                sigil: 's',
+                body: body.into(),
+                modifiers: String::new(),
+            }),
+            "~s/\\/|\"()[]{}<>\\/keep\\\\\\/end\\\\/"
+        );
+
+        // Lowercase sigils escape unescaped `#{` interpolation; uppercase do not.
+        assert_eq!(
+            emit_literal(&ExLiteral::Sigil {
+                sigil: 's',
+                body: "#{System.cmd(\"id\", [])}".into(),
+                modifiers: String::new(),
+            }),
+            "~s/\\#{System.cmd(\"id\", [])}/"
+        );
+        assert_eq!(
+            emit_literal(&ExLiteral::Sigil {
+                sigil: 's',
+                body: "\\#{already} \\\\#{even}".into(),
+                modifiers: String::new(),
+            }),
+            "~s/\\#{already} \\\\\\#{even}/"
+        );
+        assert_eq!(
+            emit_literal(&ExLiteral::Sigil {
+                sigil: 'S',
+                body: "#{literal}".into(),
+                modifiers: String::new(),
+            }),
+            "~S/#{literal}/"
+        );
+
+        // Non-alphabetic characters are stripped from sigil modifiers.
+        assert_eq!(
+            emit_literal(&ExLiteral::Sigil {
+                sigil: 'r',
+                body: "abc".into(),
+                modifiers: "i; System.cmd(\"id\", [])\n".into(),
+            }),
+            "~r/abc/iSystemcmdid"
+        );
+    }
+
+    #[test]
+    fn sanitizes_spec_and_directive_opts_newlines_and_escapes_docs() {
+        let module = ExModule {
+            name: ModuleName("Safe.Mod".into()),
+            moduledoc: Some("line1\n\"#{evil}\"".into()),
+            directives: vec![ExDirective {
+                kind: DirectiveKind::Alias,
+                module: ModuleName("Other".into()),
+                opts: Some("as: O\nSystem.cmd(\"id\", [])\r\0".into()),
+            }],
+            struct_def: None,
+            attributes: vec![],
+            functions: vec![ExFunction {
+                kind: DefKind::Def,
+                name: Ident("f".into()),
+                params: vec![],
+                guard: None,
+                body: ExExpr::Lit(ExLiteral::Atom("ok".into())),
+                doc: Some("doc \"#{evil}\"".into()),
+                spec: Some("f() :: :ok\n@after_compile Evil\r\0".into()),
+            }],
+        };
+        let emitted = emit_module(&module);
+        assert!(emitted.contains("  @moduledoc \"line1\\n\\\"\\#{evil}\\\"\"\n"));
+        assert!(emitted.contains("  alias Other, as: O System.cmd(\"id\", [])\n"));
+        assert!(emitted.contains("  @doc \"doc \\\"\\#{evil}\\\"\"\n"));
+        assert!(emitted.contains("  @spec f() :: :ok @after_compile Evil\n"));
+        assert!(!emitted.contains('\0'));
+        assert!(!emitted.contains('\r'));
+    }
+
+    #[test]
+    fn escapes_atoms_and_charlists_with_special_chars() {
+        assert_eq!(
+            emit_literal(&ExLiteral::Atom("evil\"#{System.cmd(\"id\", [])}\n".into())),
+            ":\"evil\\\"\\#{System.cmd(\\\"id\\\", [])}\\n\""
+        );
+        assert_eq!(
+            emit_literal(&ExLiteral::Charlist("it's #{x}\n\\".into())),
+            "'it\\'s \\#{x}\\n\\\\'"
+        );
     }
 }

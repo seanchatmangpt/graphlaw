@@ -3,6 +3,7 @@
 
 use std::fs;
 use std::path::PathBuf;
+use std::process::Command;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -410,4 +411,61 @@ fn filesystem_exchange_round_trips_and_refuses_corrupt_slabs() {
         load_slab_from_path(&bad_payload_path),
         Err(BlackboardError::CorruptSlab(_))
     ));
+}
+
+#[test]
+fn rust_sealed_slab_verifies_in_python_verifier_and_tamper_refuses() {
+    let dir = TempDirGuard::new("py-verifier");
+    let script =
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("scripts/verify_arrow_blackboard_header.py");
+
+    let slab = sample_slab(7, 42);
+    let triples_digest = [0x5Au8; 32];
+    let frame = slab.seal_frame(triples_digest).expect("seal_frame");
+    let (header, _) = BlackboardSlab::open_frame(&frame).expect("open_frame");
+    let expected_hex: String = header
+        .columnar_digest
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect();
+
+    let slab_path = dir.path.join("sealed.glawarrw");
+    fs::write(&slab_path, &frame).expect("write sealed slab");
+
+    let ok_out = Command::new("python3")
+        .arg(&script)
+        .arg("--file")
+        .arg(&slab_path)
+        .output()
+        .expect("run python3 verifier on valid slab");
+    let ok_stdout = String::from_utf8_lossy(&ok_out.stdout);
+    let ok_stderr = String::from_utf8_lossy(&ok_out.stderr);
+    assert_eq!(
+        ok_out.status.code(),
+        Some(0),
+        "expected exit 0 from python verifier; stdout={ok_stdout} stderr={ok_stderr}"
+    );
+    let needle = format!("\"columnar_digest_hex\": \"{expected_hex}\"");
+    assert!(
+        ok_stdout.contains(&needle),
+        "expected JSON stdout to contain {needle}; got {ok_stdout}"
+    );
+
+    // Flip 1 bit in the payload and verify Python refuses with non-zero exit.
+    let mut tampered = frame;
+    tampered[ArrowEgressHeader::SIZE + 1] ^= 0x01;
+    fs::write(&slab_path, &tampered).expect("write tampered slab");
+
+    let bad_out = Command::new("python3")
+        .arg(&script)
+        .arg("--file")
+        .arg(&slab_path)
+        .output()
+        .expect("run python3 verifier on tampered slab");
+    assert!(
+        !bad_out.status.success(),
+        "expected non-zero exit from python verifier on tampered payload; stdout={} stderr={}",
+        String::from_utf8_lossy(&bad_out.stdout),
+        String::from_utf8_lossy(&bad_out.stderr)
+    );
 }

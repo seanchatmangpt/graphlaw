@@ -8,7 +8,7 @@
 #![forbid(unsafe_code)]
 #![deny(missing_docs)]
 
-use std::collections::VecDeque;
+use std::collections::{HashSet, VecDeque};
 use std::fmt;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -27,6 +27,9 @@ const SLAB_FILE_PREFIX: &str = "slab-";
 
 /// Filename suffix for persisted blackboard slabs.
 const SLAB_FILE_SUFFIX: &str = ".glawarrw";
+
+/// Maximum byte length allowed for a slab name or column name.
+const MAX_NAME_LEN: usize = 1024;
 
 /// Column encoding tag for [`ColumnData::U64`].
 const COL_TAG_U64: u8 = 1;
@@ -256,8 +259,9 @@ pub struct BlackboardSlab {
 }
 
 impl BlackboardSlab {
-    /// Validates row-count, validity bitmap, and column offset invariants.
+    /// Validates names, uniqueness, row-count, validity bitmap, and column offset invariants.
     pub fn validate(&self) -> Result<(), BlackboardError> {
+        validate_name("slab name", &self.name)?;
         if self.validity.len() != self.row_count {
             return Err(BlackboardError::CorruptSlab(format!(
                 "validity length {} does not match row_count {}",
@@ -265,7 +269,14 @@ impl BlackboardSlab {
                 self.row_count
             )));
         }
-        for (_, col) in &self.columns {
+        let mut seen = HashSet::with_capacity(self.columns.len());
+        for (col_name, col) in &self.columns {
+            validate_name("column name", col_name)?;
+            if !seen.insert(col_name.as_str()) {
+                return Err(BlackboardError::CorruptSlab(format!(
+                    "duplicate column name: {col_name}"
+                )));
+            }
             if col.row_count()? != self.row_count {
                 return Err(BlackboardError::InvalidColumn);
             }
@@ -338,9 +349,15 @@ impl BlackboardSlab {
         let seq = cursor.read_u64_le()?;
 
         let name_len = cursor.read_u32_le()? as usize;
+        if name_len > MAX_NAME_LEN {
+            return Err(BlackboardError::CorruptSlab(format!(
+                "slab name exceeds maximum length of {MAX_NAME_LEN} bytes: {name_len}"
+            )));
+        }
         let name_bytes = cursor.read_exact(name_len)?;
         let name = String::from_utf8(name_bytes.to_vec())
             .map_err(|_| BlackboardError::CorruptSlab("invalid UTF-8 slab name".to_string()))?;
+        validate_name("slab name", &name)?;
 
         let row_count_u64 = cursor.read_u64_le()?;
         let row_count = usize::try_from(row_count_u64)
@@ -361,10 +378,16 @@ impl BlackboardSlab {
         let mut columns = Vec::with_capacity(col_count);
         for _ in 0..col_count {
             let col_name_len = cursor.read_u32_le()? as usize;
+            if col_name_len > MAX_NAME_LEN {
+                return Err(BlackboardError::CorruptSlab(format!(
+                    "column name exceeds maximum length of {MAX_NAME_LEN} bytes: {col_name_len}"
+                )));
+            }
             let col_name_bytes = cursor.read_exact(col_name_len)?;
             let col_name = String::from_utf8(col_name_bytes.to_vec()).map_err(|_| {
                 BlackboardError::CorruptSlab("invalid UTF-8 column name".to_string())
             })?;
+            validate_name("column name", &col_name)?;
 
             let tag = cursor.read_u8()?;
             let col_data = match tag {
@@ -422,14 +445,16 @@ impl BlackboardSlab {
             )));
         }
 
-        Ok(Self {
+        let slab = Self {
             epoch,
             seq,
             name,
             row_count,
             validity,
             columns,
-        })
+        };
+        slab.validate()?;
+        Ok(slab)
     }
 
     /// Seals this slab inside a verified `GLAWARRW` v2 frame.
@@ -481,7 +506,7 @@ impl BlackboardArena {
     pub fn new(max_slots: usize) -> Self {
         Self {
             max_slots,
-            slots: VecDeque::with_capacity(max_slots),
+            slots: VecDeque::new(),
         }
     }
 
@@ -559,23 +584,59 @@ pub fn load_slab_from_path(
 }
 
 /// Lists all persisted `.glawarrw` slab files in `dir`, sorted by `(epoch, seq)`.
+///
+/// Only regular files (not symlinks or directories) matching the canonical
+/// `slab-{epoch:016x}-{seq:016x}.glawarrw` lowercase hex naming scheme are returned.
 pub fn list_slabs_in_dir(dir: &Path) -> Result<Vec<PathBuf>, BlackboardError> {
     let mut paths = Vec::new();
     for entry in fs::read_dir(dir)? {
         let entry = entry?;
-        let path = entry.path();
-        if !path.is_file() {
+        let file_type = entry.file_type()?;
+        if !file_type.is_file() {
             continue;
         }
+        let path = entry.path();
         let Some(name) = path.file_name().and_then(|n| n.to_str()) else {
             continue;
         };
-        if name.starts_with(SLAB_FILE_PREFIX) && name.ends_with(SLAB_FILE_SUFFIX) {
+        if is_canonical_slab_filename(name) {
             paths.push(path);
         }
     }
     paths.sort();
     Ok(paths)
+}
+
+fn validate_name(kind: &str, name: &str) -> Result<(), BlackboardError> {
+    if name.len() > MAX_NAME_LEN {
+        return Err(BlackboardError::CorruptSlab(format!(
+            "{kind} exceeds maximum length of {MAX_NAME_LEN} bytes: {}",
+            name.len()
+        )));
+    }
+    if name.contains('\0') {
+        return Err(BlackboardError::CorruptSlab(format!(
+            "{kind} contains NUL byte"
+        )));
+    }
+    Ok(())
+}
+
+fn is_canonical_slab_filename(name: &str) -> bool {
+    let Some(stem) = name
+        .strip_prefix(SLAB_FILE_PREFIX)
+        .and_then(|s| s.strip_suffix(SLAB_FILE_SUFFIX))
+    else {
+        return false;
+    };
+    let bytes = stem.as_bytes();
+    if bytes.len() != 33 || bytes[16] != b'-' {
+        return false;
+    }
+    bytes[..16]
+        .iter()
+        .chain(bytes[17..].iter())
+        .all(|b| b.is_ascii_digit() || matches!(b, b'a'..=b'f'))
 }
 
 struct Cursor<'a> {
@@ -800,6 +861,204 @@ mod tests {
         let (hdr, loaded) = load_slab_from_path(&p1).expect("load s1");
         assert_eq!(hdr.triples_digest, digest);
         assert_eq!(loaded, s1);
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn decode_payload_rejects_oom_counts_and_oversized_names() {
+        let header = |name_len: u32, row_count: u64, validity_len: u32, col_count: u32| {
+            let mut buf = Vec::new();
+            buf.extend_from_slice(&SLAB_MAGIC);
+            buf.extend_from_slice(&1u64.to_le_bytes()); // epoch
+            buf.extend_from_slice(&0u64.to_le_bytes()); // seq
+            buf.extend_from_slice(&name_len.to_le_bytes());
+            if name_len <= MAX_NAME_LEN as u32 {
+                buf.extend(std::iter::repeat_n(b'a', name_len as usize));
+            }
+            buf.extend_from_slice(&row_count.to_le_bytes());
+            buf.extend_from_slice(&validity_len.to_le_bytes());
+            buf.extend(std::iter::repeat_n(0u8, validity_len as usize));
+            buf.extend_from_slice(&col_count.to_le_bytes());
+            buf
+        };
+
+        // Huge col_count on tiny buffer.
+        let bomb_cols = header(1, 0, 0, u32::MAX);
+        assert!(matches!(
+            BlackboardSlab::decode_payload(&bomb_cols),
+            Err(BlackboardError::CorruptSlab(_))
+        ));
+
+        // Huge name_len on tiny buffer.
+        let bomb_name = header(u32::MAX, 0, 0, 0);
+        assert!(matches!(
+            BlackboardSlab::decode_payload(&bomb_name),
+            Err(BlackboardError::CorruptSlab(_))
+        ));
+
+        // Huge counts for U64, I64, and Bytes columns.
+        for tag in [COL_TAG_U64, COL_TAG_I64, COL_TAG_BYTES] {
+            let mut buf = header(1, 0, 0, 1);
+            buf.extend_from_slice(&1u32.to_le_bytes()); // col_name_len
+            buf.push(b'c');
+            buf.push(tag);
+            buf.extend_from_slice(&u32::MAX.to_le_bytes()); // count / offsets_count
+            assert!(matches!(
+                BlackboardSlab::decode_payload(&buf),
+                Err(BlackboardError::CorruptSlab(_))
+            ));
+        }
+
+        // Huge Bytes data_len.
+        let mut bomb_data = header(1, 0, 0, 1);
+        bomb_data.extend_from_slice(&1u32.to_le_bytes());
+        bomb_data.push(b'c');
+        bomb_data.push(COL_TAG_BYTES);
+        bomb_data.extend_from_slice(&1u32.to_le_bytes()); // offsets_count = 1
+        bomb_data.extend_from_slice(&0u32.to_le_bytes()); // offset[0] = 0
+        bomb_data.extend_from_slice(&u32::MAX.to_le_bytes()); // data_len
+        assert!(matches!(
+            BlackboardSlab::decode_payload(&bomb_data),
+            Err(BlackboardError::CorruptSlab(_))
+        ));
+    }
+
+    #[test]
+    fn validate_and_decode_reject_duplicate_column_names() {
+        let mut slab = sample_slab(1, 0);
+        slab.columns
+            .push(("ids".to_string(), ColumnData::U64(vec![1, 2, 3])));
+        assert!(matches!(
+            slab.validate(),
+            Err(BlackboardError::CorruptSlab(_))
+        ));
+        let payload = slab.encode_payload();
+        assert!(matches!(
+            BlackboardSlab::decode_payload(&payload),
+            Err(BlackboardError::CorruptSlab(_))
+        ));
+    }
+
+    #[test]
+    fn validate_and_decode_reject_nul_and_oversized_names() {
+        // Exact boundary (MAX_NAME_LEN) is allowed.
+        let mut ok = sample_slab(1, 0);
+        ok.name = "x".repeat(MAX_NAME_LEN);
+        ok.columns[0].0 = "y".repeat(MAX_NAME_LEN);
+        assert!(ok.validate().is_ok());
+
+        // Slab name too long.
+        let mut long_slab = sample_slab(1, 0);
+        long_slab.name = "x".repeat(MAX_NAME_LEN + 1);
+        assert!(matches!(
+            long_slab.validate(),
+            Err(BlackboardError::CorruptSlab(_))
+        ));
+        assert!(matches!(
+            BlackboardSlab::decode_payload(&long_slab.encode_payload()),
+            Err(BlackboardError::CorruptSlab(_))
+        ));
+
+        // Column name too long.
+        let mut long_col = sample_slab(1, 0);
+        long_col.columns[0].0 = "y".repeat(MAX_NAME_LEN + 1);
+        assert!(matches!(
+            long_col.validate(),
+            Err(BlackboardError::CorruptSlab(_))
+        ));
+        assert!(matches!(
+            BlackboardSlab::decode_payload(&long_col.encode_payload()),
+            Err(BlackboardError::CorruptSlab(_))
+        ));
+
+        // NUL byte in slab name.
+        let mut nul_slab = sample_slab(1, 0);
+        nul_slab.name = "bad\0name".to_string();
+        assert!(matches!(
+            nul_slab.validate(),
+            Err(BlackboardError::CorruptSlab(_))
+        ));
+        assert!(matches!(
+            BlackboardSlab::decode_payload(&nul_slab.encode_payload()),
+            Err(BlackboardError::CorruptSlab(_))
+        ));
+
+        // NUL byte in column name.
+        let mut nul_col = sample_slab(1, 0);
+        nul_col.columns[0].0 = "bad\0col".to_string();
+        assert!(matches!(
+            nul_col.validate(),
+            Err(BlackboardError::CorruptSlab(_))
+        ));
+        assert!(matches!(
+            BlackboardSlab::decode_payload(&nul_col.encode_payload()),
+            Err(BlackboardError::CorruptSlab(_))
+        ));
+    }
+
+    #[test]
+    fn bytes_column_rejects_invalid_offsets() {
+        let bad_cases = vec![
+            // Empty offsets with empty data.
+            (vec![], vec![]),
+            // Non-zero starting offset.
+            (vec![1, 1, 2, 2], b"ab".to_vec()),
+            // Non-monotonic offsets.
+            (vec![0, 3, 2, 3], b"abc".to_vec()),
+            // Wrong offsets length (row_count is 3).
+            (vec![0, 2, 3], b"abc".to_vec()),
+            // Last offset != data.len().
+            (vec![0, 1, 2, 4], b"abc".to_vec()),
+        ];
+
+        for (offsets, data) in bad_cases {
+            let mut slab = sample_slab(1, 0);
+            slab.columns[2].1 = ColumnData::Bytes { offsets, data };
+            assert!(slab.validate().is_err());
+            assert!(BlackboardSlab::decode_payload(&slab.encode_payload()).is_err());
+        }
+    }
+
+    #[test]
+    fn arena_new_with_huge_capacity_does_not_oom() {
+        let mut arena = BlackboardArena::new(usize::MAX);
+        assert_eq!(arena.max_slots(), usize::MAX);
+        assert!(arena.is_empty());
+        arena.publish_slab(sample_slab(1, 0)).expect("publish");
+        assert_eq!(arena.len(), 1);
+    }
+
+    #[test]
+    fn list_slabs_in_dir_ignores_non_regular_and_weird_names() {
+        let dir = unique_test_dir("list-filter");
+        let valid = publish_slab_to_dir(&dir, &sample_slab(1, 2), [0x10; 32]).expect("publish");
+
+        // Weird filenames that match naive prefix/suffix checks.
+        for bad in [
+            "slab-.glawarrw",
+            "slab-foo.glawarrw",
+            "slab-123-456.glawarrw",
+            "slab-0000000000000001-0000000000000002-extra.glawarrw",
+            "slab-000000000000000A-0000000000000002.glawarrw",
+            "slab-000000000000000g-0000000000000002.glawarrw",
+        ] {
+            fs::write(dir.join(bad), b"junk").expect("write bad file");
+        }
+
+        // Directory with a canonical slab filename.
+        fs::create_dir(dir.join("slab-0000000000000001-0000000000000009.glawarrw"))
+            .expect("mkdir bad dir");
+
+        // Symlink pointing to the valid slab file (Unix).
+        #[cfg(unix)]
+        {
+            let link = dir.join("slab-0000000000000001-0000000000000008.glawarrw");
+            std::os::unix::fs::symlink(&valid, &link).expect("symlink");
+        }
+
+        let listed = list_slabs_in_dir(&dir).expect("list slabs");
+        assert_eq!(listed, vec![valid]);
 
         let _ = fs::remove_dir_all(&dir);
     }

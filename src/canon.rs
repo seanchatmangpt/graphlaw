@@ -139,10 +139,19 @@ mod tests {
     #[test]
     fn ct_eq_bytes_cases() {
         assert!(ct_eq_bytes(b"", b""));
+        assert!(ct_eq_bytes(b"x", b"x"));
         assert!(ct_eq_bytes(b"graphlaw", b"graphlaw"));
-        assert!(!ct_eq_bytes(&[0xaa, 0x55], &[0xaa, 0x54]));
+        for bit in 0..8u8 {
+            assert!(!ct_eq_bytes(&[0u8], &[1u8 << bit]));
+            assert!(!ct_eq_bytes(&[0xffu8], &[0xffu8 ^ (1u8 << bit)]));
+        }
+        assert!(!ct_eq_bytes(&[0x01, 0xaa, 0x55], &[0x00, 0xaa, 0x55]));
+        assert!(!ct_eq_bytes(&[0xaa, 0x55, 0x00], &[0xaa, 0x54, 0x00]));
+        assert!(!ct_eq_bytes(&[0xaa, 0x55, 0x01], &[0xaa, 0x55, 0x00]));
         assert!(!ct_eq_bytes(b"ab", b"abc"));
+        assert!(!ct_eq_bytes(b"abc", b"ab"));
         assert!(!ct_eq_bytes(b"", b"a"));
+        assert!(!ct_eq_bytes(b"a", b""));
     }
 
     #[test]
@@ -150,35 +159,82 @@ mod tests {
         assert_eq!(escape_nt_literal_body(""), "");
         assert_eq!(escape_nt_literal_body("\""), "\\\"");
         assert_eq!(escape_nt_literal_body("\\"), "\\\\");
+        assert_eq!(escape_nt_literal_body("\\\""), "\\\\\\\"");
         assert_eq!(escape_nt_literal_body("\n"), "\\n");
         assert_eq!(escape_nt_literal_body("\r"), "\\r");
         assert_eq!(escape_nt_literal_body("\t"), "\\t");
-        assert_eq!(escape_nt_literal_body("\x00"), "\\u0000");
-        assert_eq!(escape_nt_literal_body("\x1f"), "\\u001F");
+        assert_eq!(escape_nt_literal_body("\r\n"), "\\r\\n");
+        for byte in 0u8..=0x1f {
+            let s = String::from(byte as char);
+            let expected = match byte {
+                b'\t' => "\\t".to_string(),
+                b'\n' => "\\n".to_string(),
+                b'\r' => "\\r".to_string(),
+                _ => format!("\\u{byte:04X}"),
+            };
+            assert_eq!(escape_nt_literal_body(&s), expected, "byte 0x{byte:02X}");
+        }
         assert_eq!(escape_nt_literal_body("\x7f"), "\\u007F");
+        assert_eq!(escape_nt_literal_body(" "), " ");
+        assert_eq!(escape_nt_literal_body("~"), "~");
+        // U+2028 and U+2029 are valid unescaped characters in W3C RDF 1.1 STRING_LITERAL_QUOTE.
+        assert_eq!(escape_nt_literal_body("\u{2028}"), "\u{2028}");
+        assert_eq!(escape_nt_literal_body("\u{2029}"), "\u{2029}");
         assert_eq!(escape_nt_literal_body("hello café 🌍"), "hello café 🌍");
     }
 
     #[test]
     fn base64url_no_pad_alphabet_and_no_padding() {
+        // RFC 4648 §10 vectors across all 3-byte padding boundaries.
         assert_eq!(base64url_no_pad(b""), "");
         assert_eq!(base64url_no_pad(b"f"), "Zg");
         assert_eq!(base64url_no_pad(b"fo"), "Zm8");
         assert_eq!(base64url_no_pad(b"foo"), "Zm9v");
-        let enc = base64url_no_pad(b"\xfb\xff\xfe");
-        assert_eq!(enc, "-__-");
-        for sample in [
-            b"".as_slice(),
-            b"f",
-            b"fo",
-            b"foo",
-            b"\xfb\xff\xfe",
-            b"\xfb\xef",
-        ] {
-            let s = base64url_no_pad(sample);
-            assert!(!s.contains('+'));
-            assert!(!s.contains('/'));
-            assert!(!s.contains('='));
+        assert_eq!(base64url_no_pad(b"foob"), "Zm9vYg");
+        assert_eq!(base64url_no_pad(b"fooba"), "Zm9vYmE");
+        assert_eq!(base64url_no_pad(b"foobar"), "Zm9vYmFy");
+        // Boundary bytes requiring '-' and '_' (RFC 4648 §5).
+        assert_eq!(base64url_no_pad(b"\x00"), "AA");
+        assert_eq!(base64url_no_pad(b"\xff"), "_w");
+        assert_eq!(base64url_no_pad(b"\x00\x00"), "AAA");
+        assert_eq!(base64url_no_pad(b"\xff\xff"), "__8");
+        assert_eq!(base64url_no_pad(b"\x00\x00\x00"), "AAAA");
+        assert_eq!(base64url_no_pad(b"\xff\xff\xff"), "____");
+        assert_eq!(base64url_no_pad(b"\xfb\xef"), "--8");
+        assert_eq!(base64url_no_pad(b"\xfb\xff\xfe"), "-__-");
+        for len in 0..=64 {
+            let sample: Vec<u8> = (0..len).map(|i| (i * 37) as u8).collect();
+            let s = base64url_no_pad(&sample);
+            let expected_len = (len / 3) * 4
+                + match len % 3 {
+                    0 => 0,
+                    1 => 2,
+                    _ => 3,
+                };
+            assert_eq!(s.len(), expected_len, "len={len}");
+            assert!(
+                s.bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_'),
+                "non-base64url char for len={len}: {s}"
+            );
+        }
+    }
+
+    #[test]
+    fn sha512_32_edge_cases_and_consistency() {
+        let empty = sha512_32(b"");
+        assert_eq!(
+            hex::encode(empty),
+            "cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce"
+        );
+        for sample in [b"".as_slice(), b"a", b"graphlaw"] {
+            let full = sha512_bytes(sample);
+            let trunc = sha512_32(sample);
+            assert_eq!(trunc, full[..32]);
+            assert_eq!(sha512_hex32(sample), hex::encode(trunc));
+            let ni = sha512_ni_digest(sample);
+            assert!(ni.starts_with("ni:///sha-512;"));
+            assert_eq!(ni.len(), "ni:///sha-512;".len() + 86);
         }
     }
 

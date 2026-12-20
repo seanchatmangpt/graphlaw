@@ -108,7 +108,9 @@ impl ArrowEgressHeader {
         }
         let payload_byte_len = u64::from_le_bytes(bytes[20..28].try_into().unwrap());
         let total_byte_len = u64::from_le_bytes(bytes[28..36].try_into().unwrap());
-        if payload_byte_len.checked_add(Self::SIZE as u64 + 64) != Some(total_byte_len) {
+        if payload_byte_len.checked_add(Self::SIZE as u64 + Self::TRAILING_PAD as u64)
+            != Some(total_byte_len)
+        {
             return Err(ArrowEgressHeaderError::BadTotalLen {
                 payload_byte_len,
                 total_byte_len,
@@ -136,18 +138,34 @@ impl ArrowEgressHeader {
     }
 
     /// Frame a payload into `[128B header][payload][64B zero pad]`.
+    ///
+    /// Validates every header field in the same order as [`Self::from_bytes`]
+    /// (`magic`, `schema_version`, `flags`, `payload_offset`, `total_byte_len`,
+    /// `reserved`), verifies `payload.len() == payload_byte_len`, and verifies
+    /// `columnar_digest` equals `SHA-512[..32](payload)` so the emitted frame
+    /// is guaranteed to pass [`Self::unframe_and_verify`].
     pub fn frame_bytes(&self, payload: &[u8]) -> Result<Vec<u8>, ArrowEgressHeaderError> {
+        if self.magic != Self::MAGIC {
+            return Err(ArrowEgressHeaderError::BadMagic);
+        }
+        if self.schema_version != Self::SCHEMA_VERSION {
+            return Err(ArrowEgressHeaderError::BadSchemaVersion(
+                self.schema_version,
+            ));
+        }
+        if self.flags & !Self::FLAGS_MASK != 0 {
+            return Err(ArrowEgressHeaderError::BadFlags(self.flags));
+        }
         if self.payload_offset != Self::PAYLOAD_OFFSET {
             return Err(ArrowEgressHeaderError::BadPayloadOffset(
                 self.payload_offset,
             ));
         }
-        let payload_len = payload.len() as u64;
-        if self.payload_byte_len != payload_len {
-            return Err(ArrowEgressHeaderError::BadLength);
-        }
-        let expected_total = payload_len.checked_add(Self::SIZE as u64 + Self::TRAILING_PAD as u64);
-        if expected_total != Some(self.total_byte_len) {
+        if self
+            .payload_byte_len
+            .checked_add(Self::SIZE as u64 + Self::TRAILING_PAD as u64)
+            != Some(self.total_byte_len)
+        {
             return Err(ArrowEgressHeaderError::BadTotalLen {
                 payload_byte_len: self.payload_byte_len,
                 total_byte_len: self.total_byte_len,
@@ -156,10 +174,19 @@ impl ArrowEgressHeader {
         if self.reserved != [0u8; 24] {
             return Err(ArrowEgressHeaderError::ReservedNotZero);
         }
-        let mut out = Vec::with_capacity(Self::SIZE + payload.len() + Self::TRAILING_PAD);
+        if self.payload_byte_len != payload.len() as u64 {
+            return Err(ArrowEgressHeaderError::BadLength);
+        }
+        let actual_digest = crate::canon::sha512_32(payload);
+        if !crate::canon::ct_eq_bytes(&actual_digest, &self.columnar_digest) {
+            return Err(ArrowEgressHeaderError::DigestMismatch);
+        }
+        let total =
+            usize::try_from(self.total_byte_len).map_err(|_| ArrowEgressHeaderError::BadLength)?;
+        let mut out = Vec::with_capacity(total);
         out.extend_from_slice(&self.to_bytes());
         out.extend_from_slice(payload);
-        out.resize(Self::SIZE + payload.len() + Self::TRAILING_PAD, 0);
+        out.resize(total, 0);
         Ok(out)
     }
 
@@ -415,6 +442,157 @@ mod tests {
         assert_eq!(
             ArrowEgressHeader::unframe_and_verify(&short),
             Err(ArrowEgressHeaderError::BadLength)
+        );
+    }
+
+    fn valid_header_for(payload: &[u8]) -> ArrowEgressHeader {
+        ArrowEgressHeader {
+            magic: ArrowEgressHeader::MAGIC,
+            schema_version: ArrowEgressHeader::SCHEMA_VERSION,
+            flags: ArrowEgressHeader::FLAG_HAS_NULLS,
+            batch_count: 1,
+            payload_offset: ArrowEgressHeader::PAYLOAD_OFFSET,
+            payload_byte_len: payload.len() as u64,
+            total_byte_len: (ArrowEgressHeader::SIZE
+                + payload.len()
+                + ArrowEgressHeader::TRAILING_PAD) as u64,
+            triples_digest: [0x11; 32],
+            columnar_digest: crate::canon::sha512_32(payload),
+            reserved: [0u8; 24],
+        }
+    }
+
+    #[test]
+    fn frame_bytes_refuses_bad_magic() {
+        let payload = b"magic-check";
+        let mut h = valid_header_for(payload);
+        h.magic = *b"BADMAGIC";
+        assert_eq!(
+            h.frame_bytes(payload),
+            Err(ArrowEgressHeaderError::BadMagic)
+        );
+    }
+
+    #[test]
+    fn frame_bytes_refuses_bad_schema_version() {
+        let payload = b"version-check";
+        let mut h = valid_header_for(payload);
+        h.schema_version = ArrowEgressHeader::SCHEMA_VERSION + 1;
+        assert_eq!(
+            h.frame_bytes(payload),
+            Err(ArrowEgressHeaderError::BadSchemaVersion(
+                ArrowEgressHeader::SCHEMA_VERSION + 1
+            ))
+        );
+    }
+
+    #[test]
+    fn frame_bytes_refuses_bad_flags() {
+        let payload = b"flags-check";
+        let mut h = valid_header_for(payload);
+        let bad_flags = !ArrowEgressHeader::FLAGS_MASK;
+        h.flags = bad_flags;
+        assert_eq!(
+            h.frame_bytes(payload),
+            Err(ArrowEgressHeaderError::BadFlags(bad_flags))
+        );
+    }
+
+    #[test]
+    fn frame_bytes_refuses_bad_payload_offset_and_reserved() {
+        let payload = b"offset-reserved";
+        let mut h = valid_header_for(payload);
+        h.payload_offset = 64;
+        assert_eq!(
+            h.frame_bytes(payload),
+            Err(ArrowEgressHeaderError::BadPayloadOffset(64))
+        );
+
+        let mut h = valid_header_for(payload);
+        h.reserved[23] = 0xAA;
+        assert_eq!(
+            h.frame_bytes(payload),
+            Err(ArrowEgressHeaderError::ReservedNotZero)
+        );
+    }
+
+    #[test]
+    fn frame_bytes_refuses_total_len_overflow_and_payload_mismatch() {
+        let payload = b"len-check";
+        let mut h = valid_header_for(payload);
+        h.payload_byte_len = u64::MAX - 10;
+        h.total_byte_len = 0;
+        assert_eq!(
+            h.frame_bytes(payload),
+            Err(ArrowEgressHeaderError::BadTotalLen {
+                payload_byte_len: u64::MAX - 10,
+                total_byte_len: 0,
+            })
+        );
+
+        let h = valid_header_for(b"different-length-payload");
+        assert_eq!(
+            h.frame_bytes(payload),
+            Err(ArrowEgressHeaderError::BadLength)
+        );
+    }
+
+    #[test]
+    fn frame_bytes_refuses_digest_mismatch() {
+        let payload = b"digest-check";
+        let mut h = valid_header_for(payload);
+        h.columnar_digest[0] ^= 0xFF;
+        assert_eq!(
+            h.frame_bytes(payload),
+            Err(ArrowEgressHeaderError::DigestMismatch)
+        );
+    }
+
+    #[test]
+    fn from_bytes_overflow_and_error_precedence() {
+        let mut h = valid_header_for(b"");
+        h.payload_byte_len = u64::MAX;
+        h.total_byte_len = 191;
+        let bytes = h.to_bytes();
+        assert_eq!(
+            ArrowEgressHeader::from_bytes(&bytes),
+            Err(ArrowEgressHeaderError::BadTotalLen {
+                payload_byte_len: u64::MAX,
+                total_byte_len: 191,
+            })
+        );
+
+        // Precedence: BadMagic > BadSchemaVersion > BadFlags > BadPayloadOffset > BadTotalLen > ReservedNotZero
+        let mut bytes = valid_header_for(b"").to_bytes();
+        bytes[127] = 1; // ReservedNotZero
+        assert_eq!(
+            ArrowEgressHeader::from_bytes(&bytes),
+            Err(ArrowEgressHeaderError::ReservedNotZero)
+        );
+        bytes[28] ^= 1; // BadTotalLen
+        assert!(matches!(
+            ArrowEgressHeader::from_bytes(&bytes),
+            Err(ArrowEgressHeaderError::BadTotalLen { .. })
+        ));
+        bytes[16] = 64; // BadPayloadOffset
+        assert_eq!(
+            ArrowEgressHeader::from_bytes(&bytes),
+            Err(ArrowEgressHeaderError::BadPayloadOffset(64))
+        );
+        bytes[10] = 0x80; // BadFlags
+        assert_eq!(
+            ArrowEgressHeader::from_bytes(&bytes),
+            Err(ArrowEgressHeaderError::BadFlags(0x80))
+        );
+        bytes[8] = 0x09; // BadSchemaVersion
+        assert_eq!(
+            ArrowEgressHeader::from_bytes(&bytes),
+            Err(ArrowEgressHeaderError::BadSchemaVersion(0x09))
+        );
+        bytes[0] = b'Z'; // BadMagic
+        assert_eq!(
+            ArrowEgressHeader::from_bytes(&bytes),
+            Err(ArrowEgressHeaderError::BadMagic)
         );
     }
 

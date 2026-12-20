@@ -175,12 +175,27 @@ def run_self_test() -> int:
     assert result["payload_byte_len"] == len(payload)
     assert result["total_byte_len"] == len(valid)
 
+    empty_valid = build_frame(b"")
+    empty_result = verify_frame(empty_valid)
+    assert empty_result["ok"] is True
+    assert empty_result["total_byte_len"] == MIN_FRAME_SIZE
+
     cases = [
+        ("truncated_191b", valid[: MIN_FRAME_SIZE - 1], "frame too short"),
         ("magic_flip", _flip_bit(valid, 0, 0), "bad magic"),
+        ("schema_version_flip", _flip_bit(valid, 8, 0), "bad schema_version"),
+        ("flags_bad_bit3", _flip_bit(valid, 10, 3), "undefined flag bits"),
+        ("flags_bad_bit15", _flip_bit(valid, 11, 7), "undefined flag bits"),
+        ("payload_offset_flip", _flip_bit(valid, 16, 0), "bad payload_offset"),
+        ("payload_byte_len_flip", _flip_bit(valid, 20, 0), "length mismatch"),
+        ("total_byte_len_flip", _flip_bit(valid, 28, 0), "length mismatch"),
+        ("extra_trailing_byte", valid + b"\x00", "length mismatch"),
+        ("columnar_digest_flip", _flip_bit(valid, 68, 0), "columnar_digest"),
         ("reserved_start_flip", _flip_bit(valid, 100, 0), "reserved"),
         ("reserved_end_flip", _flip_bit(valid, 127, 7), "reserved"),
         ("payload_flip", _flip_bit(valid, HEADER_SIZE, 0), "columnar_digest"),
         ("trailing_pad_flip", _flip_bit(valid, len(valid) - 1, 0), "trailing"),
+        ("non_bytes_input", "not-bytes", "bytes-like"),
     ]
 
     for name, mutated, expected_substr in cases:

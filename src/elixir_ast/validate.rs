@@ -111,7 +111,12 @@ fn validate_no_nul_or_newline(text: &str, node_label: &str, kind: &str) -> Resul
 /// Extracts the alias short name from an `alias` directive's `opts` string
 /// (for example `"as: S"` yields `Some("S")`).
 fn parse_alias_as_opt(opts: &str) -> Option<&str> {
-    for part in opts.split(',') {
+    let trimmed_opts = opts.trim();
+    let inner = trimmed_opts
+        .strip_prefix('[')
+        .and_then(|s| s.strip_suffix(']'))
+        .unwrap_or(trimmed_opts);
+    for part in inner.split(',') {
         let trimmed = part.trim();
         if let Some(rest) = trimmed.strip_prefix("as:") {
             let target = rest.trim();
@@ -135,10 +140,11 @@ struct ModuleScope {
 
 impl ModuleScope {
     fn resolve_alias(&self, module: &str) -> String {
-        if let Some(target) = self.aliases.get(module) {
+        let normalized = module.strip_prefix("Elixir.").unwrap_or(module);
+        if let Some(target) = self.aliases.get(normalized) {
             return target.clone();
         }
-        if let Some((head, tail)) = module.split_once('.')
+        if let Some((head, tail)) = normalized.split_once('.')
             && let Some(target) = self.aliases.get(head)
         {
             return format!("{target}.{tail}");
@@ -337,6 +343,9 @@ pub fn is_unsafe_remote_call(module: &str, name: &str) -> bool {
         ),
         "String" => name == "to_atom",
         "Kernel" => name == "apply",
+        "Port" => name == "open",
+        "File" => matches!(name, "rm_rf" | "rm_rf!"),
+        "Node" => matches!(name, "spawn" | "spawn_link" | "spawn_monitor"),
         _ => false,
     }
 }
@@ -522,6 +531,18 @@ fn validate_expr_with_scope(
         }
         ExExpr::Pipe { left, right } => {
             validate_expr_with_scope(left, depth + 1, nodes, scope)?;
+            if let ExExpr::Call { name, args } = right.as_ref()
+                && name.as_str() == "apply"
+                && (args.len() == 1 || args.len() == 2)
+            {
+                let total_arity = args.len() + 1;
+                return Err(ExAstError::new(
+                    RefusalCode::UnsafeCall,
+                    refusal_arm::UNSAFE_CALL,
+                    format!("apply/{total_arity}"),
+                    format!("piped call to apply/{total_arity} is forbidden"),
+                ));
+            }
             validate_expr_with_scope(right, depth + 1, nodes, scope)
         }
         ExExpr::Case { subject, clauses } => {
@@ -723,11 +744,15 @@ fn validate_module_with_budget(m: &ExModule, nodes: &mut usize) -> Result<(), Ex
                         }
                     });
                 if let Some(name) = alias_name {
-                    scope.aliases.insert(name.to_string(), raw_mod.to_string());
+                    let resolved_target = scope.resolve_alias(raw_mod);
+                    let normalized_name = name.strip_prefix("Elixir.").unwrap_or(name);
+                    scope
+                        .aliases
+                        .insert(normalized_name.to_string(), resolved_target);
                 }
             }
             DirectiveKind::Import => {
-                scope.imports.push(raw_mod.to_string());
+                scope.imports.push(scope.resolve_alias(raw_mod));
             }
             DirectiveKind::Require | DirectiveKind::Use => {}
         }
@@ -891,6 +916,12 @@ mod tests {
             (":erlang", "list_to_atom"),
             ("String", "to_atom"),
             ("Kernel", "apply"),
+            ("Port", "open"),
+            ("File", "rm_rf"),
+            ("File", "rm_rf!"),
+            ("Node", "spawn"),
+            ("Node", "spawn_link"),
+            ("Node", "spawn_monitor"),
         ] {
             assert!(is_unsafe_remote_call(m, f), "{m}.{f} should be unsafe");
         }
@@ -1190,5 +1221,258 @@ mod tests {
         };
         assert!(validate_module(&m).is_ok());
         assert!(validate_program(&ExProgram { modules: vec![m] }).is_ok());
+    }
+
+    #[test]
+    fn rejects_atom_aliases_imports_and_kernel_alias() {
+        // alias :os, as: O; O.cmd("id")
+        let aliased_os = base_module(
+            vec![ExDirective {
+                kind: DirectiveKind::Alias,
+                module: ModuleName(":os".to_string()),
+                opts: Some("as: O".to_string()),
+            }],
+            ExExpr::RemoteCall {
+                module: ModuleName("O".to_string()),
+                name: Ident("cmd".to_string()),
+                args: vec![ExExpr::Lit(ExLiteral::Charlist("id".to_string()))],
+            },
+            None,
+        );
+        let err = validate_module(&aliased_os).unwrap_err();
+        assert_eq!(err.code, RefusalCode::UnsafeCall);
+        assert_eq!(err.ctx.shape_id, refusal_arm::UNSAFE_CALL);
+
+        // import :os; cmd('id')
+        let imported_os = base_module(
+            vec![ExDirective {
+                kind: DirectiveKind::Import,
+                module: ModuleName(":os".to_string()),
+                opts: None,
+            }],
+            ExExpr::Call {
+                name: Ident("cmd".to_string()),
+                args: vec![ExExpr::Lit(ExLiteral::Charlist("id".to_string()))],
+            },
+            None,
+        );
+        let err = validate_module(&imported_os).unwrap_err();
+        assert_eq!(err.code, RefusalCode::UnsafeCall);
+
+        // import :erlang; binary_to_term(x)
+        let imported_erlang = base_module(
+            vec![ExDirective {
+                kind: DirectiveKind::Import,
+                module: ModuleName(":erlang".to_string()),
+                opts: None,
+            }],
+            ExExpr::Call {
+                name: Ident("binary_to_term".to_string()),
+                args: vec![ExExpr::Var("x".to_string())],
+            },
+            None,
+        );
+        let err = validate_module(&imported_erlang).unwrap_err();
+        assert_eq!(err.code, RefusalCode::UnsafeCall);
+
+        // alias Kernel, as: K; K.apply(Enum, :map, [[]])
+        let aliased_kernel = base_module(
+            vec![ExDirective {
+                kind: DirectiveKind::Alias,
+                module: ModuleName("Kernel".to_string()),
+                opts: Some("as: K".to_string()),
+            }],
+            ExExpr::RemoteCall {
+                module: ModuleName("K".to_string()),
+                name: Ident("apply".to_string()),
+                args: vec![
+                    ExExpr::Alias(ModuleName("Enum".to_string())),
+                    ExExpr::Lit(ExLiteral::Atom("map".to_string())),
+                    ExExpr::List(vec![], None),
+                ],
+            },
+            None,
+        );
+        let err = validate_module(&aliased_kernel).unwrap_err();
+        assert_eq!(err.code, RefusalCode::UnsafeCall);
+    }
+
+    #[test]
+    fn rejects_chained_aliases_aliased_imports_and_elixir_prefix() {
+        // alias System, as: A; alias A, as: B; B.cmd("id", [])
+        let chained = base_module(
+            vec![
+                ExDirective {
+                    kind: DirectiveKind::Alias,
+                    module: ModuleName("System".to_string()),
+                    opts: Some("as: A".to_string()),
+                },
+                ExDirective {
+                    kind: DirectiveKind::Alias,
+                    module: ModuleName("A".to_string()),
+                    opts: Some("as: B".to_string()),
+                },
+            ],
+            ExExpr::RemoteCall {
+                module: ModuleName("B".to_string()),
+                name: Ident("cmd".to_string()),
+                args: vec![
+                    ExExpr::Lit(ExLiteral::String("id".to_string())),
+                    ExExpr::List(vec![], None),
+                ],
+            },
+            None,
+        );
+        let err = validate_module(&chained).unwrap_err();
+        assert_eq!(err.code, RefusalCode::UnsafeCall);
+
+        // alias :os, as: A; alias A, as: B; B.cmd('id')
+        let chained_os = base_module(
+            vec![
+                ExDirective {
+                    kind: DirectiveKind::Alias,
+                    module: ModuleName(":os".to_string()),
+                    opts: Some("as: A".to_string()),
+                },
+                ExDirective {
+                    kind: DirectiveKind::Alias,
+                    module: ModuleName("A".to_string()),
+                    opts: Some("as: B".to_string()),
+                },
+            ],
+            ExExpr::RemoteCall {
+                module: ModuleName("B".to_string()),
+                name: Ident("cmd".to_string()),
+                args: vec![ExExpr::Lit(ExLiteral::Charlist("id".to_string()))],
+            },
+            None,
+        );
+        let err = validate_module(&chained_os).unwrap_err();
+        assert_eq!(err.code, RefusalCode::UnsafeCall);
+
+        // alias System, as: S; import S; cmd("id", [])
+        let aliased_import = base_module(
+            vec![
+                ExDirective {
+                    kind: DirectiveKind::Alias,
+                    module: ModuleName("System".to_string()),
+                    opts: Some("as: S".to_string()),
+                },
+                ExDirective {
+                    kind: DirectiveKind::Import,
+                    module: ModuleName("S".to_string()),
+                    opts: None,
+                },
+            ],
+            ExExpr::Call {
+                name: Ident("cmd".to_string()),
+                args: vec![
+                    ExExpr::Lit(ExLiteral::String("id".to_string())),
+                    ExExpr::List(vec![], None),
+                ],
+            },
+            None,
+        );
+        let err = validate_module(&aliased_import).unwrap_err();
+        assert_eq!(err.code, RefusalCode::UnsafeCall);
+
+        // alias System, as: Elixir.S; S.cmd("id", [])
+        let elixir_as_target = base_module(
+            vec![ExDirective {
+                kind: DirectiveKind::Alias,
+                module: ModuleName("System".to_string()),
+                opts: Some("as: Elixir.S".to_string()),
+            }],
+            ExExpr::RemoteCall {
+                module: ModuleName("S".to_string()),
+                name: Ident("cmd".to_string()),
+                args: vec![
+                    ExExpr::Lit(ExLiteral::String("id".to_string())),
+                    ExExpr::List(vec![], None),
+                ],
+            },
+            None,
+        );
+        let err = validate_module(&elixir_as_target).unwrap_err();
+        assert_eq!(err.code, RefusalCode::UnsafeCall);
+
+        // alias System, as: S; Elixir.S.cmd("id", [])
+        let elixir_call_site = base_module(
+            vec![ExDirective {
+                kind: DirectiveKind::Alias,
+                module: ModuleName("System".to_string()),
+                opts: Some("[as: S]".to_string()),
+            }],
+            ExExpr::RemoteCall {
+                module: ModuleName("Elixir.S".to_string()),
+                name: Ident("cmd".to_string()),
+                args: vec![
+                    ExExpr::Lit(ExLiteral::String("id".to_string())),
+                    ExExpr::List(vec![], None),
+                ],
+            },
+            None,
+        );
+        let err = validate_module(&elixir_call_site).unwrap_err();
+        assert_eq!(err.code, RefusalCode::UnsafeCall);
+    }
+
+    #[test]
+    fn rejects_piped_local_apply_and_new_denylist_calls() {
+        // f |> apply([])
+        let mut nodes = 0;
+        let piped_apply_2 = ExExpr::Pipe {
+            left: Box::new(ExExpr::Var("f".to_string())),
+            right: Box::new(ExExpr::Call {
+                name: Ident("apply".to_string()),
+                args: vec![ExExpr::List(vec![], None)],
+            }),
+        };
+        let err = validate_expr(&piped_apply_2, 0, &mut nodes).unwrap_err();
+        assert_eq!(err.code, RefusalCode::UnsafeCall);
+        assert_eq!(err.ctx.shape_id, refusal_arm::UNSAFE_CALL);
+
+        // Port.open, File.rm_rf!, Node.spawn, System.shell
+        for (module, fun, args) in [
+            (
+                "Port",
+                "open",
+                vec![ExExpr::Tuple(vec![]), ExExpr::List(vec![], None)],
+            ),
+            (
+                "File",
+                "rm_rf!",
+                vec![ExExpr::Lit(ExLiteral::String("/tmp/x".to_string()))],
+            ),
+            (
+                "Node",
+                "spawn",
+                vec![
+                    ExExpr::Lit(ExLiteral::Atom("node".to_string())),
+                    ExExpr::Var("f".to_string()),
+                ],
+            ),
+            (
+                "System",
+                "shell",
+                vec![ExExpr::Lit(ExLiteral::String("id".to_string()))],
+            ),
+        ] {
+            let m = base_module(
+                vec![],
+                ExExpr::RemoteCall {
+                    module: ModuleName(module.to_string()),
+                    name: Ident(fun.to_string()),
+                    args,
+                },
+                None,
+            );
+            let err = validate_module(&m).unwrap_err();
+            assert_eq!(
+                err.code,
+                RefusalCode::UnsafeCall,
+                "expected {module}.{fun} to be rejected"
+            );
+        }
     }
 }

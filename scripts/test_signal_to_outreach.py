@@ -24,7 +24,9 @@ from pathlib import Path
 SCRIPT_PATH = Path(__file__).resolve().parent / "signal_to_outreach.py"
 
 
-def run_cli(input_path: Path, output_path: Path) -> subprocess.CompletedProcess[str]:
+def run_cli(
+    input_path: Path, output_path: Path, extra_args: tuple[str, ...] = ()
+) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
         [
             sys.executable,
@@ -33,6 +35,7 @@ def run_cli(input_path: Path, output_path: Path) -> subprocess.CompletedProcess[
             str(input_path),
             "--output",
             str(output_path),
+            *extra_args,
         ],
         capture_output=True,
         text=True,
@@ -155,6 +158,182 @@ class TestSignalToOutreachCLI(unittest.TestCase):
         )
         refusal = self._parse_refusal(result.stderr)
         self.assertEqual(refusal.get("refusal_type"), "invalid_schema")
+
+    def _assert_banned_overclaim(
+        self,
+        name: str,
+        overrides: dict[str, object],
+        *,
+        expected_field: str,
+        expected_phrase: str,
+        extra_args: tuple[str, ...] = (),
+    ) -> None:
+        signal = make_valid_signal(**overrides)
+        input_path = self._write_json(f"{name}.json", signal)
+        result = run_cli(input_path, self.output_path, extra_args=extra_args)
+
+        self.assertEqual(
+            result.returncode,
+            2,
+            f"[{name}] expected exit 2, got {result.returncode}; stderr={result.stderr!r}",
+        )
+        refusal = self._parse_refusal(result.stderr)
+        self.assertEqual(refusal.get("refusal_type"), "banned_overclaim", name)
+        matches = refusal.get("matches")
+        self.assertIsInstance(matches, list, name)
+        self.assertIn(
+            {"field": expected_field, "phrase": expected_phrase},
+            matches,  # type: ignore[arg-type]
+            f"[{name}] unexpected matches={matches!r}",
+        )
+
+    def test_banned_overclaim_evasion_variants_exit_2(self) -> None:
+        cases = [
+            (
+                "zero_width_invulnerable",
+                {"summary": "Claimed invuln\u200berable system."},
+                "summary",
+                "invulnerable",
+            ),
+            (
+                "zero_width_between_words",
+                {"summary": "Claimed breach\u200bimpossible posture."},
+                "summary",
+                "breach impossible",
+            ),
+            (
+                "soft_hyphen_invulnerable",
+                {"summary": "Claimed invuln\u00aderable system."},
+                "summary",
+                "invulnerable",
+            ),
+            (
+                "hyphen_breach_impossible",
+                {"summary": "Claimed breach-impossible architecture."},
+                "summary",
+                "breach impossible",
+            ),
+            (
+                "underscore_breach_impossible",
+                {"summary": "Claimed breach_impossible architecture."},
+                "summary",
+                "breach impossible",
+            ),
+            (
+                "underscore_unbreakable",
+                {"summary": "Claimed _unbreakable_ guarantee."},
+                "summary",
+                "unbreakable",
+            ),
+            (
+                "markdown_unbreakable",
+                {"summary": "Claimed **unbreakable** guarantee."},
+                "summary",
+                "unbreakable",
+            ),
+            (
+                "markdown_split_unbreakable",
+                {"summary": "Claimed un**break**able guarantee."},
+                "summary",
+                "unbreakable",
+            ),
+            (
+                "markdown_tilde_impassable",
+                {"summary": "Claimed ~~impassable~~ perimeter."},
+                "summary",
+                "impassable",
+            ),
+            (
+                "markdown_newline_zero_forensics",
+                {"summary": "Claimed **zero**\n**forensics** mode."},
+                "summary",
+                "zero forensics",
+            ),
+            (
+                "newline_zero_forensics",
+                {"summary": "Claimed zero\nforensics posture."},
+                "summary",
+                "zero forensics",
+            ),
+            (
+                "tab_zero_forensics",
+                {"summary": "Claimed zero\tforensics posture."},
+                "summary",
+                "zero forensics",
+            ),
+            (
+                "fullwidth_invulnerable",
+                {"summary": "Claimed \uff49\uff4e\uff56\uff55\uff4c\uff4e\uff45\uff52\uff41\uff42\uff4c\uff45 host."},
+                "summary",
+                "invulnerable",
+            ),
+        ]
+        for name, overrides, field, phrase in cases:
+            with self.subTest(case=name):
+                self._assert_banned_overclaim(
+                    name,
+                    overrides,
+                    expected_field=field,
+                    expected_phrase=phrase,
+                )
+
+    def test_banned_overclaim_in_other_fields_exit_2(self) -> None:
+        cases = [
+            (
+                "hidden_in_source",
+                {"source": "invulnerable-registry.example"},
+                "source",
+                "invulnerable",
+            ),
+            (
+                "hidden_in_signal_id",
+                {"signal_id": "sig-unbreakable-001"},
+                "signal_id",
+                "unbreakable",
+            ),
+            (
+                "hidden_in_evidence_cmd",
+                {"evidence_cmd": "echo 'breach-impossible'"},
+                "evidence_cmd",
+                "breach impossible",
+            ),
+            (
+                "hidden_in_refusal_code",
+                {"refusal_code": "GL-IMPASSABLE-001"},
+                "refusal_code",
+                "impassable",
+            ),
+        ]
+        for name, overrides, field, phrase in cases:
+            with self.subTest(case=name):
+                self._assert_banned_overclaim(
+                    name,
+                    overrides,
+                    expected_field=field,
+                    expected_phrase=phrase,
+                )
+
+    def test_banned_overclaim_in_claims_text_with_evasion_exit_2(self) -> None:
+        self._assert_banned_overclaim(
+            "claims_text_evasion",
+            {},
+            expected_field="claims_text",
+            expected_phrase="virtually zero threat",
+            extra_args=("--claims-text", "Provides **virtually-zero\nthreat**."),
+        )
+
+    def test_benign_in_vulnerable_phrase_not_false_positive(self) -> None:
+        signal = make_valid_signal(
+            summary="Audit found schema drift in vulnerable systems requiring remediation."
+        )
+        input_path = self._write_json("benign_in_vulnerable.json", signal)
+        result = run_cli(input_path, self.output_path)
+
+        self.assertEqual(
+            result.returncode,
+            0,
+            f"expected exit 0, got {result.returncode}; stderr={result.stderr!r}",
+        )
 
 
 if __name__ == "__main__":

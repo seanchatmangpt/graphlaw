@@ -535,3 +535,66 @@ mod json {
 
 #[cfg(feature = "abi")]
 pub use json::admit;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn admit_parsed_refuses_policy_reaching_unsafe_state_fail_closed() {
+        let facts = |fs: &[&str]| fs.iter().map(|s| (*s).to_string()).collect::<BTreeSet<_>>();
+        let problem = Problem {
+            states: BTreeMap::from([
+                ("s0".to_string(), facts(&["start"])),
+                ("s_bad".to_string(), facts(&["hazard"])),
+                ("s_goal".to_string(), facts(&["done"])),
+            ]),
+            initial: vec!["s0".into()],
+            goal_facts: facts(&["done"]),
+            unsafe_states: BTreeSet::from(["s_bad".to_string()]),
+            transitions: BTreeSet::from([
+                ("risky".to_string(), "s0".to_string(), "s_bad".to_string()),
+                ("risky".to_string(), "s0".to_string(), "s_goal".to_string()),
+                (
+                    "recover".to_string(),
+                    "s_bad".to_string(),
+                    "s_goal".to_string(),
+                ),
+            ]),
+        };
+        let policy = [
+            Entry {
+                state: "s0".into(),
+                action: "risky".into(),
+                outcomes: vec![
+                    Outcome {
+                        state: "s_bad".into(),
+                        probability_ppm: 500_000,
+                    },
+                    Outcome {
+                        state: "s_goal".into(),
+                        probability_ppm: 500_000,
+                    },
+                ],
+            },
+            Entry {
+                state: "s_bad".into(),
+                action: "recover".into(),
+                outcomes: vec![Outcome {
+                    state: "s_goal".into(),
+                    probability_ppm: 1_000_000,
+                }],
+            },
+        ];
+
+        // Non-vacuity witness: identical problem/policy without `s_bad` marked unsafe is admitted.
+        let mut safe_problem = problem.clone();
+        safe_problem.unsafe_states.clear();
+        assert!(admit_parsed(&safe_problem, &policy).is_ok());
+
+        let err = admit_parsed(&problem, &policy).expect_err("unsafe outcome must be refused");
+        assert_eq!(err.kind, PolicyRefusalKind::DeadEnd);
+        assert_eq!(err.state, "s_bad");
+        assert!(err.message.contains("unsafe state `s_bad`"));
+    }
+}

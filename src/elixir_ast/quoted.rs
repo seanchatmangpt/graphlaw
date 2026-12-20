@@ -486,6 +486,10 @@ impl Decoder {
             .ok_or_else(|| malformed(ctx, "expected JSON array"))
     }
 
+    fn capped_vec<T>(&self, requested: usize) -> Vec<T> {
+        Vec::with_capacity(requested.min(MAX_EX_NODES.saturating_sub(self.nodes)))
+    }
+
     fn decode_program(&mut self, v: &Value, depth: usize) -> Result<ExProgram, ExAstError> {
         self.enter(depth, "__program__")?;
         let (form, meta, args) = self.expect_tuple3(v, "__program__")?;
@@ -493,7 +497,7 @@ impl Decoder {
             return Err(unsupported(form, "expected \"__program__\" root form"));
         }
         Self::expect_exact_len(meta, 0, form)?;
-        let mut modules = Vec::with_capacity(args.len());
+        let mut modules = self.capped_vec(args.len());
         for m in args {
             modules.push(self.decode_module(m, depth + 1)?);
         }
@@ -513,7 +517,7 @@ impl Decoder {
         let moduledoc = Self::expect_opt_str(&args[1], "defmodule.moduledoc")?;
 
         let raw_directives = Self::expect_array(&args[2], "defmodule.directives")?;
-        let mut directives = Vec::with_capacity(raw_directives.len());
+        let mut directives = self.capped_vec(raw_directives.len());
         for d in raw_directives {
             directives.push(self.decode_directive(d, depth + 1)?);
         }
@@ -521,7 +525,7 @@ impl Decoder {
         let struct_def = match &args[3] {
             Value::Null => None,
             Value::Array(items) => {
-                let mut fields = Vec::with_capacity(items.len());
+                let mut fields = self.capped_vec(items.len());
                 for f in items {
                     fields.push(self.decode_struct_field(f, depth + 1)?);
                 }
@@ -536,7 +540,7 @@ impl Decoder {
         };
 
         let raw_attrs = Self::expect_array(&args[4], "defmodule.attributes")?;
-        let mut attributes = Vec::with_capacity(raw_attrs.len());
+        let mut attributes = self.capped_vec(raw_attrs.len());
         for pair in raw_attrs {
             let p = Self::expect_array(pair, "defmodule.attribute")?;
             Self::expect_exact_len(p, 2, "defmodule.attribute")?;
@@ -546,7 +550,7 @@ impl Decoder {
         }
 
         let raw_fns = Self::expect_array(&args[5], "defmodule.functions")?;
-        let mut functions = Vec::with_capacity(raw_fns.len());
+        let mut functions = self.capped_vec(raw_fns.len());
         for f in raw_fns {
             functions.push(self.decode_function(f, depth + 1)?);
         }
@@ -619,7 +623,7 @@ impl Decoder {
 
         let name = Ident(Self::expect_str(&args[0], "def.name")?.to_owned());
         let raw_params = Self::expect_array(&args[1], "def.params")?;
-        let mut params = Vec::with_capacity(raw_params.len());
+        let mut params = self.capped_vec(raw_params.len());
         for p in raw_params {
             params.push(self.decode_pattern(p, depth + 1)?);
         }
@@ -692,7 +696,7 @@ impl Decoder {
             }
             "{}" => {
                 Self::expect_exact_len(meta, 0, form)?;
-                let mut elems = Vec::with_capacity(args.len());
+                let mut elems = self.capped_vec(args.len());
                 for item in args {
                     elems.push(self.decode_expr(item, depth + 1)?);
                 }
@@ -702,7 +706,7 @@ impl Decoder {
                 Self::expect_exact_len(meta, 0, form)?;
                 Self::expect_exact_len(args, 2, form)?;
                 let raw_items = Self::expect_array(&args[0], form)?;
-                let mut elems = Vec::with_capacity(raw_items.len());
+                let mut elems = self.capped_vec(raw_items.len());
                 for item in raw_items {
                     elems.push(self.decode_expr(item, depth + 1)?);
                 }
@@ -736,7 +740,7 @@ impl Decoder {
         match form {
             "%{}" => {
                 Self::expect_exact_len(meta, 0, form)?;
-                let mut entries = Vec::with_capacity(args.len());
+                let mut entries = self.capped_vec(args.len());
                 for pair in args {
                     let p = Self::expect_array(pair, form)?;
                     Self::expect_exact_len(p, 2, form)?;
@@ -749,7 +753,7 @@ impl Decoder {
             }
             "keyword" => {
                 Self::expect_exact_len(meta, 0, form)?;
-                let mut entries = Vec::with_capacity(args.len());
+                let mut entries = self.capped_vec(args.len());
                 for pair in args {
                     let p = Self::expect_array(pair, form)?;
                     Self::expect_exact_len(p, 2, form)?;
@@ -765,7 +769,7 @@ impl Decoder {
                 Self::expect_exact_len(args, 2, form)?;
                 let module = ModuleName(Self::expect_str(&args[0], form)?.to_owned());
                 let raw_fields = Self::expect_array(&args[1], form)?;
-                let mut fields = Vec::with_capacity(raw_fields.len());
+                let mut fields = self.capped_vec(raw_fields.len());
                 for pair in raw_fields {
                     let p = Self::expect_array(pair, form)?;
                     Self::expect_exact_len(p, 2, form)?;
@@ -822,7 +826,7 @@ impl Decoder {
             "call" => {
                 Self::expect_exact_len(meta, 1, form)?;
                 let name = Ident(Self::expect_str(&meta[0], form)?.to_owned());
-                let mut call_args = Vec::with_capacity(args.len());
+                let mut call_args = self.capped_vec(args.len());
                 for a in args {
                     call_args.push(self.decode_expr(a, depth + 1)?);
                 }
@@ -835,7 +839,7 @@ impl Decoder {
                 Self::expect_exact_len(meta, 2, form)?;
                 let module = ModuleName(Self::expect_str(&meta[0], form)?.to_owned());
                 let name = Ident(Self::expect_str(&meta[1], form)?.to_owned());
-                let mut call_args = Vec::with_capacity(args.len());
+                let mut call_args = self.capped_vec(args.len());
                 for a in args {
                     call_args.push(self.decode_expr(a, depth + 1)?);
                 }
@@ -850,7 +854,7 @@ impl Decoder {
                 Self::expect_exact_len(args, 2, form)?;
                 let subject = Box::new(self.decode_expr(&args[0], depth + 1)?);
                 let raw_clauses = Self::expect_array(&args[1], form)?;
-                let mut clauses = Vec::with_capacity(raw_clauses.len());
+                let mut clauses = self.capped_vec(raw_clauses.len());
                 for c in raw_clauses {
                     clauses.push(self.decode_match_clause(c, depth + 1)?);
                 }
@@ -858,7 +862,7 @@ impl Decoder {
             }
             "cond" => {
                 Self::expect_exact_len(meta, 0, form)?;
-                let mut clauses = Vec::with_capacity(args.len());
+                let mut clauses = self.capped_vec(args.len());
                 for c in args {
                     clauses.push(self.decode_cond_clause(c, depth + 1)?);
                 }
@@ -868,13 +872,13 @@ impl Decoder {
                 Self::expect_exact_len(meta, 0, form)?;
                 Self::expect_exact_len(args, 3, form)?;
                 let raw_clauses = Self::expect_array(&args[0], form)?;
-                let mut clauses = Vec::with_capacity(raw_clauses.len());
+                let mut clauses = self.capped_vec(raw_clauses.len());
                 for c in raw_clauses {
                     clauses.push(self.decode_with_clause(c, depth + 1)?);
                 }
                 let body = self.decode_expr(&args[1], depth + 1)?;
                 let raw_else = Self::expect_array(&args[2], form)?;
-                let mut else_clauses = Vec::with_capacity(raw_else.len());
+                let mut else_clauses = self.capped_vec(raw_else.len());
                 for c in raw_else {
                     else_clauses.push(self.decode_match_clause(c, depth + 1)?);
                 }
@@ -898,7 +902,7 @@ impl Decoder {
             }
             "fn" => {
                 Self::expect_exact_len(meta, 0, form)?;
-                let mut clauses = Vec::with_capacity(args.len());
+                let mut clauses = self.capped_vec(args.len());
                 for c in args {
                     clauses.push(self.decode_fn_clause(c, depth + 1)?);
                 }
@@ -906,7 +910,7 @@ impl Decoder {
             }
             "__block__" => {
                 Self::expect_exact_len(meta, 0, form)?;
-                let mut exprs = Vec::with_capacity(args.len());
+                let mut exprs = self.capped_vec(args.len());
                 for item in args {
                     exprs.push(self.decode_expr(item, depth + 1)?);
                 }
@@ -943,6 +947,30 @@ impl Decoder {
                         "expected float string",
                     )
                 })?;
+                if s.contains('\0') {
+                    return Err(ExAstError::new(
+                        RefusalCode::BadLiteral,
+                        refusal_arm::BAD_LITERAL,
+                        form,
+                        "float literal contains NUL byte",
+                    ));
+                }
+                let parsed: f64 = s.parse().map_err(|_| {
+                    ExAstError::new(
+                        RefusalCode::BadLiteral,
+                        refusal_arm::BAD_LITERAL,
+                        form,
+                        "float literal is not parseable",
+                    )
+                })?;
+                if !parsed.is_finite() {
+                    return Err(ExAstError::new(
+                        RefusalCode::BadLiteral,
+                        refusal_arm::BAD_LITERAL,
+                        form,
+                        "float literal must be finite",
+                    ));
+                }
                 Ok(ExLiteral::Float(s.to_owned()))
             }
             "lit_string" => {
@@ -1029,7 +1057,7 @@ impl Decoder {
                 Ok(ExPattern::Lit(self.decode_literal(&args[0], depth + 1)?))
             }
             "pat_tuple" => {
-                let mut elems = Vec::with_capacity(args.len());
+                let mut elems = self.capped_vec(args.len());
                 for item in args {
                     elems.push(self.decode_pattern(item, depth + 1)?);
                 }
@@ -1038,7 +1066,7 @@ impl Decoder {
             "pat_list" => {
                 Self::expect_exact_len(args, 2, form)?;
                 let raw_items = Self::expect_array(&args[0], form)?;
-                let mut elems = Vec::with_capacity(raw_items.len());
+                let mut elems = self.capped_vec(raw_items.len());
                 for item in raw_items {
                     elems.push(self.decode_pattern(item, depth + 1)?);
                 }
@@ -1050,7 +1078,7 @@ impl Decoder {
                 Ok(ExPattern::List(elems, tail))
             }
             "pat_map" => {
-                let mut entries = Vec::with_capacity(args.len());
+                let mut entries = self.capped_vec(args.len());
                 for pair in args {
                     let p = Self::expect_array(pair, form)?;
                     Self::expect_exact_len(p, 2, form)?;
@@ -1075,7 +1103,7 @@ impl Decoder {
                 Self::expect_exact_len(args, 2, form)?;
                 let module = ModuleName(Self::expect_str(&args[0], form)?.to_owned());
                 let raw_fields = Self::expect_array(&args[1], form)?;
-                let mut fields = Vec::with_capacity(raw_fields.len());
+                let mut fields = self.capped_vec(raw_fields.len());
                 for pair in raw_fields {
                     let p = Self::expect_array(pair, form)?;
                     Self::expect_exact_len(p, 2, form)?;
@@ -1143,7 +1171,7 @@ impl Decoder {
         Self::expect_exact_len(meta, 0, form)?;
         Self::expect_exact_len(args, 3, form)?;
         let raw_params = Self::expect_array(&args[0], form)?;
-        let mut params = Vec::with_capacity(raw_params.len());
+        let mut params = self.capped_vec(raw_params.len());
         for p in raw_params {
             params.push(self.decode_pattern(p, depth + 1)?);
         }
@@ -1236,5 +1264,95 @@ mod tests {
         let decoded = quoted_json_to_expr(&encoded)
             .expect("depth-64 nested unary expression must decode cleanly");
         assert_eq!(decoded, expr);
+    }
+
+    #[test]
+    fn decode_rejects_non_finite_and_invalid_float_literals() {
+        for bad in [
+            "NaN",
+            "nan",
+            "-NaN",
+            "Infinity",
+            "-Infinity",
+            "inf",
+            "-inf",
+            "nope",
+            "",
+            "1.0\0",
+        ] {
+            let expr = tuple3(
+                "lit",
+                json!([]),
+                vec![tuple3("lit_float", json!([]), vec![json!(bad)])],
+            );
+            let err = quoted_json_to_expr(&expr)
+                .expect_err(&format!("float literal {bad:?} must be rejected"));
+            assert_eq!(err.code, RefusalCode::BadLiteral);
+        }
+
+        for good in ["0.0", "3.14", "-2.5", "1.0e10", "-1.25e-4"] {
+            let expr = ExExpr::Lit(ExLiteral::Float(good.to_owned()));
+            let encoded = expr_to_quoted_json(&expr);
+            let decoded =
+                quoted_json_to_expr(&encoded).expect(&format!("valid float {good:?} must decode"));
+            assert_eq!(decoded, expr);
+        }
+    }
+
+    #[test]
+    fn decode_enforces_node_limit_on_oversized_tuple_args() {
+        let var = expr_to_quoted_json(&ExExpr::Var("x".to_owned()));
+        let oversized = tuple3("{}", json!([]), vec![var; MAX_EX_NODES + 1]);
+        let err = quoted_json_to_expr(&oversized).expect_err("oversized tuple must fail");
+        assert_eq!(err.code, RefusalCode::NodeLimit);
+    }
+
+    #[test]
+    fn decode_capped_vec_bounds_capacity_to_remaining_budget() {
+        let mut dec = Decoder::new();
+        dec.nodes = MAX_EX_NODES - 3;
+        let v: Vec<u8> = dec.capped_vec(1_000_000);
+        assert!(v.capacity() <= 3);
+
+        dec.nodes = MAX_EX_NODES + 10;
+        let v2: Vec<u8> = dec.capped_vec(1_000_000);
+        assert_eq!(v2.capacity(), 0);
+    }
+
+    #[test]
+    fn decode_enforces_depth_limit_on_nested_pattern() {
+        let mut pat = tuple3("pat_wildcard", json!([]), vec![]);
+        for _ in 0..=MAX_EX_AST_DEPTH {
+            pat = tuple3("pat_tuple", json!([]), vec![pat]);
+        }
+        let prog = tuple3(
+            "__program__",
+            json!([]),
+            vec![tuple3(
+                "defmodule",
+                json!([]),
+                vec![
+                    json!("Demo"),
+                    Value::Null,
+                    json!([]),
+                    Value::Null,
+                    json!([]),
+                    json!([tuple3(
+                        "def",
+                        json!([]),
+                        vec![
+                            json!("f"),
+                            json!([pat]),
+                            Value::Null,
+                            expr_to_quoted_json(&ExExpr::Var("x".to_owned())),
+                            Value::Null,
+                            Value::Null,
+                        ],
+                    )]),
+                ],
+            )],
+        );
+        let err = quoted_json_to_program(&prog).expect_err("over-deep pattern must fail");
+        assert_eq!(err.code, RefusalCode::NestingDepth);
     }
 }

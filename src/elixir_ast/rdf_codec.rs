@@ -634,6 +634,14 @@ impl Decoder {
                 },
                 _ => continue,
             };
+            if !outgoing.contains_key(&subj) && outgoing.len() >= MAX_EX_NODES {
+                return Err(ExAstError::new(
+                    RefusalCode::NodeLimit,
+                    refusal_arm::NODE_LIMIT,
+                    subj,
+                    format!("AST node count exceeds MAX_EX_NODES ({MAX_EX_NODES})"),
+                ));
+            }
             outgoing
                 .entry(subj)
                 .or_default()
@@ -944,6 +952,7 @@ impl Decoder {
     fn check_depth_and_cycles(&self, root: &str) -> Result<(), ExAstError> {
         let mut active: HashSet<&str> = HashSet::new();
         let mut count = 0usize;
+        let mut queued = 1usize;
         let mut stack: Vec<(&str, usize, bool)> = vec![(root, 0, false)];
 
         while let Some((node, depth, exiting)) = stack.pop() {
@@ -986,6 +995,28 @@ impl Decoder {
                     }
                     for obj in objs {
                         if let RdfTerm::Iri(child) = obj {
+                            if depth + 1 > MAX_EX_AST_DEPTH {
+                                return Err(ExAstError::new(
+                                    RefusalCode::NestingDepth,
+                                    refusal_arm::NESTING_DEPTH,
+                                    child.as_str(),
+                                    format!(
+                                        "AST nesting depth {} exceeds MAX_EX_AST_DEPTH ({MAX_EX_AST_DEPTH})",
+                                        depth + 1
+                                    ),
+                                ));
+                            }
+                            queued += 1;
+                            if queued > MAX_EX_NODES {
+                                return Err(ExAstError::new(
+                                    RefusalCode::NodeLimit,
+                                    refusal_arm::NODE_LIMIT,
+                                    child.as_str(),
+                                    format!(
+                                        "AST node count {queued} exceeds MAX_EX_NODES ({MAX_EX_NODES})"
+                                    ),
+                                ));
+                            }
                             stack.push((child.as_str(), depth + 1, false));
                         }
                     }
@@ -2022,5 +2053,104 @@ mod tests {
         ));
         let err = from_turtle(&ttl).expect_err("must reject excessive nesting depth");
         assert_eq!(err.code, RefusalCode::NestingDepth);
+    }
+
+    #[test]
+    fn accepts_diamond_dag_shared_node() {
+        let ttl = r#"
+@prefix ex: <http://graphlaw.org/elixir-ast#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+<http://graphlaw.org/elixir-ast/n/0> rdf:type ex:Program .
+<http://graphlaw.org/elixir-ast/n/0> ex:module <http://graphlaw.org/elixir-ast/n/1> .
+<http://graphlaw.org/elixir-ast/n/1> rdf:type ex:Module .
+<http://graphlaw.org/elixir-ast/n/1> ex:index "0"^^xsd:integer .
+<http://graphlaw.org/elixir-ast/n/1> ex:name "A"^^xsd:string .
+<http://graphlaw.org/elixir-ast/n/1> ex:function <http://graphlaw.org/elixir-ast/n/2> .
+<http://graphlaw.org/elixir-ast/n/2> rdf:type ex:Function .
+<http://graphlaw.org/elixir-ast/n/2> ex:index "0"^^xsd:integer .
+<http://graphlaw.org/elixir-ast/n/2> ex:kind "def"^^xsd:string .
+<http://graphlaw.org/elixir-ast/n/2> ex:name "dup"^^xsd:string .
+<http://graphlaw.org/elixir-ast/n/2> ex:body <http://graphlaw.org/elixir-ast/n/3> .
+<http://graphlaw.org/elixir-ast/n/3> rdf:type ex:ExprBinary .
+<http://graphlaw.org/elixir-ast/n/3> ex:op "+"^^xsd:string .
+<http://graphlaw.org/elixir-ast/n/3> ex:left <http://graphlaw.org/elixir-ast/n/4> .
+<http://graphlaw.org/elixir-ast/n/3> ex:right <http://graphlaw.org/elixir-ast/n/4> .
+<http://graphlaw.org/elixir-ast/n/4> rdf:type ex:ExprVar .
+<http://graphlaw.org/elixir-ast/n/4> ex:name "x"^^xsd:string .
+"#;
+        let program = from_turtle(ttl).expect("diamond DAG must not be rejected as a cycle");
+        assert_eq!(
+            program.modules[0].functions[0].body,
+            ExExpr::Binary {
+                op: BinaryOp::Add,
+                left: Box::new(ExExpr::Var("x".to_string())),
+                right: Box::new(ExExpr::Var("x".to_string())),
+            }
+        );
+    }
+
+    #[test]
+    fn rejects_two_node_cycle() {
+        let ttl = r#"
+@prefix ex: <http://graphlaw.org/elixir-ast#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+<http://graphlaw.org/elixir-ast/n/0> rdf:type ex:Program .
+<http://graphlaw.org/elixir-ast/n/0> ex:module <http://graphlaw.org/elixir-ast/n/1> .
+<http://graphlaw.org/elixir-ast/n/1> rdf:type ex:Module .
+<http://graphlaw.org/elixir-ast/n/1> ex:index "0"^^xsd:integer .
+<http://graphlaw.org/elixir-ast/n/1> ex:name "A"^^xsd:string .
+<http://graphlaw.org/elixir-ast/n/1> ex:function <http://graphlaw.org/elixir-ast/n/2> .
+<http://graphlaw.org/elixir-ast/n/2> rdf:type ex:Function .
+<http://graphlaw.org/elixir-ast/n/2> ex:index "0"^^xsd:integer .
+<http://graphlaw.org/elixir-ast/n/2> ex:kind "def"^^xsd:string .
+<http://graphlaw.org/elixir-ast/n/2> ex:name "loop2"^^xsd:string .
+<http://graphlaw.org/elixir-ast/n/2> ex:body <http://graphlaw.org/elixir-ast/n/3> .
+<http://graphlaw.org/elixir-ast/n/3> rdf:type ex:ExprRaise .
+<http://graphlaw.org/elixir-ast/n/3> ex:message <http://graphlaw.org/elixir-ast/n/4> .
+<http://graphlaw.org/elixir-ast/n/4> rdf:type ex:ExprRaise .
+<http://graphlaw.org/elixir-ast/n/4> ex:message <http://graphlaw.org/elixir-ast/n/3> .
+"#;
+        let err = from_turtle(ttl).expect_err("must reject two-node cycle");
+        assert_eq!(err.code, RefusalCode::MalformedAst);
+    }
+
+    #[test]
+    fn rejects_node_count_exceeding_budget_in_from_turtle() {
+        let mut ttl = String::from(
+            r#"
+@prefix ex: <http://graphlaw.org/elixir-ast#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+<http://graphlaw.org/elixir-ast/n/0> rdf:type ex:Program .
+"#,
+        );
+        for i in 1..=MAX_EX_NODES {
+            ttl.push_str(&format!(
+                "<http://graphlaw.org/elixir-ast/n/{i}> rdf:type ex:ExprVar .\n"
+            ));
+        }
+        let err = from_turtle(&ttl).expect_err("must reject node count > MAX_EX_NODES");
+        assert_eq!(err.code, RefusalCode::NodeLimit);
+    }
+
+    #[test]
+    fn rejects_excessive_fanout_node_budget() {
+        let mut ttl = String::from(
+            r#"
+@prefix ex: <http://graphlaw.org/elixir-ast#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+<http://graphlaw.org/elixir-ast/n/0> rdf:type ex:Program .
+"#,
+        );
+        for i in 1..=MAX_EX_NODES {
+            ttl.push_str(&format!(
+                "<http://graphlaw.org/elixir-ast/n/0> ex:module <http://graphlaw.org/elixir-ast/n/{i}> .\n"
+            ));
+        }
+        let err = from_turtle(&ttl).expect_err("must reject fanout exceeding MAX_EX_NODES");
+        assert_eq!(err.code, RefusalCode::NodeLimit);
     }
 }

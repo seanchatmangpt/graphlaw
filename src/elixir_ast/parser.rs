@@ -19,8 +19,38 @@ use super::refusals::{ExAstError, RefusalCode, refusal_arm};
 /// and rejects embedded null bytes or trailing non-module tokens.
 pub fn parse_source(src: &str) -> Result<ExProgram, ExAstError> {
     let tokens = tokenize(src)?;
+    check_delim_depth(&tokens)?;
     let mut parser = Parser::new(tokens);
     parser.parse_program()
+}
+
+/// Iterative delimiter/block nesting pre-flight guard matching `MAX_EX_AST_DEPTH`.
+fn check_delim_depth(tokens: &[Token]) -> Result<(), ExAstError> {
+    let mut depth: usize = 0;
+    for tok in tokens {
+        match tok.kind {
+            TokenKind::LParen
+            | TokenKind::LBracket
+            | TokenKind::LBrace
+            | TokenKind::KwDo
+            | TokenKind::KwFn => {
+                depth += 1;
+                if depth > MAX_EX_AST_DEPTH {
+                    return Err(ExAstError::new(
+                        RefusalCode::NestingDepth,
+                        refusal_arm::NESTING_DEPTH,
+                        "parser",
+                        format!("delimiter nesting depth {depth} exceeds limit {MAX_EX_AST_DEPTH}"),
+                    ));
+                }
+            }
+            TokenKind::RParen | TokenKind::RBracket | TokenKind::RBrace | TokenKind::KwEnd => {
+                depth = depth.saturating_sub(1);
+            }
+            _ => {}
+        }
+    }
+    Ok(())
 }
 
 /// Parses an Elixir source unit containing exactly one `defmodule` definition.
@@ -45,6 +75,7 @@ pub fn parse_module(src: &str) -> Result<ExModule, ExAstError> {
 /// semicolons) with [`RefusalCode::ParseError`].
 pub fn parse_expr(src: &str) -> Result<ExExpr, ExAstError> {
     let tokens = tokenize(src)?;
+    check_delim_depth(&tokens)?;
     let mut parser = Parser::new(tokens);
     parser.skip_seps();
     if parser.at_eof() {
@@ -1991,6 +2022,7 @@ impl Parser {
     }
 
     fn parse_pipe(&mut self) -> Result<ExExpr, ExAstError> {
+        let saved_depth = self.depth;
         let mut expr = self.parse_or()?;
         loop {
             let mut look = 0;
@@ -2006,16 +2038,19 @@ impl Parser {
             self.advance(); // '|>'
             self.skip_newlines();
             self.bump_node()?;
+            self.enter()?;
             let right = self.parse_or()?;
             expr = ExExpr::Pipe {
                 left: Box::new(expr),
                 right: Box::new(right),
             };
         }
+        self.depth = saved_depth;
         Ok(expr)
     }
 
     fn parse_or(&mut self) -> Result<ExExpr, ExAstError> {
+        let saved_depth = self.depth;
         let mut expr = self.parse_and()?;
         loop {
             let op = match self.peek_kind() {
@@ -2025,6 +2060,7 @@ impl Parser {
             };
             self.advance();
             self.bump_node()?;
+            self.enter()?;
             let right = self.parse_and()?;
             expr = ExExpr::Binary {
                 op,
@@ -2032,10 +2068,12 @@ impl Parser {
                 right: Box::new(right),
             };
         }
+        self.depth = saved_depth;
         Ok(expr)
     }
 
     fn parse_and(&mut self) -> Result<ExExpr, ExAstError> {
+        let saved_depth = self.depth;
         let mut expr = self.parse_comparison()?;
         loop {
             let op = match self.peek_kind() {
@@ -2045,6 +2083,7 @@ impl Parser {
             };
             self.advance();
             self.bump_node()?;
+            self.enter()?;
             let right = self.parse_comparison()?;
             expr = ExExpr::Binary {
                 op,
@@ -2052,10 +2091,12 @@ impl Parser {
                 right: Box::new(right),
             };
         }
+        self.depth = saved_depth;
         Ok(expr)
     }
 
     fn parse_comparison(&mut self) -> Result<ExExpr, ExAstError> {
+        let saved_depth = self.depth;
         let mut expr = self.parse_concat()?;
         loop {
             let op = match self.peek_kind() {
@@ -2076,6 +2117,7 @@ impl Parser {
             };
             self.advance();
             self.bump_node()?;
+            self.enter()?;
             let right = self.parse_concat()?;
             expr = ExExpr::Binary {
                 op,
@@ -2083,6 +2125,7 @@ impl Parser {
                 right: Box::new(right),
             };
         }
+        self.depth = saved_depth;
         Ok(expr)
     }
 
@@ -2108,6 +2151,7 @@ impl Parser {
     }
 
     fn parse_add(&mut self) -> Result<ExExpr, ExAstError> {
+        let saved_depth = self.depth;
         let mut expr = self.parse_mul()?;
         loop {
             let op = match self.peek_kind() {
@@ -2117,6 +2161,7 @@ impl Parser {
             };
             self.advance();
             self.bump_node()?;
+            self.enter()?;
             let right = self.parse_mul()?;
             expr = ExExpr::Binary {
                 op,
@@ -2124,10 +2169,12 @@ impl Parser {
                 right: Box::new(right),
             };
         }
+        self.depth = saved_depth;
         Ok(expr)
     }
 
     fn parse_mul(&mut self) -> Result<ExExpr, ExAstError> {
+        let saved_depth = self.depth;
         let mut expr = self.parse_unary()?;
         loop {
             let op = match self.peek_kind() {
@@ -2137,6 +2184,7 @@ impl Parser {
             };
             self.advance();
             self.bump_node()?;
+            self.enter()?;
             let right = self.parse_unary()?;
             expr = ExExpr::Binary {
                 op,
@@ -2144,6 +2192,7 @@ impl Parser {
                 right: Box::new(right),
             };
         }
+        self.depth = saved_depth;
         Ok(expr)
     }
 
@@ -2187,10 +2236,12 @@ impl Parser {
     }
 
     fn parse_postfix(&mut self) -> Result<ExExpr, ExAstError> {
+        let saved_depth = self.depth;
         let mut expr = self.parse_primary()?;
         while matches!(self.peek_kind(), TokenKind::LBracket) {
             self.advance();
             self.bump_node()?;
+            self.enter()?;
             let key = self.parse_expr()?;
             self.expect_delim(&TokenKind::RBracket, "']'")?;
             expr = ExExpr::Access {
@@ -2198,6 +2249,7 @@ impl Parser {
                 key: Box::new(key),
             };
         }
+        self.depth = saved_depth;
         Ok(expr)
     }
 
@@ -3005,6 +3057,64 @@ mod tests {
     fn parse_concat_respects_nesting_depth() {
         let src = format!("{}b", "a <> ".repeat(200));
         let err = parse_expr(&src).expect_err("deep concat chain must refuse with NestingDepth");
+        assert_eq!(err.code, RefusalCode::NestingDepth);
+    }
+
+    #[test]
+    fn parse_pipe_respects_nesting_depth() {
+        let src = format!("x{}", " |> f()".repeat(200));
+        let err = parse_expr(&src).expect_err("deep pipe chain must refuse with NestingDepth");
+        assert_eq!(err.code, RefusalCode::NestingDepth);
+    }
+
+    #[test]
+    fn parse_or_respects_nesting_depth() {
+        let src = format!("{}a", "a or ".repeat(200));
+        let err = parse_expr(&src).expect_err("deep or chain must refuse with NestingDepth");
+        assert_eq!(err.code, RefusalCode::NestingDepth);
+    }
+
+    #[test]
+    fn parse_and_respects_nesting_depth() {
+        let src = format!("{}a", "a and ".repeat(200));
+        let err = parse_expr(&src).expect_err("deep and chain must refuse with NestingDepth");
+        assert_eq!(err.code, RefusalCode::NestingDepth);
+    }
+
+    #[test]
+    fn parse_comparison_respects_nesting_depth() {
+        let src = format!("{}a", "a == ".repeat(200));
+        let err =
+            parse_expr(&src).expect_err("deep comparison chain must refuse with NestingDepth");
+        assert_eq!(err.code, RefusalCode::NestingDepth);
+    }
+
+    #[test]
+    fn parse_add_respects_nesting_depth() {
+        let src = format!("{}1", "1 + ".repeat(200));
+        let err = parse_expr(&src).expect_err("deep add chain must refuse with NestingDepth");
+        assert_eq!(err.code, RefusalCode::NestingDepth);
+    }
+
+    #[test]
+    fn parse_mul_respects_nesting_depth() {
+        let src = format!("{}1", "1 * ".repeat(200));
+        let err = parse_expr(&src).expect_err("deep mul chain must refuse with NestingDepth");
+        assert_eq!(err.code, RefusalCode::NestingDepth);
+    }
+
+    #[test]
+    fn parse_postfix_respects_nesting_depth() {
+        let src = format!("a{}", "[0]".repeat(200));
+        let err = parse_expr(&src).expect_err("deep postfix chain must refuse with NestingDepth");
+        assert_eq!(err.code, RefusalCode::NestingDepth);
+    }
+
+    #[test]
+    fn parse_pattern_respects_nesting_depth() {
+        let src = format!("defmodule M do def f({}a) do a end end", "x = ".repeat(200));
+        let err =
+            parse_module(&src).expect_err("deep pattern match chain must refuse with NestingDepth");
         assert_eq!(err.code, RefusalCode::NestingDepth);
     }
 
