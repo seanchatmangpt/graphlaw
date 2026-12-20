@@ -1,0 +1,28 @@
+# Claims Hygiene Guard
+
+Pre-publication guardrail for SBIR proposals, enterprise briefs, architecture whitepapers, and external outreach. Use this table to strip indefensible marketing language and replace it with bounded, verifiable engineering claims.
+
+**Core rule:** State the exact failure class reduced or eliminated, the layer where the guarantee holds, and the residual risk that remains. Never promote an engineering trade-off to an absolute immunity claim.
+
+## Banned Overclaims vs. Defensible Claims
+
+| Topic | Banned Overclaim | Defensible Claim | Residual Limit / Qualifier |
+| :--- | :--- | :--- | :--- |
+| **Execution speed / latency** | "Sub-nanosecond security," "zero-latency enforcement," "faster than attackers can react," or "eliminates TOCTOU." | "Reduces the execution and decision timing window by running deterministic checks in-process with bounded overhead (cite measured p50/p99 latency on named hardware and workload)." | Smaller timing windows do not make side-channel, race, or replay attacks impossible. Cite benchmark methodology; never quote unmeasured theoretical numbers as field guarantees. |
+| **L1/L2 cache residency** | "Lives purely in L1/L2 cache," "never touches RAM," "zero-trace execution," or "forensically invisible." | "Keeps hot decision state compact and avoids unnecessary long-lived heap allocations, reducing heap persistence and memory-dump exposure." | Cache residency is best-effort and microarchitecture-dependent. Register spills, OS context switches, swap/core dumps, speculative execution, and privileged memory inspection remain out of scope unless mitigated by separate controls. |
+| **Rust / BEAM / Wasm runtimes** | "Bug-free," "unhackable," "mathematically proven zero vulnerabilities," or "100% immune to exploits." | "Eliminates entire classes of memory-corruption bugs (e.g., use-after-free, buffer overflows) in safe Rust, isolates fault domains under BEAM supervision, and sandboxes untrusted guest execution inside Wasm capability bounds." | Memory safety and sandboxing do not prevent logic bugs, authorization errors, misconfigured policies, dependency CVEs, DoS/resource exhaustion, or defects inside `unsafe` blocks and host FFI boundaries. |
+| **Stripped / hardened binaries** | "Un-reverse-engineerable," "impassable binary protection," "tamper-proof," or "impossible to clone or inspect." | "Strips symbols and debug metadata (and optionally hardens/obfuscates artifacts) to raise reverse-engineering effort and cost for opportunistic inspection." | A determined adversary with local binary access and dynamic instrumentation can still analyze control flow and behavior. Security guarantees must rest on cryptographic verification, policy law, and runtime isolation—not obscurity. |
+| **Post-Quantum Cryptography (PQC)** | "Quantum-proof platform," "unbreakable security," or "PQC prevents policy bypass and insider misuse." | "Protects confidentiality and authenticity on the wire and at rest against harvest-now-decrypt-later and known quantum key-exchange/signature threats when configured with standard PQC algorithms." | PQC secures transport and storage envelopes only. It provides zero immunity against flawed policy logic, stolen credentials, compromised endpoints, maliciously valid rules, or implementation side channels. |
+| **Foundations & standards** | "Proprietary black-box magic," "reinvented cryptography," "secret sauce no one else understands," or "novel unproven math." | "Builds on open, peer-reviewed standards and established formalisms (e.g., standard cryptography, RDF/SHACL/Datalog semantics, memory-safe toolchains, Wasm sandboxing), concentrating differentiation in deterministic composition, fail-closed refusal boundaries, and verifiable receipts." | Custom foundations invite evaluator skepticism and audit friction. Claims of novelty must point to the specific composition or assurance property, backed by repeatable tests or red-witness verification—not opacity. |
+
+## SBIR & Enterprise Draft Reviewer Checklist
+
+Run through this checklist before any external draft leaves the team:
+
+- [ ] **Quantified bounds:** Every latency, throughput, or footprint claim names the workload, hardware, and measurement source (p50/p99), or is downgraded to a qualitative "reduced window / bounded overhead" statement.
+- [ ] **Scoped guarantees:** Every security claim names the exact layer and threat class it covers (e.g., "safe-Rust memory corruption," "wire/at-rest cryptography") and avoids blanket words (`unhackable`, `zero-trace`, `unbreakable`, `impassable`, `immune`, `bug-free`).
+- [ ] **Explicit non-goals:** Each major claim states at least one residual limit (logic bugs, privileged host compromise, policy authoring errors, side channels, or determined reverse engineering).
+- [ ] **No obscurity-as-security:** Stripped binaries, obfuscation, and closed source are framed solely as cost-raising defense-in-depth, never as a primary enforcement boundary.
+- [ ] **No crypto inflation:** PQC is scoped strictly to wire/at-rest cryptography and explicitly separated from authorization, policy correctness, and runtime isolation.
+- [ ] **Standards-first framing:** Open standards and established tooling are credited plainly; proprietary value is described in verifiable engineering terms (fail-closed refusals, auditability, deterministic execution).
+- [ ] **Evaluator test:** For every bold sentence, ask *"What would an adversarial SBIR reviewer or security architect demand as proof tomorrow morning?"* If we cannot point to a test, receipt, benchmark, or standard citation, rewrite or cut the sentence.
