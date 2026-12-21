@@ -8554,14 +8554,18 @@ fn numeric_literal_value(lit: &Literal) -> Option<Numeric> {
     {
         {
             let dt = lit.datatype.as_deref();
-            let is_integer = matches!(dt, Some("http://www.w3.org/2001/XMLSchema#integer"));
-            let is_numeric = matches!(
+            let is_integer = matches!(
                 dt,
                 Some("http://www.w3.org/2001/XMLSchema#integer")
-                    | Some("http://www.w3.org/2001/XMLSchema#decimal")
-                    | Some("http://www.w3.org/2001/XMLSchema#double")
-                    | Some("http://www.w3.org/2001/XMLSchema#float")
+                    | Some("http://www.w3.org/2001/XMLSchema#nonNegativeInteger")
             );
+            let is_numeric = is_integer
+                || matches!(
+                    dt,
+                    Some("http://www.w3.org/2001/XMLSchema#decimal")
+                        | Some("http://www.w3.org/2001/XMLSchema#double")
+                        | Some("http://www.w3.org/2001/XMLSchema#float")
+                );
             if !is_numeric {
                 return None;
             }
