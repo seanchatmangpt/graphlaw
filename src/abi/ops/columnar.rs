@@ -180,7 +180,7 @@ pub(in crate::abi) fn op_columnar_project(v: &Value) -> Res<Value> {
             "tables": tables,
             "total_bytes": total,
             "source_manifest_b64": b64_encode(&manifest),
-            "source_manifest_blake3": crate::canon::sha512_hex32(&manifest),
+            "source_manifest_sha512": crate::canon::sha512_hex32(&manifest),
         },
         "lossless": report.losses.is_empty(),
     }))

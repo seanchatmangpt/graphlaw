@@ -80,14 +80,14 @@ envelope.
   court-witnessed surface is `tests/sieve_court.rs`: a 10^6-row source reduces
   in-engine to 64 result rows inside the default envelope, and any result set over the
   envelope refuses with a typed `ResourceLimit` (`duckdb_result_rows`).
-* **WASM size**: The pinned artifact in `registry/ARTIFACTS.blake3` is **62,909,469 bytes**
-  (legacy blake3 pin `66369e37…04cb117`, byte-identical to `priv/graphlaw.wasm` and
+* **WASM size**: The pinned artifact in `registry/ARTIFACTS.sha512` is **62,909,469 bytes**
+  (SHA-512 pin in `priv/graphlaw.wasm.sha512`, byte-identical to `priv/graphlaw.wasm` and
   `graphlaw_ex/priv/graphlaw/graphlaw.wasm` on this tree) — the
-  shipped DuckDB-linked new-EH artifact (`priv/graphlaw.wasm.blake3`,
-  `registry/ARTIFACTS.blake3` wasm row; note `js/npm/wasm/graphlaw.wasm` and
+  shipped DuckDB-linked new-EH artifact (`priv/graphlaw.wasm.sha512`,
+  `registry/ARTIFACTS.sha512` wasm row; note `js/npm/wasm/graphlaw.wasm` and
   `js/npm/src/generated/artifact-meta.ts` are +68 B stale pending sync). Every earlier
   pin is superseded; the historical rows are retained as comments in
-  `registry/ARTIFACTS.blake3` and in git history. The size court ceiling is the 128 MB policy
+  `registry/ARTIFACTS.sha512` and in git history. The size court ceiling is the 128 MB policy
   ceiling (134,217,728 B, re-anchored 2026-10-29 under GL28-13; `tests/wasm_size_court.rs`) —
   a policy bound, not a slimming claim. A SQL-in-RDF document parsed as `sql` returns the same
   dataset id as the same bytes parsed as Turtle. `REFUSAL-04` is the non-document-backed
@@ -147,7 +147,7 @@ parse and proof surface is pinned by the N3 engine vendored at `src/n3_engine` (
 The `graphlaw-wasm` member builds one artifact for `wasm32-wasip1` (the lib
 facade also compiles clean under `wasm32-unknown-unknown`, WASI-import-free).
 The artifact is pinned by digest and byte size
-(`registry/ARTIFACTS.blake3` `wasm` row + the `priv/graphlaw.wasm.blake3`
+(`registry/ARTIFACTS.sha512` `wasm` row + the `priv/graphlaw.wasm.sha512`
 sidecar; checked by `tests/registry_artifacts.rs` and
 `scripts/wasm_audit.sh`). The wire surface is pinned by
 `contracts/abi-manifest.json`, byte-compared against live constants by
@@ -178,7 +178,7 @@ queries) and the decision about which upstream implementation has standing.
 
 The public op surface is published as a machine-readable registry
 (`registry/capability-registry.json` + Turtle + `op-examples.json`), emitted by the
-`graphlaw-registry` binary and carried as release assets with `.blake3` files. See
+`graphlaw-registry` binary and carried as release assets with `.sha512` files. See
 [docs/capability-registry.md](docs/capability-registry.md).
 
 ## External oracle

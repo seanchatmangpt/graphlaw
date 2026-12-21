@@ -107,7 +107,7 @@ impl LeaseContext {
                 let attestation = Attestation::from_json(
                     &json!({
                         "key_id": str_field(a, "key_id")?,
-                        "payload_blake3": str_field(a, "payload_blake3")?,
+                        "payload_sha512": str_field(a, "payload_sha512")?,
                         "signature": str_field(a, "signature")?,
                     })
                     .to_string(),

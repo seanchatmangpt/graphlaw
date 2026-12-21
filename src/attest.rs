@@ -6,7 +6,7 @@
 //! verification needs only the payload, the attestation and a caller-supplied
 //! [`TrustedKeys`] set: no network, no clock.
 //!
-//! Attestation fields (all lowercase hex): `payload_blake3` is the
+//! Attestation fields (all lowercase hex): `payload_sha512` is the
 //! `SHA-512[..32]` (first 256 bits) of the canonical payload, `key_id` is the
 //! `SHA-512[..32]` (first 256 bits) of the 32-byte public key,
 //! `signature` is the 64-byte Ed25519 signature over the payload bytes.
@@ -337,7 +337,7 @@ impl TrustedKeys {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Attestation {
     /// `SHA-512[..32]` (first 256 bits, lowercase hex) of the canonical payload.
-    pub payload_blake3: String,
+    pub payload_sha512: String,
     /// Identifier of the signing key.
     pub key_id: String,
     /// Lowercase hex Ed25519 signature over the payload bytes.
@@ -345,7 +345,7 @@ pub struct Attestation {
 }
 
 impl Attestation {
-    /// Canonical JSON: `{"key_id":..,"payload_blake3":..,"signature":..}`.
+    /// Canonical JSON: `{"key_id":..,"payload_sha512":..,"signature":..}`.
     ///
     /// ```
     /// use graphlaw::attest::{sign_bytes, Attestation, SigningKey};
@@ -358,8 +358,8 @@ impl Attestation {
     /// ```
     pub fn to_json(&self) -> String {
         format!(
-            "{{\"key_id\":\"{}\",\"payload_blake3\":\"{}\",\"signature\":\"{}\"}}",
-            self.key_id, self.payload_blake3, self.signature
+            "{{\"key_id\":\"{}\",\"payload_sha512\":\"{}\",\"signature\":\"{}\"}}",
+            self.key_id, self.payload_sha512, self.signature
         )
     }
 
@@ -379,16 +379,16 @@ impl Attestation {
             .strip_prefix("{\"key_id\":\"")
             .ok_or_else(|| malformed("not a canonical attestation"))?;
         let (key_id, rest) = rest
-            .split_once("\",\"payload_blake3\":\"")
-            .ok_or_else(|| malformed("missing payload_blake3"))?;
-        let (payload_blake3, rest) = rest
+            .split_once("\",\"payload_sha512\":\"")
+            .ok_or_else(|| malformed("missing payload_sha512"))?;
+        let (payload_sha512, rest) = rest
             .split_once("\",\"signature\":\"")
             .ok_or_else(|| malformed("missing signature"))?;
         let signature = rest
             .strip_suffix("\"}")
             .ok_or_else(|| malformed("trailing content"))?;
         let a = Attestation {
-            payload_blake3: payload_blake3.to_string(),
+            payload_sha512: payload_sha512.to_string(),
             key_id: key_id.to_string(),
             signature: signature.to_string(),
         };
@@ -398,7 +398,7 @@ impl Attestation {
 
     fn check_shape(&self) -> Result<(), AttestError> {
         let hexlen = |s: &str, n: usize| s.len() == n && s.bytes().all(|b| b.is_ascii_hexdigit());
-        if hexlen(&self.payload_blake3, 64)
+        if hexlen(&self.payload_sha512, 64)
             && hexlen(&self.key_id, 64)
             && hexlen(&self.signature, 128)
         {
@@ -427,7 +427,7 @@ impl Attestation {
 pub fn sign_bytes(key: &SigningKey, payload: &[u8]) -> Attestation {
     let sig = key.0.sign(payload);
     Attestation {
-        payload_blake3: sha512_hex32(payload),
+        payload_sha512: sha512_hex32(payload),
         key_id: key.verifying_key().key_id(),
         signature: hex_encode(&sig.to_bytes()),
     }
@@ -457,7 +457,7 @@ pub fn verify_bytes(
 ) -> Result<(), AttestError> {
     att.check_shape()?;
     let expected = sha512_hex32(payload);
-    let got_lower = att.payload_blake3.to_ascii_lowercase();
+    let got_lower = att.payload_sha512.to_ascii_lowercase();
     if !crate::canon::ct_eq_bytes(got_lower.as_bytes(), expected.as_bytes()) {
         return Err(AttestError::BadSignature);
     }
@@ -511,9 +511,9 @@ pub struct ReceiptFields<'a> {
     /// Lease id, when the step ran under a lease.
     pub lease_id: Option<&'a str>,
     /// Plan digest, for plan steps.
-    pub plan_blake3: Option<&'a str>,
+    pub plan_sha512: Option<&'a str>,
     /// Subject digest, when the receipt is bound to a subject.
-    pub subject_blake3: Option<&'a str>,
+    pub subject_sha512: Option<&'a str>,
 }
 
 impl<'a> From<&'a Receipt> for ReceiptFields<'a> {
@@ -526,8 +526,8 @@ impl<'a> From<&'a Receipt> for ReceiptFields<'a> {
             revision: r.authority.revision,
             added: r.added as u64,
             lease_id: r.lease_id.as_deref(),
-            plan_blake3: r.plan_blake3.as_deref(),
-            subject_blake3: r.subject_blake3.as_deref(),
+            plan_sha512: r.plan_sha512.as_deref(),
+            subject_sha512: r.subject_sha512.as_deref(),
         }
     }
 }
@@ -545,28 +545,28 @@ impl<'a> From<&'a Receipt> for ReceiptFields<'a> {
 ///     revision: "v1",
 ///     added: 2,
 ///     lease_id: None,
-///     plan_blake3: None,
-///     subject_blake3: Some("blake3:abc"),
+///     plan_sha512: None,
+///     subject_sha512: Some("blake3:abc"),
 /// };
 /// assert_eq!(
 ///     receipt_payload(&f),
 ///     "{\"added\":2,\"authority\":\"duckdb\",\"child\":\"c\",\"lease_id\":null,\
-///      \"parent\":\"p\",\"plan_blake3\":null,\"revision\":\"v1\",\
-///      \"step\":\"derive:rdfs\",\"subject_blake3\":\"blake3:abc\"}"
+///      \"parent\":\"p\",\"plan_sha512\":null,\"revision\":\"v1\",\
+///      \"step\":\"derive:rdfs\",\"subject_sha512\":\"blake3:abc\"}"
 /// );
 /// ```
 pub fn receipt_payload(f: &ReceiptFields<'_>) -> String {
     format!(
-        "{{\"added\":{},\"authority\":{},\"child\":{},\"lease_id\":{},\"parent\":{},\"plan_blake3\":{},\"revision\":{},\"step\":{},\"subject_blake3\":{}}}",
+        "{{\"added\":{},\"authority\":{},\"child\":{},\"lease_id\":{},\"parent\":{},\"plan_sha512\":{},\"revision\":{},\"step\":{},\"subject_sha512\":{}}}",
         f.added,
         json_str(f.authority),
         json_str(f.child),
         opt(f.lease_id),
         json_str(f.parent),
-        opt(f.plan_blake3),
+        opt(f.plan_sha512),
         json_str(f.revision),
         json_str(f.step),
-        opt(f.subject_blake3),
+        opt(f.subject_sha512),
     )
 }
 

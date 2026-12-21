@@ -14,7 +14,7 @@ use super::definitions::*;
 /// Target-uniform `duckdb_max_sessions` registry value: the native envelope.
 ///
 /// `crate::duckdb_op::MAX_SESSIONS` is cfg-dual (16 native / 2 wasm32); emitting
-/// it directly would make the hashed registry document (`registry_blake3`) differ
+/// it directly would make the hashed registry document (`registry_sha512`) differ
 /// by target, violating the target-uniform law in `src/abi.rs`.
 pub const REGISTRY_DUCKDB_MAX_SESSIONS: u64 = 16;
 
@@ -116,7 +116,7 @@ fn receipt_surface_document() -> Value {
         .map(|(path, bytes)| {
             json!({
                 "path": path,
-                "blake3": blake3_of(bytes),
+                "sha512": sha512_of(bytes),
                 "bytes": bytes.len(),
             })
         })
@@ -127,11 +127,11 @@ fn receipt_surface_document() -> Value {
     })
 }
 
-pub(super) fn blake3_of(bytes: &[u8]) -> String {
-    format!("blake3:{}", crate::canon::sha512_hex32(bytes))
+pub(super) fn sha512_of(bytes: &[u8]) -> String {
+    format!("sha512:{}", crate::canon::sha512_hex(bytes))
 }
 
-/// Registry document without the `registry_blake3` key.
+/// Registry document without the `registry_sha512` key.
 fn base_document() -> Value {
     let ops: Vec<Value> = OPS
         .iter()
@@ -152,8 +152,8 @@ fn base_document() -> Value {
         "schema": REGISTRY_SCHEMA,
         "graphlaw_version": env!("CARGO_PKG_VERSION"),
         "abi_version": ABI_VERSION,
-        "surface_blake3": surface_blake3(),
-        "receipt_surface_blake3": receipt_surface_blake3(),
+        "surface_sha512": surface_sha512(),
+        "receipt_surface_sha512": receipt_surface_sha512(),
         "receipt_surface": receipt_surface_document(),
         "authorities": crate::BACKEND_AUTHORITIES.iter().map(|a| json!({
             "capability": a.capability, "authority": a.authority,
@@ -612,14 +612,14 @@ const MODELS: &[ModelRow] = &[
                 "Lease id when the step ran under a lease.",
             ),
             (
-                "plan_blake3",
+                "plan_sha512",
                 "string",
                 false,
                 true,
                 "Plan digest for plan steps.",
             ),
             (
-                "subject_blake3",
+                "subject_sha512",
                 "string",
                 false,
                 true,
@@ -633,7 +633,7 @@ const MODELS: &[ModelRow] = &[
         "Ed25519 attestation over a canonical payload.",
         &[
             (
-                "payload_blake3",
+                "payload_sha512",
                 "string",
                 true,
                 false,
@@ -815,38 +815,38 @@ static DOCUMENT: OnceLock<Value> = OnceLock::new();
 pub(super) fn document() -> &'static Value {
     DOCUMENT.get_or_init(|| {
         let mut doc = base_document();
-        let digest = blake3_of(canonical(&doc).as_bytes());
+        let digest = sha512_of(canonical(&doc).as_bytes());
         if let Some(o) = doc.as_object_mut() {
-            o.insert("registry_blake3".into(), json!(digest));
+            o.insert("registry_sha512".into(), json!(digest));
         }
         doc
     })
 }
 
-/// `blake3:<hex>` (SHA-512[..32]) of the canonical surface document (ABI version, op names,
+/// `sha512:<128 lowercase hex>` of the canonical surface document (ABI version, op names,
 /// RDF dialect names, other dialect names).
-pub fn surface_blake3() -> String {
-    blake3_of(canonical(&surface_document()).as_bytes())
+pub fn surface_sha512() -> String {
+    sha512_of(canonical(&surface_document()).as_bytes())
 }
 
-/// `blake3:<hex>` (SHA-512[..32]) of the canonical receipt-surface document (per-file digests of
+/// `sha512:<128 lowercase hex>` of the canonical receipt-surface document (per-file digests of
 /// `src/duckdb_eval.rs` and `src/sql_ast.rs`, the receipt-minting surface).
-/// Same invariants as [`surface_blake3`]: digest over canonical bytes, never
+/// Same invariants as [`surface_sha512`]: digest over canonical bytes, never
 /// over any pretty-printed serialization.
-pub fn receipt_surface_blake3() -> String {
-    blake3_of(canonical(&receipt_surface_document()).as_bytes())
+pub fn receipt_surface_sha512() -> String {
+    sha512_of(canonical(&receipt_surface_document()).as_bytes())
 }
 
-/// `blake3:<hex>` (SHA-512[..32]) of the canonical registry document with `registry_blake3` removed.
-pub fn registry_blake3() -> String {
+/// `sha512:<128 lowercase hex>` of the canonical registry document with `registry_sha512` removed.
+pub fn registry_sha512() -> String {
     document()
-        .get("registry_blake3")
+        .get("registry_sha512")
         .and_then(Value::as_str)
         .map(str::to_owned)
         .unwrap_or_default()
 }
 
-/// The complete registry document, including `registry_blake3`.
+/// The complete registry document, including `registry_sha512`.
 pub fn registry_value() -> Value {
     document().clone()
 }

@@ -378,12 +378,12 @@ pub const OPS: &[Op] = &[
                 "Registry schema id; absent on engines older than v26.9.29.",
             ),
             opt(
-                "registry_blake3",
+                "registry_sha512",
                 "string",
                 "Registry digest; absent on engines older than v26.9.29.",
             ),
             opt(
-                "surface_blake3",
+                "surface_sha512",
                 "string",
                 "Surface digest; absent on engines older than v26.9.29.",
             ),
@@ -777,7 +777,7 @@ pub const OPS: &[Op] = &[
         request: &[DATA],
         responses: &[one(&[
             req("files", "object", "Base64 Parquet bytes keyed by table name."),
-            req("manifest", "object", "Per-table rows/bytes/BLAKE3, total_bytes, source_manifest_b64, source_manifest_blake3."),
+            req("manifest", "object", "Per-table rows/bytes/BLAKE3, total_bytes, source_manifest_b64, source_manifest_sha512."),
             req("lossless", "boolean", "No losses reported."),
         ])],
         refusal_kinds: KINDS_ROUTED, refusal_codes: CODES_LIMIT },
@@ -1370,7 +1370,7 @@ pub const LAW_STEPS: &[LawStepRow] = &[
     },
 ];
 
-/// Dispatch ops kept off the hashed `OPS` list so `registry_blake3` stays
+/// Dispatch ops kept off the hashed `OPS` list so `registry_sha512` stays
 /// stable until an explicit digest bump. `"duckdb"` is module-owned: it links
 /// into the wasm unit and executes inside the module, but it stays unadvertised
 /// from `op_names()` / `capabilities.ops` (digest stability). Absence from
@@ -1382,7 +1382,7 @@ pub const LAW_STEPS: &[LawStepRow] = &[
 pub const NATIVE_ONLY_OPS: &[&str] = &["duckdb"];
 
 /// An op dispatched by `abi::dispatch` but deliberately absent from [`OPS`]
-/// (and therefore from `surface_blake3`).
+/// (and therefore from `surface_sha512`).
 #[derive(Debug, Clone, Copy)]
 pub struct HiddenOp {
     /// Wire op name.

@@ -73,8 +73,8 @@ pub(in crate::abi) fn capabilities_with(v: &Value) -> Res<Value> {
         "other_dialects": crate::registry::other_dialect_names(),
         "ops": crate::registry::op_names(),
         "registry_schema": crate::registry::REGISTRY_SCHEMA,
-        "registry_blake3": crate::registry::registry_blake3(),
-        "surface_blake3": crate::registry::surface_blake3(),
+        "registry_sha512": crate::registry::registry_sha512(),
+        "surface_sha512": crate::registry::surface_sha512(),
     });
     let obj = caps.as_object_mut().expect("capabilities object");
     for (k, v) in evidentiary_counters.as_object().expect("json object") {

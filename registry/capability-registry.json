@@ -651,7 +651,7 @@
         },
         {
           "doc": "Plan digest for plan steps.",
-          "name": "plan_blake3",
+          "name": "plan_sha512",
           "nullable": true,
           "order": 8,
           "required": false,
@@ -659,7 +659,7 @@
         },
         {
           "doc": "Digest of the external subject, when bound.",
-          "name": "subject_blake3",
+          "name": "subject_sha512",
           "nullable": true,
           "order": 9,
           "required": false,
@@ -677,7 +677,7 @@
       "fields": [
         {
           "doc": "Lowercase hex SHA-512[..32] (first 256 bits) of the canonical payload.",
-          "name": "payload_blake3",
+          "name": "payload_sha512",
           "nullable": false,
           "order": 1,
           "required": true,
@@ -950,7 +950,7 @@
               "default": null,
               "doc": "Registry digest; absent on engines older than v26.9.29.",
               "enum": null,
-              "name": "registry_blake3",
+              "name": "registry_sha512",
               "nullable": false,
               "order": 9,
               "required": false,
@@ -960,7 +960,7 @@
               "default": null,
               "doc": "Surface digest; absent on engines older than v26.9.29.",
               "enum": null,
-              "name": "surface_blake3",
+              "name": "surface_sha512",
               "nullable": false,
               "order": 10,
               "required": false,
@@ -2394,7 +2394,7 @@
             },
             {
               "default": null,
-              "doc": "Per-table rows/bytes/BLAKE3, total_bytes, source_manifest_b64, source_manifest_blake3.",
+              "doc": "Per-table rows/bytes/BLAKE3, total_bytes, source_manifest_b64, source_manifest_sha512.",
               "enum": null,
               "name": "manifest",
               "nullable": false,
@@ -5154,39 +5154,39 @@
   "receipt_surface": {
     "files": [
       {
-        "blake3": "blake3:f8161b6677acb246c52135a205645178072b137ee442662e468fb89afe4e8a80",
         "bytes": 150599,
-        "path": "src/duckdb_eval.rs"
+        "path": "src/duckdb_eval.rs",
+        "sha512": "sha512:f8161b6677acb246c52135a205645178072b137ee442662e468fb89afe4e8a80f782a0961f3ce2d5d1e7048a58c74a03a046282a605edb07874c49ea937d65ab"
       },
       {
-        "blake3": "blake3:bee14d5d2b9b955b83b8d48d5c9239f3cd78f29bf8528abd1b4d93145d2ee828",
         "bytes": 246268,
-        "path": "src/sql_ast.rs"
+        "path": "src/sql_ast.rs",
+        "sha512": "sha512:bee14d5d2b9b955b83b8d48d5c9239f3cd78f29bf8528abd1b4d93145d2ee828d84ecc38cd9ec29c824062a4380105558dead16b19104ef110b2003f7e71e3d2"
       },
       {
-        "blake3": "blake3:550a38f5d8ae7b139d2bc4990267f9e20ffaf4f2179924328caaf2567a8e8790",
         "bytes": 33495,
-        "path": "src/sql_ast/ast.rs"
+        "path": "src/sql_ast/ast.rs",
+        "sha512": "sha512:550a38f5d8ae7b139d2bc4990267f9e20ffaf4f2179924328caaf2567a8e8790ad35e1500798162d99a1d7a57ccab6dcb071a2c93921ad6f9f69fd6a04b0f132"
       },
       {
-        "blake3": "blake3:0d2057a575c75a78aa1e14be7dc82881d91aaf2689a6dbda79f65fc12361c078",
         "bytes": 45093,
-        "path": "src/sql_ast/refusals.rs"
+        "path": "src/sql_ast/refusals.rs",
+        "sha512": "sha512:0d2057a575c75a78aa1e14be7dc82881d91aaf2689a6dbda79f65fc12361c078c08248024d9104dd91ca619a8b0f7688dad274c4f77f8c656a04f4785574335d"
       },
       {
-        "blake3": "blake3:18053966aac52dacdda688202dc4f1fcdc890bcc04666cf976d816ff153bc099",
         "bytes": 23911,
-        "path": "src/sql_ast/serializer.rs"
+        "path": "src/sql_ast/serializer.rs",
+        "sha512": "sha512:18053966aac52dacdda688202dc4f1fcdc890bcc04666cf976d816ff153bc0990514dce4440fb3a674c3e10d20a0dd8d6a82d476f3726221cc781a5dafe458fd"
       },
       {
-        "blake3": "blake3:dabb716b6a7b0b24e3b588d76dd67206700b9a6fdcbfafe282ceae78d34e2636",
         "bytes": 44716,
-        "path": "ontologies/sql-ast.ttl"
+        "path": "ontologies/sql-ast.ttl",
+        "sha512": "sha512:dabb716b6a7b0b24e3b588d76dd67206700b9a6fdcbfafe282ceae78d34e26362bbcaf4d1674a5fbb66476da30177f956c1e913de01524daea45b97ad985e841"
       }
     ],
     "schema": "graphlaw.receipt-surface/1"
   },
-  "receipt_surface_blake3": "blake3:87613becd2f1257610102188561b7e907f1a0cf7c34b541de9001e48d2837621",
+  "receipt_surface_sha512": "sha512:1a70a99752d1066ac7bcc6800410b8afd5d64fe599d76360bcd7521c9b756efb63ac0c1d55dc383cb1195024dba204520d69f82b624bc299db75fa5b2920196f",
   "refusal_codes": [
     {
       "code": "Refused",
@@ -5822,7 +5822,7 @@
     "owl-rl",
     "d"
   ],
-  "registry_blake3": "blake3:54a9dd8da29a877bf1a330c3f520a95be269676f922724b84f5b66611d8a178e",
+  "registry_sha512": "sha512:934f6ba184de24a75ad174b819835d315684286a75adc54f17c78da1585afbf1bf1759f97d5fc3e1c0707c36be3fcc2e5bea82b7fb16354fe50938b3d7becd7e",
   "schema": "graphlaw.capability-registry/1",
-  "surface_blake3": "blake3:cf9cdf23f14bf1fff7b090a8d365e8742f435b088e6f1f1ddc13cbab104760a4"
+  "surface_sha512": "sha512:cf9cdf23f14bf1fff7b090a8d365e8742f435b088e6f1f1ddc13cbab104760a470bc1d97e13584ce85a246d2c61c02b3cd693a02f9d397b5a0ff3a62bee83914"
 }

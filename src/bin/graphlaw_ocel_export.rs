@@ -430,7 +430,7 @@ fn build_trace() -> Result<OcelTrace, String> {
                     ("child".to_string(), child.to_string()),
                     (
                         "subject".to_string(),
-                        r.subject_blake3
+                        r.subject_sha512
                             .clone()
                             .unwrap_or_else(|| "unset".to_string()),
                     ),
@@ -470,7 +470,7 @@ fn build_trace() -> Result<OcelTrace, String> {
         String::new(),
         s0.id(),
         s1.id(),
-        r1.subject_blake3
+        r1.subject_sha512
             .clone()
             .unwrap_or_else(|| s1.id().to_string())
             .as_str(),
@@ -486,7 +486,7 @@ fn build_trace() -> Result<OcelTrace, String> {
         String::new(),
         r1.parent.as_str(),
         r1.child.as_str(),
-        r1.subject_blake3
+        r1.subject_sha512
             .clone()
             .unwrap_or_else(|| s1.id().to_string())
             .as_str(),
@@ -509,7 +509,7 @@ fn build_trace() -> Result<OcelTrace, String> {
         String::new(),
         s1.id(),
         s2.id(),
-        r2.subject_blake3
+        r2.subject_sha512
             .clone()
             .unwrap_or_else(|| s2.id().to_string())
             .as_str(),
@@ -525,7 +525,7 @@ fn build_trace() -> Result<OcelTrace, String> {
         String::new(),
         r2.parent.as_str(),
         r2.child.as_str(),
-        r2.subject_blake3
+        r2.subject_sha512
             .clone()
             .unwrap_or_else(|| s2.id().to_string())
             .as_str(),

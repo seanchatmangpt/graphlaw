@@ -588,8 +588,8 @@ impl Plan {
                 authority: authority()?,
                 added: child.quad_count().saturating_sub(state.quad_count()),
                 lease_id: None,
-                plan_blake3: Some(plan_digest.clone()),
-                subject_blake3: None,
+                plan_sha512: Some(plan_digest.clone()),
+                subject_sha512: None,
             });
             state = child;
             have = next;

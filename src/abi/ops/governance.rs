@@ -374,7 +374,7 @@ pub(in crate::abi) fn op_law(v: &Value) -> Res<Value> {
                 let mut rj = json!({
                     "step": r.step, "parent": r.parent, "child": r.child, "added": r.added,
                     "authority": r.authority.authority, "revision": r.authority.revision,
-                    "plan_blake3": admitted.plan_digest, "index": index,
+                    "plan_sha512": admitted.plan_digest, "index": index,
                 });
                 if let Some(id) = &lease_id {
                     rj["lease_id"] = json!(id);

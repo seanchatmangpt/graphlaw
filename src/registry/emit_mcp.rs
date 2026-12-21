@@ -9,7 +9,7 @@
 
 use serde_json::{Map, Value, json};
 
-use super::emit_json::{blake3_of, canonical, document, write_json};
+use super::emit_json::{sha512_of, canonical, document, write_json};
 
 /// Schema identifier of the MCP manifest document.
 pub const MCP_MANIFEST_SCHEMA: &str = "graphlaw.mcp-manifest/1";
@@ -179,6 +179,6 @@ pub fn mcp_manifest_pretty() -> String {
 
 /// `blake3:<hex>` (SHA-512[..32]) of the canonical manifest document, the ARTIFACTS
 /// `mcp-manifest` row input (canonical bytes, never the pretty file bytes).
-pub fn mcp_manifest_blake3() -> String {
-    blake3_of(canonical(&mcp_manifest_value()).as_bytes())
+pub fn mcp_manifest_sha512() -> String {
+    sha512_of(canonical(&mcp_manifest_value()).as_bytes())
 }

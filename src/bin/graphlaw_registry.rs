@@ -5,7 +5,7 @@
 //! ```
 //!
 //! `--write` writes `registry/capability-registry.json`, `.ttl` and
-//! `mcp-manifest.json` under the crate root, and re-pins the ARTIFACTS.blake3 rows
+//! `mcp-manifest.json` under the crate root, and re-pins the ARTIFACTS.sha512 rows
 //! this bin owns (`registry`, `surface`, `receipt-surface`, `mcp-manifest`) from
 //! live computed digests. The `wasm` row pins a build artifact and is NOT touched
 //! by this bin — it is re-pinned by the wasm rebuild flow.
@@ -19,8 +19,8 @@ use std::process::ExitCode;
 use graphlaw::fs_atomic;
 
 use graphlaw::registry::{
-    mcp_manifest_blake3, mcp_manifest_pretty, receipt_surface_blake3, registry_blake3,
-    registry_json_pretty, registry_turtle, surface_blake3,
+    mcp_manifest_sha512, mcp_manifest_pretty, receipt_surface_sha512, registry_sha512,
+    registry_json_pretty, registry_turtle, surface_sha512,
 };
 
 fn registry_dir() -> PathBuf {
@@ -35,7 +35,7 @@ Usage:
 
 Modes (exactly one per invocation):
   --write          Write registry/capability-registry.json, .ttl and mcp-manifest.json
-                   under the crate root and re-pin the ARTIFACTS.blake3 rows this bin
+                   under the crate root and re-pin the ARTIFACTS.sha512 rows this bin
                    owns (`registry`, `surface`, `receipt-surface`, `mcp-manifest`);
                    the `wasm` row is never touched here — it is re-pinned by the wasm
                    rebuild flow
@@ -57,22 +57,22 @@ fn usage(msg: &str) -> ExitCode {
     ExitCode::from(2)
 }
 
-const ARTIFACTS_FILE: &str = "ARTIFACTS.blake3";
+const ARTIFACTS_FILE: &str = "ARTIFACTS.sha512";
 
 /// The four rows this bin owns, in fixed output order: kind, digest, byte-count
 /// placeholder, name. The byte-count field is `-` for document digests (they are
 /// digests of canonical documents, not of any file on disk).
 fn owned_artifacts_rows() -> [String; 4] {
     [
-        format!("registry {} - capability-registry.json", registry_blake3()),
-        format!("surface {} - capability-registry.json", surface_blake3()),
+        format!("registry {} - capability-registry.json", registry_sha512()),
+        format!("surface {} - capability-registry.json", surface_sha512()),
         format!(
             "receipt-surface {} - src/duckdb_eval.rs+src/sql_ast.rs",
-            receipt_surface_blake3()
+            receipt_surface_sha512()
         ),
         format!(
             "mcp-manifest {} - registry/mcp-manifest.json",
-            mcp_manifest_blake3()
+            mcp_manifest_sha512()
         ),
     ]
 }
@@ -80,14 +80,14 @@ fn owned_artifacts_rows() -> [String; 4] {
 const ARTIFACTS_TRAILING_COMMENTS: &[&str] = &[
     "# receipt-surface: blake3 of the canonical graphlaw.receipt-surface/1 document",
     "#   (per-file blake3+bytes for src/duckdb_eval.rs and src/sql_ast.rs, the receipt-minting",
-    "#   surface); recomputed by graphlaw::registry::receipt_surface_blake3(). Re-pin via",
+    "#   surface); recomputed by graphlaw::registry::receipt_surface_sha512(). Re-pin via",
     "#   `cargo run --bin graphlaw-registry -- --write` whenever either file changes.",
 ];
 
 const WASM_ROW_NOTE: &str =
     "# wasm row: never re-pinned by graphlaw-registry; re-pinned by the wasm rebuild flow.";
 
-/// One parsed row of ARTIFACTS.blake3 (comment lines are preserved verbatim).
+/// One parsed row of ARTIFACTS.sha512 (comment lines are preserved verbatim).
 struct Artifacts {
     lines: Vec<String>,
     wasm_row: Option<String>,
@@ -117,7 +117,7 @@ fn parse_artifacts(text: &str) -> Artifacts {
     Artifacts { lines, wasm_row }
 }
 
-/// The full regenerated ARTIFACTS.blake3 content: every preserved comment/unknown/
+/// The full regenerated ARTIFACTS.sha512 content: every preserved comment/unknown/
 /// wasm line in original order, the wasm-row ownership note if absent, the three
 /// owned rows in fixed order, then the regenerated trailing comment block.
 fn artifacts_repin(existing: Option<&str>) -> Result<String, String> {
@@ -201,7 +201,7 @@ fn check() -> ExitCode {
             }
         }
     }
-    // ARTIFACTS.blake3: the three rows this bin owns must match live digests.
+    // ARTIFACTS.sha512: the three rows this bin owns must match live digests.
     match std::fs::read_to_string(dir.join(ARTIFACTS_FILE)) {
         Ok(text) => {
             let found: Vec<String> = text
@@ -249,7 +249,7 @@ fn check() -> ExitCode {
 
 fn write() -> ExitCode {
     let dir = registry_dir();
-    // Compute and validate ARTIFACTS.blake3 before creating/writing any file.
+    // Compute and validate ARTIFACTS.sha512 before creating/writing any file.
     // The wasm row pins a build artifact and is preserved verbatim.
     let artifacts_path = dir.join(ARTIFACTS_FILE);
     let existing = match std::fs::read_to_string(&artifacts_path) {
@@ -300,9 +300,9 @@ fn main() -> ExitCode {
             ExitCode::SUCCESS
         }
         [a] if a == "--print-digests" => {
-            println!("surface_blake3  {}", surface_blake3());
-            println!("registry_blake3 {}", registry_blake3());
-            println!("mcp-manifest    {}", mcp_manifest_blake3());
+            println!("surface_sha512  {}", surface_sha512());
+            println!("registry_sha512 {}", registry_sha512());
+            println!("mcp-manifest    {}", mcp_manifest_sha512());
             ExitCode::SUCCESS
         }
         [a] if a == "--help" || a == "-h" => {

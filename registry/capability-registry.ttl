@@ -796,10 +796,10 @@
     gac:modelFieldRequired true ;
     gac:modelFieldType "string" .
 
-<https://graphlaw.dev/registry#model/Attestation/payload_blake3>
+<https://graphlaw.dev/registry#model/Attestation/payload_sha512>
     a gac:ModelField ;
     gac:modelFieldDoc "Lowercase hex SHA-512[..32] (first 256 bits) of the canonical payload." ;
-    gac:modelFieldName "payload_blake3" ;
+    gac:modelFieldName "payload_sha512" ;
     gac:modelFieldNullable false ;
     gac:modelFieldOf <https://graphlaw.dev/registry#model/Attestation> ;
     gac:modelFieldOrder 1 ;
@@ -1051,10 +1051,10 @@
     gac:modelFieldRequired true ;
     gac:modelFieldType "string" .
 
-<https://graphlaw.dev/registry#model/Receipt/plan_blake3>
+<https://graphlaw.dev/registry#model/Receipt/plan_sha512>
     a gac:ModelField ;
     gac:modelFieldDoc "Plan digest for plan steps." ;
-    gac:modelFieldName "plan_blake3" ;
+    gac:modelFieldName "plan_sha512" ;
     gac:modelFieldNullable true ;
     gac:modelFieldOf <https://graphlaw.dev/registry#model/Receipt> ;
     gac:modelFieldOrder 8 ;
@@ -1081,10 +1081,10 @@
     gac:modelFieldRequired true ;
     gac:modelFieldType "string" .
 
-<https://graphlaw.dev/registry#model/Receipt/subject_blake3>
+<https://graphlaw.dev/registry#model/Receipt/subject_sha512>
     a gac:ModelField ;
     gac:modelFieldDoc "Digest of the external subject, when bound." ;
-    gac:modelFieldName "subject_blake3" ;
+    gac:modelFieldName "subject_sha512" ;
     gac:modelFieldNullable true ;
     gac:modelFieldOf <https://graphlaw.dev/registry#model/Receipt> ;
     gac:modelFieldOrder 9 ;
@@ -1270,17 +1270,6 @@
     gac:fieldSide "response" ;
     gac:fieldType "list<string>" .
 
-<https://graphlaw.dev/registry#op/capabilities/response/default/registry_blake3>
-    a gac:CapabilityField ;
-    gac:fieldDoc "Registry digest; absent on engines older than v26.9.29." ;
-    gac:fieldName "registry_blake3" ;
-    gac:fieldNullable false ;
-    gac:fieldOrder 9 ;
-    gac:fieldOwner <https://graphlaw.dev/registry#op/capabilities/response/default> ;
-    gac:fieldRequired false ;
-    gac:fieldSide "response" ;
-    gac:fieldType "string" .
-
 <https://graphlaw.dev/registry#op/capabilities/response/default/registry_schema>
     a gac:CapabilityField ;
     gac:fieldDoc "Registry schema id; absent on engines older than v26.9.29." ;
@@ -1292,10 +1281,21 @@
     gac:fieldSide "response" ;
     gac:fieldType "string" .
 
-<https://graphlaw.dev/registry#op/capabilities/response/default/surface_blake3>
+<https://graphlaw.dev/registry#op/capabilities/response/default/registry_sha512>
+    a gac:CapabilityField ;
+    gac:fieldDoc "Registry digest; absent on engines older than v26.9.29." ;
+    gac:fieldName "registry_sha512" ;
+    gac:fieldNullable false ;
+    gac:fieldOrder 9 ;
+    gac:fieldOwner <https://graphlaw.dev/registry#op/capabilities/response/default> ;
+    gac:fieldRequired false ;
+    gac:fieldSide "response" ;
+    gac:fieldType "string" .
+
+<https://graphlaw.dev/registry#op/capabilities/response/default/surface_sha512>
     a gac:CapabilityField ;
     gac:fieldDoc "Surface digest; absent on engines older than v26.9.29." ;
-    gac:fieldName "surface_blake3" ;
+    gac:fieldName "surface_sha512" ;
     gac:fieldNullable false ;
     gac:fieldOrder 10 ;
     gac:fieldOwner <https://graphlaw.dev/registry#op/capabilities/response/default> ;
@@ -1621,7 +1621,7 @@
 
 <https://graphlaw.dev/registry#op/columnar_project/response/default/manifest>
     a gac:CapabilityField ;
-    gac:fieldDoc "Per-table rows/bytes/BLAKE3, total_bytes, source_manifest_b64, source_manifest_blake3." ;
+    gac:fieldDoc "Per-table rows/bytes/BLAKE3, total_bytes, source_manifest_b64, source_manifest_sha512." ;
     gac:fieldName "manifest" ;
     gac:fieldNullable false ;
     gac:fieldOrder 2 ;
@@ -6344,10 +6344,10 @@
     gac:dialectCount 14 ;
     gac:graphlawVersion "26.12.18" ;
     gac:opCount 39 ;
-    gac:receiptSurfaceBlake3 "blake3:87613becd2f1257610102188561b7e907f1a0cf7c34b541de9001e48d2837621" ;
-    gac:registryBlake3 "blake3:54a9dd8da29a877bf1a330c3f520a95be269676f922724b84f5b66611d8a178e" ;
+    gac:receiptSurfaceBlake3 "sha512:1a70a99752d1066ac7bcc6800410b8afd5d64fe599d76360bcd7521c9b756efb63ac0c1d55dc383cb1195024dba204520d69f82b624bc299db75fa5b2920196f" ;
+    gac:registryBlake3 "sha512:934f6ba184de24a75ad174b819835d315684286a75adc54f17c78da1585afbf1bf1759f97d5fc3e1c0707c36be3fcc2e5bea82b7fb16354fe50938b3d7becd7e" ;
     gac:schemaId "graphlaw.capability-registry/1" ;
-    gac:surfaceBlake3 "blake3:cf9cdf23f14bf1fff7b090a8d365e8742f435b088e6f1f1ddc13cbab104760a4" .
+    gac:surfaceBlake3 "sha512:cf9cdf23f14bf1fff7b090a8d365e8742f435b088e6f1f1ddc13cbab104760a470bc1d97e13584ce85a246d2c61c02b3cd693a02f9d397b5a0ff3a62bee83914" .
 
 <https://graphlaw.dev/registry#vocab/engines/1>
     a gac:VocabularyEntry ;

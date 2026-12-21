@@ -247,7 +247,7 @@ impl Step<'_> {
 /// assert_eq!(receipt.child, child.id());
 /// assert_eq!(receipt.step, "derive:rdfs");
 /// let bound = receipt.with_subject("blake3:abc");
-/// assert_eq!(bound.subject_blake3.as_deref(), Some("blake3:abc"));
+/// assert_eq!(bound.subject_sha512.as_deref(), Some("blake3:abc"));
 /// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -265,16 +265,16 @@ pub struct Receipt {
     /// Id of the [`Lease`] the step ran under (`None` for unleased steps).
     pub lease_id: Option<String>,
     /// BLAKE3 digest of the admitted plan (plan-action receipts only).
-    pub plan_blake3: Option<String>,
+    pub plan_sha512: Option<String>,
     /// Caller-provided digest of the external subject this receipt is about
     /// (e.g. a git commit or artifact); included in the signed payload.
-    pub subject_blake3: Option<String>,
+    pub subject_sha512: Option<String>,
 }
 
 impl Receipt {
     /// Bind this receipt to an external subject digest (set before signing).
-    pub fn with_subject(mut self, subject_blake3: impl Into<String>) -> Self {
-        self.subject_blake3 = Some(subject_blake3.into());
+    pub fn with_subject(mut self, subject_sha512: impl Into<String>) -> Self {
+        self.subject_sha512 = Some(subject_sha512.into());
         self
     }
 }
@@ -1352,8 +1352,8 @@ impl LawState {
             authority,
             added: child.quad_count().saturating_sub(self.quad_count()),
             lease_id: None,
-            plan_blake3: None,
-            subject_blake3: None,
+            plan_sha512: None,
+            subject_sha512: None,
         };
         Ok((child, receipt))
     }

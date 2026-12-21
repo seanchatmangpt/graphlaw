@@ -2,7 +2,7 @@
 //! wasm FFI surface (`gl_alloc`/`gl_free`/`gl_call`), the request/response
 //! limits, the 39-op advertised op table (plus hidden `duckdb` op-15), the
 //! response envelope shape, and the 128-byte `OcelCausalFrame` layout — digested
-//! with SHA-512[..32] (tagged `blake3:`) exactly like `registry_blake3`
+//! with full SHA-512 (tagged `sha512:`) exactly like `registry_sha512`
 //! (canonical bytes of the document without the digest key).
 //!
 //! The committed artifact is `contracts/abi-manifest.json`; the court in
@@ -120,13 +120,13 @@ const FRAME_FIELDS: &[FrameField] = &[
     },
 ];
 
-/// `blake3:<hex>` (SHA-512[..32]) of the canonical manifest bytes (digest key removed),
-/// mirroring `registry_blake3`.
-fn blake3_tagged(bytes: &[u8]) -> String {
-    format!("blake3:{}", crate::canon::sha512_hex32(bytes))
+/// `sha512:<128 lowercase hex>` of the canonical manifest bytes (digest key removed),
+/// mirroring `registry_sha512`.
+fn sha512_tagged(bytes: &[u8]) -> String {
+    format!("sha512:{}", crate::canon::sha512_hex(bytes))
 }
 
-/// The manifest document without `manifest_blake3`.
+/// The manifest document without `manifest_sha512`.
 fn base_manifest() -> Value {
     let ops: Vec<Value> = crate::registry::op_names()
         .into_iter()
@@ -175,7 +175,7 @@ fn base_manifest() -> Value {
             "default_max_skew_secs": DEFAULT_MAX_SKEW_SECS,
         },
         "ops": ops,
-        "notes": "op `duckdb` (gated on `#[cfg(feature = \"duckdb\")]`) retains historical `abi_op_number: 15` in `HIDDEN_OPS`, while `carrier_project` occupies `order: 15` in the advertised 39-op table. It is unadvertised from `capabilities.ops` (and stays off the hashed 39-op table) by digest-stability choice, so `registry_blake3` does not move until an explicit digest bump — not because the op is host-only. The wasm `capabilities.authorities` list now includes `frozen-duckdb` (as the host list already did). Absence from `capabilities.ops` is not a SQL refusal and is not REFUSAL-04. SQL-in-RDF admits inside the module through `compile_turtle`. Bounds enforced in src/duckdb_op.rs: DuckDB memory_limit=32MiB and threads=1 compile-time pragmas (GAP-2), chunk rows <= 10000 and chunk bytes <= 16 MiB typed ResourceLimit refusals (GAP-4), MAX_OUTSTANDING_ALLOC_BYTES is 16 MiB on every target (GAP-1; target-uniform per src/abi.rs)",
+        "notes": "op `duckdb` (gated on `#[cfg(feature = \"duckdb\")]`) retains historical `abi_op_number: 15` in `HIDDEN_OPS`, while `carrier_project` occupies `order: 15` in the advertised 39-op table. It is unadvertised from `capabilities.ops` (and stays off the hashed 39-op table) by digest-stability choice, so `registry_sha512` does not move until an explicit digest bump — not because the op is host-only. The wasm `capabilities.authorities` list now includes `frozen-duckdb` (as the host list already did). Absence from `capabilities.ops` is not a SQL refusal and is not REFUSAL-04. SQL-in-RDF admits inside the module through `compile_turtle`. Bounds enforced in src/duckdb_op.rs: DuckDB memory_limit=32MiB and threads=1 compile-time pragmas (GAP-2), chunk rows <= 10000 and chunk bytes <= 16 MiB typed ResourceLimit refusals (GAP-4), MAX_OUTSTANDING_ALLOC_BYTES is 16 MiB on every target (GAP-1; target-uniform per src/abi.rs)",
         "response_envelope": {
             "success": {"ok": true, "extra": "op-specific fields"},
             "refusal": {"ok": false, "error": {
@@ -196,13 +196,13 @@ fn base_manifest() -> Value {
     })
 }
 
-/// The complete manifest document, including `manifest_blake3`.
+/// The complete manifest document, including `manifest_sha512`.
 #[must_use]
 pub fn manifest_value() -> Value {
     let mut doc = base_manifest();
-    let digest = blake3_tagged(crate::registry::canonical(&doc).as_bytes());
+    let digest = sha512_tagged(crate::registry::canonical(&doc).as_bytes());
     if let Some(o) = doc.as_object_mut() {
-        o.insert("manifest_blake3".into(), json!(digest));
+        o.insert("manifest_sha512".into(), json!(digest));
     }
     doc
 }
@@ -236,12 +236,12 @@ mod tests {
     #[test]
     fn digest_is_stable_and_self_verifying() {
         let doc = manifest_value();
-        let digest = doc["manifest_blake3"].as_str().expect("digest").to_owned();
+        let digest = doc["manifest_sha512"].as_str().expect("digest").to_owned();
         let mut base = doc.clone();
-        base.as_object_mut().unwrap().remove("manifest_blake3");
+        base.as_object_mut().unwrap().remove("manifest_sha512");
         assert_eq!(
             digest,
-            blake3_tagged(crate::registry::canonical(&base).as_bytes())
+            sha512_tagged(crate::registry::canonical(&base).as_bytes())
         );
     }
 

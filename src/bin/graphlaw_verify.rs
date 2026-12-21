@@ -182,7 +182,7 @@ fn run(a: Args) -> Result<ExitCode, String> {
             && s.step == r.step
             && s.authority == r.authority
             && s.added == r.added
-            && s.plan_blake3 == r.plan_blake3;
+            && s.plan_sha512 == r.plan_sha512;
         if !same {
             return Ok(refused(
                 "ReceiptMismatch",

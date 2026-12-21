@@ -9,10 +9,10 @@
 //! `other_dialects` lists from here, so there is no second literal.
 //!
 //! Digest rule: `canonical(v)` is compact JSON with object keys sorted by byte
-//! order; `surface_blake3` hashes (SHA-512[..32], tagged `blake3:`) the surface
-//! document (ABI version, op names, dialect names) and `registry_blake3` hashes
+//! order; `surface_sha512` hashes (SHA-512[..32], tagged `blake3:`) the surface
+//! document (ABI version, op names, dialect names) and `registry_sha512` hashes
 //! (SHA-512[..32], tagged `blake3:`) the whole registry document with the
-//! `registry_blake3` key removed. Digests are over canonical bytes, never over
+//! `registry_sha512` key removed. Digests are over canonical bytes, never over
 //! the pretty file bytes.
 
 mod definitions;
@@ -37,9 +37,9 @@ mod tests {
         assert_eq!(other_dialect_names().len(), 5);
         assert_eq!(op_names()[0], "capabilities");
         assert_eq!(op_names()[13], "policy");
-        assert!(surface_blake3().starts_with("blake3:"));
-        assert_eq!(surface_blake3().len(), 71);
-        assert_eq!(registry_blake3().len(), 71);
+        assert!(surface_sha512().starts_with("sha512:"));
+        assert_eq!(surface_sha512().len(), 135);
+        assert_eq!(registry_sha512().len(), 135);
     }
 
     #[test]
@@ -77,14 +77,14 @@ mod tests {
         let mut doc = registry_value();
         let stated = doc
             .as_object_mut()
-            .and_then(|o| o.remove("registry_blake3"))
+            .and_then(|o| o.remove("registry_sha512"))
             .and_then(|v| v.as_str().map(str::to_owned))
-            .expect("registry_blake3 present");
+            .expect("registry_sha512 present");
         assert_eq!(
-            super::emit_json::blake3_of(canonical(&doc).as_bytes()),
+            super::emit_json::sha512_of(canonical(&doc).as_bytes()),
             stated
         );
-        assert_eq!(stated, registry_blake3());
+        assert_eq!(stated, registry_sha512());
     }
 
     #[test]

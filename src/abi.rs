@@ -22,7 +22,7 @@
 //! forbidden atom).
 //!
 //! Leases: a `law` request may carry `"signed_lease": {"lease": {id, holder, ceiling,
-//! scope, expires_unix, issued_unix?}, "attestation": {key_id, payload_blake3,
+//! scope, expires_unix, issued_unix?}, "attestation": {key_id, payload_sha512,
 //! signature}}` plus `"trusted_keys"` (hex) and optional `"max_skew_secs"` (default 60).
 //! The signature is verified offline and expiry is judged by the module's own clock;
 //! any `now_unix` in the request is ignored. An unsigned `"lease"` is refused
@@ -83,7 +83,7 @@ pub const MAX_DATALOG_OUTPUT_BYTES: usize = 8 * 1024 * 1024;
 /// 16 MiB per GAP-1 (docs/wasm-duckdb-op15-design.md): under the smalt 64 MiB
 /// sandbox wall, alloc-success-then-OOM-trap is impossible (DuckDB's 32 MiB
 /// compile-time pragma leaves headroom). The value is target-uniform so the
-/// hashed registry document (and therefore `registry_blake3`) is identical for
+/// hashed registry document (and therefore `registry_sha512`) is identical for
 /// native and wasm builds — op_examples' native-vs-wasm byte court depends on
 /// it. Enforcement lives in the wasm shell (`wasm/src/ffi.rs`); native callers
 /// do not allocate through `gl_alloc`.

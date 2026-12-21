@@ -177,11 +177,11 @@ fn encode(r: &Receipt) -> String {
     // keep their historical bytes (and content addresses).
     let mut body = body;
     body.pop(); // closing brace
-    if let Some(p) = &r.plan_blake3 {
-        body.push_str(&format!(",\"plan_blake3\":{}", esc(p)));
+    if let Some(p) = &r.plan_sha512 {
+        body.push_str(&format!(",\"plan_sha512\":{}", esc(p)));
     }
-    if let Some(p) = &r.subject_blake3 {
-        body.push_str(&format!(",\"subject_blake3\":{}", esc(p)));
+    if let Some(p) = &r.subject_sha512 {
+        body.push_str(&format!(",\"subject_sha512\":{}", esc(p)));
     }
     body.push('}');
     body
@@ -318,13 +318,13 @@ fn decode(bytes: &[u8]) -> Option<Receipt> {
     } else {
         Some(c.string()?)
     };
-    let mut plan_blake3 = None;
-    if c.eat(",\"plan_blake3\":").is_some() {
-        plan_blake3 = Some(c.string()?);
+    let mut plan_sha512 = None;
+    if c.eat(",\"plan_sha512\":").is_some() {
+        plan_sha512 = Some(c.string()?);
     }
-    let mut subject_blake3 = None;
-    if c.eat(",\"subject_blake3\":").is_some() {
-        subject_blake3 = Some(c.string()?);
+    let mut subject_sha512 = None;
+    if c.eat(",\"subject_sha512\":").is_some() {
+        subject_sha512 = Some(c.string()?);
     }
     c.eat("}")?;
     if c.i != c.b.len() {
@@ -337,8 +337,8 @@ fn decode(bytes: &[u8]) -> Option<Receipt> {
         authority: authority_of(&auth, &rev)?,
         added,
         lease_id,
-        plan_blake3,
-        subject_blake3,
+        plan_sha512,
+        subject_sha512,
     })
 }
 
