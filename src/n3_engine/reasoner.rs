@@ -8558,6 +8558,17 @@ fn numeric_literal_value(lit: &Literal) -> Option<Numeric> {
                 dt,
                 Some("http://www.w3.org/2001/XMLSchema#integer")
                     | Some("http://www.w3.org/2001/XMLSchema#nonNegativeInteger")
+                    | Some("http://www.w3.org/2001/XMLSchema#positiveInteger")
+                    | Some("http://www.w3.org/2001/XMLSchema#int")
+                    | Some("http://www.w3.org/2001/XMLSchema#long")
+                    | Some("http://www.w3.org/2001/XMLSchema#short")
+                    | Some("http://www.w3.org/2001/XMLSchema#byte")
+                    | Some("http://www.w3.org/2001/XMLSchema#nonPositiveInteger")
+                    | Some("http://www.w3.org/2001/XMLSchema#negativeInteger")
+                    | Some("http://www.w3.org/2001/XMLSchema#unsignedLong")
+                    | Some("http://www.w3.org/2001/XMLSchema#unsignedInt")
+                    | Some("http://www.w3.org/2001/XMLSchema#unsignedShort")
+                    | Some("http://www.w3.org/2001/XMLSchema#unsignedByte")
             );
             let is_numeric = is_integer
                 || matches!(
