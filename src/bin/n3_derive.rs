@@ -47,6 +47,10 @@ fn run(text: &str) -> Result<(), String> {
             ));
         }
     };
+    if let Some(fuse) = &result.fuse {
+        eprint!("{}", graphlaw::n3_engine::fuse_report(&doc.prefixes, fuse));
+        return Err("inference fuse triggered".to_string());
+    }
     print!("{}", triples_to_n3(&doc.prefixes, &result.derived));
     Ok(())
 }

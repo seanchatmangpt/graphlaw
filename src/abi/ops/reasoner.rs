@@ -19,12 +19,14 @@
 //! wasm32-wasip1 hazards surface as typed refusals, never `#[cfg]` gating.
 
 use std::fmt::Display;
+use std::sync::Arc;
 
-use purrdf::TermValue;
 use purrdf::entail::{
     Completeness, DlCertificate, EntailError, ExplainError, Materialization, Reasoner,
     ReasoningReport, Regime, Verdict, materialize_with, prepare_explanations,
 };
+use purrdf::{RdfDataset, RdfDatasetBuilder, TermValue};
+use purrdf_core::TermRef;
 use serde_json::{Value, json};
 
 use super::super::{
@@ -58,7 +60,51 @@ pub const MAX_REASONER_IRI_BYTES: usize = 2048;
 /// Maximum bytes of an upstream cause string echoed in `details`.
 pub const MAX_REASONER_CAUSE_BYTES: usize = 512;
 
+const SKOS_PREFIX: &str = "http://www.w3.org/2004/02/skos/core#";
+const DCTERMS_PREFIX: &str = "http://purl.org/dc/terms/";
+const RDFS_LABEL: &str = "http://www.w3.org/2000/01/rdf-schema#label";
+const RDFS_COMMENT: &str = "http://www.w3.org/2000/01/rdf-schema#comment";
+
 // ---------------------------------------------------------------- helpers
+
+fn is_annotation_predicate(iri: &str) -> bool {
+    iri.starts_with(SKOS_PREFIX)
+        || iri.starts_with(DCTERMS_PREFIX)
+        || iri == RDFS_LABEL
+        || iri == RDFS_COMMENT
+}
+
+/// Drop non-semantic annotation triples (`skos:*`, `dcterms:*`, `rdfs:label`,
+/// `rdfs:comment`) before feeding a dataset to [`Reasoner::new`].
+fn strip_annotations(ds: &Arc<RdfDataset>) -> Res<Arc<RdfDataset>> {
+    let is_annot = |p| matches!(ds.resolve(p), TermRef::Iri(iri) if is_annotation_predicate(iri));
+    if !ds.quads().any(|q| is_annot(q.p)) {
+        return Ok(Arc::clone(ds));
+    }
+    let engine_err = |e: &dyn Display| Fail::from(Refusal::engine_display(Dialect::Turtle, e));
+    let mut builder = RdfDatasetBuilder::new();
+    for q in ds.quads() {
+        if is_annot(q.p) {
+            continue;
+        }
+        let s = builder
+            .intern_owned_term(&ds.to_owned_term(q.s))
+            .map_err(|e| engine_err(&e))?;
+        let p = builder
+            .intern_owned_term(&ds.to_owned_term(q.p))
+            .map_err(|e| engine_err(&e))?;
+        let o = builder
+            .intern_owned_term(&ds.to_owned_term(q.o))
+            .map_err(|e| engine_err(&e))?;
+        let g = q
+            .g
+            .map(|g| builder.intern_owned_term(&ds.to_owned_term(g)))
+            .transpose()
+            .map_err(|e| engine_err(&e))?;
+        builder.push_quad(s, p, o, g).map_err(|e| engine_err(&e))?;
+    }
+    builder.freeze().map_err(|e| engine_err(&e))
+}
 
 fn bounded(s: &str) -> String {
     let mut end = s.len().min(MAX_REASONER_CAUSE_BYTES);
@@ -366,11 +412,13 @@ pub(in crate::abi) fn op_reason_check(v: &Value) -> Res<Value> {
     } else {
         None
     };
+    let max_steps = narrow(v, "max_steps", "request_max_steps", MAX_REASONER_STEP_CAP)?;
     let data = read_data(v, "data", MAX_REASONER_INPUT_QUADS, "reasoner_input_quads")?;
-    let fail = |e| entail_fail(e, "reasoner_budget", MAX_REASONER_STEP_CAP);
-    let mut reasoner = Reasoner::new(data.dataset().as_ref())
+    let reasoner_ds = strip_annotations(data.dataset())?;
+    let fail = |e| entail_fail(e, "reasoner_budget", max_steps);
+    let mut reasoner = Reasoner::new(reasoner_ds.as_ref())
         .map_err(fail)?
-        .with_step_cap(MAX_REASONER_STEP_CAP)
+        .with_step_cap(max_steps)
         .with_work_cap(MAX_REASONER_WORK_CAP);
     let class_ref = class.as_ref();
 
@@ -523,4 +571,114 @@ pub(in crate::abi) fn op_entail_explain(v: &Value) -> Res<Value> {
             "object": derived.object,
         },
     }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const ANNOTATED_ONTO: &str = "\
+@prefix ex: <https://e/> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix dcterms: <http://purl.org/dc/terms/> .
+
+ex:Animal a owl:Class ;
+    rdfs:label \"Animal\" ;
+    skos:prefLabel \"Animal\" ;
+    dcterms:title \"Animal\" .
+ex:Cat a owl:Class ;
+    rdfs:subClassOf ex:Animal ;
+    rdfs:comment \"A feline\" ;
+    skos:definition \"Domestic cat\" ;
+    dcterms:description \"Small carnivore\" ;
+    rdfs:seeAlso ex:Animal ;
+    ex:note \"keep me\" .
+ex:tom a ex:Cat .
+";
+
+    fn ttl_data(text: &str) -> Value {
+        json!({"text": text, "dialect": "turtle"})
+    }
+
+    #[test]
+    fn strip_annotations_removes_only_target_predicates() {
+        let state = LawState::parse(ANNOTATED_ONTO.as_bytes(), Dialect::Turtle, None).unwrap();
+        let stripped = strip_annotations(state.dataset()).unwrap();
+        let preds: Vec<String> = stripped
+            .quads()
+            .filter_map(|q| match stripped.resolve(q.p) {
+                TermRef::Iri(iri) => Some(iri.to_owned()),
+                _ => None,
+            })
+            .collect();
+        assert!(!preds.iter().any(|p| p.starts_with(SKOS_PREFIX)));
+        assert!(!preds.iter().any(|p| p.starts_with(DCTERMS_PREFIX)));
+        assert!(!preds.iter().any(|p| p == RDFS_LABEL || p == RDFS_COMMENT));
+        assert!(preds.iter().any(|p| p == "http://www.w3.org/2000/01/rdf-schema#seeAlso"));
+        assert!(preds.iter().any(|p| p == "https://e/note"));
+        assert_eq!(stripped.quad_count(), state.quad_count() - 6);
+
+        let clean = LawState::parse(
+            b"<https://e/a> <https://e/p> <https://e/b> .",
+            Dialect::NTriples,
+            None,
+        )
+        .unwrap();
+        let same = strip_annotations(clean.dataset()).unwrap();
+        assert!(Arc::ptr_eq(clean.dataset(), &same));
+    }
+
+    #[test]
+    fn reason_check_max_steps_narrows_and_enforces_ceiling() {
+        let out = op_reason_check(&json!({
+            "data": ttl_data(ANNOTATED_ONTO),
+            "service": "classify",
+            "max_steps": 25,
+        }))
+        .unwrap();
+        assert!(out["certificate"]["budget"].as_u64().unwrap() <= 25, "{out}");
+        assert!(
+            out["subsumptions"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|pair| pair == &json!(["https://e/Cat", "https://e/Animal"])),
+            "{out}"
+        );
+
+        let over = op_reason_check(&json!({
+            "data": ttl_data(ANNOTATED_ONTO),
+            "service": "consistency",
+            "max_steps": MAX_REASONER_STEP_CAP + 1,
+        }))
+        .unwrap_err();
+        assert_eq!(over.refusal.kind, RefusalKind::ResourceLimit);
+        assert_eq!(over.details.unwrap()["limit"], "request_max_steps");
+
+        let bad_type = op_reason_check(&json!({
+            "data": ttl_data(ANNOTATED_ONTO),
+            "service": "consistency",
+            "max_steps": "25",
+        }))
+        .unwrap_err();
+        assert_eq!(bad_type.refusal.kind, RefusalKind::Unsupported);
+    }
+
+    #[test]
+    fn reason_check_zero_max_steps_is_narrowed_fuel() {
+        let res = op_reason_check(&json!({
+            "data": ttl_data(ANNOTATED_ONTO),
+            "service": "classify",
+            "max_steps": 0,
+        }));
+        match res {
+            Ok(out) => assert_eq!(out["certificate"]["budget"].as_u64(), Some(0), "{out}"),
+            Err(e) => {
+                assert_eq!(e.refusal.kind, RefusalKind::ResourceLimit);
+                assert_eq!(e.details.unwrap()["limit"], "reasoner_budget");
+            }
+        }
+    }
 }
