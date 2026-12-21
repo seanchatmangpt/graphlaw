@@ -155,15 +155,15 @@ fn graph(doc: &Value) -> Graph {
         lit(&text_of(doc, "graphlaw_version")),
     );
     g.add(r, "gac:abiVersion", int_of(doc, "abi_version"));
-    g.add(r, "gac:surfaceBlake3", lit(&text_of(doc, "surface_sha512")));
+    g.add(r, "gac:surfaceSha512", lit(&text_of(doc, "surface_sha512")));
     g.add(
         r,
-        "gac:receiptSurfaceBlake3",
+        "gac:receiptSurfaceSha512",
         lit(&text_of(doc, "receipt_surface_sha512")),
     );
     g.add(
         r,
-        "gac:registryBlake3",
+        "gac:registrySha512",
         lit(&text_of(doc, "registry_sha512")),
     );
     g.add(r, "gac:opCount", items(doc, "ops").len().to_string());
