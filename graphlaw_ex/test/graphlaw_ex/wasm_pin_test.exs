@@ -6,6 +6,8 @@ defmodule GraphlawEx.WasmPinTest do
 
   alias GraphlawEx.{Config, Refusal, WasmConfig}
 
+  # NOTE: Legacy pin-mismatch detail assertions await coordinated ABI v2 `sha512` migration.
+
   @hex_a String.duplicate("a", 64)
   @hex_b String.duplicate("b", 64)
 
