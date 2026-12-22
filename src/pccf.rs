@@ -101,6 +101,40 @@ pub const RECEIPT_PROFILE_PQC2_CNSA2_NSS: u8 = 0x02;
 /// Hardware-custodied `EU-NATO-HYBRID` `PQC2` receipt profile identifier.
 pub const RECEIPT_PROFILE_PQC2_EU_NATO_HYBRID: u8 = 0x03;
 
+/// Map a 1-byte `PccfV2` receipt profile tag to its canonical 16-bit wire profile ID.
+///
+/// `0x01` (`SHA-512-CHAIN-PHASE0`) is NOT an NSS wire profile and fails closed with `"0xE820"`.
+pub fn receipt_profile_u8_to_wire_u16(tag: u8) -> Result<u16, &'static str> {
+    match tag {
+        RECEIPT_PROFILE_PQC2_CNSA2_NSS => Ok(0x0014),
+        RECEIPT_PROFILE_PQC2_EU_NATO_HYBRID => Ok(0x0015),
+        RECEIPT_PROFILE_SHA512_PHASE0 => Err("0xE820"),
+        _ => Err("0xE820"),
+    }
+}
+
+/// Map a canonical 16-bit wire profile ID to its 1-byte `PccfV2` receipt profile tag.
+pub fn wire_u16_to_receipt_profile_u8(profile_id: u16) -> Result<u8, &'static str> {
+    match profile_id {
+        0x0014 => Ok(RECEIPT_PROFILE_PQC2_CNSA2_NSS),
+        0x0015 => Ok(RECEIPT_PROFILE_PQC2_EU_NATO_HYBRID),
+        _ => Err("0xE820"),
+    }
+}
+
+/// Enforce profile mutual exclusion between two 16-bit wire profile IDs.
+///
+/// Returns `Err("0xE820")` if either profile ID is unknown, and `Err("0xE824")` if
+/// mutually exclusive profiles (`0x0014` and `0x0015`) are mixed.
+pub fn check_profiles_disjoint(a: u16, b: u16) -> Result<(), &'static str> {
+    let tag_a = wire_u16_to_receipt_profile_u8(a)?;
+    let tag_b = wire_u16_to_receipt_profile_u8(b)?;
+    if tag_a != tag_b {
+        return Err("0xE824");
+    }
+    Ok(())
+}
+
 /// Statutory flag bit: `PL 119-21` floor/ceiling rule applied.
 pub const FLAG_PL119_21_APPLIED: u16 = 1 << 0;
 /// Statutory flag bit: `IRC 170(f)(8)` contemporaneous written acknowledgment verified.
@@ -335,5 +369,35 @@ mod courts {
         }
         const CODE: &str = PccfRefusal::BadRootDigest.registry_code();
         assert_eq!(CODE, "0xE607");
+    }
+
+    #[test]
+    fn profile_tag_wire_codec_roundtrip_and_refusals() {
+        assert_eq!(receipt_profile_u8_to_wire_u16(0x02), Ok(0x0014));
+        assert_eq!(receipt_profile_u8_to_wire_u16(0x03), Ok(0x0015));
+        assert_eq!(wire_u16_to_receipt_profile_u8(0x0014), Ok(0x02));
+        assert_eq!(wire_u16_to_receipt_profile_u8(0x0015), Ok(0x03));
+
+        // Round-trip
+        for tag in [0x02u8, 0x03u8] {
+            let wire = receipt_profile_u8_to_wire_u16(tag).unwrap();
+            assert_eq!(wire_u16_to_receipt_profile_u8(wire), Ok(tag));
+        }
+
+        // PHASE0 is NOT an NSS wire profile
+        assert_eq!(receipt_profile_u8_to_wire_u16(0x01), Err("0xE820"));
+        // Unknown tags / profile IDs
+        assert_eq!(receipt_profile_u8_to_wire_u16(0x00), Err("0xE820"));
+        assert_eq!(receipt_profile_u8_to_wire_u16(0x04), Err("0xE820"));
+        assert_eq!(wire_u16_to_receipt_profile_u8(0x0000), Err("0xE820"));
+        assert_eq!(wire_u16_to_receipt_profile_u8(0x0016), Err("0xE820"));
+
+        // Disjointness check
+        assert_eq!(check_profiles_disjoint(0x0014, 0x0014), Ok(()));
+        assert_eq!(check_profiles_disjoint(0x0015, 0x0015), Ok(()));
+        assert_eq!(check_profiles_disjoint(0x0014, 0x0015), Err("0xE824"));
+        assert_eq!(check_profiles_disjoint(0x0015, 0x0014), Err("0xE824"));
+        assert_eq!(check_profiles_disjoint(0x0014, 0x0099), Err("0xE820"));
+        assert_eq!(check_profiles_disjoint(0x0099, 0x0015), Err("0xE820"));
     }
 }
