@@ -20,5 +20,5 @@ No data is vendored here yet: the authoring lane had no shell, so nothing was co
 ## Hashes
 
 sha256 per manifest: UNVERIFIED (not computed). Run with `W3C_EXTRA_PRINT=1` to print
-blake3 of each root file as `PROVENANCE <suite> <path> blake3=<hex>`; to vendor, copy the
+SHA-512 (32-byte prefix) of each root file as `PROVENANCE <suite> <path> sha512_32=<hex>`; to vendor, copy the
 paths above under this directory and record `shasum -a 256` here.

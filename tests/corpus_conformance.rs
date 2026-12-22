@@ -5,7 +5,7 @@
 //! Two tiers: files under `SLOW_BYTES` run in the default `cargo test`; the
 //! large vendored vocabularies run under `cargo test -- --ignored`.
 //!
-//! `ASSETS.blake3` pins the exact bytes of every asset. Regenerate it after a
+//! `ASSETS.sha512` pins the exact bytes of every asset. Regenerate it after a
 //! deliberate asset change with `UPDATE_ASSET_MANIFEST=1 cargo test --test
 //! corpus_conformance asset_manifest`.
 

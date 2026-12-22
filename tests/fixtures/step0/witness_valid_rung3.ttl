@@ -16,7 +16,7 @@
 @prefix aleph-plan: <urn:aleph:foundry:origination:2027:> .
 @prefix ex: <urn:aleph:test:step0:fixture:> .
 
-# Anchor Step 0 execution activity with canonical BLAKE3 intake receipt
+# Anchor Step 0 execution activity with canonical SHA-512 intake receipt
 ex:Act_Step0_Run01 a p-plan:Activity ;
     p-plan:correspondsToStep aleph-plan:Step0_CounterpartyGate ;
     dcterms:identifier "blake3:8f4e2c1a9b0d7e6f5a4c3b2d1e0f9a8b7c6d5e4f3a2b1c0d9e8f7a6b5c4d3e2f" ;

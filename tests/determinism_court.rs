@@ -7,7 +7,7 @@
 //!    `GraphLawDuckDB::open_in_memory` engine seeded identically and evaluated
 //!    with the same admitted compile: `query_hash`, `receipt_v2_hex`,
 //!    `columnar_digest_hex`, and the `result_triples` SerTerm bytes must be
-//!    byte-identical every iteration. A BLAKE3 fold-chain over the per-
+//!    byte-identical every iteration. A SHA-512 fold-chain over the per-
 //!    iteration seals is the anti-vacuity witness: the final chain digest must
 //!    differ from the iteration-0 chain state and from all-zero bytes (the
 //!    loop is a real function of the 100 seals, not an optimized no-op).
@@ -94,7 +94,7 @@ const ENV_CHILD: &str = "GLAW_P04_PROBE_CHILD";
 const P04_EPOCH: u64 = 42;
 
 /// The admitted SELECT document every leg evaluates (identical bytes every
-/// call — graph-backed compile, so `H_query = BLAKE3(Canon(G_AST)||P_params)`).
+/// call — graph-backed compile, so `H_query = SHA-512(Canon(G_AST)||P_params)`).
 const P04_GRAPH_DOC: &str = r#"@prefix sql: <http://graphlaw.org/sql#> .
 @prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
 @prefix ex: <http://example.org/p04#> .
@@ -141,10 +141,10 @@ const PROBE_CHAIN_TS: [u64; 3] = [111, 222, 333];
 // `frozen_fixture()`; any mismatch against a real re-mint is a drift alarm.
 // ---------------------------------------------------------------------------
 
-/// BLAKE3 over the SerTerm row-major JSON encoding of `frozen_fixture()`.
+/// SHA-512 over the SerTerm row-major JSON encoding of `frozen_fixture()`.
 const GOLDEN_H_TRIPLES_SERTERM: &str =
     "248cd97b412685441df24bf44b52461a001f8ee8c70bd0a2c8a16e41b151a324";
-/// BLAKE3 over the column-major canonical encoding of `frozen_fixture()`.
+/// SHA-512 over the column-major canonical encoding of `frozen_fixture()`.
 const GOLDEN_H_COLUMNAR_CANON: &str =
     "4d51ca3c8cf5bc73780cb8cd3bed526293fa6b3fe34c5ad10cf3f8e8d14e8ff4";
 
@@ -408,7 +408,7 @@ fn p04_leg1_seal_stability_100_fresh_engines() {
             }
         }
 
-        // BLAKE3 fold-chain over every seal (anti-vacuity witness).
+        // SHA-512 fold-chain over every seal (anti-vacuity witness).
         let mut hasher = Sha512::new();
         hasher.update(&fold);
         hasher.update(&hex_decode(&v2).expect("v2 hex decodes"));
