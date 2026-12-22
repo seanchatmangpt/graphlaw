@@ -33,15 +33,15 @@ const res = await gl.law({
 });
 
 console.log(res.ok);              // true
-console.log(res.states.length);   // 2 — blake3 state ids, the input state first
-console.log(res.states);          // ['blake3:4912113c…', 'blake3:54f96d06…']
+console.log(res.states.length);   // 2 — SHA-512 state ids, the input state first
+console.log(res.states);          // ['sha512:…', 'sha512:…'] (128 lowercase hex chars in ABI v2)
 console.log(res.receipts.length); // 1 — one receipt per transition
 console.log(res.nquads.length);   // 18113 — the final state as N-Quads
 ```
 
 That is the whole drop-in. `createClient()` initializes the WASM engine once and fails
 fast on init errors. `res.receipts[0]` carries `authority` (here `"purrdf::entail"`),
-`added` (the triples the step derived), and the `parent`/`child` blake3 state chain, so
+`added` (the triples the step derived), and the `parent`/`child` SHA-512 state chain, so
 the admission is replayable evidence, not a boolean.
 
 Refusals are typed the same way. Hand SHACL a shape the data violates and the same call
@@ -98,13 +98,13 @@ one-time npm Trusted Publisher configuration (E404; tracked as the operator-gate
 GL28-12 leg in `docs/jira/v26.10.28/RECEIPTS.md` and `GL28-BACKLOG.md`) — `npm i`
 today gets `26.10.14`.
 
-**Checkout build state** (re-read 2026-11-09): `js/npm/wasm/graphlaw.wasm`, `priv/graphlaw.wasm`,
-`src/generated/artifact-meta.ts` and the built `dist-nodejs/generated/artifact-meta.js` all carry
-blake3 `c92caeb6d56792587f2939769678e02b77c868f2919ef8566060e02f3c6c1b9c`
-(62,909,537 B — the 2026-10-29 GL28-13 relink), so the pin and bytes agree in this checkout.
-An earlier (2026-10-29) read saw `dist-nodejs/` still on the pre-relink pin `c38b1fdb…`; that
-state is gone. Published tarballs are unaffected either way: `prepublishOnly` rebuilds, and the
-pin is regenerated from the artifact on every build, so pin and bytes always ship together.
+**Checkout build state** (re-read 2026-11-09; ABI v2 doc update): `js/npm/wasm/graphlaw.wasm` and
+`priv/graphlaw.wasm` (62,909,537 B — the 2026-10-29 GL28-13 relink) share the same artifact
+bytes in this checkout. Under ABI v2, artifact pinning targets full 128-hex lowercase `SHA-512`
+(`sha512:` via `shasum -a 512`), regenerated into `src/generated/artifact-meta.ts` and
+`dist-nodejs/generated/artifact-meta.js` on build (the TS source/build scripts in this checkout
+await ABI v2 `*_sha512` migration). Published tarballs regenerate the pin from the artifact on
+`prepublishOnly`, so pin and bytes always ship together.
 
 ## Parse and SPARQL
 
@@ -121,7 +121,7 @@ const parsed = await gl.parse({
   dialect: 'turtle',
 });
 console.log(parsed.quads); // 1
-console.log(parsed.id);    // blake3:... content-addressed state id
+console.log(parsed.id);    // sha512:... content-addressed state id (128 lowercase hex chars in ABI v2)
 
 const res = await gl.sparql({
   data: { text: '<http://ex/s> <http://ex/p> "hello" .', dialect: 'turtle' },
@@ -133,9 +133,9 @@ if (res.kind === 'solutions') {
 }
 ```
 
-<!-- EXECUTED (2026-10-29, node 26): quads = 1, id = blake3:ffe6ff3…, sparql returned
-     kind 'solutions' with the uri/literal Term row; same skipDigestCheck disclosure as
-     Quickstart. -->
+<!-- EXECUTED (2026-10-29, node 26): quads = 1, sparql returned kind 'solutions' with the
+     uri/literal Term row; same skipDigestCheck disclosure as Quickstart. (State id prefix
+     updated in docs from legacy v1 to ABI v2 sha512:….) -->
 
 ## Typed errors
 
@@ -226,28 +226,23 @@ you; if you drive them yourself, the discipline is:
 
 ## WASM artifact state
 
-The shipped `wasm/graphlaw.wasm` is pinned by BLAKE3
-`c92caeb6d56792587f2939769678e02b77c868f2919ef8566060e02f3c6c1b9c`
-(62,909,537 B; the ICU-drop relink, GL28-13 2026-10-29; verified across all four
-pin surfaces including this generated file — `src/generated/artifact-meta.ts`;
-the digest is re-pinned on every
-`npm run build`). The host for these bytes is the wasmtime-48 EH runner
+Under ABI v2, the shipped `wasm/graphlaw.wasm` (62,909,537 B; the ICU-drop relink, GL28-13
+2026-10-29) targets `SHA-512` pinning (`shasum -a 512`, full 128 lowercase hex chars, regenerated
+into `src/generated/artifact-meta.ts` on `npm run build` once the JS build scripts migrate from
+legacy ABI v1). The host for these bytes is the wasmtime-48 EH runner
 (`graphlaw-run-eh`); the wasmi runner was retired 2026-10-24
 (`docs/adr/ADR-wasmi-retirement.md`). A SQL-in-RDF document
 parsed as `sql` returns the same dataset id as the same bytes parsed as
 Turtle.
 
-Historical pins (prior generations, superseded):
+Historical artifact sizes (prior ABI v1 generations, superseded — legacy 64-hex pins omitted
+under ABI v2):
 
-- `472d5557ba8311c0fab68bed044be9c44254e65fd523a0ff00684c0869bf80ea`
-  (58,121,500 B — the settle-commit pin at `d9cab2f`, superseded by the
-  security-wave re-pin)
-- `fa1558306690493249b176ec312a4f01e97798937e05cd49f2946d61a7e6d107`
-  (57,781,384 B — the EH-closure settle pin)
-- `f149433c6e1a84ec95e961ac92b16b65b28e15d6fd8546beb1779d3b54a02e7e`
-  (7,104,147 B)
-- `332ea2188fafb465666e71407e8f940c5b60a15184e6ad6567bb4f723fe2c30c`
-  (6,793,617 B) — did not return the same dataset id across `sql` and
+- `58,121,500 B` — the settle-commit build at `d9cab2f`, superseded by the
+  security-wave re-pin
+- `57,781,384 B` — the EH-closure settle build
+- `7,104,147 B` — prior thin build
+- `6,793,617 B` — did not return the same dataset id across `sql` and
   Turtle parses.
 
 `test/artifact.test.ts` classifies the artifact by size: the legacy band
