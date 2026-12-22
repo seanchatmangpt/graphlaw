@@ -556,6 +556,8 @@ mod copies_identical {
     // GAP-043: copies identical to the pinned canonical
     // ---------------------------------------------------------------------------
 
+    // ABI v1 holdover blocker: test name and fp.sha512_hex32 (64-hex SHA-512[..32])
+    // remain until migrated to full 128-hex SHA-512 ABI v2 (priv/graphlaw.wasm.sha512).
     #[test]
     fn canonical_wasm_matches_its_blake3_pin() {
         let r = root();
@@ -567,7 +569,7 @@ mod copies_identical {
         let fp = fingerprint(&r.join(CANONICAL_REL)).expect("canonical wasm fingerprintable");
         assert_eq!(
             fp.sha512_hex32, pinned,
-            "priv/graphlaw.wasm SHA-512[..32] does not match priv/graphlaw.wasm.blake3 (legacy BLAKE3 pin; b3sum matches)"
+            "priv/graphlaw.wasm SHA-512[..32] does not match priv/graphlaw.wasm.sha512 (SHA-512 ABI v2 pin; ABI v1 sha512_hex32 holdover)"
         );
     }
 

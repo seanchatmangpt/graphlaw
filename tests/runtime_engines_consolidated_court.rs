@@ -210,8 +210,9 @@ mod run_eh_court {
         );
     }
 
-    /// Exit 84: artifact digest refusal — `--expect-blake3` with a wrong hex
-    /// digest against the real artifact.
+    /// Exit 84: artifact digest refusal — ABI v1 compatibility digest flag
+    /// (64-hex `SHA-512[..32]`, while `--expect-sha512` is primary ABI v2)
+    /// with a wrong hex digest against the real artifact.
     #[test]
     fn exit84_digest_refusal() {
         if eh_bin().is_none() {

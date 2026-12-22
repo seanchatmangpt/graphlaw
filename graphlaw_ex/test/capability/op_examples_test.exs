@@ -70,7 +70,9 @@ defmodule GraphlawEx.Capability.OpExamplesTest do
     end
   end
 
-  # -- round trips: id/blake3 equivalence ------------------------------------------
+  # -- round trips: canonical content-id equivalence -------------------------------
+  # ABI v1 (GraphLaw 26.11.25) live engine assertions below check the legacy id
+  # prefix returned by the vendored wasm artifact pending ABI v2 sha512: cutover.
 
   for example <- @examples,
       example["outcome"] == "ok",

@@ -19,32 +19,49 @@ A second alias, `mix ci` (`mix.exs:72-79`), runs format, warnings-as-errors comp
 GRAPHLAW_REQUIRE_ENGINE=1 mix ci
 ```
 
-Scope: `mix gates` covers gates 1-4 only (format, compile, the test courts, BLAKE3
-verify). Gates 5 (hex tarball), 6 (licensing) and 7 (ggen sync) run as separate commands
-and are NOT inside the alias.
+Scope: `mix gates` covers gates 1-4 only (format, compile, the test courts, and
+`mix graphlaw_ex.verify` artifact verification). Gates 5 (hex tarball), 6 (licensing)
+and 7 (ggen sync) run as separate commands and are NOT inside the alias.
 
 ## Gate 1: artifact integrity
 
-- Boot checks only the sha256 pin in `priv/graphlaw/MANIFEST.json`.
-- The BLAKE3 check is NOT run at boot. It runs at publish/CI via the mix task, which
-  exits non-zero with `REFUSED_ARTIFACT_INTEGRITY` on a mismatch.
+- Boot checks only the sha256 pin (`artifact.sha256`) in `priv/graphlaw/MANIFEST.json`.
+- Full-artifact digest verification is NOT run at boot. It runs at publish/CI via
+  `mix graphlaw_ex.verify`, which exits non-zero with `REFUSED_ARTIFACT_INTEGRITY` on a
+  mismatch.
+- **ABI v2 target vs. ABI v1 holdovers:** Under ABI v2, artifact identity uses SHA-512
+  (`artifact.sha512` / `priv/graphlaw/graphlaw.wasm.sha512`, 128 lowercase hex chars),
+  and BLAKE3 is banned under `0xE820`. However, the runtime gate on disk still has ABI
+  v1 holdovers pending coordinated cutover:
+  - `priv/graphlaw/MANIFEST.json` remains `abi_version: 1` (`graphlaw_version: "26.11.25"`)
+    and pins `artifact.blake3` (no `artifact.sha512` key yet).
+  - `mix graphlaw_ex.verify` (`GraphlawEx.EngineLoad.verify_artifact/2` and
+    `GraphlawEx.WasmConfig.expected_blake3/1`) still verifies against `artifact.blake3`
+    (or `<path>.blake3` for a foreign `--path`).
+  - `test/integrity_test.exs` still exercises `EngineLoad.Blake3.hash_hex/1` /
+    `expected_blake3`, cross-checks `../../registry/ARTIFACTS.blake3`, and looks for a
+    `<path>.blake3` sidecar in `with_artifact/1`.
 - Court: `test/integrity_test.exs`.
 
 ```bash
 mix graphlaw_ex.verify
 mix test test/integrity_test.exs
-b3sum "$(mix run --no-start -e 'IO.puts(GraphlawEx.WasmConfig.wasm_path())')"
-# manual equivalent; compare to artifact.blake3 in MANIFEST.json
+shasum -a 512 "$(mix run --no-start -e 'IO.puts(GraphlawEx.WasmConfig.wasm_path())')"
+# ABI v2 manual check; compare to priv/graphlaw/graphlaw.wasm.sha512 (and artifact.sha512 once cut over)
 ```
 
 ## Gate 2: differential (goldens)
 
 - Goldens live in `test/fixtures/golden/`. The wasm engine reached through the facade
   must match them byte for byte.
-- Goldens are regenerated via the engine, then cross-checked against the native crate
-  (`/Users/sac/graphlaw`). An engine-only golden is not confirmed; see
-  `test/fixtures/golden/README.md` for per-file provenance and the absent `id.blake3`
-  (the id court loud-skips while it is absent).
+- Goldens (`native_canonical.json`, `native_sparql.json`, and `id.sha512`) are minted via
+  native `graphlaw::abi::call_json` (`cargo run --example golden_mint -- <golden_dir>`
+  in `/Users/sac/graphlaw`), then asserted against the pinned wasm engine; see
+  `test/fixtures/golden/README.md` for per-file provenance.
+- **ABI v1 holdover:** `id.sha512` replaced the former `id.blake3` fixture path, but on
+  disk `test/fixtures/golden/id.sha512` currently still contains a legacy `blake3:`-prefixed
+  digest matching the vendored `26.11.25` ABI v1 artifact until coordinated ABI v2 cutover
+  and re-minting to `sha512:` (128 lowercase hex chars).
 - Court: `test/differential_test.exs` (`PRIV_WASM` overrides the artifact path).
 
 ```bash
@@ -82,10 +99,12 @@ mix test test/zero_egress_gate_test.exs
 
 - `mix hex.build` must produce `graphlaw_ex-*.tar` no larger than
   `HEX_TARBALL_MAX_BYTES` (8000000, the hex.pm 8 MB compressed limit). The package ships
-  `lib mix.exs README.md CHANGELOG.md LICENSE* LICENSES` and the three pin files
-  `priv/graphlaw/MANIFEST.json`, `priv/graphlaw/graphlaw.wasm.blake3`,
-  `priv/graphlaw/graphlaw.wasm.sha256`. Not `priv` wholesale: `graphlaw.wasm` is excluded
-  and obtained via `mix graphlaw_ex.fetch` or `GRAPHLAW_WASM_PATH`.
+  `lib guides mix.exs README.md CHANGELOG.md graphlaw_ex.livemd LICENSE* LICENSES` and
+  the three pin files `priv/graphlaw/MANIFEST.json`,
+  `priv/graphlaw/graphlaw.wasm.sha512`, `priv/graphlaw/graphlaw.wasm.sha256` (`mix.exs`).
+  Not `priv` wholesale: `graphlaw.wasm` is excluded and obtained via `mix graphlaw_ex.fetch`
+  or `GRAPHLAW_WASM_PATH`. (Note: `priv/graphlaw/MANIFEST.json` itself still holds ABI v1
+  `artifact.blake3` metadata alongside `artifact.sha256` until ABI v2 cutover.)
 
 ```bash
 mix hex.build

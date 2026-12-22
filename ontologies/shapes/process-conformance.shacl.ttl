@@ -186,8 +186,9 @@ conf:TemporalConsistencyShape
 # ---------------------------------------------------------------------------
 # 6. ReceiptIntegrityShape — ggen pipeline receipt completeness
 # ---------------------------------------------------------------------------
-# A pipeline receipt without a non-empty BLAKE3 hash or Ed25519 signature
-# is a contract-drift artifact (see .claude/rules/coding-agent-mistakes.md).
+# A pipeline receipt without a non-empty content hash (ABI v2: SHA-512;
+# legacy ABI v1 hash predicate retained below pending cutover) or Ed25519
+# signature is a contract-drift artifact (see .claude/rules/coding-agent-mistakes.md).
 # These constraints enforce that receipts are cryptographically complete
 # before they are used as process conformance evidence.
 # ---------------------------------------------------------------------------
@@ -195,7 +196,7 @@ conf:TemporalConsistencyShape
 conf:ReceiptIntegrityShape
     a sh:NodeShape ;
     sh:name "Receipt Integrity Shape" ;
-    sh:description "Every ggen pipeline receipt must carry a non-empty operation identifier, a BLAKE3 content hash, and an Ed25519 signature. Receipts missing any of these fields are contract-drift artifacts and must be rejected as process evidence." ;
+    sh:description "Every ggen pipeline receipt must carry a non-empty operation identifier, a cryptographic content hash (ABI v2: SHA-512; legacy ABI v1 property retained below pending cutover), and an Ed25519 signature. Receipts missing any of these fields are contract-drift artifacts and must be rejected as process evidence." ;
     sh:targetClass pipe:Receipt ;
     sh:severity sh:Violation ;
 
@@ -215,7 +216,7 @@ conf:ReceiptIntegrityShape
         sh:minCount    1 ;
         sh:datatype    xsd:string ;
         sh:minLength   1 ;
-        sh:message     "pipe:blake3Hash is required and must be a non-empty hex string. An empty or absent BLAKE3 hash means the receipt does not bind to any specific artifact content — it is a decorative completion artifact." ;
+        sh:message     "pipe:blake3Hash is required and must be a non-empty hex string. An empty or absent content hash (legacy ABI v1 predicate; ABI v2 uses SHA-512) means the receipt does not bind to any specific artifact content — it is a decorative completion artifact." ;
         sh:severity    sh:Violation ;
     ] ;
 

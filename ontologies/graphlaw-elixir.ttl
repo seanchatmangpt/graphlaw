@@ -3,7 +3,7 @@
 # graphlaw-governance.ttl; the two files share no prefix). No blank nodes.
 # Sources read: graphlaw_ex/lib/graphlaw_ex/{telemetry,introspection,config,wasm_config}.ex,
 # graphlaw_ex/mix.exs, graphlaw_ex/priv/graphlaw/MANIFEST.json, registry/op-examples.json,
-# registry/ARTIFACTS.blake3, .github/workflows/elixir.yml.
+# registry/ARTIFACTS.sha512, .github/workflows/elixir.yml.
 # OpExample rows are a projection of registry/op-examples.json; re-project, never hand-edit rows.
 # Sync direction: gle:ecm-* (ErrorClassMap) and gle:op-* (Op) rows MIRROR registry/capability-registry.json
 # (refusal_kind_classes, ops; emitted as gac: rows by src/registry/emit_ttl.rs). The registry is the
@@ -282,7 +282,7 @@ gle:art-graphlaw-wasm a gle:Artifact ;
     gle:sha256 "9aebf9f3c99207af9cb3294aa211d68a26d95fd9f0c569a257bec80f147037b3" ;
     gle:releaseRepo "seanchatmangpt/graphlaw" ;
     gle:assetName "graphlaw_wasm.wasm" ;
-    rdfs:comment "size from registry/ARTIFACTS.blake3 wasm row; digests from MANIFEST.json (blake3 equals the ARTIFACTS row). Version bumped to 26.11.25; size, blake3 and sha256 pin the 26.11.25 relink (wasi-sdk 34, EH feature, cache sysroot libunwind)." .
+    rdfs:comment "size from registry/ARTIFACTS.sha512 wasm row (which pins SHA-512 matching graphlaw_ex/priv/graphlaw/graphlaw.wasm.sha512); legacy ABI v1 digests from MANIFEST.json (gle:blake3 retained until 0xE820 ABI v2 cutover). Version bumped to 26.11.25; pins the 26.11.25 relink (wasi-sdk 34, EH feature, cache sysroot libunwind)." .
 
 # --- CI ---
 

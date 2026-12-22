@@ -98,11 +98,12 @@ defmodule GraphlawEx.EngineLoadTest do
   end
 
   describe "boot vs artifact integrity" do
-    test "boot ignores :expected_blake3 (BLAKE3 is not run at boot)" do
+    test "boot ignores legacy ABI v1 artifact pin option (verify_artifact is not run at boot; ABI v2 sha512 cutover pending)" do
       wrong = String.duplicate("00", 32)
 
-      # Same bytes, same wrong BLAKE3 pin: verify_artifact refuses, boot does
-      # not run BLAKE3 and so reaches surface admission, a typed Refusal.
+      # Same bytes, same wrong legacy ABI v1 pin (pending ABI v2 sha512 cutover):
+      # verify_artifact refuses, while boot skips verify_artifact and reaches
+      # surface admission, returning a typed Refusal.
       assert {:error, {:REFUSED_ARTIFACT_INTEGRITY, _}} =
                EngineLoad.verify_artifact(@no_exports, expected_blake3: wrong)
 

@@ -543,7 +543,7 @@ impl Plan {
         )
     }
 
-    /// `blake3:` of [`Plan::canonical_json`].
+    /// `SHA-512[..32]` hex digest of [`Plan::canonical_json`] (retains legacy ABI v1 prefix at runtime).
     pub fn digest(&self) -> String {
         let d = crate::canon::sha512_hex32(self.canonical_json().as_bytes());
         format!("blake3:{d}")
