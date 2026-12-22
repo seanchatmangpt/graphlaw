@@ -25,7 +25,7 @@
   - `frozen-duckdb 2.0.2` (opt-in `duckdb` feature): SQL-in-RDF pushdowns across 35 PEG statement classes; `tests/sieve_court.rs` witnesses a 1,000,000-row GROUP BY reduction inside the default 64-row envelope.
 - **14 Sniffed Dialects:** `dialect::sniff` routes Turtle, TriG, N-Triples, N-Quads, RDF/XML, JSON-LD, YAML-LD, TriX, HexTuples, Notation3, ShExC, ShExJ, SPARQL, and SQL-in-RDF.
 - **Cryptography & ABI Surface:** Ed25519 (`ed25519-dalek =2.2.0`, caller-supplied seeds, no RNG); machine-readable registry (`registry/capability-registry.json`, Turtle, `op-examples.json`); `contracts/abi-manifest.json` pinned by `tests/abi_manifest_court.rs`.
-- **Portable Delivery:** Native Rust lib & CLIs (`graphlaw-verify`, `graphlaw-registry`, `graphlaw-genesis`, `graphlaw-attest`, `graphlaw-run-eh`), WASI module (`graphlaw-wasm`, 62,909,469 B pinned in `registry/ARTIFACTS.blake3`, 128 MB policy ceiling), plus `graphlaw_ex/` (Elixir) and `@seanchatmangpt/graphlaw` (JS/TS) wrappers.
+- **Portable Delivery:** Native Rust lib & CLIs (`graphlaw-verify`, `graphlaw-registry`, `graphlaw-genesis`, `graphlaw-attest`, `graphlaw-run-eh`), WASI module (`graphlaw-wasm`, 62,909,469 B pinned in `registry/ARTIFACTS.sha512`, 128 MB policy ceiling), plus `graphlaw_ex/` (Elixir) and `@seanchatmangpt/graphlaw` (JS/TS) wrappers.
 - **Test & Court Infrastructure:** Differential, W3C RDF 1.1 syntax, Chicago validation, and SQL-in-RDF suites live in-tree; the out-of-tree `pm4pytest/graphlaw` suite (in `ggen-marketplace`) is wired as the `external-oracle` CI job in `.github/workflows/ci.yml`.
 
 ## 4. Honest Limits & Open Packaging Gaps

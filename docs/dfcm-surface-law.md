@@ -64,7 +64,7 @@ Safety and portability are enforced through typed, fail-closed refusals
 ### Law 4: Orthogonal composition over bespoke pipelines
 
 Every admitted operation MUST read and emit canonical substrate representations (RDF 1.2
-or canonical N-Quads, 5-table Parquet columnar views, or BLAKE3-sealed receipts) so the
+or canonical N-Quads, 5-table Parquet columnar views, or SHA-512-sealed receipts) so the
 output of any operation A can be the input of any operation B without bespoke glue.
 
 ### Law 5: Independent oracles scale with surface area
@@ -76,7 +76,7 @@ the wall:
 - `tests/backend_authorities_pin.rs`
 - `tests/authority_manifest.rs`
 - `tests/canon_parity_rdfc12_court.rs`
-- `tests/blake3_kat_court.rs`
+- `tests/jtbd_canon_sha512_matrix.rs`
 - golden digest pins and CI provenance checks
 
 ## 3. Admission criteria for new purrdf ops
@@ -90,9 +90,9 @@ A new operation is ADMITTED if and only if all eight gates pass.
 | 3 | Deterministic resource caps | Explicit `MAX_*` limits; no unbounded recursion or allocation | `src/registry/definitions.rs`, manifest caps |
 | 4 | Typed refusals | Every upstream error variant maps to a documented `RefusalKind`; no blanket flattening | `docs/refusals.md`, op refusal court |
 | 5 | WASM parity | Compiles unconditionally for wasm32-wasip1; runs deterministically or refuses typed under `GRAPHLAW_WASM` (wasm courts are env-gated by `GRAPHLAW_WASM`, vacuous without it) | `tests/wasi_patch_guard.rs`, wasm court |
-| 6 | Receipt and canonical stability | Deterministic BLAKE3 receipts under the pinned canon (`RDFC_V2_CORPUS_POLICY`, rdfc12) | `tests/canon_parity_rdfc12_court.rs` |
+| 6 | Receipt and canonical stability | Deterministic SHA-512 receipts under the pinned canon (`RDFC_V2_CORPUS_POLICY`, rdfc12) | `tests/canon_parity_rdfc12_court.rs` |
 | 7 | Positive and negative courts | One positive, one negative refusal, one cross-op composition test | `tests/*_court.rs` |
-| 8 | Single-chain pin regen | `scripts/regen_pins.sh` completes; any `courts/code-partition/*` update carries an operator receipt | `registry/ARTIFACTS.blake3`, `registry/` |
+| 8 | Single-chain pin regen | `scripts/regen_pins.sh` completes; any `courts/code-partition/*` update carries an operator receipt | `registry/ARTIFACTS.sha512`, `registry/` |
 
 ## 4. Registered-divergence rules
 

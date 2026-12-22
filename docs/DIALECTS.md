@@ -46,7 +46,7 @@ In addition to pure RDF dataset and N3 logic dialects, GraphLaw admits declarati
   `sql:statementIndex` — missing or non-integer is
   `REFUSAL_01_MALFORMED_AST` (`src/sql_ast.rs`, section 4 StatementBaseShape).
 - **Receipt**: `ExecutionReceipt` (`src/duckdb_eval.rs`) is identified by
-  `H_query = BLAKE3(Canon(G_AST) || P_params)` — RDFC-1.0 canonical AST graph
+  `H_query = SHA-512[..32](Canon(G_AST) || P_params)` — RDFC-1.0 canonical AST graph
   bytes concatenated with the typed parameter buffer (sql-rdf Rec. 1.4) —
   plus `query_iri`, parameterized `sql_statement`, `rows_emitted`,
   `execution_ms`, and materialized `result_triples`.
@@ -67,7 +67,7 @@ In addition to pure RDF dataset and N3 logic dialects, GraphLaw admits declarati
   and `sql:byName` xsd:boolean flags, `BY NAME` valid on UNION only; UNION
   dedups, UNION ALL preserves duplicates. Courts:
   `tests/set_operations_court.rs`.
-- **Output**: Vectorized execution directly over Parquet partitions or in-memory tables, emitting typed RDF statements accompanied by a BLAKE3 query execution receipt.
+- **Output**: Vectorized execution directly over Parquet partitions or in-memory tables, emitting typed RDF statements accompanied by a SHA-512 query execution receipt.
 
 ### Projection surface (SQLRDF-25)
 
@@ -245,7 +245,7 @@ Laws on the document path:
 Success answers a BatchReceipt wire shape:
 
 - `query_iri` — caller-supplied envelope IRI.
-- `doc_hash` — 64-hex BLAKE3 document hash, domain-separated, pinned by
+- `doc_hash` — 64-hex SHA-512[..32] document hash, domain-separated, pinned by
   `compile_turtle_document` (sequence-of-1 differs from bare form by
   design; bare identity form is bit-identical to the pre-feature path).
 - `members` — one `ExecutionReceipt` per executed member, spine order.
@@ -296,7 +296,7 @@ Notes, grounded in the code:
 - "yes" for canonicalize means the dialect denotes an RDF dataset
   (`Dialect::media_type()` is `Some`) and can be canonicalized to RDFC-1.0
   N-Quads via the `canonical` op / `LawState::from_dataset`. The canonical id
-  is the BLAKE3 of the RDFC-1.0 canonical N-Quads.
+  is the SHA-512[..32] of the RDFC-1.0 canonical N-Quads.
 - `convert` serializes between RDF **dataset** dialects only
   (`to` = target dialect name). ShExC/ShExJ/SPARQL/N3 have no serializer;
   SqlRdf does (it denotes a Turtle dataset).
@@ -320,7 +320,7 @@ match with a wildcard):
 | `BareSql` | The document is bare SQL (leading SQL keyword); see `docs/refusals.md` (SNIFF-01). |
 | `Fuse` | An N3 `{ premise } => false .` inference fuse became provable during derivation. |
 | `ShaclJs` | A shapes graph carries `sh:js` / `sh:JSConstraint`; refused typed (`SHACL-JS-REFUSED`). |
-| `DuckDb` | The frozen-duckdb execution substrate (ABI op `duckdb`) failed or the request misused it. Never traps. The op dispatches inside the wasm unit too (frozen-duckdb links on every target; AST-compiled statements only, raw SQL text still refused — SQLRDF-17). The op staying off the hashed 14-op registry table is a digest-stability choice (`registry_blake3` moves only on an explicit digest bump; `NATIVE_ONLY_OPS`, `src/registry/definitions.rs`), not a host-only statement — absence from `capabilities.ops` is not this refusal and is not REFUSAL-04. |
+| `DuckDb` | The frozen-duckdb execution substrate (ABI op `duckdb`) failed or the request misused it. Never traps. The op dispatches inside the wasm unit too (frozen-duckdb links on every target; AST-compiled statements only, raw SQL text still refused — SQLRDF-17). The op staying off the hashed 14-op registry table is a digest-stability choice (`registry_sha512` moves only on an explicit digest bump; `NATIVE_ONLY_OPS`, `src/registry/definitions.rs`), not a host-only statement — absence from `capabilities.ops` is not this refusal and is not REFUSAL-04. |
 
 ## Typed parse refusals
 
@@ -368,13 +368,13 @@ never a silent skip.
 Cross-dialect claims are enforced by court tests, not prose:
 
 - `tests/canonical_cross_dialect.rs` — same content in different dialects
-  yields the identical RDFC-1.0 + BLAKE3 canonical id; named graph vs default
+  yields the identical RDFC-1.0 + SHA-512 canonical id; named graph vs default
   graph distinguished; blank-node relabeling does not move identity; N3
   refused as `Unsupported`; non-vacuous (a one-quad perturbation moves the
   id); PurRDF refusals are typed skips in a run ledger, never silent.
 - `tests/corpus_conformance.rs` — every semantic asset shipped in the
   repository is routed by content and accepted by its owning authority,
-  pinned by `ASSETS.blake3`.
+  pinned by `ASSETS.sha512`.
 - `tests/tier_court.rs` — the data/logic tier separation as a court: declared-
   tier dispatch (`admit_declared`/`admit_bytes_tiered`), tier-mismatch
   refusals, and unchanged undeclared sniff behavior.

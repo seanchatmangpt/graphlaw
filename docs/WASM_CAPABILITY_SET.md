@@ -6,8 +6,8 @@ kept identical. Court: `tests/wasm_copies_identical_court.rs`. Repair tool:
 
 ## Artifact copies (GAP-043)
 
-Canonical artifact: `priv/graphlaw.wasm`, pinned by `priv/graphlaw.wasm.blake3` (first field
-`66369e37ad71d8c19817951565aad669379aa9b97ef5dacf7dda403f304cb117`; `registry/ARTIFACTS.blake3`
+Canonical artifact: `priv/graphlaw.wasm`, pinned by `priv/graphlaw.wasm.sha512` (first field
+`1bdd60d7caba985b977ddad5def188e13f8b083cd340beb58b414aea57f18dd8be93e049c29e832a4b02d4ee58fa84b6ff0cf059e8ac2b38cdd28c271f947419`; `registry/ARTIFACTS.sha512`
 also carries it). Three copies were observed byte-identical at 62,909,469 bytes; the fourth
 differed:
 

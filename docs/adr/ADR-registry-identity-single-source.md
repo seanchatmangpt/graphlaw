@@ -13,8 +13,8 @@ drift.
 `src/registry.rs` and `src/registry/definitions.rs` are the one Rust source for the ABI
 surface (`src/registry.rs:1-4`). `registry/capability-registry.json`, `.ttl` and
 `registry/mcp-manifest.json` are emitted from those tables, never hand-edited. The
-`capabilities` op builds its lists from the same tables. Identity is `surface_blake3` and
-`registry_blake3` over canonical sorted-key JSON, not file bytes (`:10-13`). Hidden ops are
+`capabilities` op builds its lists from the same tables. Identity is `surface_sha512` and
+`registry_sha512` over canonical sorted-key JSON, not file bytes (`:10-13`). Hidden ops are
 disjoint from advertised ops (test `hidden_ops_are_disjoint_from_advertised_ops`).
 
 ## Consequences

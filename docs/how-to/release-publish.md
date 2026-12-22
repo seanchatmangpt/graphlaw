@@ -18,13 +18,13 @@ repo variable `RELEASE_HOLD` known.
    workflow (`release.yml:17-20`). The plan step needs no existing `v<version>` tag.
 3. **Release asset.** The job builds the wasm (`--profile wasm`, wasi-sdk 34, EH flag) and
    creates GitHub release `v<version>` with `graphlaw.wasm`, registry json/ttl and
-   `op-examples.json`, each with a `.blake3` (`release.yml:88-110`).
+   `op-examples.json`, each with a `.sha512` (`release.yml:88-110`).
 4. **Hex without wasm.** `graphlaw_ex/mix.exs:99-101` lists `files:` with the pin files
-   (`MANIFEST.json`, `.blake3`, `.sha256`) and no `graphlaw.wasm`; the 8 MB Hex limit is the
+   (`MANIFEST.json`, `.sha512`, `.sha256`) and no `graphlaw.wasm`; the 8 MB Hex limit is the
    reason (`graphlaw_ex/README.md:67-68`). Size check: `mix hex.build` step at
    `.github/workflows/elixir.yml:152-157`.
 5. **Consumer side.** `mix graphlaw_ex.fetch` downloads the Release asset for the package
-   version and verifies sha256 and BLAKE3; `GRAPHLAW_WASM_PATH=<abs path>` stages a local
+   version and verifies sha256 and SHA-512; `GRAPHLAW_WASM_PATH=<abs path>` stages a local
    file with no network (air-gapped)
    (`graphlaw_ex/lib/mix/tasks/graphlaw_ex.fetch.ex:7-22`).
 
@@ -39,7 +39,7 @@ The scoped name is the package name and the pipeline proves it:
 40084544193 (tag `v26.10.22`, head `29c6d98`) passed the validate-and-pack
 job end to end — deterministic pack of the scoped tarball
 (`seanchatmangpt-graphlaw-26.10.22.tgz` shape), the pack-step tarball
-assertion, and the cross-job blake3 gate — before the publish job's
+assertion, and the cross-job digest gate — before the publish job's
 registry `PUT` failed E404 on the then-unconfigured Trusted Publisher
 (milestone context: `docs/archive/jira/v26.10.28/INDEX.md`). The former "known name
 discrepancy" section here described a pre-`29c6d98` state of
@@ -92,12 +92,12 @@ and no naming fix is owed. Configure the Trusted Publisher on
    `work=no` is normal — nothing to release, not a skipped gate
    (`.github/workflows/release.yml:30-33`). Confirm the "Tag and create the
    GitHub release" step created release `v<version>` with graphlaw.wasm,
-   capability-registry.json/.ttl, op-examples.json, each with `.blake3`
+   capability-registry.json/.ttl, op-examples.json, each with `.sha512`
    sidecars (`.github/workflows/release.yml:90-110`).
 5. **publish-npm validate+publish.** The `validate` job gates on the version
    triple, committed-artifact-bytes == wasm digest pin, npm ci/build/test, and a
    tarball drift check (`.github/workflows/publish-npm.yml:41-150`); the `publish`
-   job re-verifies the tarball blake3 across jobs
+   job re-verifies the tarball SHA-512 across jobs
    (`.github/workflows/publish-npm.yml:198-210`) and publishes via OIDC —
    no NPM_TOKEN secret exists or may be added
    (`.github/workflows/publish-npm.yml:3-6`); plain `npm publish`, never
@@ -110,7 +110,7 @@ and no naming fix is owed. Configure the Trusted Publisher on
 7. **Post-publish verification.** `cargo search graphlaw` (or open
    https://crates.io/crates/graphlaw and
    https://www.npmjs.com/package/@seanchatmangpt/graphlaw); confirm the
-   GitHub release assets' blake3 sidecars against a local `b3sum` of the
+   GitHub release assets' `.sha512` sidecars against a local `shasum -a 512` of the
    downloaded artifacts; `npm view @seanchatmangpt/graphlaw version`.
    For the npm provenance to be visible the repo must be public
    (`.github/workflows/publish-npm.yml:17-20`).
@@ -131,7 +131,7 @@ and no naming fix is owed. Configure the Trusted Publisher on
   is the failing input, not the tree.
 - **wasm digest pin gate.** The validate job does NOT rebuild the wasm (the
   build is not byte-reproducible across hosts); it checks that the committed
-  `priv/graphlaw.wasm` bytes equal the digest in `priv/graphlaw.wasm.blake3`
+  `priv/graphlaw.wasm` bytes equal the digest in `priv/graphlaw.wasm.sha512`
   (`.github/workflows/publish-npm.yml:104-119`). Red here means the committed
   artifact drifted from its pin — regenerate the pin via the normal flow
   (`docs/WASM.md`), do not hand-edit it.

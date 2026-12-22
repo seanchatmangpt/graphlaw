@@ -19,7 +19,7 @@ Rather than transmitting every raw reading across the network, GraphLaw compress
   buffers or local Parquet partitions managed by `frozen-duckdb`. Throughput is
   workload-dependent; no fixed append-latency or row-count figure is asserted.
 * **Declarative Reduction**: At defined window boundaries, GraphLaw evaluates declarative SQL-in-RDF ASTs over the local partition. Zone maps and dictionary encoding allow instantaneous columnar aggregations without full decompression.
-* **Cryptographic Emission**: Instead of streaming multi-megabyte log files, GraphLaw materializes a compact set of RDF state transitions sealed with a **BLAKE3 execution receipt**.
+* **Cryptographic Emission**: Instead of streaming multi-megabyte log files, GraphLaw materializes a compact set of RDF state transitions sealed with a **SHA-512 execution receipt**.
 * **Bandwidth Multiplier**: Event bursts reduce to signed RDF triples whose size and
   compaction ratio are workload-dependent; no fixed ratio is asserted. The
   court-witnessed reduction is `tests/sieve_court.rs`: a 10^6-row in-engine GROUP BY
@@ -32,7 +32,7 @@ Rather than transmitting every raw reading across the network, GraphLaw compress
 
 Running complex analytical engines inside edge containers or WASM sandboxes has historically been plagued by out-of-memory crashes. Status below as of 2026-11-09:
 
-* **Single WASM unit**: GraphLaw's core and `frozen-duckdb` link into one module, `graphlaw-wasm`. As of 2026-11-09 the pinned artifact is 62,909,537 bytes (~60.0 MiB on disk, `registry/ARTIFACTS.blake3`). The size is the file, not a memory bound: `graphlaw-run-eh` (wasmtime 48) caps the request frame (`WALL_BYTES`, 64 MiB) and the outstanding allocation (`MAX_OUTSTANDING_ALLOC_BYTES`, 16 MiB), but provides **no linear-memory ceiling** (`docs/WASM.md`, sandbox qualification section).
+* **Single WASM unit**: GraphLaw's core and `frozen-duckdb` link into one module, `graphlaw-wasm`. As of 2026-11-09 the pinned artifact is 62,909,537 bytes (~60.0 MiB on disk, `registry/ARTIFACTS.sha512`). The size is the file, not a memory bound: `graphlaw-run-eh` (wasmtime 48) caps the request frame (`WALL_BYTES`, 64 MiB) and the outstanding allocation (`MAX_OUTSTANDING_ALLOC_BYTES`, 16 MiB), but provides **no linear-memory ceiling** (`docs/WASM.md`, sandbox qualification section).
 * **Deterministic Allocation**: The `frozen-duckdb` buffer manager enforces hard memory accounting on operator pipelines (HashJoin, AggregateHashTable), avoiding swap thrashing or allocator aborts inside edge micro-VMs.
 * **Zero-Copy Arrow ABI**: Direct `ValueRef` inspection allows moving values directly from vector chunks into typed RDF literals (`TermValue::Literal`) without intermediate string parsing, double-buffering, or memory fragmentation.
 

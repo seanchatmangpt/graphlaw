@@ -49,7 +49,7 @@ cargo run --features abi --bin graphlaw-registry -- --print-digests
 committed files with a fresh emission and exits 0 when they match (observed on the current tree).
 
 Release assets: `capability-registry.json`, `capability-registry.ttl` and `op-examples.json`, each
-with a `.blake3` file.
+with a `.sha512` file.
 
 ## Top-level JSON shape
 
@@ -58,8 +58,8 @@ with a `.blake3` file.
   "schema": "graphlaw.capability-registry/1",
   "graphlaw_version": "<CARGO_PKG_VERSION, e.g. 26.11.25>",
   "abi_version": 1,
-  "surface_blake3": "blake3:<64 lowercase hex>",
-  "registry_blake3": "blake3:<64 lowercase hex>",
+  "surface_sha512": "sha512:<128 lowercase hex>",
+  "registry_sha512": "sha512:<128 lowercase hex>",
   "authorities": [{"capability": "...", "authority": "..."}],
   "engines": ["PurRdf", "FrozenDuckdb"],
   "refusal_kinds": ["NotSemanticContent", "Ambiguous", "EngineRejected", "Unsupported", "ResourceLimit",
@@ -91,7 +91,7 @@ with a `.blake3` file.
   Values: see [ABI reference](abi-reference.md#Constants); per-key scope, source and unit are in
   the top-level `limit_meta`.
 - Further top-level keys present: `limit_meta`, `model_enums`, `models`, `receipt_surface`,
-  `receipt_surface_blake3`, `refusal_kind_classes`.
+  `receipt_surface_sha512`, `refusal_kind_classes`.
 - `authorities` is built from `BACKEND_AUTHORITIES`; the upstream `revision` is intentionally
   omitted.
 - `rdf_dialects` and `other_dialects` hold `Dialect` objects: `name`, global `order` (RDF dialects
@@ -132,11 +132,11 @@ this.
 
 Two digests:
 
-- `surface_blake3` = `"blake3:" + hex(BLAKE3(canonical(S)))` where
+- `surface_sha512` = `"sha512:" + hex(SHA-512(canonical(S)))` where
   `S = {"abi_version": 1, "ops": [39 op names in order], "other_dialects": [names in order],
   "rdf_dialects": [names in order]}`.
-- `registry_blake3` = `"blake3:" + hex(BLAKE3(canonical(R)))` where `R` is the registry document
-  with the key `registry_blake3` removed. `surface_blake3` is part of `R`.
+- `registry_sha512` = `"sha512:" + hex(SHA-512(canonical(R)))` where `R` is the registry document
+  with the key `registry_sha512` removed. `surface_sha512` is part of `R`.
 
 Examples in `op-examples.json` are not part of the registry digest.
 
@@ -148,16 +148,16 @@ The `capabilities` response gains three top-level string fields, additively; `ab
 | field | value |
 |---|---|
 | `registry_schema` | `graphlaw.capability-registry/1` |
-| `registry_blake3` | the registry digest |
-| `surface_blake3` | the surface digest |
+| `registry_sha512` | the registry digest |
+| `surface_sha512` | the surface digest |
 
 Existing fields (`abi`, `abi_version`, `crate`, `authorities`, `rdf_dialects`, `other_dialects`,
 `ops`) keep their names and values. `ops`, `rdf_dialects` and `other_dialects` are built from
 `src/registry/definitions.rs`, not from a second literal.
 
 Engines older than v26.9.29 (for example the v26.9.28 wasm pinned by `ash_graphlaw`) return none
-of the three fields. A consumer then computes `surface_blake3` host-side from the live response
-using `S` above and treats `registry_blake3` as UNKNOWN.
+of the three fields. A consumer then computes `surface_sha512` host-side from the live response
+using `S` above and treats `registry_sha512` as UNKNOWN.
 
 ## Dispatch court
 
@@ -171,8 +171,8 @@ into multi-op arms.
 `ash_graphlaw` copies the three release files into `priv/graphlaw/` (`scripts/vendor_registry.sh`),
 recomputes the digest over canonical bytes and compares it with the literal it carries, then
 imports the Turtle into its ontology between generated-registry marker lines. The pin is the
-`registry_blake3` value; a registry change moves the pin. A consumer running against an engine
-whose live `surface_blake3` differs from the pinned registry must report the drift, not mask it.
+`registry_sha512` value; a registry change moves the pin. A consumer running against an engine
+whose live `surface_sha512` differs from the pinned registry must report the drift, not mask it.
 
 ## Forward-compatibility rules for decoders
 

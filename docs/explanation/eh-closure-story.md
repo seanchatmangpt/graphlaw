@@ -4,9 +4,10 @@ Why the graphlaw wasm module spent a wave unhostable by any runtime, and
 how it closed. This is an explanation, not a runbook — the build recipe
 lives in `docs/WASM.md`, the hosting retirement decision in
 `docs/adr/ADR-wasmi-retirement.md`, and the runner contract in
-`docs/reference/runner-exit-codes.md`. As of 2026-11-09 the pinned artifact is
-blake3 `c92caeb6…c1b9c` (62,909,537 B, `registry/ARTIFACTS.blake3`); the figures
-below are the closure-wave witnesses and are historical.
+`docs/reference/runner-exit-codes.md`. As of 2026-11-09 the pinned artifact was
+legacy digest `c92caeb6…c1b9c` (62,909,537 B; superseded by the `SHA-512` ABI v2
+pin in `registry/ARTIFACTS.sha512`); the figures below are the closure-wave
+witnesses and are historical.
 
 ## Two generations of wasm exception handling
 
@@ -123,11 +124,11 @@ tree — the figures below are quoted, not re-measured):
    never run mid-module-life.
 
 The canonical re-pin followed only after qualification:
-`priv/graphlaw.wasm` blake3
+`priv/graphlaw.wasm` legacy digest
 `fa155830…d107` (historical
-interim pin, since superseded; the live pin is in `priv/graphlaw.wasm.blake3` and
-`registry/ARTIFACTS.blake3`), 57,781,384 B, Tag(13)×1, wasm_audit PASS, lifecycle
-courts 3/3 GREEN.
+interim pin, since superseded; the live `SHA-512` pin is in
+`priv/graphlaw.wasm.sha512` and `registry/ARTIFACTS.sha512`), 57,781,384 B,
+Tag(13)×1, wasm_audit PASS, lifecycle courts 3/3 GREEN.
 
 ## Why wasmi was retired, and the pin posture
 

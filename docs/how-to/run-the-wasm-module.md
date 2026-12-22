@@ -88,14 +88,15 @@ a runner; every failure is a typed one-line stderr diagnostic plus its stable
 exit code.
 
 Artifact identity: `--wasm <path>`, else `GRAPHLAW_WASM`, else the working-tree
-build; `--expect-blake3` verifies loaded bytes before serving (mismatch is exit
+build; digest verification checks loaded bytes before serving (mismatch is exit
 84, never a silent serve). The DuckDB-linked artifact class is roughly 63 MB;
-as of 2026-11-09 its current pin is `c92caeb6…c1b9c` (62,909,537 B, `priv/graphlaw.wasm`,
-`registry/ARTIFACTS.blake3`). Re-read the pin from `priv/graphlaw.wasm.blake3` at
-use time; per-release digests live in each GitHub release's assets.
+its current ABI v2 `SHA-512` pin (`shasum -a 512`) is
+`1bdd60d7caba985b977ddad5def188e13f8b083cd340beb58b414aea57f18dd8be93e049c29e832a4b02d4ee58fa84b6ff0cf059e8ac2b38cdd28c271f947419`
+(62,909,469 B, `priv/graphlaw.wasm`, `registry/ARTIFACTS.sha512`). Re-read the
+pin from `priv/graphlaw.wasm.sha512` at use time; per-release digests live in
+each GitHub release's assets.
 
-> **Note:** The legacy digest flag above is retained solely for backward runner
-> compatibility. ABI v2 artifact pins use full 128-hex lowercase `SHA-512`
+> **Note:** ABI v2 artifact pins use full 128-hex lowercase `SHA-512`
 > (`shasum -a 512`).
 
 ## Session, sequence and document surfaces (landed v26.10.22)

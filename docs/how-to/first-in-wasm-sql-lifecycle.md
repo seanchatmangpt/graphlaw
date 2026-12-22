@@ -64,7 +64,7 @@ timings vary — expect `graphlaw-wasm v26.10.28`):
 
 This lands at `target/wasm32-wasip1/wasm/graphlaw_wasm.wasm` (the pinned
 artifact `priv/graphlaw.wasm` is 62,909,537 B, ~63 MB, per
-`registry/ARTIFACTS.blake3` as of 2026-11-09). The runs below used the
+`registry/ARTIFACTS.sha512` as of 2026-11-09). The runs below used the
 pinned copy at `priv/graphlaw.wasm`. (Without `WASI_SDK_PATH` the
 frozen-duckdb-sys `build.rs` refuses typed: "WASI_SDK_PATH required".)
 
@@ -129,7 +129,7 @@ Run:
     python3 first_frames.py priv/graphlaw.wasm
 
 First reply after the one-time init (real output; the `capabilities` body is
-elided — you get `abi`, `ops`, dialect lists, `registry_blake3`):
+elided — you get `abi`, `ops`, dialect lists, `registry_sha512`):
 
     [+330s] capabilities: {"ok": true, "result": {"abi": 1, "abi_version": 1, ...
     [+330s] open: {"ok": true, "result": {"ok": true, "session": "tutorial-1"}}
@@ -176,7 +176,7 @@ Real output:
   `CREATE TABLE fibo_accounts (id INTEGER, balance DECIMAL, facility_id
   VARCHAR)`, exactly as the fixture header promises.
 - `result.receipt` is a receipt IRI minted from `query_hash`; `query_hash` is
-  the BLAKE3 identity of the admitted statement.
+  the SHA-512 identity of the admitted statement.
 - `result.cursor` + `more` mean a result set is pending; drain it with
   `stream` (next step) before it matters. `rows_emitted` counts rows the
   statement produced (0 for DDL, 1 for the INSERT's affected row).

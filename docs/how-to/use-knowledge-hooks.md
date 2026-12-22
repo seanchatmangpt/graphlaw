@@ -1,6 +1,6 @@
 # How to use knowledge hooks
 
-Derive obligations and state transitions directly from the knowledge graph: declarative `kh:` triggers + SPARQL CONSTRUCT actions, run to fixpoint over a `LawState`, with a deterministic BLAKE3-keyed firing marker recorded in the state for every firing.
+Derive obligations and state transitions directly from the knowledge graph: declarative `kh:` triggers + SPARQL CONSTRUCT actions, run to fixpoint over a `LawState`, with a deterministic SHA-512-keyed firing marker recorded in the state for every firing.
 
 Knowledge Hooks are implemented in this crate, `graphlaw::hooks` (`src/hooks.rs`); every query is parsed and executed by PurRDF's SPARQL engine. Verified against `src/hooks.rs` on 2026-11-09: there is no separate `purrdf-hooks` crate in the purrdf 5.1.0 dependency set from crates.io (`Cargo.toml`), and the only supported `kh:kind` and handler are `"sparql"` and `handler#sparql-construct`.
 
@@ -62,7 +62,7 @@ questions; courts `tests/knowledge_hooks.rs` and `tests/self_monitoring_pack.rs`
 | **Action handler (`kh:handler`)** | `<http://seanchatmangpt.github.io/graphlaw/handler#sparql-construct>` only (`HANDLER_SPARQL_CONSTRUCT`). |
 | **Effect (`kh:effect`)** | `"emit-delta"` (merge the CONSTRUCT into the state) or `"refuse"` (a fuse: halts `materialize` with a typed `hook-refused` refusal, reason from `kh:reason`, default `kh:name`; see section 3). Anything else is a typed refusal. |
 | **Fixpoint ceilings** | Rounds repeat until no new row appears; hard ceilings `MAX_ROUNDS = 64`, `MAX_FIRINGS = 10_000`, `MAX_STATE_QUADS = 1_000_000`, `MAX_WORK_QUADS = 200_000` (cumulative quads scanned across firings; refusal `hook_work_quads`, `src/hooks.rs:61,345`) and `MAX_ADDED_QUADS = 2_048` (quads a pack may add over the input state; refusal `hook_added_quads`, `src/hooks.rs:65,411`) are refused as typed `ResourceLimit`, never truncated. A trigger row that binds a blank node is refused `Unsupported` ("trigger bound a blank node; blank-node substitution into a hook action is unsupported", `src/hooks.rs:340-352`) for emit hooks; `kh:effect "refuse"` hooks are exempt and still yield `hook-refused`. Blank-node growth from action CONSTRUCTs is bounded through `MAX_ADDED_QUADS`. Hooks run in ascending `kh:priority` (ties by IRI). |
-| **Lineage markers** | Each firing records `<urn:graphlaw:hook-firing:blake3> a kh:Firing ; kh:hook <hook>` in the state, so a row fires at most once per state lineage (re-materializing a saturated state changes nothing). |
+| **Lineage markers** | Each firing records `<urn:graphlaw:hook-firing:sha512-32> a kh:Firing ; kh:hook <hook>` in the state, so a row fires at most once per state lineage (re-materializing a saturated state changes nothing). |
 
 SQL, SHACL, `threshold`/`window` triggers and Block/Annotate/Repair enforcement modes are
 not implemented in `graphlaw::hooks`; SQL-in-RDF belongs to the `duckdb` op

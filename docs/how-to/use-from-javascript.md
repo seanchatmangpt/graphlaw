@@ -122,10 +122,10 @@ const json = await callRawJson('{"op":"capabilities"}');
   fd-numbered call fails closed with `EBADF`, every path call with `ENOENT`, and
   `poll_oneoff` with `ENOSYS` (there is no filesystem behind the kernel) —
   identical on Node and browsers.
-- **Integrity**: at load, the artifact's BLAKE3 is computed with
+- **Integrity**: at load, the artifact's SHA-512 is computed with
   `crypto.subtle` and compared against the pinned digest in
-  `js/npm/src/generated/artifact-meta.ts` (`WASM_BLAKE3`, currently
-  `c92caeb6…c1b9c`, equal to `priv/graphlaw.wasm.blake3`); a mismatch throws
+  `js/npm/src/generated/artifact-meta.ts` (`WASM_SHA512`, matching
+  `priv/graphlaw.wasm.sha512`); a mismatch throws
   `GraphlawIntegrityError` with `expected`/`actual` digests before any code runs.
   For local development with a rebuilt artifact, the init option
   `skipDigestCheck: true` (`js/npm/src/init.ts`) bypasses the check — dev only,
