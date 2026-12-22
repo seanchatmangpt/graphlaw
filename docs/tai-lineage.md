@@ -26,7 +26,7 @@ Leadership.
 |---|---|
 | Ada `package` spec separate from `package body`; nothing crosses a boundary unadmitted | capability registry (`src/registry/definitions.rs`, `BACKEND_AUTHORITIES` in `src/lib.rs`) separate from handler bodies |
 | Range-bounded subtypes (shaft RPM, exhaust gas temperature, fuel-valve state) failing closed | typed `RefusalKind`/`RefusalCode` with stable codes (`docs/refusals.md`), per-op count and byte caps |
-| CASE traceability: requirement, diagram, code, test vector in one chain | ontology to ggen projection, sealed in `registry/ARTIFACTS.blake3` and `ASSETS.blake3` |
+| CASE traceability: requirement, diagram, code, test vector in one chain | ontology to ggen projection, sealed in `registry/ARTIFACTS.sha512` and `ASSETS.sha512` |
 | Deterministic real-time tasking (rendezvous), bounded memory, no GC pauses | Aleph lease handing a finite snapshot to a fuel-metered WASM kernel |
 
 ## Three lineages
@@ -36,7 +36,7 @@ Leadership.
 | Goal | Frictionless publishing, open discovery | Zero-defect physical and C2 assurance | Deterministic state admission under autonomous swarms |
 | World | Open: missing fact is unknown | Closed: missing invariant is a fault | Split: open BEAM membrane, closed graphlaw turnstile |
 | Boundary | Postel: accept malformed input, coerce | Strict package specs, range-checked subtypes | RDF 1.2 admission, SHACL/Datalog/N3, typed refusals |
-| Wiring | Hand-edited glue, REST/JSON drift | CASE repositories, MIL-STD traceability | ggen ontology seams, BLAKE3 receipts |
+| Wiring | Hand-edited glue, REST/JSON drift | CASE repositories, MIL-STD traceability | ggen ontology seams, SHA-512 receipts |
 | Bottleneck | Cannot prove negatives or seal state | Human clerical cost of formal specs | Wiring cost driven toward zero by ggen and agent swarms |
 
 ## Why the pendulum swings back

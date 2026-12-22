@@ -60,7 +60,7 @@ Hand-rolled JSON validators and C struct checks are fast, minimal-dependency, an
 GraphLaw provides a single JSON-in/JSON-out ABI (`ABI_VERSION = 1`, `gl_call`) with typed refusal envelopes (`kind`, `engine`, `dialect`, `details.code`) and bounded limits (`request_bytes`, `json_depth`, `datalog_*`, `n3_*`, `duckdb_result_rows`). It delegates standards algorithms to upstream engines rather than hand-rolling parsers or evaluators.
 
 **Honest trade-off:**
-- **Footprint:** The pinned DuckDB-linked WASI artifact (`registry/ARTIFACTS.blake3`) is **62,909,469 bytes (~60 MiB)**. It is not a drop-in replacement for a few-kilobyte C parser in severely memory- or flash-constrained environments.
+- **Footprint:** The pinned DuckDB-linked WASI artifact (`registry/ARTIFACTS.sha512`) is **62,909,469 bytes (~60 MiB)**. It is not a drop-in replacement for a few-kilobyte C parser in severely memory- or flash-constrained environments.
 - **Throughput:** GraphLaw is intentionally not marketed with universal microsecond latency claims. Canonicalization (RDFC-1.0), SHA-512 hashing, SHACL/N3/Datalog evaluation, and Ed25519 verification cost more than raw struct checks on an ultra-hot packet path.
 - **Licensing:** Execution/use of the kernel is governed by the P28 Sovereign Invariant License v2.1.0 (`LICENSE.md`), which teams should review against their internal legal policy before embedding.
 

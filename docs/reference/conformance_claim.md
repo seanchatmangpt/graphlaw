@@ -35,7 +35,7 @@ page is `ALIVE`; a row is promoted only by a dated receipt.
 
 ## Art. 10 — Data and supply-chain governance
 
-- Claim: registry artifacts match their blake3 digests.
+- Claim: registry artifacts match their SHA-512 digests.
 - Court: `tests/registry_artifacts.rs` (22 `#[test]` fns).
 - Receipt: `receipts/registry-courts-2026-10-22.md` (archived; recover with
   `git show 095ce07:receipts/registry-courts-2026-10-22.md`).

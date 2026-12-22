@@ -16,9 +16,9 @@ cargo check
 cargo run --example quickstart_plan
 ```
 
-Output is three `plan-action -> blake3:<64 hex>` lines and a `final state: blake3:<64 hex>`
-line that equals the last `plan-action` hash. The three receipt hashes begin `8a0d0202`,
-`c66ea90e`, `3be6530b` (asserted at `tests/readme_first_ten_minutes.rs:24`).
+Output is three `plan-action -> sha512:<128 lowercase hex>` lines and a `final state: sha512:<128 lowercase hex>`
+line that equals the last `plan-action` hash (ABI v2 `SHA-512` state id format; see
+`tests/docs_framing_consolidated_court.rs`).
 
 The plan is built with typed builders and admitted in two calls
 (`examples/quickstart_plan.rs:14`):
@@ -32,8 +32,8 @@ let admitted = plan.admit(&start)?;
 
 ## 3. Read the receipt
 
-Each element of `admitted.receipts` is a `Receipt` (`src/law.rs:172-189`): `parent` and
-`child` state ids, `step` (`plan-action`), `added` quad count, and `plan_blake3`. The `child`
+Each element of `admitted.receipts` is a `Receipt` (`src/law.rs:254-272`): `parent` and
+`child` state ids, `step` (`plan-action`), `added` quad count, and `plan_sha512`. The `child`
 of one receipt is the `parent` of the next.
 
 ## 4. See a refusal

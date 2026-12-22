@@ -39,8 +39,8 @@ Run it:
 cargo run --example quickstart_plan
 ```
 
-You should see four lines: three `plan-action -> blake3:<64 hex>` lines and one
-`final state: blake3:<64 hex>` line. The test pins the leading hash characters of the three
+You should see four lines: three `plan-action -> sha512:<128 hex>` lines and one
+`final state: sha512:<128 hex>` line. The test pins the leading hash characters of the three
 receipts as `8a0d0202`, `c66ea90e` and `3be6530b` (`tests/readme_first_ten_minutes.rs:24-35`),
 so your first three hashes should begin with those.
 
@@ -55,8 +55,8 @@ example prints two of its fields. All of them are defined at `src/law.rs:172-190
 | `child` | id of the state the action produced (the hash you saw) |
 | `step` | the string `plan-action` |
 | `added` | net change in quad count (`child` minus `parent`, floored at 0) |
-| `plan_blake3` | digest of the whole plan, the same on every receipt in the chain |
-| `lease_id`, `subject_blake3` | `None` here; no lease or external subject was supplied |
+| `plan_sha512` | digest of the whole plan, the same on every receipt in the chain |
+| `lease_id`, `subject_sha512` | `None` here; no lease or external subject was supplied |
 
 Two things follow from the table. First, the chain links: each receipt's `parent` is the previous
 receipt's `child`, and the `final state:` line equals the last receipt's `child`. Second, every
@@ -67,7 +67,7 @@ not edit the shipped file):
 
 ```rust
 for r in &admitted.receipts {
-    println!("{} added={} plan={:?}", r.step, r.added, r.plan_blake3);
+    println!("{} added={} plan={:?}", r.step, r.added, r.plan_sha512);
 }
 ```
 

@@ -4,7 +4,7 @@ Package `graphlaw` (`python/graphlaw/`). Paths default to `target/debug/*` in th
 override with `GRAPHLAW_RUN_EH`, `GRAPHLAW_VERIFY`, `GRAPHLAW_ATTEST`, `GRAPHLAW_REGISTRY`,
 `GRAPHLAW_WASM`.
 
-## `GraphLaw(runner=None, wasm=None, expect_blake3=None, epoch_ticks=None)`
+## `GraphLaw(runner=None, wasm=None, expect_sha512=None, epoch_ticks=None)`
 
 Context-managed session over one `graphlaw-run-eh` process. `call(request)` sends any ABI
 request and returns the result or raises `GraphLawError`.

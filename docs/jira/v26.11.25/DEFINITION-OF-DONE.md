@@ -22,7 +22,7 @@ Wasm env for builds and tests:
 | 1.4 | UNCHECKED | FFI pins | ffi/ABI pin courts under `tests/` | exit 0 | receipts/dod-1-4-ffi-pins.md |
 | 1.5 | UNCHECKED | Full host suite with WASI env | `cargo test` | exit 0, 0 failed | receipts/dod-1-5-full-suite.md |
 | 1.6 | UNCHECKED | Relink wasm | `cargo build -p graphlaw-wasm --target wasm32-wasip1 --profile wasm` | exit 0 | receipts/dod-1-6-relink.md |
-| 1.7 | UNCHECKED | Re-pin ARTIFACTS + MANIFEST | registry sync; update `graphlaw_ex/priv/graphlaw/MANIFEST.json` | sha256/blake3 equal actual wasm bytes | receipts/dod-1-7-repin.md |
+| 1.7 | UNCHECKED | Re-pin ARTIFACTS + MANIFEST | registry sync; update `graphlaw_ex/priv/graphlaw/MANIFEST.json` | sha256/sha512 equal actual wasm bytes | receipts/dod-1-7-repin.md |
 | 1.8 | UNCHECKED | Mutation court | `bash scripts/mutation_court.sh --force` (solo) | exit 0, every gate flips | receipts/dod-1-8-mutation.md |
 | 1.9 | UNCHECKED | SPC court | `bash scripts/spc_court.sh` | exit 0, Cpk >= 1.33 | receipts/dod-1-9-spc.md |
 | 1.10 | UNCHECKED | Wasm courts | `GRAPHLAW_WASM=<abs wasm> GRAPHLAW_REQUIRE_WASM_PIN=1 cargo test -p graphlaw-wasm` | exit 0, no loud SKIP | receipts/dod-1-10-wasm.md |
@@ -60,7 +60,7 @@ names; re-confirm the set against the operator's intended list before ticking.
 | 3.5 | UNCHECKED | Commit | `git commit -F <file>` | exit 0 | receipts/dod-3-5-commit.md |
 | 3.6 | UNCHECKED | Tag | `git tag v26.11.25` | tag on commit | receipts/dod-3-6-tag.md |
 | 3.7 | UNCHECKED | Push + verify x3 | `git push`; `git ls-remote \| grep $(git rev-parse HEAD)` | match on 3 reads | receipts/dod-3-7-push.md |
-| 3.8 | UNCHECKED | GitHub Release | Release with wasm + sidecars (`.sha256`, `.blake3`) | assets present | receipts/dod-3-8-release.md |
+| 3.8 | UNCHECKED | GitHub Release | Release with wasm + sidecars (`.sha256`, `.sha512`) | assets present | receipts/dod-3-8-release.md |
 | 3.9 | UNCHECKED | Hex auth | `mix hex.user whoami` | authenticated | receipts/dod-3-9-hex-auth.md |
 | 3.10 | UNCHECKED | Hex publish | `mix hex.publish` | published 26.11.25 | receipts/dod-3-10-publish.md |
 

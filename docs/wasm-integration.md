@@ -17,7 +17,7 @@ The crate has two halves:
   is rendered by Lane 1's config, not this one). Regenerate `ffi.rs` with
   `cd wasm && ggen sync run` (ggen >= 26.10.11). Determinism receipt
   (2026-10-22): two consecutive syncs plus a delete-and-regen all produce
-  one identical b3sum (digest omitted: no receipts/ row registers it) (historical lane receipt, 2026-10-22, not a pin; re-verify with `b3sum wasm/src/ffi.rs`)
+  one identical digest (digest omitted: no receipts/ row registers it) (historical lane receipt, 2026-10-22, not a pin; re-verify with `shasum -a 512 wasm/src/ffi.rs`)
   for `wasm/src/ffi.rs` at graph_hash_hex
   (hash omitted: no receipts/ row registers it; read it from the `ffi.rs` header).
   "Rendered by ggen ...
@@ -137,7 +137,7 @@ wasmtime validation — that failure is the law firing, not a tooling bug.
 WASI_SDK_PATH="$HOME/.frozen-duckdb/cache/v2.0.0-dev-wasm32-wasip1" \
   CARGO_TARGET_WASM32_WASIP1_RUSTFLAGS="-C target-feature=+exception-handling" \
   cargo build --locked -p graphlaw-wasm --target wasm32-wasip1 --profile wasm
-# -> target/wasm32-wasip1/wasm/graphlaw_wasm.wasm (~60 MB class, new-EH; shipped pin 62,909,537 B)
+# -> target/wasm32-wasip1/wasm/graphlaw_wasm.wasm (~60 MB class, new-EH; shipped pin 62,909,469 B)
 ```
 
 The `+exception-handling` RUSTFLAGS target feature is required so the
@@ -165,14 +165,14 @@ and drives the ops through the compiled module in a real wasmtime 48 runtime
 The shipped artifact is pinned by digest and size; crate version is 26.10.28
 (`Cargo.toml`, `wasm/Cargo.toml`), toolchain 1.98.0:
 
-- Current pin (`registry/ARTIFACTS.blake3` `wasm` row and the
-  `priv/graphlaw.wasm.blake3` sidecar, dual pin):
-  `c92caeb6…1b9c`
-  (BLAKE3, verified with `b3sum priv/graphlaw.wasm`), 62,909,537 bytes, the
-  new-EH DuckDB-linked artifact from the 2026-10-29 GL28-13 relink. See
+- Current pin (`registry/ARTIFACTS.sha512` `wasm` row and the
+  `priv/graphlaw.wasm.sha512` sidecar, dual pin):
+  `1bdd60d7…7419`
+  (SHA-512, full 128-hex lowercase, verified with `shasum -a 512 priv/graphlaw.wasm`),
+  62,909,469 bytes, the new-EH DuckDB-linked artifact. See
   [WASM.md](WASM.md), "Pin currency".
 - Superseded pins are recorded as `# historical pin` comment lines in
-  `registry/ARTIFACTS.blake3`, the single register; do not copy digests from
+  `registry/ARTIFACTS.sha512`, the single register; do not copy digests from
   prose.
 - Reproducibility was witnessed 2026-09-30: two builds, each after
   `cargo clean -p graphlaw-wasm --target wasm32-wasip1 --profile wasm` in the

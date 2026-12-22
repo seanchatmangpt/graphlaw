@@ -26,7 +26,7 @@ print(caps["rdf_dialects"])
 
 ```python
 r = gl.parse("@prefix ex: <http://example.org/> . ex:a ex:b ex:c .", "turtle")
-assert r["quads"] == 1       # r["id"] is the canonical blake3 graph id
+assert r["quads"] == 1       # r["id"] is the canonical SHA-512 graph id
 ```
 
 ## 4. See a refusal

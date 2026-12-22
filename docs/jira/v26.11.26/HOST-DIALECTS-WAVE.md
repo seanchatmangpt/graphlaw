@@ -27,7 +27,7 @@ leases from the dispatch, not verified against the tree. Backlog items below are
 | 14 | fmam .aod ordinals 11/12 | none | none | DECLINED pending operator approval |
 | 15 | stale docs | `docs/**` | doc re-read vs code | open |
 | 16 | registry regeneration (coordinator) | generated registry artifacts, regenerated only | registry sync flow (`graphlaw-registry`) | open |
-| 17 | receipts (coordinator) | `receipts/`, `receipts/CHAIN.blake3` | `bash scripts/receipt_chain_sync.sh` | open |
+| 17 | receipts (coordinator) | `receipts/`, `receipts/CHAIN.sha512` | `bash scripts/receipt_chain_sync.sh` | open |
 | 19 | skeptic pass A | read-only | adversarial re-run of lane gates | open |
 | 20 | skeptic pass B | read-only | adversarial re-run of lane gates | open |
 

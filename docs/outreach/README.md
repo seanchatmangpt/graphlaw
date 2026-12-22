@@ -28,7 +28,7 @@ python3 -m unittest scripts/test_signal_to_outreach.py
 
 | Repository | Brief | Focus / Status Note |
 | :--- | :--- | :--- |
-| `glaw` | [glaw/OUTREACH.md](../../../glaw/OUTREACH.md) | Unified `clap-noun-verb` CLI evaluator quickstart over `graphlaw 26.12.18` (`abi`, `duckdb`, `evidentiary-ring`; `SHA-512` profile, `blake3_exposed: false`). |
+| `glaw` | [glaw/OUTREACH.md](../../../glaw/OUTREACH.md) | Unified `clap-noun-verb` CLI evaluator quickstart over `graphlaw 26.12.18` (`abi`, `duckdb`, `evidentiary-ring`; `SHA-512` (`ni:///sha-512;`) profile). |
 | `anti-llm-cheat` | [anti-llm-cheat/OUTREACH_BRIEF.md](../../../anti-llm-cheat/OUTREACH_BRIEF.md) | Legacy/deprecated crate (`26.6.19`, `publish = false`); superseded by `anti-llm-cheat-lsp` for installation and external outreach. |
 | `anti-llm-cheat-lsp` | [anti-llm-cheat-lsp/OUTREACH_BRIEF.md](../../../anti-llm-cheat-lsp/OUTREACH_BRIEF.md) | Canonical Rust LSP 3.18 server and directory scanner (`v26.6.30`, `publish = false`) flagging LLM shortcut, overclaim, stub, and structural-hygiene patterns. |
 | `anti-cheat-scorecard` | [anti-cheat-scorecard/OUTREACH_BRIEF.md](../../../anti-cheat-scorecard/OUTREACH_BRIEF.md) | Go fork of OpenSSF Scorecard adding the `Anti-Cheat` check (65 detector packages across 9 categories). Not affiliated with OpenSSF; built from source. |

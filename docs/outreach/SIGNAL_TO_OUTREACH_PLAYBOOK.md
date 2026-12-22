@@ -345,7 +345,7 @@ signal_type = "cve | regulatory | custody | procurement"
 signal_ref = "<CVE-ID / Docket / Solicitation ID>"
 captured_at_utc = "<YYYY-MM-DDTHH:MM:SSZ>"
 graphlaw_commit = "<git rev-parse HEAD>"
-wasm_pin_b3 = "66369e37ad71d8c19817951565aad669379aa9b97ef5dacf7dda403f304cb117" # update if registry/ARTIFACTS.blake3 changes
+wasm_pin_sha512 = "sha512:1bdd60d7caba985b977ddad5def188e13f8b083cd340beb58b414aea57f18dd8be93e049c29e832a4b02d4ee58fa84b6ff0cf059e8ac2b38cdd28c271f947419" # update if registry/ARTIFACTS.sha512 changes
 
 [red_leg]
 input_desc = "<adversarial / malformed / oversize / unsigned input>"
@@ -383,4 +383,4 @@ Run before every outreach send:
    - `guarantees security`
 3. **Court flip verified**: Both `red_leg` (refuses as expected) and `green_leg` (admits as expected) ran against the current tree; neither was assumed.
 4. **Honest limit included**: At least one relevant limit from [SECURITY.md](../../SECURITY.md) is stated in the Incident Brief.
-5. **Version & pin match**: `priv/graphlaw.wasm` pin and repo claims match the current tree (`registry/ARTIFACTS.blake3`).
+5. **Version & pin match**: `priv/graphlaw.wasm` pin and repo claims match the current tree (`registry/ARTIFACTS.sha512`).

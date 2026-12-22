@@ -14,7 +14,7 @@ for wasm. A row is reopened only with a receipt that falsifies its reason.
 | EX-02 | SPARQL SERVICE federation | Needs outbound network. The wasm unit has none, and a host-only op would split the ABI by target. | A network-free, receipted fixture resolver exists |
 | EX-03 | Remote LOAD and remote imports (owl:imports, HTTP dereference) | Same network dependency, plus non-replayable inputs break receipt replay. | Inputs are supplied inline by the caller |
 | EX-04 | `CheckPolicy::legacy` | Legacy policy relaxes checks that the admission law requires. Over the ABI it would be an unreceipted bypass. The strict policy is the only one reachable. | Never |
-| EX-05 | Nested-refinement canonical labelling | Changes canonical labels, so every recorded digest and receipt (`receipts/CHAIN.blake3`, `ASSETS.blake3`) would stop verifying. | A versioned digest scheme with a migration receipt |
+| EX-05 | Nested-refinement canonical labelling | Changes canonical labels, so every recorded digest and receipt (`receipts/CHAIN.sha512`, `ASSETS.sha512`) would stop verifying. | A versioned digest scheme with a migration receipt |
 | EX-06 | `fixed::FixedHasher` | Hash output is not stable across builds or targets. It must never be persisted or surfaced in any receipt or response. | Never |
 | EX-07 | Threads and mmap | The wasm32-wasip1 unit has neither. Explicit `ThreadPoolBuilder` sites (`seminaive.rs`, `ordered.rs`, `factors.rs` in purrdf-datalog) are not reached through an op. Any option that would need them becomes a typed refusal, not `#[cfg(target_arch)]` gating of the SQL surface. | The sites are shown to be test-only, or upstream falls back on pool failure |
 
