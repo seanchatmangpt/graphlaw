@@ -45,21 +45,21 @@ accept it.
 
 GraphLaw-specific ontology, pack and query assets remain in the repository.
 
-## Artifact digest migration: sha256 -> BLAKE3 (26.10.13 -> 26.10.14)
+## Artifact digest migration: SHA-512 ABI v2 (supersedes 26.10.13 -> 26.10.14)
 
-Artifact pins have moved from SHA-256 to BLAKE3 (b3sum format
-`<64-hex>  <filename>`):
+Artifact pins use SHA-512 (`shasum -a 512` / `sha512sum` format
+`<128-hex>  <filename>`), and ABI v2 `*_sha512` fields carry full 64-byte
+(128 lowercase hex char) `sha512:<128-hex>` digests (legacy non-SHA-512 or
+truncated digests are rejected fail-closed under `0xE820`):
 
-- `priv/graphlaw.wasm.blake3` (was a sha256 pin; now a b3sum pin)
-- release-asset sidecars `*.blake3` produced by `b3sum` in `release.yml`
-- `registry/ARTIFACTS.blake3`
+- `priv/graphlaw.wasm.sha512` (SHA-512 pin for `priv/graphlaw.wasm`)
+- release-asset sidecars `*.sha512` produced by `shasum -a 512` / `sha512sum` in `release.yml`
+- `registry/ARTIFACTS.sha512`
 
-Consumers and scripts must switch `shasum -a 256` / `sha256sum` to `b3sum`.
-`b3sum` installs from crates.io: `cargo install b3sum --locked`. Node and
-WebCrypto have no blake3, so Node-side verification uses the same b3sum binary
-(CI installs it via cargo); `node:crypto#createHash("blake3")` is invalid and
-must not be used. The only remaining sha256 use is an internal wasm ABI-surface
-comparison in `js.yml`, which never touches the artifact pin.
+Consumers and scripts must use `shasum -a 512` / `sha512sum` (or standard
+SHA-512 via `node:crypto#createHash("sha512")` / WebCrypto `SHA-512`). The
+only remaining sha256 use is an internal wasm ABI-surface comparison in
+`js.yml`, which never touches the artifact pin.
 
 ## SQL-in-RDF admission and typed refusals (26.10.21 -> 26.10.22)
 
@@ -79,7 +79,7 @@ structs are not an admitted path.
   the code) at the edge; do not parse error strings. The code register lives
   in `docs/refusals.md` (REFUSAL-01..04).
 - **Receipts hash two nodes.** An admitted statement's receipt is
-  `H_query = SHA-512[..32](Canon(G_AST) || P_params)` — the canonicalized AST graph
+  `H_query = SHA-512(Canon(G_AST) || P_params)` — the canonicalized AST graph
   plus the typed parameters, computed once per compile
   (`graphlaw::sql_ast::CompiledQuery::canon_graph_bytes` — a public field, set
   once at compile time). There is no
@@ -166,9 +166,9 @@ What consumers must change:
    -wasm-use-legacy-eh=0`; a legacy-EH rebuild produces an artifact no
    available runtime hosts (the MIXED wall).
 3. **The 7.1 MB pin class is legacy.** Artifact pins in the ~7.1 MB class
-   (legacy-EH builds) are superseded; pin the new-EH artifact digest from
-   `priv/graphlaw.wasm.blake3` / `registry/ARTIFACTS.blake3`. The exact new
-   digest is pending the integration receipt — do not carry a remembered
+   (legacy-EH builds) are superseded; pin the new-EH artifact SHA-512 digest
+   from `priv/graphlaw.wasm.sha512` / `registry/ARTIFACTS.sha512`. The exact
+   new digest is pending the integration receipt — do not carry a remembered
    value forward.
 4. **Supersession.** The section "Op-15 `duckdb` is host-only in the wasm
    artifact (26.10.22)" above no longer applies to the current artifact: the
@@ -202,9 +202,9 @@ Source of truth: `CHANGELOG.md` `[26.10.28]` and `docs/archive/jira/v26.10.28/RE
    `DEFAULT_ROW_ENVELOPE = 64`; larger results refuse typed
    `EvaluatorError::RowEnvelopeExceeded` (use `eval_ast_query_bounded` /
    `eval_ast_document_bounded` to set the envelope explicitly).
-6. **Artifact pin.** The wasm pin is now `c92caeb6…` (62,909,537 B); re-read
-   `priv/graphlaw.wasm.blake3` / `registry/ARTIFACTS.blake3`, never a remembered
-   digest.
+6. **Artifact pin.** Re-read the SHA-512 pin from `priv/graphlaw.wasm.sha512` /
+   `registry/ARTIFACTS.sha512` (current wasm pin `1bdd60d7…`, 62,909,469 B),
+   never a remembered digest.
 
 ## Lease policy and re-export lists (26.10.28 -> 26.11.25)
 

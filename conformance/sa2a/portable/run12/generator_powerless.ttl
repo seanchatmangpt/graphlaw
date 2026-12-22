@@ -7,12 +7,12 @@
   sa2a:consequence "EVIDENCE_ONLY" ;
   sa2a:canonicalization "RDFC-1.0" ;
   sa2a:exactSubject "urn:customer:42" ;
-  sa2a:sourceDigest "blake3:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" ;
-  sa2a:graphDigest "blake3:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb" ;
-  sa2a:mappingDigest "blake3:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc" ;
-  sa2a:shapeDigest "blake3:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd" ;
-  sa2a:queryDigest "blake3:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee" ;
-  sa2a:templateDigest "blake3:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff" ;
+  sa2a:sourceDigest "sha512:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" ;
+  sa2a:graphDigest "sha512:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb" ;
+  sa2a:mappingDigest "sha512:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc" ;
+  sa2a:shapeDigest "sha512:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd" ;
+  sa2a:queryDigest "sha512:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee" ;
+  sa2a:templateDigest "sha512:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff" ;
   sa2a:contractRevision "v26.9.29" ;
   sa2a:mappingRevision "1" ;
   sa2a:sourceRevision "1" ;
@@ -21,5 +21,5 @@
   sa2a:consumerIdentity "urn:consumer:sa2a" ;
   sa2a:replayIdentity "replay:customer:42" ;
   sa2a:receiptIdentity "receipt:customer:42" ;
-  sa2a:provenanceDigest "blake3:1111111111111111111111111111111111111111111111111111111111111111" ;
+  sa2a:provenanceDigest "sha512:11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111" ;
   sa2a:expected "ADMIT" .
