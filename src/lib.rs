@@ -269,9 +269,9 @@ pub mod duckdb_op;
 #[cfg(all(feature = "evidentiary-ring", not(target_arch = "wasm32")))]
 #[cfg_attr(docsrs, doc(cfg(feature = "evidentiary-ring")))]
 pub mod evidence_ring;
-/// PCCf wire-frame leaf (736-byte length fence only; no admission entry
-/// point). Not a [`law::Step`] variant. Client verify is `pccf-verifier-wasm`,
-/// not this wasm.
+/// PccfV2 wire-frame leaf (768-byte length fence: 512 B 8-rung SHA-512 ladder
+/// + 256 B bindings; retired 736-byte drafts rejected). Not a [`law::Step`]
+/// variant. Client verify is `pccf-verifier-wasm`, not this wasm.
 pub mod pccf;
 /// Compiled-plan cache for SQL evaluation. The frozen-duckdb wasm static
 /// archive uses uniform W3C exception handling (legacy EH disabled), hosted by

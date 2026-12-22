@@ -368,7 +368,7 @@ impl Host {
         // immediately) and at epoch deadline 0 (traps immediately with
         // epochs enabled). The start section and `_initialize` are guest
         // code and run under the same budget as requests.
-        store.set_epoch_deadline(EPOCH_TICKS);
+        store.set_epoch_deadline(epoch_ticks);
         store
             .set_fuel(FUEL_PER_REQUEST)
             .map_err(|e| RunError::AbiFault(format!("fuel budget init: {e:#}")))?;

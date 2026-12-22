@@ -8237,13 +8237,18 @@ fn math_comparison_holds(
     }
     let l = comparable_number(&lterm)?;
     let r = comparable_number(&rterm)?;
-    // Two integers compare exactly.  Anything else compares through the f64
-    // view, where equality has to allow for rounding.
+    // Two integers compare exactly. Anything else tries exact decimal
+    // ordering from lexical forms (value = mantissa * 10^exp10) before
+    // falling back to the f64 view (NaN, infinities).
     use std::cmp::Ordering;
     let exact = match (l.exact.as_ref(), r.exact.as_ref()) {
         (Some(x), Some(y)) => Some(x.cmp(y)),
         _ => None,
-    };
+    }
+    .or_else(|| match (&lterm, &rterm) {
+        (Term::Literal(a), Term::Literal(b)) => exact_decimal_ordering(&a.value, &b.value),
+        _ => None,
+    });
     let ok = if pred == MATH_GREATER_THAN {
         exact.map_or(l.value > r.value, Ordering::is_gt)
     } else if pred == MATH_LESS_THAN {
@@ -8261,11 +8266,7 @@ fn math_comparison_holds(
         // holds for it against everything. The raw `f64::EPSILON` fudge this
         // replaces called distinct decimals (0.30000000000000004 vs 0.3)
         // equal and left NaN neither equal nor unequal to 5.
-        let ord = exact.or_else(|| match (&lterm, &rterm) {
-            (Term::Literal(a), Term::Literal(b)) => exact_decimal_ordering(&a.value, &b.value),
-            _ => None,
-        });
-        let equal = ord.map_or(math_values_equal(l.value, r.value), |ord| {
+        let equal = exact.map_or(math_values_equal(l.value, r.value), |ord| {
             ord == Ordering::Equal
         });
         if pred == MATH_EQUAL_TO { equal } else { !equal }
