@@ -6,7 +6,7 @@ defmodule GraphlawEx.DifferentialTest do
 
   # Gate 2: the wasm engine reached through the Elixir facade must match the
   # NATIVE graphlaw build byte for byte. The goldens `native_canonical.json`,
-  # `native_sparql.json` and `id.blake3` are minted by running the same ABI
+  # `native_sparql.json` and `id.sha512` are minted by running the same ABI
   # requests through native `graphlaw::abi::call_json`
   # (`cargo run --example golden_mint -- <golden_dir>` in the parent repo), not
   # derived by hand. Real engine, no mocks. A missing engine fails closed when
@@ -50,14 +50,14 @@ defmodule GraphlawEx.DifferentialTest do
     assert result.quads == native["quads"]
   end
 
-  test "BLAKE3 content id equals native output and the minted id.blake3" do
+  test "SHA-512 content id equals native output and the minted id.sha512" do
     native = native("native_canonical.json")
     assert {:ok, result} = API.canonical(data: golden("data.ttl"))
     assert result.id == native["id"]
     assert result.id == String.trim(golden("id.sha512"))
   end
 
-  test "canonical id from the engine loaded under the real manifest sha256 pin equals id.blake3" do
+  test "canonical id from the engine loaded under the real manifest sha256 pin equals id.sha512" do
     manifest =
       Path.expand("../priv/graphlaw/MANIFEST.json", __DIR__) |> File.read!() |> Jason.decode!()
 
