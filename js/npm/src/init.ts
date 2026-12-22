@@ -1,8 +1,12 @@
 // init.ts — loads, integrity-checks, and instantiates the engine once.
-import { blake3Hex } from './blake3.js';
 import { GraphlawInitError, GraphlawIntegrityError } from './errors.js';
-import { WASM_BLAKE3 } from './generated/artifact-meta.js';
+import { WASM_SHA512 } from './generated/artifact-meta.js';
 import type { WasmAbi } from './wire.js';
+
+async function sha512Hex(bytes: Uint8Array): Promise<string> {
+  const digest = await globalThis.crypto.subtle.digest('SHA-512', new Uint8Array(bytes));
+  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
+}
 
 /** Host runtime used to load and instantiate the wasm module. */
 export type GraphlawRuntime = 'node' | 'web';
@@ -42,9 +46,8 @@ export async function initGraphlaw(options: GraphlawInitOptions = {}): Promise<W
     const rt = await loadRuntime(options.runtime ?? (isWeb ? 'web' : 'node'));
     const bytes = options.wasmBytes ?? (await rt.loadWasmBytes());
     if (!options.skipDigestCheck) {
-      // ABI v1 holdover: verifies generated artifact-meta pin until scripts/build.mjs and artifact-meta.ts migrate to SHA-512.
-      const actual = blake3Hex(bytes);
-      if (actual !== WASM_BLAKE3) throw new GraphlawIntegrityError(WASM_BLAKE3, actual);
+      const actual = await sha512Hex(bytes);
+      if (actual !== WASM_SHA512) throw new GraphlawIntegrityError(WASM_SHA512, actual);
     }
     try {
       return await rt.instantiateFromBytes(bytes);
@@ -57,4 +60,4 @@ export async function initGraphlaw(options: GraphlawInitOptions = {}): Promise<W
   return promise;
 }
 
-export { GraphlawInitError, GraphlawIntegrityError };
+export { GraphlawInitError, GraphlawIntegrityError, WASM_SHA512 };

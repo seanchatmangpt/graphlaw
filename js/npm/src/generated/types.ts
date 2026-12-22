@@ -1,5 +1,5 @@
 // GENERATED from registry/capability-registry.json
-// registry_blake3: blake3:6e1103673508ade20f2276e93c7c948dd4f7c31689a25a325fac4a308856035d
+// registry_sha512: sha512:0dbb057943056236933cab7cb5c89446b8f4adcf910c6701c0305642f4fd87cf5f0a8e41ba3942d8fd8c3f056c0cb4761f6e52fbc2523d54fe5ba80aba741155
 // Do not edit by hand; run `npm run gen` to regenerate.
 
 import type { DataSpec, Term } from '../types.js';
@@ -105,15 +105,15 @@ export interface Receipt {
   /** Lease id when the step ran under a lease. */
   lease_id?: string | null;
   /** Plan digest for plan steps. */
-  plan_blake3?: string | null;
+  plan_sha512?: string | null;
   /** Digest of the external subject, when bound. */
-  subject_blake3?: string | null;
+  subject_sha512?: string | null;
 }
 
 /** Ed25519 attestation over a canonical payload. */
 export interface Attestation {
-  /** Lowercase hex BLAKE3 of the canonical payload. */
-  payload_blake3: string;
+  /** Full 64-byte lowercase 128-hex `sha512:` digest of the canonical payload. */
+  payload_sha512: string;
   /** Identifier of the signing key. */
   key_id: string;
   /** Lowercase hex Ed25519 signature over the payload. */
@@ -179,11 +179,11 @@ export type PolicyRefusalKind = "MissingEntry" | "InventedOutcome" | "BadMass" |
 export const PolicyRefusalKind_VALUES = ["MissingEntry", "InventedOutcome", "BadMass", "DeadEnd", "Malformed"] as const;
 
 /** Refusal kinds (error.kind). */
-export type RefusalKind = "NotSemanticContent" | "Ambiguous" | "EngineRejected" | "Unsupported" | "ResourceLimit";
-export const REFUSAL_KIND_VALUES = ["NotSemanticContent", "Ambiguous", "EngineRejected", "Unsupported", "ResourceLimit"] as const;
+export type RefusalKind = "NotSemanticContent" | "Ambiguous" | "EngineRejected" | "Unsupported" | "ResourceLimit" | "TierMismatch" | "DuckDb" | "BareSql" | "Fuse" | "ShaclJs";
+export const REFUSAL_KIND_VALUES = ["NotSemanticContent", "Ambiguous", "EngineRejected", "Unsupported", "ResourceLimit", "TierMismatch", "DuckDb", "BareSql", "Fuse", "ShaclJs"] as const;
 
 /** Refusal detail codes (error.details.code). */
-export type RefusalCode = "Refused" | "ResourceLimit" | "PlanRefused" | "ReceiptRequired" | "ReceiptRefused" | "LeaseRefused" | "NotAdmitted" | "DuckDb" | "UnverifiedLeaseRefused" | "PolicyRefused";
+export type RefusalCode = "Refused" | "ResourceLimit" | "PlanRefused" | "ReceiptRequired" | "ReceiptRefused" | "LeaseRefused" | "NotAdmitted" | "DuckDb" | "UnverifiedLeaseRefused" | "PolicyRefused" | "CarrierRefused" | "CarrierUnsupportedCodec" | "N3-PROOF-INVALID" | "ENTAIL-INCONSISTENT" | "REASONER-UNSATISFIABLE" | "REASONER-UNDECIDED" | "EXPLAIN-NOT-DERIVED" | "EXPLAIN-EXISTENTIAL" | "EXPLAIN-BACKWARD-DISAGREEMENT" | "EXPLAIN-UNCHECKED" | "SparqlUpdateLoadRefused" | "SparqlUpdateServiceRefused" | "SHAPES-SCHEMA-COMPILE-REFUSED" | "SHAPES-SCHEMA-NAMESPACE-REFUSED" | "SHAPES-SCHEMA-SHAPES-REFUSED" | "SHAPES-SCHEMA-EMIT-REFUSED" | "SHAPES-SCHEMA-IMPORT-REFUSED" | "Fuse";
 
 /** Backend engines. */
 export type Engine = "PurRdf" | "FrozenDuckdb";
@@ -220,9 +220,9 @@ export interface CapabilitiesResponse {
   /** Registry schema id; absent on engines older than v26.9.29. */
   registry_schema?: string;
   /** Registry digest; absent on engines older than v26.9.29. */
-  registry_blake3?: string;
+  registry_sha512?: string;
   /** Surface digest; absent on engines older than v26.9.29. */
-  surface_blake3?: string;
+  surface_sha512?: string;
 }
 
 /** Route text to a dialect and owning engine without parsing it. */
@@ -501,5 +501,641 @@ export interface PolicyResponse {
   entries?: string[][];
   /** Admitted policy as N-Triples. */
   ntriples?: string;
+}
+
+/** Project YAML/JSON/TOML/Markdown source into a lossless RDF byte cover and prove the round trip. */
+export interface Carrier_projectRequest {
+  /** Carrier codec. */
+  codec: string;
+  /** Source text. */
+  text: string;
+  /** Source label. */
+  source?: string;
+  /** Tighten the source-byte cap. */
+  max_source_bytes?: number | null;
+}
+
+/** Success response for carrier_project. */
+export interface Carrier_projectResponse {
+  /** Canonical codec name. */
+  codec?: string;
+  /** Cover root IRI. */
+  root?: string;
+  /** Cover as N-Quads. */
+  nquads?: string;
+  /** Quad count. */
+  quads?: number;
+  /** Source byte length. */
+  source_bytes?: number;
+  /** Cover decoded back to the exact source bytes. */
+  roundtrip?: boolean;
+}
+
+/** Reconstruct source bytes from a carrier cover. */
+export interface Carrier_decodeRequest {
+  /** Carrier codec. */
+  codec: string;
+  /** Cover root IRI. */
+  root: string;
+  /** Data to operate on: an object {text, dialect?, hint?, base?}; the dialect is sniffed when omitted. */
+  data: DataSpec;
+}
+
+/** Success response for carrier_decode. */
+export interface Carrier_decodeResponse {
+  /** Canonical codec name. */
+  codec?: string;
+  /** Decoded source text. */
+  text?: string;
+  /** Decoded byte length. */
+  bytes?: number;
+}
+
+/** Write a dataset as five in-memory Parquet tables plus a source manifest. */
+export interface Columnar_projectRequest {
+  /** Data to operate on: an object {text, dialect?, hint?, base?}; the dialect is sniffed when omitted. */
+  data: DataSpec;
+}
+
+/** Success response for columnar_project. */
+export interface Columnar_projectResponse {
+  /** Base64 Parquet bytes keyed by table name. */
+  files?: unknown;
+  /** Per-table rows/bytes/SHA-512, total_bytes, source_manifest_b64, source_manifest_sha512. */
+  manifest?: unknown;
+  /** No losses reported. */
+  lossless?: boolean;
+}
+
+/** Read five base64 Parquet tables back to N-Quads. */
+export interface Columnar_readRequest {
+  /** Base64 Parquet text keyed by table name (all five required). */
+  files: unknown;
+}
+
+/** Success response for columnar_read. */
+export interface Columnar_readResponse {
+  /** Dataset as N-Quads. */
+  nquads?: string;
+  /** Quad count. */
+  quads?: number;
+  /** Blob count. */
+  blobs?: number;
+  /** Total blob bytes. */
+  blob_bytes?: number;
+  /** No losses reported. */
+  lossless?: boolean;
+}
+
+/** Symmetric concise bounded description of a subject. */
+export interface DescribeRequest {
+  /** Data to operate on: an object {text, dialect?, hint?, base?}; the dialect is sniffed when omitted. */
+  data: DataSpec;
+  /** Subject IRI. */
+  subject: string;
+}
+
+/** Success response for describe. */
+export interface DescribeResponse {
+  /** Description as N-Quads. */
+  nquads?: string;
+  /** Quad count. */
+  quads?: number;
+}
+
+/** Term, subject, predicate, object and graph statistics of a dataset. */
+export interface Dataset_statisticsRequest {
+  /** Data to operate on: an object {text, dialect?, hint?, base?}; the dialect is sniffed when omitted. */
+  data: DataSpec;
+}
+
+/** Success response for dataset_statistics. */
+export interface Dataset_statisticsResponse {
+  /** Quad count. */
+  quads?: number;
+  /** Term count. */
+  terms?: number;
+  /** Canonical statement lines. */
+  serialized_statements?: number;
+  /** Distinct subjects. */
+  distinct_subjects?: number;
+  /** Distinct predicates. */
+  distinct_predicates?: number;
+  /** Distinct objects. */
+  distinct_objects?: number;
+  /** Named graphs. */
+  named_graphs?: string[];
+  /** Quads in the default graph. */
+  default_graph_quads?: number;
+  /** Quad count per predicate. */
+  predicate_counts?: unknown;
+}
+
+/** Parse SSSOM TSV into a mapping set with validation diagnostics. */
+export interface Sssom_parseRequest {
+  /** SSSOM TSV. */
+  text: string;
+  /** Also return the mapping set as N-Quads. */
+  rdf?: boolean;
+}
+
+/** Success response for sssom_parse. */
+export interface Sssom_parseResponse {
+  /** Mapping set metadata. */
+  meta?: unknown;
+  /** Mappings. */
+  mappings?: Record<string, unknown>[];
+  /** Validation diagnostics: {severity, code, message, instance, check}. */
+  diagnostics?: Record<string, unknown>[];
+  /** RDF projection; present when rdf is true. */
+  nquads?: string;
+}
+
+/** Serialize a mapping set to SSSOM TSV. */
+export interface Sssom_serializeRequest {
+  /** Mappings: {subject_id, predicate_id, object_id, mapping_justification, ...}. */
+  mappings: Record<string, unknown>[];
+  /** Mapping set metadata. */
+  meta?: unknown;
+}
+
+/** Success response for sssom_serialize. */
+export interface Sssom_serializeResponse {
+  /** SSSOM TSV. */
+  text?: string;
+}
+
+/** Compute the owl:imports closure over caller-supplied documents (offline only). */
+export interface Imports_closureRequest {
+  /** Data to operate on: an object {text, dialect?, hint?, base?}; the dialect is sniffed when omitted. */
+  data: DataSpec;
+  /** Map of import IRI to data spec. */
+  documents?: unknown | null;
+  /** Must be absent or false; remote fetch is refused. */
+  fetch?: boolean;
+}
+
+/** Success response for imports_closure. */
+export interface Imports_closureResponse {
+  /** Imports resolved from documents, in visit order. */
+  resolved?: string[];
+  /** Imports with no supplied document. */
+  unresolved?: string[];
+  /** [from, to] import edges. */
+  edges?: string[][];
+}
+
+/** RFC 3986/3987 parse, normalize, resolve, CURIE expand/compact, host and BCP 47 langtag batch actions. */
+export interface IriRequest {
+  /** Action. */
+  action: string;
+  /** Input strings. */
+  inputs: string[];
+  /** Base IRI; required for resolve. */
+  base?: string;
+  /** Prefix to namespace map; required for expand and compact. */
+  prefixes?: unknown;
+}
+
+/** Success response for iri. */
+export interface IriResponse {
+  /** Action performed. */
+  action?: string;
+  /** Result count. */
+  count?: number;
+  /** Per-item results; a malformed item is {ok:false, code, message}. */
+  results?: Record<string, unknown>[];
+}
+
+/** Semi-naive Datalog with per-row search-completeness evidence. */
+export interface Datalog_evidenceRequest {
+  /** Rules: {head, body}; terms starting with ? are variables. */
+  rules: Record<string, unknown>[];
+  /** Ground facts as [subject, predicate, object] strings. */
+  facts: string[][];
+  /** Declared negation-scope completeness. */
+  completeness?: string;
+  /** Whether closure is declared. */
+  closure_declared?: boolean;
+}
+
+/** Success response union for datalog_evidence, discriminated by outcome. */
+export type Datalog_evidenceResponse =
+  | (Datalog_evidenceComplete)
+  | (Datalog_evidenceUndetermined)
+;
+/** Success response for datalog_evidence (complete). */
+export interface Datalog_evidenceComplete {
+  outcome: "complete";
+  /** Facts in the fixpoint. */
+  count?: number;
+  /** Sorted fixpoint facts. */
+  facts?: string[][];
+  /** {rows, complete, undetermined, not_evaluated, scope}. */
+  evidence?: unknown;
+}
+
+/** Success response for datalog_evidence (undetermined). */
+export interface Datalog_evidenceUndetermined {
+  outcome: "undetermined";
+  /** Rule at which evaluation stayed undetermined. */
+  rule?: unknown;
+  /** Undetermined site. */
+  site?: string;
+}
+
+
+/** SLG-tabled backward resolution of a goal; every answer proof is re-checked. */
+export interface Datalog_checkRequest {
+  /** Rules: {head, body}; terms starting with ? are variables. */
+  rules: Record<string, unknown>[];
+  /** Ground facts as [subject, predicate, object] strings. */
+  facts: string[][];
+  /** Goal triple [s, p, o]. */
+  goal: string[];
+}
+
+/** Success response for datalog_check. */
+export interface Datalog_checkResponse {
+  /** complete or partial. */
+  status?: string;
+  /** Answer count. */
+  count?: number;
+  /** Answers: {atom, bindings, derivation_id, checked}. */
+  answers?: Record<string, unknown>[];
+}
+
+/** Predicate stratification of a Datalog rule program. */
+export interface Datalog_strataRequest {
+  /** Rules: {head, body}; terms starting with ? are variables. */
+  rules: Record<string, unknown>[];
+}
+
+/** Success response for datalog_strata. */
+export interface Datalog_strataResponse {
+  /** Predicate to stratum level. */
+  strata?: unknown;
+  /** Highest stratum. */
+  max_stratum?: number;
+}
+
+/** Run bounded N3 reasoning and return the proof as N3 text in the pe: vocabulary. */
+export interface N3_proveRequest {
+  /** Notation3 document. */
+  text: string;
+  /** Source label. */
+  label?: string;
+}
+
+/** Success response for n3_prove. */
+export interface N3_proveResponse {
+  /** Proof as N3. */
+  proof?: string;
+  /** Source label. */
+  label?: string;
+  /** Derived fact count. */
+  derived?: number;
+  /** Proof step count. */
+  steps?: number;
+}
+
+/** Re-perform every step of an N3 proof against its source under the hardened CheckPolicy. */
+export interface N3_checkRequest {
+  /** N3 source program. */
+  source: string;
+  /** Proof document. */
+  proof: string;
+  /** Source label. */
+  label?: string;
+}
+
+/** Success response for n3_check. */
+export interface N3_checkResponse {
+  /** Always true on ok; an invalid proof is a refusal. */
+  valid?: boolean;
+  /** Steps. */
+  steps?: number;
+  /** Verified steps. */
+  verified?: number;
+  /** {kind, conclusion}. */
+  obligations?: Record<string, unknown>[];
+  /** {condition, conclusion, detail}. */
+  failures?: Record<string, unknown>[];
+  /** Counts by kind. */
+  counts?: unknown;
+}
+
+/** Materialize an entailment regime and return the full ReasoningReport. */
+export interface Entail_reportRequest {
+  /** Data to operate on: an object {text, dialect?, hint?, base?}; the dialect is sniffed when omitted. */
+  data: DataSpec;
+  /** Entailment regime. */
+  regime: string;
+  /** Narrow the stored-fact cap. */
+  max_stored_facts?: number;
+  /** Narrow the join-step cap. */
+  max_join_steps?: number;
+}
+
+/** Success response for entail_report. */
+export interface Entail_reportResponse {
+  /** Regime name. */
+  regime?: string;
+  /** exact, exact-within-boundaries or sound-incomplete. */
+  completeness?: string;
+  /** Rules not applied. */
+  missing_rules?: string[];
+  /** {rule, count}. */
+  rules_fired?: Record<string, unknown>[];
+  /** Boundary constructs. */
+  boundaries?: string[];
+  /** Extensions. */
+  extensions?: string[];
+  /** Contract hash. */
+  contract_hash?: string;
+  /** Withheld surrogate count. */
+  withheld_surrogates?: unknown;
+  /** {join_steps, stored_facts, term_arena_bytes}. */
+  budget?: unknown;
+  /** Termination cause; null when none. */
+  termination?: unknown;
+  /** Inconsistency rule; null when none. */
+  inconsistency?: unknown;
+  /** Quads added. */
+  added?: number;
+  /** Closure quad count. */
+  closure_quads?: number;
+}
+
+/** Description-Logic reasoner services, each with its DlCertificate. */
+export interface Reason_checkRequest {
+  /** Data to operate on: an object {text, dialect?, hint?, base?}; the dialect is sniffed when omitted. */
+  data: DataSpec;
+  /** Reasoner service. */
+  service: string;
+  /** Class IRI; required for satisfiability and instances. */
+  class?: string;
+}
+
+/** Success response for reason_check. */
+export interface Reason_checkResponse {
+  /** Service run. */
+  service?: string;
+  /** DlCertificate. */
+  certificate?: unknown;
+  /** true, false or unknown. */
+  verdict?: string;
+  /** classify only. */
+  subsumptions?: (Term | null)[][];
+  /** classify only. */
+  equivalences?: (Term | null)[][];
+  /** classify only. */
+  unsatisfiable?: Term[];
+  /** realize only. */
+  types?: (Term | null)[][];
+  /** instances only. */
+  instances?: Term[];
+}
+
+/** A re-checked ChaseProof for one conclusion triple. */
+export interface Entail_explainRequest {
+  /** Data to operate on: an object {text, dialect?, hint?, base?}; the dialect is sniffed when omitted. */
+  data: DataSpec;
+  /** Entailment regime. */
+  regime: string;
+  /** Subject IRI. */
+  subject: string;
+  /** Predicate IRI. */
+  predicate: string;
+  /** Object IRI. */
+  object: string;
+  /** Graph IRI. */
+  graph?: string;
+  /** Narrow the stored-fact cap. */
+  max_stored_facts?: number;
+  /** Narrow the join-step cap. */
+  max_join_steps?: number;
+}
+
+/** Success response for entail_explain. */
+export interface Entail_explainResponse {
+  /** Regime token. */
+  regime?: string;
+  /** {subject, predicate, object}. */
+  conclusion?: unknown;
+  /** Asserted rather than inferred. */
+  asserted?: boolean;
+  /** Proof steps. */
+  steps?: unknown;
+  /** Rules used. */
+  rules?: string[];
+  /** Backward-resolution status. */
+  backward?: string;
+  /** Proof digest (hex). */
+  digest?: string;
+  /** Always true. */
+  checked?: boolean;
+  /** Fact re-derived by the checker. */
+  derived?: unknown;
+}
+
+/** Cold certify report for a SHACL shapes graph. */
+export interface Shapes_lintRequest {
+  /** Shapes graph as Turtle. */
+  shapes: string;
+  /** Base IRI. */
+  base?: string;
+}
+
+/** Success response for shapes_lint. */
+export interface Shapes_lintResponse {
+  /** No findings. */
+  clean?: boolean;
+  /** Finding count. */
+  findings?: unknown;
+  /** Load error; null when none. */
+  load_error?: unknown;
+  /** SHACL-SHACL results. */
+  shacl_shacl?: Record<string, unknown>[];
+  /** {rule, shape, message}. */
+  diagnostics?: Record<string, unknown>[];
+  /** Unexecuted count; null when none. */
+  unexecuted?: unknown;
+  /** Unanchored import count. */
+  unanchored_imports?: number;
+  /** Rendered report. */
+  report?: string;
+}
+
+/** Dated SHACL law identities and optional SPARQL query admission under a law. */
+export interface Shapes_profileRequest {
+  /** SHACL profile id; defaults to the legacy profile. */
+  profile?: string;
+  /** SPARQL query to test for admission. */
+  query?: string;
+  /** Query purpose; required with query. */
+  purpose?: string;
+  /** Pre-bound parameter names. */
+  parameters?: string[] | null;
+}
+
+/** Success response for shapes_profile. */
+export interface Shapes_profileResponse {
+  /** Selected profile identity. */
+  profile?: unknown;
+  /** All known profiles. */
+  profiles?: Record<string, unknown>[];
+  /** true, false, or null when no query was given. */
+  admitted?: unknown;
+  /** {reason, variable, message}, or null. */
+  refusal?: unknown;
+}
+
+/** Run the SHACL-AF rule processor under explicit resource limits. */
+export interface Shapes_rulesRequest {
+  /** Shapes graph as Turtle. */
+  shapes: string;
+  /** Data to operate on: an object {text, dialect?, hint?, base?}; the dialect is sniffed when omitted. */
+  data: DataSpec;
+  /** Base IRI. */
+  base?: string;
+  /** Narrowing limits: max_term_generating_rounds, max_generated_terms, max_stored_facts, max_join_steps. */
+  limits?: unknown | null;
+}
+
+/** Success response for shapes_rules. */
+export interface Shapes_rulesResponse {
+  /** Inferred triple count. */
+  inferred?: number;
+  /** Inferred triples as N-Triples. */
+  ntriples?: string;
+  /** Contract hash. */
+  contract_hash?: string;
+}
+
+/** Ontology-aware SHACL to JSON Schema/OpenAPI compilation with coverage manifest. */
+export interface Shapes_compileRequest {
+  /** Shapes graph as Turtle. */
+  shapes: string;
+  /** Primary namespace prefix. */
+  primary_prefix: string;
+  /** Prefix to namespace map. */
+  prefixes?: unknown;
+  /** Schema surface mode. */
+  mode?: string;
+  /** Ontology; required for ontology_complete. */
+  ontology?: DataSpec;
+  /** Base IRI. */
+  base?: string;
+}
+
+/** Success response for shapes_compile. */
+export interface Shapes_compileResponse {
+  /** Compilation cache key. */
+  key?: string;
+  /** Mode used. */
+  mode?: string;
+  /** Coverage manifest. */
+  coverage?: unknown;
+  /** Class-expression manifest; null when absent. */
+  class_expressions?: unknown;
+  /** JSON Schema text. */
+  schema_json?: string;
+  /** OpenAPI text. */
+  openapi_json?: string;
+  /** Loss ledger. */
+  losses?: unknown;
+}
+
+/** Compile shapes then project to LinkML, TypeScript, GraphQL or Pydantic. */
+export interface Shapes_emitRequest {
+  /** Emit format. */
+  format: string;
+  /** Schema name. */
+  name: string;
+  /** Docstring. */
+  docstring: string;
+  /** Module docstring; defaults to docstring. */
+  module_docstring?: string;
+  /** GraphQL fallback scalar. */
+  fallback_scalar?: string;
+  /** LinkML config {schema_id, default_prefix, prefixes}; required for linkml. */
+  linkml?: unknown;
+  /** Shapes graph as Turtle. */
+  shapes: string;
+  /** Primary namespace prefix. */
+  primary_prefix: string;
+  /** Prefix to namespace map. */
+  prefixes?: unknown;
+  /** Schema surface mode. */
+  mode?: string;
+  /** Ontology; required for ontology_complete. */
+  ontology?: DataSpec;
+  /** Base IRI. */
+  base?: string;
+}
+
+/** Success response for shapes_emit. */
+export interface Shapes_emitResponse {
+  /** Format emitted. */
+  format?: string;
+  /** Compilation cache key. */
+  key?: string;
+  /** Artifact path to text. */
+  artifacts?: unknown;
+  /** Format-specific details (model_paths, element_names). */
+  details?: unknown;
+  /** Emit loss ledger. */
+  losses?: unknown;
+  /** Compile loss ledger. */
+  compile_losses?: unknown;
+}
+
+/** Import JSON Schema or LinkML back to SHACL shapes. */
+export interface Shapes_importRequest {
+  /** Import format. */
+  format: string;
+  /** Schema text. */
+  schema: string;
+  /** Primary namespace prefix. */
+  primary_prefix: string;
+  /** Prefix to namespace map. */
+  prefixes?: unknown;
+  /** Datatype IRI overrides: string, boolean, integer, number, date_time, date, time, uri. */
+  datatypes?: unknown;
+}
+
+/** Success response for shapes_import. */
+export interface Shapes_importResponse {
+  /** Format imported. */
+  format?: string;
+  /** Imported node shapes. */
+  shape_count?: number;
+  /** {id, property_shapes, constraints}. */
+  shapes?: Record<string, unknown>[];
+  /** Loss ledger. */
+  losses?: unknown;
+}
+
+/** Atomic SPARQL 1.1 Update over the in-memory dataset; LOAD and SERVICE are refused. */
+export interface Sparql_updateRequest {
+  /** Data to operate on: an object {text, dialect?, hint?, base?}; the dialect is sniffed when omitted. */
+  data: DataSpec;
+  /** SPARQL Update text. */
+  update: string;
+  /** Base IRI. */
+  base?: string;
+}
+
+/** Success response for sparql_update. */
+export interface Sparql_updateResponse {
+  /** Operation count. */
+  operations?: number;
+  /** Quads before. */
+  quads_before?: number;
+  /** Quads after. */
+  quads?: number;
+  /** Resulting dataset as N-Quads. */
+  nquads?: string;
 }
 

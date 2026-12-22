@@ -3,7 +3,7 @@
 // priv/graphlaw.wasm artifact (copied to wasm/ by scripts/build.mjs), no mocks.
 import { describe, expect, it } from 'vitest';
 import { initGraphlaw, GraphlawInitError, GraphlawIntegrityError } from '../src/init.js';
-import { WASM_BLAKE3 } from '../src/generated/artifact-meta.js';
+import { WASM_SHA512 } from '../src/generated/artifact-meta.js';
 
 // Not a wasm module: WebAssembly.compile rejects it, so the sha-skipped path
 // fails inside instantiateFromBytes with GraphlawInitError (compile error cause).
@@ -65,7 +65,7 @@ describe('initGraphlaw failure paths', () => {
 
   it('reports the pinned digest in the mismatch error', async () => {
     const err = await initGraphlaw({ wasmBytes: GARBAGE_BYTES }).catch((e: unknown) => e);
-    expect((err as GraphlawIntegrityError).expected).toBe(WASM_BLAKE3);
+    expect((err as GraphlawIntegrityError).expected).toBe(WASM_SHA512);
   });
 
   it('fails in instantiate, not the digest gate, for tampered bytes with skipDigestCheck', async () => {
