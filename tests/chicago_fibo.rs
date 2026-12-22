@@ -413,7 +413,7 @@ fn fibo_identity_base_plan_admits() {
     case(
         "fibo_identity_base_plan_admits",
         r####"{"op":"law","data":{"text":"@prefix tx: <https://spec.edmcouncil.org/fibo/ontology/FND/TransactionsExt/MarketTransactions/> . @prefix ctr: <https://spec.edmcouncil.org/fibo/ontology/FND/Agreements/Contracts/> . @prefix rea: <https://spec.edmcouncil.org/fibo/ontology/FND/TransactionsExt/REATransactions/> . @prefix cur: <https://spec.edmcouncil.org/fibo/ontology/FND/Accounting/CurrencyAmount/> . @prefix iso: <https://spec.edmcouncil.org/fibo/ontology/FND/Accounting/ISO4217-CurrencyCodes/> . @prefix fin: <https://chicago.graphlaw.dev/fin#> . @prefix id: <https://chicago.graphlaw.dev/fin/id#> . id:tx-usd-25m ctr:hasCounterparty id:party-globex ; rea:transactedUnder id:contract-c1 ; tx:consideration id:amt-1 . id:contract-c1 fin:partOfMasterAgreement id:ma-1 . id:amt-1 cur:hasCurrency iso:USD ; fin:amountMicros 25000000000000 .","dialect":"turtle"},"steps":[{"step":"plan","plan":{"actions":[{"name":"prepare-settlement-tx-usd-25m","pre":"<https://chicago.graphlaw.dev/fin/id#tx-usd-25m> <https://spec.edmcouncil.org/fibo/ontology/FND/Agreements/Contracts/hasCounterparty> <https://chicago.graphlaw.dev/fin/id#party-globex> .\n<https://chicago.graphlaw.dev/fin/id#tx-usd-25m> <https://spec.edmcouncil.org/fibo/ontology/FND/TransactionsExt/REATransactions/transactedUnder> <https://chicago.graphlaw.dev/fin/id#contract-c1> .\n<https://chicago.graphlaw.dev/fin/id#contract-c1> <https://chicago.graphlaw.dev/fin#partOfMasterAgreement> <https://chicago.graphlaw.dev/fin/id#ma-1> .\n<https://chicago.graphlaw.dev/fin/id#amt-1> <https://spec.edmcouncil.org/fibo/ontology/FND/Accounting/CurrencyAmount/hasCurrency> <https://spec.edmcouncil.org/fibo/ontology/FND/Accounting/ISO4217-CurrencyCodes/USD> .\n<https://chicago.graphlaw.dev/fin/id#amt-1> <https://chicago.graphlaw.dev/fin#amountMicros> \"25000000000000\"^^<http://www.w3.org/2001/XMLSchema#integer> .","add":"<https://chicago.graphlaw.dev/fin/id#tx-usd-25m> <https://chicago.graphlaw.dev/fin#status> <https://chicago.graphlaw.dev/fin#settlementPrepared> .","del":""}],"goal":"<https://chicago.graphlaw.dev/fin/id#tx-usd-25m> <https://chicago.graphlaw.dev/fin#status> <https://chicago.graphlaw.dev/fin#settlementPrepared> ."}}],"unverified_lease":true,"now_unix":1000,"lease":{"id":"lease-fin-1","holder":"agent-fin","ceiling":"select","scope":["admit:plan"],"expires_unix":2000}}"####,
-        r####"[{"ptr":"/ok","eq":true},{"ptr":"/receipts","len":1},{"ptr":"/receipts/0/lease_id","eq":"lease-fin-1"},{"ptr":"/receipts/0/step","eq":"plan-action"},{"ptr":"/receipts/0/parent","eq":"blake3:1164d064afff884c980548343a4cae1fd94ff6298d5281857eb73b615afb8773"},{"ptr":"/nquads","contains":"<https://chicago.graphlaw.dev/fin/id#tx-usd-25m> <https://chicago.graphlaw.dev/fin#status> <https://chicago.graphlaw.dev/fin#settlementPrepared> ."}]"####,
+        r####"[{"ptr":"/ok","eq":true},{"ptr":"/receipts","len":1},{"ptr":"/receipts/0/lease_id","eq":"lease-fin-1"},{"ptr":"/receipts/0/step","eq":"plan-action"},{"ptr":"/receipts/0/parent","eq":"sha512:c2e2ef535427965dd4da235420d09c9a807152ba340348ee88e00480438fa8f51dfc72e4b61b14e425bcd03db91d022af89e9b4d3f2b0e6133daff32680c7d3a"},{"ptr":"/nquads","contains":"<https://chicago.graphlaw.dev/fin/id#tx-usd-25m> <https://chicago.graphlaw.dev/fin#status> <https://chicago.graphlaw.dev/fin#settlementPrepared> ."}]"####,
         None,
         None,
         None,
@@ -515,12 +515,12 @@ fn fibo_identity_counterparty_change_moves_rdfc_digest() {
     case(
         "fibo_identity_counterparty_change_moves_rdfc_digest",
         r####"{"op":"canonical","data":{"text":"@prefix tx: <https://spec.edmcouncil.org/fibo/ontology/FND/TransactionsExt/MarketTransactions/> . @prefix ctr: <https://spec.edmcouncil.org/fibo/ontology/FND/Agreements/Contracts/> . @prefix rea: <https://spec.edmcouncil.org/fibo/ontology/FND/TransactionsExt/REATransactions/> . @prefix cur: <https://spec.edmcouncil.org/fibo/ontology/FND/Accounting/CurrencyAmount/> . @prefix iso: <https://spec.edmcouncil.org/fibo/ontology/FND/Accounting/ISO4217-CurrencyCodes/> . @prefix fin: <https://chicago.graphlaw.dev/fin#> . @prefix id: <https://chicago.graphlaw.dev/fin/id#> . id:tx-usd-25m ctr:hasCounterparty id:party-globex ; rea:transactedUnder id:contract-c1 ; tx:consideration id:amt-1 . id:contract-c1 fin:partOfMasterAgreement id:ma-1 . id:amt-1 cur:hasCurrency iso:USD ; fin:amountMicros 25000000000000 .","dialect":"turtle"}}"####,
-        r####"[{"ptr":"/ok","eq":true},{"ptr":"/id","eq":"blake3:1164d064afff884c980548343a4cae1fd94ff6298d5281857eb73b615afb8773"}]"####,
+        r####"[{"ptr":"/ok","eq":true},{"ptr":"/id","eq":"sha512:c2e2ef535427965dd4da235420d09c9a807152ba340348ee88e00480438fa8f51dfc72e4b61b14e425bcd03db91d022af89e9b4d3f2b0e6133daff32680c7d3a"}]"####,
         Some(
             r####"{"op":"canonical","data":{"text":"@prefix tx: <https://spec.edmcouncil.org/fibo/ontology/FND/TransactionsExt/MarketTransactions/> . @prefix ctr: <https://spec.edmcouncil.org/fibo/ontology/FND/Agreements/Contracts/> . @prefix rea: <https://spec.edmcouncil.org/fibo/ontology/FND/TransactionsExt/REATransactions/> . @prefix cur: <https://spec.edmcouncil.org/fibo/ontology/FND/Accounting/CurrencyAmount/> . @prefix iso: <https://spec.edmcouncil.org/fibo/ontology/FND/Accounting/ISO4217-CurrencyCodes/> . @prefix fin: <https://chicago.graphlaw.dev/fin#> . @prefix id: <https://chicago.graphlaw.dev/fin/id#> . id:tx-usd-25m ctr:hasCounterparty id:party-initech ; rea:transactedUnder id:contract-c1 ; tx:consideration id:amt-1 . id:contract-c1 fin:partOfMasterAgreement id:ma-1 . id:amt-1 cur:hasCurrency iso:USD ; fin:amountMicros 25000000000000 .","dialect":"turtle"}}"####,
         ),
         Some(
-            r####"[{"ptr":"/ok","eq":true},{"ptr":"/id","eq":"blake3:70a38bcf972c9af27ffdf8a7db71f12007d2887d747822980e694fc6f2639c38"}]"####,
+            r####"[{"ptr":"/ok","eq":true},{"ptr":"/id","eq":"sha512:6209205ea465848a4464b0ef43b2aa39d1ae13e7636ddc20e410cf9cefadd9a15d45bf43e4a153c6c3d240ee8eef6585dba1d326a9c84143012571db8231d53e"}]"####,
         ),
         Some(r####"[{"a":"/id","b":"/id","rel":"neq"}]"####),
         false,
@@ -536,12 +536,12 @@ fn fibo_identity_currency_change_moves_rdfc_digest() {
     case(
         "fibo_identity_currency_change_moves_rdfc_digest",
         r####"{"op":"canonical","data":{"text":"@prefix tx: <https://spec.edmcouncil.org/fibo/ontology/FND/TransactionsExt/MarketTransactions/> . @prefix ctr: <https://spec.edmcouncil.org/fibo/ontology/FND/Agreements/Contracts/> . @prefix rea: <https://spec.edmcouncil.org/fibo/ontology/FND/TransactionsExt/REATransactions/> . @prefix cur: <https://spec.edmcouncil.org/fibo/ontology/FND/Accounting/CurrencyAmount/> . @prefix iso: <https://spec.edmcouncil.org/fibo/ontology/FND/Accounting/ISO4217-CurrencyCodes/> . @prefix fin: <https://chicago.graphlaw.dev/fin#> . @prefix id: <https://chicago.graphlaw.dev/fin/id#> . id:tx-usd-25m ctr:hasCounterparty id:party-globex ; rea:transactedUnder id:contract-c1 ; tx:consideration id:amt-1 . id:contract-c1 fin:partOfMasterAgreement id:ma-1 . id:amt-1 cur:hasCurrency iso:USD ; fin:amountMicros 25000000000000 .","dialect":"turtle"}}"####,
-        r####"[{"ptr":"/ok","eq":true},{"ptr":"/id","eq":"blake3:1164d064afff884c980548343a4cae1fd94ff6298d5281857eb73b615afb8773"}]"####,
+        r####"[{"ptr":"/ok","eq":true},{"ptr":"/id","eq":"sha512:c2e2ef535427965dd4da235420d09c9a807152ba340348ee88e00480438fa8f51dfc72e4b61b14e425bcd03db91d022af89e9b4d3f2b0e6133daff32680c7d3a"}]"####,
         Some(
             r####"{"op":"canonical","data":{"text":"@prefix tx: <https://spec.edmcouncil.org/fibo/ontology/FND/TransactionsExt/MarketTransactions/> . @prefix ctr: <https://spec.edmcouncil.org/fibo/ontology/FND/Agreements/Contracts/> . @prefix rea: <https://spec.edmcouncil.org/fibo/ontology/FND/TransactionsExt/REATransactions/> . @prefix cur: <https://spec.edmcouncil.org/fibo/ontology/FND/Accounting/CurrencyAmount/> . @prefix iso: <https://spec.edmcouncil.org/fibo/ontology/FND/Accounting/ISO4217-CurrencyCodes/> . @prefix fin: <https://chicago.graphlaw.dev/fin#> . @prefix id: <https://chicago.graphlaw.dev/fin/id#> . id:tx-usd-25m ctr:hasCounterparty id:party-globex ; rea:transactedUnder id:contract-c1 ; tx:consideration id:amt-1 . id:contract-c1 fin:partOfMasterAgreement id:ma-1 . id:amt-1 cur:hasCurrency iso:EUR ; fin:amountMicros 25000000000000 .","dialect":"turtle"}}"####,
         ),
         Some(
-            r####"[{"ptr":"/ok","eq":true},{"ptr":"/id","eq":"blake3:d73deea5a3f31e405a1c0849b34d2cb091a75ebcfa2d6261da193ee112c87310"}]"####,
+            r####"[{"ptr":"/ok","eq":true},{"ptr":"/id","eq":"sha512:e13e36091d4ba74241fd850905a144c2a3aa37f8cadf3e93a3b0bbdcbc26f496cf93822a9cc7e8e3f01b6583bf01b7d14da133add8e9ed6b39663c058969d431"}]"####,
         ),
         Some(r####"[{"a":"/id","b":"/id","rel":"neq"}]"####),
         false,
@@ -557,12 +557,12 @@ fn fibo_identity_contract_change_moves_rdfc_digest() {
     case(
         "fibo_identity_contract_change_moves_rdfc_digest",
         r####"{"op":"canonical","data":{"text":"@prefix tx: <https://spec.edmcouncil.org/fibo/ontology/FND/TransactionsExt/MarketTransactions/> . @prefix ctr: <https://spec.edmcouncil.org/fibo/ontology/FND/Agreements/Contracts/> . @prefix rea: <https://spec.edmcouncil.org/fibo/ontology/FND/TransactionsExt/REATransactions/> . @prefix cur: <https://spec.edmcouncil.org/fibo/ontology/FND/Accounting/CurrencyAmount/> . @prefix iso: <https://spec.edmcouncil.org/fibo/ontology/FND/Accounting/ISO4217-CurrencyCodes/> . @prefix fin: <https://chicago.graphlaw.dev/fin#> . @prefix id: <https://chicago.graphlaw.dev/fin/id#> . id:tx-usd-25m ctr:hasCounterparty id:party-globex ; rea:transactedUnder id:contract-c1 ; tx:consideration id:amt-1 . id:contract-c1 fin:partOfMasterAgreement id:ma-1 . id:amt-1 cur:hasCurrency iso:USD ; fin:amountMicros 25000000000000 .","dialect":"turtle"}}"####,
-        r####"[{"ptr":"/ok","eq":true},{"ptr":"/id","eq":"blake3:1164d064afff884c980548343a4cae1fd94ff6298d5281857eb73b615afb8773"}]"####,
+        r####"[{"ptr":"/ok","eq":true},{"ptr":"/id","eq":"sha512:c2e2ef535427965dd4da235420d09c9a807152ba340348ee88e00480438fa8f51dfc72e4b61b14e425bcd03db91d022af89e9b4d3f2b0e6133daff32680c7d3a"}]"####,
         Some(
             r####"{"op":"canonical","data":{"text":"@prefix tx: <https://spec.edmcouncil.org/fibo/ontology/FND/TransactionsExt/MarketTransactions/> . @prefix ctr: <https://spec.edmcouncil.org/fibo/ontology/FND/Agreements/Contracts/> . @prefix rea: <https://spec.edmcouncil.org/fibo/ontology/FND/TransactionsExt/REATransactions/> . @prefix cur: <https://spec.edmcouncil.org/fibo/ontology/FND/Accounting/CurrencyAmount/> . @prefix iso: <https://spec.edmcouncil.org/fibo/ontology/FND/Accounting/ISO4217-CurrencyCodes/> . @prefix fin: <https://chicago.graphlaw.dev/fin#> . @prefix id: <https://chicago.graphlaw.dev/fin/id#> . id:tx-usd-25m ctr:hasCounterparty id:party-globex ; rea:transactedUnder id:contract-c2 ; tx:consideration id:amt-1 . id:contract-c2 fin:partOfMasterAgreement id:ma-1 . id:amt-1 cur:hasCurrency iso:USD ; fin:amountMicros 25000000000000 .","dialect":"turtle"}}"####,
         ),
         Some(
-            r####"[{"ptr":"/ok","eq":true},{"ptr":"/id","eq":"blake3:30893816851829321e221ff103c5b5e8c810414d1e8d660d86f97a92f545c29f"}]"####,
+            r####"[{"ptr":"/ok","eq":true},{"ptr":"/id","eq":"sha512:ef13820b7121464ab69d3e6870e71898fc0e97a851baa88a23e473ba53df3d3ffae8001ca059a0162ccda18f964fb967884daac34a9710932bdb4ecf82b49e04"}]"####,
         ),
         Some(r####"[{"a":"/id","b":"/id","rel":"neq"}]"####),
         false,
@@ -578,12 +578,12 @@ fn fibo_identity_amount_change_moves_rdfc_digest() {
     case(
         "fibo_identity_amount_change_moves_rdfc_digest",
         r####"{"op":"canonical","data":{"text":"@prefix tx: <https://spec.edmcouncil.org/fibo/ontology/FND/TransactionsExt/MarketTransactions/> . @prefix ctr: <https://spec.edmcouncil.org/fibo/ontology/FND/Agreements/Contracts/> . @prefix rea: <https://spec.edmcouncil.org/fibo/ontology/FND/TransactionsExt/REATransactions/> . @prefix cur: <https://spec.edmcouncil.org/fibo/ontology/FND/Accounting/CurrencyAmount/> . @prefix iso: <https://spec.edmcouncil.org/fibo/ontology/FND/Accounting/ISO4217-CurrencyCodes/> . @prefix fin: <https://chicago.graphlaw.dev/fin#> . @prefix id: <https://chicago.graphlaw.dev/fin/id#> . id:tx-usd-25m ctr:hasCounterparty id:party-globex ; rea:transactedUnder id:contract-c1 ; tx:consideration id:amt-1 . id:contract-c1 fin:partOfMasterAgreement id:ma-1 . id:amt-1 cur:hasCurrency iso:USD ; fin:amountMicros 25000000000000 .","dialect":"turtle"}}"####,
-        r####"[{"ptr":"/ok","eq":true},{"ptr":"/id","eq":"blake3:1164d064afff884c980548343a4cae1fd94ff6298d5281857eb73b615afb8773"}]"####,
+        r####"[{"ptr":"/ok","eq":true},{"ptr":"/id","eq":"sha512:c2e2ef535427965dd4da235420d09c9a807152ba340348ee88e00480438fa8f51dfc72e4b61b14e425bcd03db91d022af89e9b4d3f2b0e6133daff32680c7d3a"}]"####,
         Some(
             r####"{"op":"canonical","data":{"text":"@prefix tx: <https://spec.edmcouncil.org/fibo/ontology/FND/TransactionsExt/MarketTransactions/> . @prefix ctr: <https://spec.edmcouncil.org/fibo/ontology/FND/Agreements/Contracts/> . @prefix rea: <https://spec.edmcouncil.org/fibo/ontology/FND/TransactionsExt/REATransactions/> . @prefix cur: <https://spec.edmcouncil.org/fibo/ontology/FND/Accounting/CurrencyAmount/> . @prefix iso: <https://spec.edmcouncil.org/fibo/ontology/FND/Accounting/ISO4217-CurrencyCodes/> . @prefix fin: <https://chicago.graphlaw.dev/fin#> . @prefix id: <https://chicago.graphlaw.dev/fin/id#> . id:tx-usd-25m ctr:hasCounterparty id:party-globex ; rea:transactedUnder id:contract-c1 ; tx:consideration id:amt-1 . id:contract-c1 fin:partOfMasterAgreement id:ma-1 . id:amt-1 cur:hasCurrency iso:USD ; fin:amountMicros 25000000000001 .","dialect":"turtle"}}"####,
         ),
         Some(
-            r####"[{"ptr":"/ok","eq":true},{"ptr":"/id","eq":"blake3:63c910ca2be36f65583c266fa0a52f66743208e3bf741f6447b97b8b9a9fb21d"}]"####,
+            r####"[{"ptr":"/ok","eq":true},{"ptr":"/id","eq":"sha512:afd28a358241ef6bda4368e39723a3fd3c76af2b6206fb9e74f761b4ecbbbd6023a782e511fc4f4694e9e33b177c0e5b0daac8f8ee24b767eac0b4fb51fbf855"}]"####,
         ),
         Some(r####"[{"a":"/id","b":"/id","rel":"neq"}]"####),
         false,
@@ -599,12 +599,12 @@ fn fibo_master_agreement_change_moves_digest_not_verdict() {
     case(
         "fibo_master_agreement_change_moves_digest_not_verdict",
         r####"{"op":"canonical","data":{"text":"$FILE:tests/fixtures/fibo/tx_usd_25m.ttl","dialect":"turtle"}}"####,
-        r####"[{"ptr":"/ok","eq":true},{"ptr":"/id","eq":"blake3:50d91da20c01d2fbaa1ff7f28e5125e13ec0a88c1b36e8d3dff771f26b280e54"}]"####,
+        r####"[{"ptr":"/ok","eq":true},{"ptr":"/id","eq":"sha512:373d72bd69308055f5eefcb1be7e40077e3a8415fde4b0f59f2a62c3508cf3e584f21268067162c2ec38c64fbe109baa94b77564f8b47d21489c082d3a4e668f"}]"####,
         Some(
             r####"{"op":"canonical","data":{"text":"$FILE:tests/fixtures/fibo/tx_usd_25m_masterM2.ttl","dialect":"turtle"}}"####,
         ),
         Some(
-            r####"[{"ptr":"/ok","eq":true},{"ptr":"/id","eq":"blake3:9dda69cf934dac4d53ba7b3fb2d68e74e51bff6965abefcc67f84d0ef1f5d7e5"}]"####,
+            r####"[{"ptr":"/ok","eq":true},{"ptr":"/id","eq":"sha512:6d2f8d4d19c7e9a3ff39d1c47064edd690cf574a43547806d2250da2c9a92286e1043b552e5eae73353b8743563ec7a890aaf8237ab815c09a86e8338682784d"}]"####,
         ),
         Some(r####"[{"a":"/id","b":"/id","rel":"neq"}]"####),
         true,
@@ -716,7 +716,7 @@ fn fibo_eur_rate_1_05_stays_high_value_but_new_identity() {
             r####"{"op":"canonical","data":{"text":"$FILE:tests/fixtures/fibo/tx_eur_20m_rate_1_05.ttl","dialect":"turtle"}}"####,
         ),
         Some(
-            r####"[{"ptr":"/ok","eq":true},{"ptr":"/id","eq":"blake3:5be5c07068e294da78918a2c1c4500c94cf8acff518e338335817b0ea02e0f4e"}]"####,
+            r####"[{"ptr":"/ok","eq":true},{"ptr":"/id","eq":"sha512:fd83229583df8cb8ee13eb9ffd586624d2d13af86a57c5e76dfa534d5828cce4355282aa9faf5219b80dbef2be3686ca3df72fd9badb84ea2f3c20c8d2306833"}]"####,
         ),
         None,
         false,
@@ -1024,12 +1024,12 @@ fn fibo_xauth_decimal_lexical_forms_distinct_digests() {
     case(
         "fibo_xauth_decimal_lexical_forms_distinct_digests",
         r####"{"op":"canonical","data":{"text":"@prefix tx: <https://spec.edmcouncil.org/fibo/ontology/FND/TransactionsExt/MarketTransactions/> . @prefix cur: <https://spec.edmcouncil.org/fibo/ontology/FND/Accounting/CurrencyAmount/> . @prefix iso: <https://spec.edmcouncil.org/fibo/ontology/FND/Accounting/ISO4217-CurrencyCodes/> . @prefix fin: <https://chicago.graphlaw.dev/fin#> . @prefix id: <https://chicago.graphlaw.dev/fin/id#> . id:t tx:consideration id:a . id:a cur:hasCurrency iso:USD ; cur:hasAmount 25000000.0 .","dialect":"turtle"}}"####,
-        r####"[{"ptr":"/ok","eq":true},{"ptr":"/id","eq":"blake3:fda46129c01b93cb2f194961ee831db85876f7ff24ac6140eaac1d80bb9b0368"}]"####,
+        r####"[{"ptr":"/ok","eq":true},{"ptr":"/id","eq":"sha512:0004a94197eec5d5324291b4f3f161749eafadf11232cf785ec5b356f20bba716bf61901893e70e529a4921d44d7f3ce801978eca384d0b13db7330315532948"}]"####,
         Some(
             r####"{"op":"canonical","data":{"text":"@prefix tx: <https://spec.edmcouncil.org/fibo/ontology/FND/TransactionsExt/MarketTransactions/> . @prefix cur: <https://spec.edmcouncil.org/fibo/ontology/FND/Accounting/CurrencyAmount/> . @prefix iso: <https://spec.edmcouncil.org/fibo/ontology/FND/Accounting/ISO4217-CurrencyCodes/> . @prefix fin: <https://chicago.graphlaw.dev/fin#> . @prefix id: <https://chicago.graphlaw.dev/fin/id#> . id:t tx:consideration id:a . id:a cur:hasCurrency iso:USD ; cur:hasAmount 25000000.000000 .","dialect":"turtle"}}"####,
         ),
         Some(
-            r####"[{"ptr":"/ok","eq":true},{"ptr":"/id","eq":"blake3:063d0a133ac7d5bfce00f2eeec14f8ebd7c95ca24fa0bc6d85debbf66c1874a6"}]"####,
+            r####"[{"ptr":"/ok","eq":true},{"ptr":"/id","eq":"sha512:24db780cdf5a270226e15d397f81e3f7c82153fd636ece58bf49600900158b25e1924fc989c5a3dec9f72245090a8488502766ed7f8d9b48dbe322570e942c4e"}]"####,
         ),
         Some(r####"[{"a":"/id","b":"/id","rel":"neq"}]"####),
         false,
@@ -1044,12 +1044,12 @@ fn fibo_identity_statement_order_and_prefix_invariant() {
     case(
         "fibo_identity_statement_order_and_prefix_invariant",
         r####"{"op":"canonical","data":{"text":"@prefix tx: <https://spec.edmcouncil.org/fibo/ontology/FND/TransactionsExt/MarketTransactions/> . @prefix ctr: <https://spec.edmcouncil.org/fibo/ontology/FND/Agreements/Contracts/> . @prefix rea: <https://spec.edmcouncil.org/fibo/ontology/FND/TransactionsExt/REATransactions/> . @prefix cur: <https://spec.edmcouncil.org/fibo/ontology/FND/Accounting/CurrencyAmount/> . @prefix iso: <https://spec.edmcouncil.org/fibo/ontology/FND/Accounting/ISO4217-CurrencyCodes/> . @prefix fin: <https://chicago.graphlaw.dev/fin#> . @prefix id: <https://chicago.graphlaw.dev/fin/id#> . id:tx-usd-25m ctr:hasCounterparty id:party-globex ; rea:transactedUnder id:contract-c1 ; tx:consideration id:amt-1 . id:contract-c1 fin:partOfMasterAgreement id:ma-1 . id:amt-1 cur:hasCurrency iso:USD ; fin:amountMicros 25000000000000 .","dialect":"turtle"}}"####,
-        r####"[{"ptr":"/ok","eq":true},{"ptr":"/id","eq":"blake3:1164d064afff884c980548343a4cae1fd94ff6298d5281857eb73b615afb8773"}]"####,
+        r####"[{"ptr":"/ok","eq":true},{"ptr":"/id","eq":"sha512:c2e2ef535427965dd4da235420d09c9a807152ba340348ee88e00480438fa8f51dfc72e4b61b14e425bcd03db91d022af89e9b4d3f2b0e6133daff32680c7d3a"}]"####,
         Some(
             r####"{"op":"canonical","data":{"text":"@prefix i: <https://chicago.graphlaw.dev/fin/id#> . @prefix f: <https://chicago.graphlaw.dev/fin#> . @prefix c: <https://spec.edmcouncil.org/fibo/ontology/FND/Accounting/CurrencyAmount/> . @prefix o: <https://spec.edmcouncil.org/fibo/ontology/FND/Accounting/ISO4217-CurrencyCodes/> . @prefix t: <https://spec.edmcouncil.org/fibo/ontology/FND/TransactionsExt/MarketTransactions/> . @prefix k: <https://spec.edmcouncil.org/fibo/ontology/FND/Agreements/Contracts/> . @prefix r: <https://spec.edmcouncil.org/fibo/ontology/FND/TransactionsExt/REATransactions/> . i:amt-1 f:amountMicros 25000000000000 ; c:hasCurrency o:USD . i:contract-c1 f:partOfMasterAgreement i:ma-1 . i:tx-usd-25m t:consideration i:amt-1 ; r:transactedUnder i:contract-c1 ; k:hasCounterparty i:party-globex .","dialect":"turtle"}}"####,
         ),
         Some(
-            r####"[{"ptr":"/ok","eq":true},{"ptr":"/id","eq":"blake3:1164d064afff884c980548343a4cae1fd94ff6298d5281857eb73b615afb8773"}]"####,
+            r####"[{"ptr":"/ok","eq":true},{"ptr":"/id","eq":"sha512:c2e2ef535427965dd4da235420d09c9a807152ba340348ee88e00480438fa8f51dfc72e4b61b14e425bcd03db91d022af89e9b4d3f2b0e6133daff32680c7d3a"}]"####,
         ),
         Some(r####"[{"a":"/id","b":"/id","rel":"eq"}]"####),
         false,

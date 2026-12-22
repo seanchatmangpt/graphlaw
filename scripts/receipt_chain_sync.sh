@@ -29,7 +29,7 @@ fi
 RECEIPTS_DIR="$REPO_ROOT/receipts"
 # Commit 849f695 renamed the on-disk sidecar to $RECEIPTS_DIR/CHAIN.sha512
 # (still holding 64-hex legacy digests); CHAIN keeps the legacy path until re-minting.
-CHAIN="$RECEIPTS_DIR/CHAIN.blake3"
+CHAIN="$RECEIPTS_DIR/CHAIN.sha512"
 MODE="${1:-sync}"
 
 if [ "$MODE" != "--check" ] && [ "$MODE" != "sync" ]; then
