@@ -541,7 +541,7 @@ mod lease_admission_court {
         };
         let s = sign_lease(key, parsed);
         json!({"lease": l, "attestation": {"key_id": s.attestation.key_id,
-               "payload_blake3": s.attestation.payload_blake3,
+               "payload_sha512": s.attestation.payload_sha512,
                "signature": s.attestation.signature}})
     }
 

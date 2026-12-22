@@ -299,8 +299,8 @@ fn pure_lib_payload(param_tag: &str) -> PureLibPayload {
         revision: "26.10.26",
         added: 3,
         lease_id: None,
-        plan_blake3: None,
-        subject_blake3: Some("blake3:p04-subject"),
+        plan_sha512: None,
+        subject_sha512: Some("sha512:p04-subject"),
     };
     let attest_payload = receipt_payload(&fields);
     let key = SigningKey::from_seed([7u8; 32]);

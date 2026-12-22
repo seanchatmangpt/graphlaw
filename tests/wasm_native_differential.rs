@@ -535,7 +535,7 @@ fn signed_lease_json(key: &graphlaw::attest::SigningKey, expires: u64) -> Value 
         "lease": {"id": "L1", "holder": "h", "ceiling": "construct", "scope": ["derive:rdfs"],
                   "expires_unix": expires, "issued_unix": 0},
         "attestation": {"key_id": signed.attestation.key_id,
-                        "payload_blake3": signed.attestation.payload_blake3,
+                        "payload_sha512": signed.attestation.payload_sha512,
                         "signature": signed.attestation.signature},
     })
 }

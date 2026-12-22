@@ -143,12 +143,12 @@ mod abi {
         assert_eq!(x["ok"], true, "{x}");
         assert_eq!(x["receipts"][0]["index"], 0);
         assert_eq!(
-            x["receipts"][0]["plan_blake3"],
-            x2["receipts"][0]["plan_blake3"]
+            x["receipts"][0]["plan_sha512"],
+            x2["receipts"][0]["plan_sha512"]
         );
         assert_ne!(
-            x["receipts"][0]["plan_blake3"],
-            y["receipts"][0]["plan_blake3"]
+            x["receipts"][0]["plan_sha512"],
+            y["receipts"][0]["plan_sha512"]
         );
     }
 

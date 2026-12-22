@@ -2399,8 +2399,8 @@ mod transition_isolation {
         assert_eq!(r.authority.capability, "Notation3");
         assert_eq!(r.authority.authority, "purrdf::n3");
         assert_eq!(r.lease_id, None);
-        assert_eq!(r.plan_blake3, None);
-        assert_eq!(r.subject_blake3, None);
+        assert_eq!(r.plan_sha512, None);
+        assert_eq!(r.subject_sha512, None);
     }
 
     #[test]

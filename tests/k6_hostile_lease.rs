@@ -51,7 +51,7 @@ fn signed_lease_of(l: Value, key: &graphlaw::attest::SigningKey) -> Value {
     };
     let signed = graphlaw::attest::sign_lease(key, parsed);
     json!({"lease": l, "attestation": {"key_id": signed.attestation.key_id,
-           "payload_blake3": signed.attestation.payload_blake3,
+           "payload_sha512": signed.attestation.payload_sha512,
            "signature": signed.attestation.signature}})
 }
 

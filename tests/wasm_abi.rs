@@ -433,7 +433,7 @@ fn native_and_wasm_law_plan_responses_are_byte_identical() {
     assert_eq!(native, wasm, "native and wasm responses diverge");
     let v: Value = serde_json::from_slice(&native).unwrap();
     assert_eq!(v["ok"], true, "{v}");
-    assert!(v["receipts"][0]["plan_blake3"].is_string());
+    assert!(v["receipts"][0]["plan_sha512"].is_string());
     assert_eq!(ok(json!({"op": "capabilities"}))["abi_version"], 1);
 }
 
@@ -773,7 +773,7 @@ fn signed_lease_json(
         "lease": {"id": "L1", "holder": "h", "ceiling": "construct", "scope": ["derive:rdfs"],
                   "expires_unix": tamper_expires.unwrap_or(expires), "issued_unix": 0},
         "attestation": {"key_id": signed.attestation.key_id,
-                        "payload_blake3": signed.attestation.payload_blake3,
+                        "payload_sha512": signed.attestation.payload_sha512,
                         "signature": signed.attestation.signature},
     })
 }

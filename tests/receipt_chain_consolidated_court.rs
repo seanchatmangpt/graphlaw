@@ -726,8 +726,8 @@ mod escaped_literal {
     fn nasty(r: Receipt, s: &str) -> Receipt {
         Receipt {
             lease_id: Some(format!("lease\"{s}\\end")),
-            plan_blake3: Some(format!("plan\\\"{s}\nline2\r\nline3")),
-            subject_blake3: Some(format!("sub \"q\" \\\\ \u{e9}\u{4e2d}\u{1f600} {s}")),
+            plan_sha512: Some(format!("plan\\\"{s}\nline2\r\nline3")),
+            subject_sha512: Some(format!("sub \"q\" \\\\ \u{e9}\u{4e2d}\u{1f600} {s}")),
             ..r
         }
     }
