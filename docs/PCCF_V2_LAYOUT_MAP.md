@@ -89,13 +89,13 @@ Authoritative byte-offset comparison between the two reconciled `768`-byte (`12 
 
 ---
 
-## 4. Open Convergence Item: `AoQ` 192-Byte Wire Prefix Magic (`b"AOQ1"` → `b"AOQ\0"`)
+## 4. Convergence Item: `AoQ` 192-Byte Wire Prefix Magic (`b"AOQ1"` → `b"AOQ\0"`)
 
-Separate from the `768`-byte `PCCF` frame above, the companion `192`-byte (`3 x 64 B`, `0xC0`) `AoQ` wire prefix has a pending magic-byte convergence between `planlaw` and `smalt/crates/aoq-wire`:
+Separate from the `768`-byte `PCCF` frame above, the companion `192`-byte (`3 x 64 B`, `0xC0`) `AoQ` wire prefix magic has been cut over from `b"AOQ1"` to `b"AOQ\0"` in `planlaw @ 3a6365f` (`courts dmedi_dflss_l16` `3/3` PASS; domain separator `b"AOQ1-V4-HDR-TAG!"` retained):
 
 | Crate / File | Symbol | Magic (`0x00..0x04`) | Length / Max Payload | Header Auth / Status |
 | --- | --- | --- | --- | --- |
-| `planlaw` ([`../../planlaw/src/dmedi.rs`](../../planlaw/src/dmedi.rs#L49-L60)) | `Aoq1V4Prefix` (`AOQ1_MAGIC`) | `b"AOQ1"` (version `0x0004` BE) | `192 B` / `65_536 B` | Keyed `SHA-512` tag (`b"AOQ1-V4-HDR-TAG!" \|\| auth_key \|\| bytes[0..128]`); **pending convergence** to `b"AOQ\0"` |
+| `planlaw` ([`../../planlaw/src/dmedi.rs`](../../planlaw/src/dmedi.rs#L49-L60)) | `Aoq1V4Prefix` (`AOQ1_MAGIC`) | `b"AOQ\0"` (version `0x0004` BE) | `192 B` / `65_536 B` | Keyed `SHA-512` tag (domain separator `b"AOQ1-V4-HDR-TAG!"` retained: `b"AOQ1-V4-HDR-TAG!" \|\| auth_key \|\| bytes[0..128]`); **converged** in `planlaw @ 3a6365f` (`courts dmedi_dflss_l16` `3/3` PASS) |
 | `smalt` ([`../../smalt/crates/aoq-wire/src/lib.rs`](../../smalt/crates/aoq-wire/src/lib.rs#L21-L25)) | `AOQ_MAGIC` (`AoQ v26.12.21`) | `b"AOQ\0"` (`AOQ_CALVER_BCD = 0x2612_2100` BE) | `192 B` / `65_536 B` | Canonical; AES-256-GMAC `prefix_tag` over `176 B` AAD (`aoq_wire_fuzz.rs:189` rejects `b"AOQ1"`) |
 
-> **Status:** `OFF_PCCF_ROOT_SEAL = 0x2C0` is reconciled with `graphlaw::pccf::OFF_ROOT_SEAL = 0x2C0`. The `AoQ` prefix magic (`b"AOQ1"` → `b"AOQ\0"`) and header layout (`version`/`epoch`/`seq` LE vs `calver`/`lease_epoch`/`frame_seq` BE + `AES-256-GMAC`) remain open for wire convergence; cross-feeding `planlaw::dmedi::Aoq1V4Prefix` into `aoq-wire` currently fails closed with `WireError::BadMagic`.
+> **Status:** `OFF_PCCF_ROOT_SEAL = 0x2C0` is reconciled with `graphlaw::pccf::OFF_ROOT_SEAL = 0x2C0`. In `planlaw @ 3a6365f`, `AOQ1_MAGIC` cut over to `b"AOQ\0"` (`courts dmedi_dflss_l16` `3/3` PASS; domain separator `b"AOQ1-V4-HDR-TAG!"` retained). The remaining header layout (`version`/`epoch`/`seq` LE vs `calver`/`lease_epoch`/`frame_seq` BE + `AES-256-GMAC`) remains open for wire convergence; cross-feeding `planlaw::dmedi::Aoq1V4Prefix` into `aoq-wire` is not yet wire-interoperable.
