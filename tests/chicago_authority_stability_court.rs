@@ -259,14 +259,14 @@ fn manifest_lockfile_and_deny_pin_purrdf_to_registry_5_1_0() {
 fn registry_and_abi_manifest_match_capabilities_and_detect_drift() {
     let caps = call_ok(json!({"op": "capabilities"}));
     let reg_ops = graphlaw::registry::op_names();
-    let reg_digest = graphlaw::registry::registry_blake3();
-    let surf_digest = graphlaw::registry::surface_blake3();
+    let reg_digest = graphlaw::registry::registry_sha512();
+    let surf_digest = graphlaw::registry::surface_sha512();
 
-    assert!(reg_digest.starts_with("blake3:") && reg_digest.len() == 71);
-    assert!(surf_digest.starts_with("blake3:") && surf_digest.len() == 71);
+    assert!(reg_digest.starts_with("sha512:") && reg_digest.len() == 7 + 128);
+    assert!(surf_digest.starts_with("sha512:") && surf_digest.len() == 7 + 128);
     assert_eq!(caps["ops"], json!(reg_ops));
-    assert_eq!(caps["registry_blake3"], json!(reg_digest));
-    assert_eq!(caps["surface_blake3"], json!(surf_digest));
+    assert_eq!(caps["registry_sha512"], json!(reg_digest));
+    assert_eq!(caps["surface_sha512"], json!(surf_digest));
 
     let manifest = graphlaw::abi_manifest::manifest_value();
     assert_eq!(manifest["abi_version"], caps["abi_version"]);

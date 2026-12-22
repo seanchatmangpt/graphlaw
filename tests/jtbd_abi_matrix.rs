@@ -89,17 +89,17 @@ fn jtbd_abi_matrix() {
             "hidden op `duckdb` must not appear in capabilities.ops"
         );
         // Honest disclosure: `capabilities` intentionally exposes two registry
-        // digest fields (`registry_blake3`, `surface_blake3`) prefixed with `blake3:`.
+        // digest fields (`registry_sha512`, `surface_sha512`) prefixed with `sha512:`.
         // Verify no other key in `capabilities` carries `blake3:`.
         let caps_obj = resp.as_object().expect("capabilities must be an object");
         for (k, v) in caps_obj {
-            if k == "registry_blake3" || k == "surface_blake3" {
+            if k == "registry_sha512" || k == "surface_sha512" {
                 let digest = v
                     .as_str()
                     .unwrap_or_else(|| panic!("capabilities.{k} must be a string"));
                 assert!(
-                    digest.starts_with("blake3:") && digest.len() == 71,
-                    "capabilities.{k} must be a 71-char blake3: digest, got {digest}"
+                    digest.starts_with("sha512:") && digest.len() == 135,
+                    "capabilities.{k} must be a 135-char sha512: digest, got {digest}"
                 );
             } else {
                 assert!(

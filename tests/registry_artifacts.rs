@@ -642,12 +642,12 @@ fn artifacts_pin_file_carries_the_live_registry_and_surface_digests() {
             .find(|r| r[0] == kind)
             .unwrap_or_else(|| panic!("ARTIFACTS.sha512 has no `{kind}` row"))
     };
-    assert_eq!(find("registry")[1], graphlaw::registry::registry_blake3());
+    assert_eq!(find("registry")[1], graphlaw::registry::registry_sha512());
     assert_eq!(
         find("receipt-surface")[1],
-        graphlaw::registry::receipt_surface_blake3()
+        graphlaw::registry::receipt_surface_sha512()
     );
-    assert_eq!(find("surface")[1], graphlaw::registry::surface_blake3());
+    assert_eq!(find("surface")[1], graphlaw::registry::surface_sha512());
     let wasm = find("wasm");
     assert_eq!(wasm[1].len(), 64, "wasm digest is 64 hex chars");
     assert!(wasm[1].bytes().all(|b| b.is_ascii_hexdigit()));
@@ -655,7 +655,7 @@ fn artifacts_pin_file_carries_the_live_registry_and_surface_digests() {
     // Negative control: a stale registry digest must not equal the live one.
     assert_ne!(
         "blake3:0000000000000000000000000000000000000000000000000000000000000000",
-        graphlaw::registry::registry_blake3()
+        graphlaw::registry::registry_sha512()
     );
     // When the pinned build itself is under test, the pin must match its bytes.
     if std::env::var_os("GRAPHLAW_REQUIRE_WASM_PIN").is_some() {
@@ -713,11 +713,11 @@ fn artifacts_write_repin_matches_live_digests() {
                 .find(|r| r[0] == kind)
                 .unwrap_or_else(|| panic!("no `{kind}` row after --write"))
         };
-        assert_eq!(find("registry")[1], graphlaw::registry::registry_blake3());
-        assert_eq!(find("surface")[1], graphlaw::registry::surface_blake3());
+        assert_eq!(find("registry")[1], graphlaw::registry::registry_sha512());
+        assert_eq!(find("surface")[1], graphlaw::registry::surface_sha512());
         assert_eq!(
             find("receipt-surface")[1],
-            graphlaw::registry::receipt_surface_blake3()
+            graphlaw::registry::receipt_surface_sha512()
         );
 
         // The wasm row is byte-identical before and after: the bin never touches it.
@@ -754,7 +754,7 @@ fn artifacts_check_flags_stale_owned_row() {
     let path = registry_dir().join("ARTIFACTS.sha512");
     let before = std::fs::read_to_string(&path).expect("ARTIFACTS.sha512 readable");
     let mut mutant = before.replacen(
-        &format!("registry {}", graphlaw::registry::registry_blake3()),
+        &format!("registry {}", graphlaw::registry::registry_sha512()),
         &format!("registry blake3:{}", "0".repeat(64)),
         1,
     );
@@ -1028,7 +1028,7 @@ fn wasm_outstanding_cap_has_one_source_of_truth() {
 #[test]
 fn receipt_surface_pin_matches_live_files_and_refuses_drift() {
     let _g = registry_file_lock();
-    let pin = graphlaw::registry::receipt_surface_blake3();
+    let pin = graphlaw::registry::receipt_surface_sha512();
     assert!(pin.starts_with("blake3:") && pin.len() == 71, "{pin}");
     assert_eq!(
         json_doc()["receipt_surface_blake3"],

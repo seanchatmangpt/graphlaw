@@ -76,10 +76,10 @@ mod capabilities_digest {
         }
     }
 
-    fn blake3(v: &Value) -> String {
+    fn sha512(v: &Value) -> String {
         format!(
-            "blake3:{}",
-            graphlaw::canon::sha512_hex32(canonical(v).as_bytes())
+            "sha512:{}",
+            graphlaw::canon::sha512_hex(canonical(v).as_bytes())
         )
     }
 
@@ -110,16 +110,16 @@ mod capabilities_digest {
             caps["registry_schema"],
             json!("graphlaw.capability-registry/1")
         );
-        let reg = registry::registry_blake3().to_string();
-        let surf = registry::surface_blake3().to_string();
-        assert_eq!(caps["registry_blake3"], json!(reg));
-        assert_eq!(caps["surface_blake3"], json!(surf));
+        let reg = registry::registry_sha512().to_string();
+        let surf = registry::surface_sha512().to_string();
+        assert_eq!(caps["registry_sha512"], json!(reg));
+        assert_eq!(caps["surface_sha512"], json!(surf));
         assert!(
-            reg.starts_with("blake3:") && reg.len() == 7 + 64,
+            reg.starts_with("sha512:") && reg.len() == 7 + 128,
             "bad registry digest {reg}"
         );
         assert!(
-            surf.starts_with("blake3:") && surf.len() == 7 + 64,
+            surf.starts_with("sha512:") && surf.len() == 7 + 128,
             "bad surface digest {surf}"
         );
     }
@@ -127,17 +127,17 @@ mod capabilities_digest {
     #[test]
     fn surface_digest_recomputed_independently_from_live_response_matches() {
         let caps = live();
-        let recomputed = blake3(&surface_of(&caps));
-        assert_eq!(recomputed, registry::surface_blake3().to_string());
-        assert_eq!(json!(recomputed), caps["surface_blake3"]);
+        let recomputed = sha512(&surface_of(&caps));
+        assert_eq!(recomputed, registry::surface_sha512().to_string());
+        assert_eq!(json!(recomputed), caps["surface_sha512"]);
     }
 
     #[test]
     fn emitted_registry_digests_recompute_and_match_live() {
         let caps = live();
         let mut reg = registry_doc();
-        assert_eq!(reg["surface_blake3"], caps["surface_blake3"]);
-        assert_eq!(reg["registry_blake3"], caps["registry_blake3"]);
+        assert_eq!(reg["surface_sha512"], caps["surface_sha512"]);
+        assert_eq!(reg["registry_sha512"], caps["registry_sha512"]);
         let names = |key: &str| {
             Value::Array(
                 reg[key]
@@ -159,16 +159,16 @@ mod capabilities_digest {
             surface_of(&caps),
             "registry names differ from live surface"
         );
-        assert_eq!(blake3(&surface), reg["surface_blake3"].as_str().unwrap());
+        assert_eq!(sha512(&surface), reg["surface_sha512"].as_str().unwrap());
         let claimed = reg
             .as_object_mut()
             .unwrap()
-            .remove("registry_blake3")
+            .remove("registry_sha512")
             .unwrap();
         assert_eq!(
-            json!(blake3(&reg)),
+            json!(sha512(&reg)),
             claimed,
-            "registry_blake3 is not the digest of the canonical document"
+            "registry_sha512 is not the digest of the canonical document"
         );
     }
 
@@ -213,31 +213,31 @@ mod capabilities_digest {
     #[test]
     fn negative_mutating_an_op_name_changes_surface_and_registry_digests() {
         let caps = live();
-        let base_surface = blake3(&surface_of(&caps));
-        assert_eq!(base_surface, registry::surface_blake3().to_string());
+        let base_surface = sha512(&surface_of(&caps));
+        assert_eq!(base_surface, registry::surface_sha512().to_string());
 
         let mut mutated_caps = caps.clone();
         mutated_caps["ops"][2] = json!("parse_mutated");
-        let mutated_surface = blake3(&surface_of(&mutated_caps));
+        let mutated_surface = sha512(&surface_of(&mutated_caps));
         assert_ne!(mutated_surface, base_surface);
 
         let mut reg = registry_doc();
-        reg.as_object_mut().unwrap().remove("registry_blake3");
-        let base_reg = blake3(&reg);
-        assert_eq!(json!(base_reg), caps["registry_blake3"]);
+        reg.as_object_mut().unwrap().remove("registry_sha512");
+        let base_reg = sha512(&reg);
+        assert_eq!(json!(base_reg), caps["registry_sha512"]);
         reg["ops"][2]["name"] = json!("parse_mutated");
-        reg["surface_blake3"] = json!(mutated_surface);
-        assert_ne!(blake3(&reg), base_reg);
+        reg["surface_sha512"] = json!(mutated_surface);
+        assert_ne!(sha512(&reg), base_reg);
     }
 
     #[test]
     fn negative_reordering_ops_changes_surface_digest() {
         let caps = live();
-        let base = blake3(&surface_of(&caps));
+        let base = sha512(&surface_of(&caps));
         let mut swapped = caps.clone();
         let ops = swapped["ops"].as_array_mut().unwrap();
         ops.swap(0, 1);
-        assert_ne!(blake3(&surface_of(&swapped)), base);
+        assert_ne!(sha512(&surface_of(&swapped)), base);
     }
 }
 
@@ -617,12 +617,12 @@ mod mcp_manifest {
 
         file_laws(&text);
         content_laws(&manifest, &registry);
-        let live_row = mcp_artifacts_row(&read_registry("ARTIFACTS.blake3"));
+        let live_row = mcp_artifacts_row(&read_registry("ARTIFACTS.sha512"));
         assert_eq!(
             artifacts_row(&live_row),
             artifacts_row(&format!(
                 "mcp-manifest {} - registry/mcp-manifest.json",
-                graphlaw::registry::mcp_manifest_blake3()
+                graphlaw::registry::mcp_manifest_sha512()
             )),
             "committed mcp-manifest ARTIFACTS row equals the live digest row"
         );
@@ -665,14 +665,14 @@ mod mcp_manifest {
         });
 
         // Mutant 3: stale the mcp-manifest ARTIFACTS row.
-        let artifacts = read_registry("ARTIFACTS.blake3");
+        let artifacts = read_registry("ARTIFACTS.sha512");
         let stale = artifacts.replacen(
-            &format!("mcp-manifest {}", graphlaw::registry::mcp_manifest_blake3()),
-            &format!("mcp-manifest blake3:{}", "0".repeat(64)),
+            &format!("mcp-manifest {}", graphlaw::registry::mcp_manifest_sha512()),
+            &format!("mcp-manifest sha512:{}", "0".repeat(128)),
             1,
         );
         assert_ne!(stale, artifacts, "mutation applied");
-        let p = scratch.write("ARTIFACTS.blake3", &stale);
+        let p = scratch.write("ARTIFACTS.sha512", &stale);
         let stale_text = std::fs::read_to_string(&p).unwrap();
         trip_or_fail("stale mcp-manifest ARTIFACTS row", || {
             let row = mcp_artifacts_row(&stale_text);
@@ -680,7 +680,7 @@ mod mcp_manifest {
                 row,
                 artifacts_row(&format!(
                     "mcp-manifest {} - registry/mcp-manifest.json",
-                    graphlaw::registry::mcp_manifest_blake3()
+                    graphlaw::registry::mcp_manifest_sha512()
                 )),
                 "stale row must never equal the live digest row"
             );
@@ -690,7 +690,7 @@ mod mcp_manifest {
     fn mcp_artifacts_row(text: &str) -> String {
         text.lines()
             .find(|l| l.starts_with("mcp-manifest "))
-            .unwrap_or_else(|| panic!("ARTIFACTS.blake3 has no `mcp-manifest` row"))
+            .unwrap_or_else(|| panic!("ARTIFACTS.sha512 has no `mcp-manifest` row"))
             .to_string()
     }
 

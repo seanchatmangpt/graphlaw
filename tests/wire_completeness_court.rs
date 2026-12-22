@@ -354,7 +354,7 @@ fn exercise(op: &str) -> (Value, &'static str) {
             assert_eq!(r["abi"], 1);
             (
                 r,
-                "authorities[].capability/authority/revision; ops; registry_blake3",
+                "authorities[].capability/authority/revision; ops; registry_sha512",
             )
         }
         "sniff" => {
