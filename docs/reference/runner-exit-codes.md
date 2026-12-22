@@ -33,7 +33,7 @@ raw trap or hang, and a guest stalling past the armed epoch deadline traps
 |---|---|---|---|
 | 0 | Clean EOF at frame boundary | silent | Normal completion. |
 | 2 | Usage / artifact I/O fault | `<message>` | Fix argv or the artifact path. |
-| 84 | Digest mismatch (`--expect-blake3`) | `ARTIFACT DIGEST MISMATCH` | Re-pin or rebuild. |
+| 84 | Digest mismatch (`--expect-blake3`; checks digest equality; ABI v2 pins use full 128-hex lowercase `SHA-512`) | `ARTIFACT DIGEST MISMATCH` | Re-pin or rebuild. |
 | 86 | Guest trap (`--crash`, or > 64 MiB) | `guest trap` | Court fixture; shrink payload. |
 | 90 | EOF mid-frame | `EOF mid-frame` | Fix the driver. |
 | 91 | Stdin read error | `stdin read error: <io>` | Fix driver/pipe. |
@@ -99,6 +99,9 @@ mismatched artifact is never instantiated or served. Mismatch prints path,
 expected, and got digests and exits 84. Missing flag value is exit 2. To
 obtain a digest: `b3sum target/.../graphlaw_wasm.wasm` or the pinned row in
 `registry/ARTIFACTS.blake3`.
+
+> **Note (ABI v2):** Exit `84` checks digest equality against the supplied pin.
+> ABI v2 pins use full 128-hex lowercase `SHA-512` (`shasum -a 512`).
 
 ## Courts
 

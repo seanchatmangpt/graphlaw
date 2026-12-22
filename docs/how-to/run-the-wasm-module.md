@@ -94,6 +94,10 @@ as of 2026-11-09 its current pin is `c92caeb6…c1b9c` (62,909,537 B, `priv/grap
 `registry/ARTIFACTS.blake3`). Re-read the pin from `priv/graphlaw.wasm.blake3` at
 use time; per-release digests live in each GitHub release's assets.
 
+> **Note:** The legacy digest flag above is retained solely for backward runner
+> compatibility. ABI v2 artifact pins use full 128-hex lowercase `SHA-512`
+> (`shasum -a 512`).
+
 ## Session, sequence and document surfaces (landed v26.10.22)
 
 The DuckDB-linked artifact served by `graphlaw-run-eh` carries the

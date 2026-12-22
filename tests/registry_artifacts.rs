@@ -640,7 +640,7 @@ fn artifacts_pin_file_carries_the_live_registry_and_surface_digests() {
     let find = |kind: &str| {
         rows.iter()
             .find(|r| r[0] == kind)
-            .unwrap_or_else(|| panic!("ARTIFACTS.blake3 has no `{kind}` row"))
+            .unwrap_or_else(|| panic!("ARTIFACTS.sha512 has no `{kind}` row"))
     };
     assert_eq!(find("registry")[1], graphlaw::registry::registry_blake3());
     assert_eq!(
@@ -674,7 +674,7 @@ fn artifacts_write_repin_matches_live_digests() {
     let _g = registry_file_lock();
     // Real write path over the real committed file (Chicago: no mocks).
     let path = registry_dir().join("ARTIFACTS.sha512");
-    let before = std::fs::read_to_string(&path).expect("ARTIFACTS.blake3 readable");
+    let before = std::fs::read_to_string(&path).expect("ARTIFACTS.sha512 readable");
 
     // Run the emitter's --write for real, then verify the committed rows equal the
     // live digests. Snapshot-restore keeps the tree clean on failure.
@@ -684,7 +684,7 @@ fn artifacts_write_repin_matches_live_digests() {
     };
     let write_out = out("--write");
     let after = std::fs::read_to_string(&path).unwrap_or_default();
-    let restore = |body: &str| std::fs::write(&path, body).expect("ARTIFACTS.blake3 restore");
+    let restore = |body: &str| std::fs::write(&path, body).expect("ARTIFACTS.sha512 restore");
     let result = std::panic::catch_unwind(|| {
         assert!(
             write_out.status.success(),
@@ -752,7 +752,7 @@ fn artifacts_check_flags_stale_owned_row() {
     let _g = registry_file_lock();
     // Negative control: a mutated digest in an owned row must make --check exit 1.
     let path = registry_dir().join("ARTIFACTS.sha512");
-    let before = std::fs::read_to_string(&path).expect("ARTIFACTS.blake3 readable");
+    let before = std::fs::read_to_string(&path).expect("ARTIFACTS.sha512 readable");
     let mut mutant = before.replacen(
         &format!("registry {}", graphlaw::registry::registry_blake3()),
         &format!("registry blake3:{}", "0".repeat(64)),
