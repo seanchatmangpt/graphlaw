@@ -169,7 +169,7 @@ pub(in crate::abi) fn op_columnar_project(v: &Value) -> Res<Value> {
             "rows": rep.rows,
             "row_groups": rep.row_groups,
             "data_pages": rep.data_pages,
-            "blake3": crate::canon::sha512_hex32(bytes),
+            "sha512": crate::canon::sha512_hex(bytes),
         }));
         file_map.insert(table.name().to_owned(), Value::String(b64_encode(bytes)));
     }
@@ -180,7 +180,7 @@ pub(in crate::abi) fn op_columnar_project(v: &Value) -> Res<Value> {
             "tables": tables,
             "total_bytes": total,
             "source_manifest_b64": b64_encode(&manifest),
-            "source_manifest_sha512": crate::canon::sha512_hex32(&manifest),
+            "source_manifest_sha512": crate::canon::sha512_hex(&manifest),
         },
         "lossless": report.losses.is_empty(),
     }))

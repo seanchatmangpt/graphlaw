@@ -192,6 +192,11 @@ pub fn receipt_digest(r: &Receipt) -> String {
     crate::canon::sha512_hex32(encode(r).as_bytes())
 }
 
+/// Full SHA-512 receipt digest (128 lowercase hex chars) of the canonical serialization.
+pub fn receipt_digest_sha512(r: &Receipt) -> String {
+    crate::canon::sha512_hex(encode(r).as_bytes())
+}
+
 struct Cur<'a> {
     b: &'a [u8],
     i: usize,
@@ -736,4 +741,32 @@ fn chain(rs: Vec<Receipt>) -> Result<Vec<Receipt>, StoreError> {
         return Err(broken("receipts do not form one linear chain"));
     }
     Ok(order.into_iter().map(|i| rs[i].clone()).collect())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn receipt_digest_sha512_is_128_lower_hex_and_sensitive() {
+        let mut r = Receipt {
+            parent: "0".repeat(128),
+            child: "1".repeat(128),
+            step: "derive:rdfs",
+            authority: BACKEND_AUTHORITIES[0],
+            added: 0,
+            lease_id: None,
+            plan_sha512: None,
+            subject_sha512: None,
+        };
+        let d1 = receipt_digest_sha512(&r);
+        assert_eq!(d1.len(), 128);
+        assert!(
+            d1.bytes()
+                .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+        );
+        r.added = 1;
+        let d2 = receipt_digest_sha512(&r);
+        assert_ne!(d1, d2);
+    }
 }

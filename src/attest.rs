@@ -90,6 +90,12 @@ pub fn lease_digest(payload: &[u8]) -> String {
     sha512_hex32(payload)
 }
 
+/// The full 512-bit (128 lowercase hex characters) SHA-512 digest a proof
+/// lease is computed over.
+pub fn lease_digest_sha512(payload: &[u8]) -> String {
+    crate::canon::sha512_hex(payload)
+}
+
 /// Hex decoding (either case); `None` on odd length or a non-hex digit.
 ///
 /// ```
@@ -809,6 +815,15 @@ pub mod receipt_fold {
             // and a different epoch flips it (the fold is injective enough
             // on its inputs that a single flipped byte shows separation)
             assert_ne!(sealed, receipt_v2(&a, &b, &c, &d, &empty, 1));
+        }
+
+        #[test]
+        fn lease_digest_sha512_is_128_lowercase_hex() {
+            let digest = crate::attest::lease_digest_sha512(b"lease");
+            assert_eq!(digest.len(), 128);
+            assert!(digest
+                .bytes()
+                .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b)));
         }
     }
 }

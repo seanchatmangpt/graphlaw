@@ -210,9 +210,8 @@ mod run_eh_court {
         );
     }
 
-    /// Exit 84: artifact digest refusal — ABI v1 compatibility digest flag
-    /// (64-hex `SHA-512[..32]`, while `--expect-sha512` is primary ABI v2)
-    /// with a wrong hex digest against the real artifact.
+    /// Exit 84: artifact digest refusal — `--expect-sha512` (128-hex ABI v2)
+    /// with a wrong digest or a truncated 64-hex digest against the real artifact.
     #[test]
     fn exit84_digest_refusal() {
         if eh_bin().is_none() {
@@ -224,21 +223,18 @@ mod run_eh_court {
             return;
         }
         let art = artifact_path().unwrap();
-        let out = run_host(
-            &[
-                "--wasm",
-                art.to_str().unwrap(),
-                "--expect-blake3",
-                &"0".repeat(64),
-            ],
-            b"",
-        );
-        assert_eq!(out.code, 84, "stderr: {}", out.stderr);
-        assert!(
-            out.stderr.contains("ARTIFACT DIGEST MISMATCH"),
-            "stderr must name the digest refusal: {}",
-            out.stderr
-        );
+        for bad in ["0".repeat(128), "0".repeat(64)] {
+            let out = run_host(
+                &["--wasm", art.to_str().unwrap(), "--expect-sha512", &bad],
+                b"",
+            );
+            assert_eq!(out.code, 84, "stderr: {}", out.stderr);
+            assert!(
+                out.stderr.contains("ARTIFACT DIGEST MISMATCH"),
+                "stderr must name the digest refusal: {}",
+                out.stderr
+            );
+        }
     }
 
     /// Exit 90: a 4-byte BE length prefix claiming 1 MiB, then stdin truncation.
@@ -426,15 +422,28 @@ mod purrdf_capabilities {
         let out = serialize_dataset_to_format(&*dataset, NativeRdfFormat::Turtle, None)
             .expect("Turtle egress");
         let text = String::from_utf8(out.bytes).expect("utf-8 Turtle");
-        let reparsed =
-            parse_dataset(text.as_bytes(), "text/turtle", None).expect("reparse of own egress");
-        assert_eq!(reparsed.quad_count(), 2);
+        let orig_nq = serialize_dataset_to_format(&*dataset, NativeRdfFormat::NQuads, None)
+            .expect("original NQuads");
+        assert_turtle_roundtrip_matches(dataset.quad_count(), text.as_bytes(), &orig_nq.bytes);
         assert!(text.contains("meow"), "the literal survives the round trip");
 
         // No base in scope: the relative reference refuses by its shared code.
         let doc = "<rel> <https://example.org/p> <https://example.org/o> .\n";
         let error = parse_dataset(doc.as_bytes(), "text/turtle", None).expect_err("no base");
         assert_eq!(error.code, "iri-relative-no-base");
+    }
+
+    fn assert_turtle_roundtrip_matches(
+        expected_quads: usize,
+        turtle_bytes: &[u8],
+        expected_nquads: &[u8],
+    ) {
+        let reparsed = parse_dataset(turtle_bytes, "text/turtle", None)
+            .expect("reparse of own egress");
+        let reparsed_nq = serialize_dataset_to_format(&*reparsed, NativeRdfFormat::NQuads, None)
+            .expect("reparsed NQuads");
+        assert_eq!(reparsed.quad_count(), expected_quads);
+        assert_eq!(reparsed_nq.bytes, expected_nquads);
     }
 
     // ── 2. columnar: five-table Parquet codec ───────────────────────────────────

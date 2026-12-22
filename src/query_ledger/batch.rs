@@ -4,6 +4,9 @@ use std::fmt;
 /// Genesis parent digest: 64 ASCII zeros.
 pub const GENESIS: &str = "0000000000000000000000000000000000000000000000000000000000000000";
 
+/// ABI v2 genesis parent digest: 128 ASCII zeros (full SHA-512 width).
+pub const GENESIS_SHA512: &str = "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000";
+
 /// Flush batch at this many buffered descriptors.
 pub const FLUSH_COUNT: usize = 1024;
 /// Flush batch at this age (milliseconds), whichever comes first.
@@ -409,6 +412,12 @@ pub fn content_digest(bytes: &[u8]) -> String {
     crate::canon::sha512_hex32(bytes)
 }
 
+/// ABI v2 content address of a batch file: full `SHA-512` of its bytes,
+/// lowercase hex-encoded (128 chars).
+pub fn content_digest_sha512(bytes: &[u8]) -> String {
+    crate::canon::sha512_hex(bytes)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -445,6 +454,13 @@ mod tests {
     #[test]
     fn escaper_matches_receipt_store_shape() {
         assert_eq!(esc("a\"b\\c\n"), "\"a\\\"b\\\\c\\n\"");
+    }
+
+    #[test]
+    fn abi_v2_sha512_helpers() {
+        assert_eq!(GENESIS_SHA512.len(), 128);
+        assert!(GENESIS_SHA512.bytes().all(|b| b == b'0'));
+        assert_eq!(content_digest_sha512(b"abc").len(), 128);
     }
 }
 

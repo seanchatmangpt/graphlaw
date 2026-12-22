@@ -33,7 +33,7 @@ raw trap or hang, and a guest stalling past the armed epoch deadline traps
 |---|---|---|---|
 | 0 | Clean EOF at frame boundary | silent | Normal completion. |
 | 2 | Usage / artifact I/O fault | `<message>` | Fix argv or the artifact path. |
-| 84 | Digest mismatch (CLI digest-pin flag; checks digest equality; ABI v2 pins use full 128-hex lowercase `SHA-512`) | `ARTIFACT DIGEST MISMATCH` | Re-pin or rebuild. |
+| 84 | Digest mismatch (`--expect-sha512 <128-hex>`; ABI v2 pins use full 128-hex lowercase `SHA-512`) | `ARTIFACT DIGEST MISMATCH` | Re-pin or rebuild. |
 | 86 | Guest trap (`--crash`, or > 64 MiB) | `guest trap` | Court fixture; shrink payload. |
 | 90 | EOF mid-frame | `EOF mid-frame` | Fix the driver. |
 | 91 | Stdin read error | `stdin read error: <io>` | Fix driver/pipe. |
@@ -92,15 +92,15 @@ An unreadable default artifact is exit 2, not a fallback.
 
 ## Artifact digest gate (84)
 
-The runner computes a lowercase hex `SHA-512` digest over the loaded bytes
-(`graphlaw::canon::sha512_hex32` in `src/bin/graphlaw_run_eh.rs`) and compares
-against the supplied digest-pin CLI flag value (the legacy compatibility flag
-in `src/bin/graphlaw_run_eh.rs`; missing flag value is exit 2). Comparison
-happens after the file read but before engine parse and before any packet-4
-frame is processed, so a mismatched artifact is never instantiated or served.
-Mismatch prints path, expected, and got digests and exits 84. To obtain an
-ABI v2 digest pin: `shasum -a 512 target/.../graphlaw_wasm.wasm` or the pinned
-row in `registry/ARTIFACTS.sha512`.
+The runner computes the full 128-hex lowercase `SHA-512` digest over the loaded
+bytes (`graphlaw::canon::sha512_hex` in `src/bin/graphlaw_run_eh.rs`) and
+compares against `--expect-sha512 <128-hex>` (missing flag value is exit 2).
+Comparison happens after the file read but before engine parse and before any
+packet-4 frame is processed, so a mismatched artifact (including a truncated
+64-hex digest) is never instantiated or served. Mismatch prints path, expected,
+and got digests and exits 84. To obtain an ABI v2 digest pin:
+`shasum -a 512 target/.../graphlaw_wasm.wasm` or the pinned row in
+`registry/ARTIFACTS.sha512`.
 
 > **Note (ABI v2):** Exit `84` checks digest equality against the supplied pin.
 > ABI v2 pins use full 128-hex lowercase `SHA-512` (`shasum -a 512`).

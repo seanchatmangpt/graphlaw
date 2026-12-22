@@ -239,12 +239,12 @@ def test_run_packet4_two_frames_one_process(require_wasm_artifact, graphlaw_bina
 
 
 def test_run_digest_mismatch_is_loud_refusal_exit_84(require_wasm_artifact):
-    """Exit 84 on mismatch using the pinned 64-hex digest with legacy --expect-blake3."""
-    bad_digest = "0" * 64
-    rc, _replies, err = packet4_session(["--expect-blake3", bad_digest], [])
-    # Refusal fires before any frame is served; 64-hex bad_digest keeps --expect-blake3 (ABI v1).
-    assert rc == 84, f"stderr={err}"
-    assert "ARTIFACT DIGEST MISMATCH" in err
+    """Exit 84 on mismatch using --expect-sha512 with a bad 128-hex or truncated 64-hex digest."""
+    for bad_digest in ("0" * 128, "0" * 64):
+        rc, _replies, err = packet4_session(["--expect-sha512", bad_digest], [])
+        # Refusal fires before any frame is served.
+        assert rc == 84, f"bad_len={len(bad_digest)} stderr={err}"
+        assert "ARTIFACT DIGEST MISMATCH" in err
 
 
 def test_run_eof_midframe_is_typed_exit_90(require_wasm_artifact):

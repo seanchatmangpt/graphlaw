@@ -261,7 +261,7 @@ mod carriers {
             assert_eq!(p["ok"], json!(true), "{codec}: {p}");
             assert_eq!(p["roundtrip"], json!(true), "{codec}: {p}");
             assert_eq!(p["source_bytes"], json!(text.len()), "{codec}");
-            assert!(p["quads"].as_u64().unwrap_or(0) > 0, "{codec}: {p}");
+            assert!(p["quads"].as_u64().expect("quads u64") > 0, "{codec}: {p}");
             let root = p["root"].as_str().expect("root");
             let nq = p["nquads"].as_str().expect("nquads");
             let d = decode(codec, root, nq);
@@ -501,9 +501,9 @@ mod columnar {
     fn enc(input: &[u8]) -> String {
         let mut out = String::new();
         for c in input.chunks(3) {
-            let n = (u32::from(c[0]) << 16)
-                | (u32::from(*c.get(1).unwrap_or(&0)) << 8)
-                | u32::from(*c.get(2).unwrap_or(&0));
+            let b1 = if c.len() > 1 { u32::from(c[1]) } else { 0 };
+            let b2 = if c.len() > 2 { u32::from(c[2]) } else { 0 };
+            let n = (u32::from(c[0]) << 16) | (b1 << 8) | b2;
             out.push(B64[(n >> 18) as usize & 63] as char);
             out.push(B64[(n >> 12) as usize & 63] as char);
             out.push(if c.len() > 1 {
@@ -603,14 +603,20 @@ mod columnar {
             let name = t["table"].as_str().expect("table name");
             let bytes = dec(files[name].as_str().expect("b64"));
             assert_eq!(t["bytes"].as_u64(), Some(bytes.len() as u64), "{t}");
+            let expected_sha512 = graphlaw::canon::sha512_hex(&bytes);
+            assert_eq!(expected_sha512.len(), 128, "{t}");
             assert_eq!(
-                t["blake3"].as_str(),
-                Some(graphlaw::canon::sha512_hex32(&bytes).as_str()),
+                t["sha512"].as_str(),
+                Some(expected_sha512.as_str()),
                 "{t}"
             );
             assert_eq!(&bytes[..4], b"PAR1", "{t}");
             sum += bytes.len() as u64;
         }
+        let manifest_sha512 = p["manifest"]["source_manifest_sha512"]
+            .as_str()
+            .expect("source_manifest_sha512");
+        assert_eq!(manifest_sha512.len(), 128, "{p}");
         assert_eq!(p["manifest"]["total_bytes"].as_u64(), Some(sum));
         let quad_rows: u64 = tables
             .iter()
@@ -782,7 +788,8 @@ mod columnar {
         let mut missing = p["files"].clone();
         missing.as_object_mut().expect("obj").remove(&name);
         let r = read_req(&missing);
-        assert!(r.to_string().contains(&name), "must name missing: {r}");
+        let msg = r["error"]["message"].as_str().expect("error message");
+        assert!(msg.contains(&name), "must name missing: {r}");
     }
 
     #[test]
@@ -864,7 +871,7 @@ mod core_utils {
 
     fn refusal_kind(r: &Value) -> &str {
         assert_eq!(r["ok"], json!(false), "expected refusal, got {r}");
-        r["error"]["kind"].as_str().unwrap_or("")
+        r["error"]["kind"].as_str().expect("error kind")
     }
 
     const DOC: &str = "@prefix ex: <http://e/> .\n\
@@ -877,7 +884,7 @@ mod core_utils {
         let r = call_json(&json!({"op": "describe", "data": ttl(DOC), "subject": "http://e/a"}));
         assert_ok(&r);
         assert_eq!(r["quads"], json!(2));
-        let nq = r["nquads"].as_str().unwrap_or("");
+        let nq = r["nquads"].as_str().expect("nquads");
         assert!(nq.contains("<http://e/b>"), "{nq}");
         assert!(nq.contains("\"hello\""), "{nq}");
         assert!(
@@ -971,7 +978,7 @@ mod core_utils {
         }
         let ser = call_json(&req);
         assert_ok(&ser);
-        let tsv = ser["text"].as_str().unwrap_or("").to_owned();
+        let tsv = ser["text"].as_str().expect("text").to_owned();
         assert!(tsv.contains("skos:exactMatch"), "{tsv}");
 
         let parsed = call_json(&json!({"op": "sssom_parse", "text": tsv, "rdf": true}));
@@ -1110,7 +1117,7 @@ mod core_utils {
         let r = call_json(&json!({"op": "describe", "data": ttl(DOC), "subject": "http://e/c"}));
         assert_ok(&r);
         assert_eq!(r["quads"], json!(1));
-        let nq = r["nquads"].as_str().unwrap_or("");
+        let nq = r["nquads"].as_str().expect("nquads");
         assert!(nq.contains("<http://e/d>"), "{nq}");
         assert!(!nq.contains("hello"), "{nq}");
     }
@@ -1206,7 +1213,7 @@ mod datalog_evidence {
         for a in res["answers"].as_array().expect("answers array") {
             assert_eq!(a["checked"], true);
             assert!(a["bindings"]["z"].is_string());
-            assert!(!a["derivation_id"].as_str().unwrap_or("").is_empty());
+            assert!(!a["derivation_id"].as_str().expect("derivation_id").is_empty());
         }
     }
 
@@ -1336,7 +1343,7 @@ mod datalog_evidence {
             .as_array()
             .expect("answers array")
             .iter()
-            .map(|a| a["bindings"]["z"].as_str().unwrap_or("").to_string())
+            .map(|a| a["bindings"]["z"].as_str().expect("z binding").to_string())
             .collect();
         zs.sort();
         assert_eq!(zs.len(), 3, "{r}");

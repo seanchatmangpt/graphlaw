@@ -19,8 +19,7 @@
 //!   every 50 ms: a guest stalling past the armed deadline traps `Interrupt`
 //!   and exits typed 99 (`--epoch-ticks` re-arms the deadline);
 //! - artifact digest check (exit 84 on mismatch): `--expect-sha512 <128-hex>`
-//!   is primary (ABI v2 full SHA-512); `--expect-blake3 <64-hex>` is retained
-//!   solely as an ABI v1 compatibility flag (checking `sha512_hex32`).
+//!   verifies the full ABI v2 SHA-512 digest of the wasm bytes.
 //!
 //! Import policy is unchanged: only `wasi_snapshot_preview1` imports are
 //! accepted; anything else is a typed instantiation refusal (exit 96).
@@ -210,7 +209,6 @@ enum Mode {
 fn run() -> Result<ExitCode, RunError> {
     let mut wasm: Option<PathBuf> = None;
     let mut expect_sha512: Option<String> = None;
-    let mut expect_blake3: Option<String> = None;
     let mut mode = Mode::Eval;
     let mut epoch_ticks: Option<u64> = None;
     let mut args = std::env::args().skip(1);
@@ -222,15 +220,10 @@ fn run() -> Result<ExitCode, RunError> {
                 Some(p) => wasm = Some(PathBuf::from(p)),
                 None => return Err(RunError::Usage("--wasm needs a path".into())),
             },
-            // Primary ABI v2 digest check (128 lowercase hex SHA-512).
+            // ABI v2 digest check (128 lowercase hex SHA-512).
             "--expect-sha512" => match args.next() {
                 Some(h) => expect_sha512 = Some(h),
                 None => return Err(RunError::Usage("--expect-sha512 needs a hex digest".into())),
-            },
-            // ABI v1 compat flag (64 lowercase hex SHA-512[..32] via `blake3_hex`).
-            "--expect-blake3" => match args.next() {
-                Some(h) => expect_blake3 = Some(h),
-                None => return Err(RunError::Usage("--expect-blake3 needs a hex digest".into())),
             },
             "--epoch-ticks" => match args.next().and_then(|v| v.parse::<u64>().ok()) {
                 Some(t) if t > 0 => epoch_ticks = Some(t),
@@ -264,9 +257,6 @@ fn run() -> Result<ExitCode, RunError> {
 
     if let Some(hex) = &expect_sha512 {
         check_digest(&path, hex, graphlaw::canon::sha512_hex(&bytes))?;
-    }
-    if let Some(hex) = &expect_blake3 {
-        check_digest(&path, hex, blake3_hex(&bytes))?;
     }
 
     let mut host = Host::new(&bytes, epoch_ticks.unwrap_or(EPOCH_TICKS))?;
@@ -586,11 +576,11 @@ fn eval_frame(host: &mut Host, body: &[u8]) -> Result<Vec<u8>, RunError> {
             }
             let payload =
                 base64_decode(payload_b64, max_decoded).ok_or(RunError::MalformedEnvelope)?;
-            let frames_count = parsed
-                .get("predicate_frames")
-                .and_then(Value::as_array)
-                .map(|a| a.len())
-                .unwrap_or(0);
+            let frames_count = match parsed.get("predicate_frames") {
+                None | Some(Value::Null) => 0,
+                Some(Value::Array(a)) => a.len(),
+                Some(_) => return Err(RunError::MalformedEnvelope),
+            };
             let response = call_and_decode(host, &payload)?;
             let reply = json!({
                 "ok": true,
@@ -687,12 +677,4 @@ fn check_digest(path: &std::path::Path, expected: &str, got: String) -> Result<(
         });
     }
     Ok(())
-}
-
-/// ABI v1 compatibility helper for `--expect-blake3`: computes 64-hex
-/// `SHA-512[..32]` via `graphlaw::canon::sha512_hex32` (not BLAKE3). Primary
-/// digest verification uses `--expect-sha512` (`graphlaw::canon::sha512_hex`,
-/// 128-hex ABI v2). Function name retained solely for ABI v1 CLI compat.
-fn blake3_hex(bytes: &[u8]) -> String {
-    graphlaw::canon::sha512_hex32(bytes)
 }

@@ -70,6 +70,8 @@ for p in ("README.md","CLAUDE.md"):
 reg = ""
 if os.path.exists("registry/ARTIFACTS.blake3"):
     reg = open("registry/ARTIFACTS.blake3", encoding="utf-8").read()
+if os.path.exists("registry/ARTIFACTS.sha512"):
+    reg += open("registry/ARTIFACTS.sha512", encoding="utf-8").read()
 # (L157 §c-2/§c-3) admitted digest sets: Cargo.lock package checksums and the
 # receipts/CHAIN.sha512 chain heads — both are real on-disk authorities.
 reg += open("Cargo.lock", encoding="utf-8", errors="replace").read() if os.path.exists("Cargo.lock") else ""
