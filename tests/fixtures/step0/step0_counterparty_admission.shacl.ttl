@@ -116,8 +116,8 @@ aleph-sh:Step0ExecutionEnvelopeShape a sh:NodeShape ;
                 sh:minCount 1 ;
                 sh:maxCount 1 ;
                 sh:datatype xsd:string ;
-                sh:pattern "^blake3:[0-9a-f]{64}$" ;
-                sh:message "E501-RECEIPT: Step 0 intake snapshot lacks a canonical 256-bit BLAKE3 provenance digest."@en
+                sh:pattern "^sha512:[0-9a-f]{128}$" ;
+                sh:message "E501-RECEIPT: Step 0 intake snapshot lacks a canonical sha512:<128hex> provenance digest."@en
             ]
         ] ;
         sh:message "E500-EMPTY-GRAPH: No p-plan:Activity corresponds to Step0_CounterpartyGate; empty or disconnected RDF graph rejected."@en

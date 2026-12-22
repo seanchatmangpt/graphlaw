@@ -20,7 +20,7 @@
 # FAILING MUTANT: Rung 1 unregistered finder claiming a third-party SecuritiesOffering
 ex:Act_Step0_Run02 a p-plan:Activity ;
     p-plan:correspondsToStep aleph-plan:Step0_CounterpartyGate ;
-    dcterms:identifier "blake3:8f4e2c1a9b0d7e6f5a4c3b2d1e0f9a8b7c6d5e4f3a2b1c0d9e8f7a6b5c4d3e2f" ;
+    dcterms:identifier "sha512:47d04db5e7895f6be98634a3dc52c8f1937d9a07b082c90cf1bb9c956f2512284aeaeafc04600e706cf1a03abec9779300f67bf69ec6d3ab2812df368db83bab" ;
     prov:wasAssociatedWith ex:Unregistered_Finder_Mutant .
 
 ex:Unregistered_Finder_Mutant a prov:Agent ;

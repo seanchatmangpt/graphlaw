@@ -127,7 +127,7 @@ mod step0_counterparty {
     #[test]
     fn missing_blake3_receipt_is_killed_by_envelope() {
         let d = mutate(
-            "dcterms:identifier \"blake3:8f4e2c1a9b0d7e6f5a4c3b2d1e0f9a8b7c6d5e4f3a2b1c0d9e8f7a6b5c4d3e2f\"",
+            "dcterms:identifier \"sha512:827606a0b1b674f3228a97d0a4baf0157ef7496af833dd17cb32b17a1bdcf8a00bac4644a8163951f39bbdb0ea39afc416f98da7caa22b5fde1ad08f99c452c2\"",
             "dcterms:identifier \"md5:abc\"",
         );
         assert_killed("no_receipt", &d, &[E500]);

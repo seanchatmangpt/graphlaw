@@ -10,9 +10,9 @@
 //!
 //! Fixtures are byte-identical pinned copies of
 //! /Users/sac/ggen-marketplace/packs/strata-*-pack/{ontology.ttl,gates/*.rq},
-//! SHA-512[..32]-pinned in `manifest.sha512` (legacy 64-hex pin held pending
-//! `SHA-512` ABI v2 128-hex migration; regenerate pins by re-copying from the
-//! marketplace pack source; the manifest is the pin of record).
+//! SHA-512-pinned (full 128-hex ABI v2) in `manifest.sha512` (regenerate pins by
+//! re-copying from the marketplace pack source and running `shasum -a 512`;
+//! the manifest is the pin of record).
 //!
 //! rdflib is exercised through a real python3 subprocess (Chicago: real
 //! collaborator, no mocks); the repo already runs subprocesses in tests
@@ -50,12 +50,7 @@ fn fixture_path(pack: &str, rel: &str) -> String {
     format!("{FIXTURE_ROOT}/{pack}/{rel}")
 }
 
-/// Compute SHA-512[..32] lowercase hex (matches `manifest.sha512`; legacy 64-hex pin held pending `SHA-512` ABI v2 migration).
-fn sha512_hex32(bytes: &[u8]) -> String {
-    graphlaw::canon::sha512_hex32(bytes)
-}
-
-/// Verify pinned bytes match `manifest.sha512` before any evaluation runs.
+/// Verify pinned bytes match `manifest.sha512` (128-hex SHA-512) before any evaluation runs.
 #[test]
 fn pinned_fixtures_match_manifest() {
     let manifest = std::fs::read_to_string(format!("{FIXTURE_ROOT}/manifest.sha512"))
@@ -67,7 +62,7 @@ fn pinned_fixtures_match_manifest() {
             .expect("manifest format `<hash>  <path>`");
         let rel = path.trim_start_matches('*').trim_start_matches("./");
         let bytes = std::fs::read(format!("{FIXTURE_ROOT}/{rel}")).expect("pinned file readable");
-        assert_eq!(sha512_hex32(&bytes), hash, "pin drift on {rel}");
+        assert_eq!(graphlaw::canon::sha512_hex(&bytes), hash, "pin drift on {rel}");
         pinned += 1;
     }
     assert!(

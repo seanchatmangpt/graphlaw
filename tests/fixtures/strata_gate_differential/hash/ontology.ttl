@@ -9,7 +9,7 @@
 # ── Classes ──────────────────────────────────────────────────────────
 
 st:HashAlgorithm a rdfs:Class ; rdfs:label "HashAlgorithm" ;
-    rdfs:comment "A concrete cryptographic hash function (e.g. BLAKE3, SHA_256) with a fixed digest output length." .
+    rdfs:comment "A concrete cryptographic hash function (e.g. SHA-512 ABI v2, SHA_256) with a fixed digest output length." .
 
 st:Digest a rdfs:Class ; rdfs:label "Digest" ;
     rdfs:comment "The fixed-length output of a HashAlgorithm; every digest this family uses is 32 bytes." .
@@ -39,11 +39,11 @@ st:merkleRoot a rdf:Property ; rdfs:label "merkle root" ;
     rdfs:domain st:MerkleTree ; rdfs:range xsd:hexBinary .
 
 # ── Individuals ──────────────────────────────────────────────────────
-# Ground truth for output lengths: BLAKE3 is defined with a 256-bit (32-byte)
-# default output per the BLAKE3 paper (O'Connor, Aumasson, Neves, Wilcox-O
-# Hearn, "BLAKE3: one function, fast everywhere", 2020); SHA-256 produces a
-# 256-bit digest per FIPS 180-4 section 6.2. No fabricated citations beyond
-# these primary specs.
+# Ground truth for output lengths: SHA-512 (ABI v2, FIPS 180-4) produces a
+# 512-bit (64-byte) digest, with SHA-512[..32] (32-byte prefix) used in
+# 32-byte frame slots; SHA-256 produces a 256-bit digest per FIPS 180-4
+# section 6.2. The legacy fixture HashAlgorithm individual below is retained
+# unmodified for pinned 010/020 SPARQL gate closure pending 0xE820 cutover.
 
 st:BLAKE3 a st:HashAlgorithm ;
     rdfs:label "BLAKE3" ;
@@ -61,7 +61,7 @@ st:SHA_256 a st:HashAlgorithm ;
 st:digest32 a st:Digest ;
     rdfs:label "Digest32" ;
     st:digestLength 32 ;
-    rdfs:comment "The family digest width: both supported algorithms output 32 bytes (BLAKE3 default 256-bit output; FIPS 180-4 §6.2 SHA-256)." .
+    rdfs:comment "The 32-byte slot digest width used by this pinned fixture (SHA-512[..32] under ABI v2 frame compatibility or FIPS 180-4 §6.2 SHA-256; full SHA-512 ABI v2 manifests use 64-byte / 128-hex digests)." .
 
 # ── Merkle vocabulary (naming only; implementation lives in the generated
 #    module) ───────────────────────────────────────────────────────────
@@ -72,11 +72,11 @@ st:merkle_rule_duplicate_last a st:MerkleNode ;
 
 # ── graphlaw-chain/v2-fold receipt chain law (L51 seam 1, rank 1) ──────
 # Spec provenance: /Users/sac/graphlaw/src/receipt_chain.rs —
-# build_admission_frame (blake3 fold of payload_hash || meta_json, mixed
+# build_admission_frame (SHA-512[..32] ABI v2 fold of payload_hash || meta_json, mixed
 # into 8 PackedObjRef slots as little-endian u32 words),
 # OcelCausalFrame::to_hash_bytes (99-byte frame body layout),
-# OcelCausalReceipt::chain (chain_hash(t+1) = BLAKE3(chain_hash(t) ||
-# frame_bytes(t+1))), and fold_in_v2_epoch (BLAKE3 over base || schema ||
+# OcelCausalReceipt::chain (chain_hash(t+1) = SHA-512[..32](chain_hash(t) ||
+# frame_bytes(t+1))), and fold_in_v2_epoch (SHA-512[..32] over base || schema ||
 # epoch bytes; strict no-op when the v2 payload is absent). Discriminator
 # CHAIN_RULE_V2_FOLD = "graphlaw-chain/v2-fold" (receipt_chain.rs L1315).
 # Consumed by ggen-engine receipt_chain_seam.rs (re-export, L49-50) and
@@ -85,11 +85,11 @@ st:merkle_rule_duplicate_last a st:MerkleNode ;
 
 st:ChainRuleV2Fold a rdfs:Class ;
     rdfs:label "ChainRuleV2Fold" ;
-    rdfs:comment "Receipt chain rule: base admission-frame chain hash, then the schema string and the full v2 epoch payload folded in by BLAKE3 over base || schema || epoch_bytes. The fold is a strict no-op when v2 is None." .
+    rdfs:comment "Receipt chain rule: base admission-frame chain hash, then the schema string and the full v2 epoch payload folded in by SHA-512[..32] (ABI v2) over base || schema || epoch_bytes. The fold is a strict no-op when v2 is None." .
 
 st:AdmissionFrame a rdfs:Class ;
     rdfs:label "AdmissionFrame" ;
-    rdfs:comment "One admission receipt frame: mixed_hash = BLAKE3(payload_hash || meta_json) packed into 8 little-endian u32 obj_refs slots, plus prior_hash = previous chain hash mixed into the 99-byte frame body." .
+    rdfs:comment "One admission receipt frame: mixed_hash = SHA-512[..32](payload_hash || meta_json) (ABI v2) packed into 8 little-endian u32 obj_refs slots, plus prior_hash = previous chain hash mixed into the 99-byte frame body." .
 
 st:FoldInput a rdfs:Class ;
     rdfs:label "FoldInput" ;
@@ -116,4 +116,4 @@ st:chain_rule_v2_fold a st:ChainRuleV2Fold ;
     st:chainRuleId "graphlaw-chain/v2-fold" ;
     st:foldBase st:digest32 ;
     st:foldSchema "ggen-receipt/v2" ;
-    rdfs:comment "The v2-fold law individual: chain_hash(t+1) = BLAKE3(chain_hash(t) || frame_bytes(t+1)) at the base, then BLAKE3(base || schema || epoch_bytes). meta_json = compact serde_json of (andon, object_ids, obligation_count), e.g. [\"Green\",[\"law:<hex16>\"],0]; frame body is 99 bytes: instruction_id:u64le, fired_mask:u64le, denial:u64le, 8x obj_ref:u32le, ts_ns:u64le, activity_idx:u16le, node_kind:u8, prior_hash:32 bytes." .
+    rdfs:comment "The v2-fold law individual: chain_hash(t+1) = SHA-512[..32](chain_hash(t) || frame_bytes(t+1)) (ABI v2) at the base, then SHA-512[..32](base || schema || epoch_bytes). meta_json = compact serde_json of (andon, object_ids, obligation_count), e.g. [\"Green\",[\"law:<hex16>\"],0]; frame body is 99 bytes: instruction_id:u64le, fired_mask:u64le, denial:u64le, 8x obj_ref:u32le, ts_ns:u64le, activity_idx:u16le, node_kind:u8, prior_hash:32 bytes." .
