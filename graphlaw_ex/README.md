@@ -66,7 +66,7 @@ end
 
 The Hex package does NOT ship `graphlaw.wasm` (excluded: the engine exceeds the 8 MB
 Hex limit). It ships the pins only: `priv/graphlaw/MANIFEST.json`
-(`artifact.blake3` / `artifact.sha256`), `priv/graphlaw/graphlaw.wasm.blake3` and
+(`artifact.sha512` / `artifact.sha256` in ABI v2), `priv/graphlaw/graphlaw.wasm.sha512` and
 `priv/graphlaw/graphlaw.wasm.sha256`. Obtain the engine one of two ways:
 
 ```bash
@@ -86,16 +86,16 @@ with `GraphlawEx.Config.validate/1`). Pool size is not a config key: pass `size:
 
 | Option | Where | Default | Meaning |
 |---|---|---|---|
-| `:wasm_path` | start option, then `GRAPHLAW_WASM_PATH` env, then `:graphlaw_ex, :wasm_path` app env (`GraphlawEx.WasmConfig.wasm_path/1`) | vendored `priv/graphlaw/graphlaw.wasm` if present, else `~/.cache/graphlaw_ex/<blake3>/graphlaw.wasm` (cache root also `XDG_CACHE_HOME` or `GRAPHLAW_CACHE_DIR`) | Filesystem path of the graphlaw wasm artifact. Resolution order: start option, `GRAPHLAW_WASM_PATH`, app env, vendored priv, user cache, else the vendored path (so the error names the canonical location). A missing file is a typed `{:error, {:wasm_load_failed, path, :enoent}}` from `start_link/1`; with `auto_start: true`, boot fails closed with `{:error, {:wasm_unreadable, %{path: path, reason: posix}}}`. Neither is a linked-process exit. |
+| `:wasm_path` | start option, then `GRAPHLAW_WASM_PATH` env, then `:graphlaw_ex, :wasm_path` app env (`GraphlawEx.WasmConfig.wasm_path/1`) | vendored `priv/graphlaw/graphlaw.wasm` if present, else `~/.cache/graphlaw_ex/<sha512>/graphlaw.wasm` (cache root also `XDG_CACHE_HOME` or `GRAPHLAW_CACHE_DIR`) | Filesystem path of the graphlaw wasm artifact. Resolution order: start option, `GRAPHLAW_WASM_PATH`, app env, vendored priv, user cache, else the vendored path (so the error names the canonical location). A missing file is a typed `{:error, {:wasm_load_failed, path, :enoent}}` from `start_link/1`; with `auto_start: true`, boot fails closed with `{:error, {:wasm_unreadable, %{path: path, reason: posix}}}`. Neither is a linked-process exit. |
 | `:expected_sha256` | start option | manifest pin | Digest the artifact must match. `:unpinned` is the explicit opt-out; an explicit `:wasm_path` that differs from the vendored path is treated as `:unpinned`, while an env/app-config path stays pinned. |
 | `:auto_start` | `:graphlaw_ex, :auto_start` app env | `false` | When `true`, the supervision tree starts `GraphlawEx` as a named child. Opt-in so depending on the library never instantiates wasm implicitly and never races a caller's own instance. |
 
 Digest pin security property: the pin in `priv/graphlaw/MANIFEST.json` binds admission
-to exact artifact bytes. `artifact.sha256` is enforced on load; `artifact.blake3` is the
+to exact artifact bytes. `artifact.sha256` is enforced on load; `artifact.sha512` (ABI v2) is the
 published identity. Read both from the manifest; this README carries no digest literals.
-Boot checks only the sha256 pin. The BLAKE3 check is a publish/CI gate, never run at
+Boot checks only the sha256 pin. The SHA-512 check is a publish/CI gate, never run at
 boot: `mix graphlaw_ex.verify` (exits non-zero with `REFUSED_ARTIFACT_INTEGRITY`). Manual
-equivalent: run `b3sum` on the artifact and compare to `artifact.blake3` in `MANIFEST.json`.
+equivalent: run `shasum -a 512` on the artifact and compare to `artifact.sha512` in `MANIFEST.json`.
 
 Any other digest means the bytes are not the pinned artifact — do not admit
 through them; results from unpinned bytes are not graphlaw results. The pin

@@ -3,10 +3,10 @@
 # SPDX-License-Identifier: MIT
 defmodule GraphlawEx.Capability.Graph do
   @moduledoc ~S"""
-  RDFC-1.0 canonicalization, BLAKE3 digest and N-Quads set algebra (FR-3).
+  RDFC-1.0 canonicalization, SHA-512 digest and N-Quads set algebra (FR-3).
 
   Engine surface check: the WASM engine exposes `canonical` (RDFC-1.0 canonical N-Quads plus a
-  `blake3:` content id and quad count) but no diff/union/intersection/equivalence op. This module
+  `sha512:` content id and quad count) but no diff/union/intersection/equivalence op. This module
   therefore delegates all canonicalization and hashing to `GraphlawEx.Capability.Canonical` and
   implements the set algebra over the canonical N-Quads *lines* (one quad per line), then
   re-canonicalizes every result through the engine so outputs are themselves canonical.
@@ -37,7 +37,7 @@ defmodule GraphlawEx.Capability.Graph do
     with {:ok, r} <- Canonical.run([data: graph], opts), do: {:ok, r.nquads}
   end
 
-  @doc "BLAKE3 content id (`blake3:<hex>`) minted by the engine over the canonical N-Quads."
+  @doc "SHA-512 content id (`sha512:<128-hex>`) minted by the engine over the canonical N-Quads."
   @spec digest(graph(), keyword()) :: {:ok, digest()} | {:error, Refusal.t()}
   def digest(graph, opts \\ []) do
     with {:ok, r} <- Canonical.run([data: graph], opts), do: {:ok, r.id}

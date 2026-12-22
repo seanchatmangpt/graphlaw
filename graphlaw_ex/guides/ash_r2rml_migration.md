@@ -13,7 +13,7 @@ added; errors are plain structs you map into your own error classes.
 ```
 
 The package does NOT ship `graphlaw.wasm` (excluded, 8 MB Hex limit). It ships
-`priv/graphlaw/MANIFEST.json`, `graphlaw.wasm.blake3` and `graphlaw.wasm.sha256`. Obtain
+`priv/graphlaw/MANIFEST.json`, `graphlaw.wasm.sha512` and `graphlaw.wasm.sha256`. Obtain
 the engine with `mix graphlaw_ex.fetch` (GitHub Release v26.12.1 on
 seanchatmangpt/graphlaw; pins come from `MANIFEST.json`), or set `GRAPHLAW_WASM_PATH`
 for air-gapped hosts.
@@ -41,7 +41,7 @@ Lease policy defaults to `:required`: `law` calls need a signed lease unless the
 sets `config :graphlaw_ex, lease_policy: :none_allowed` (test only). Durability, telemetry and
 pool sizing are in the Operations guide.
 
-BLAKE3 is not checked at boot. Run `mix graphlaw_ex.verify` in CI or before publishing.
+SHA-512 (ABI v2) is not checked at boot. Run `mix graphlaw_ex.verify` in CI or before publishing.
 
 ## 3. Usage
 
@@ -55,7 +55,7 @@ alias GraphlawEx.Capability.{Canonical, Graph, SparqlQuery}
 # CONSTRUCT results arrive as result.nquads / result.quads; ASK as result.value.
 
 # Canonical form and content id
-{:ok, %GraphlawEx.Result.Canonical{id: "blake3:" <> _, nquads: _}} =
+{:ok, %GraphlawEx.Result.Canonical{id: "sha512:" <> _, nquads: _}} =
   Canonical.run(data: %{"text" => nquads})
 
 # Graph helpers (text in, text out)

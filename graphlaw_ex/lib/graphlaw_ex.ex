@@ -154,7 +154,7 @@ defmodule GraphlawEx do
   classify it.
 
   Options: `:server` (host name or pid, default `GraphlawEx`) and
-  `:source_digest` (the engine-minted `blake3:` LawState.id of the law content
+  `:source_digest` (the engine-minted `sha512:` LawState.id of the law content
   this span executes; telemetry metadata only).
 
   The deprecated 3-arity form `admit(server, payload, opts)` (binary payload in

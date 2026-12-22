@@ -21,10 +21,10 @@ says so at the call site.
 
 ## Cache path
 
-The cache holds one directory per pinned BLAKE3:
+The cache holds one directory per pinned SHA-512:
 
 ```text
-<cache root>/<blake3>/graphlaw.wasm
+<cache root>/<sha512>/graphlaw.wasm
 ```
 
 The cache root is `GRAPHLAW_CACHE_DIR`, else `$XDG_CACHE_HOME/graphlaw_ex`, else
@@ -70,7 +70,7 @@ GRAPHLAW_WASM_PATH=/path/to/graphlaw.wasm mix graphlaw_ex.fetch
 ```
 
 With `GRAPHLAW_WASM_PATH` set, `graphlaw_ex.fetch` makes no network call. It verifies the
-SHA-256 and BLAKE3 of that file against the pins, then copies it into the cache path. If either
+SHA-256 and SHA-512 of that file against the pins, then copies it into the cache path. If either
 digest differs the task raises and places nothing. If the cache already holds a matching file,
 the task is a no-op.
 
@@ -84,7 +84,7 @@ runtime environment; the loader verifies the pins at boot and refuses a mismatch
 mix graphlaw_ex.doctor
 ```
 
-Use it in CI and after any artifact change. Its sha256 and blake3 lines must both read `[ok]`.
+Use it in CI and after any artifact change. Its sha256 and sha512 lines must both read `[ok]`.
 A mismatch is never a warning: the module is not the admitted GraphLaw release.
 
 ## v26.11.25 notes

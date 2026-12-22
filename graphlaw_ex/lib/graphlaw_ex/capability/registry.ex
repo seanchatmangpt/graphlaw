@@ -8,13 +8,13 @@ defmodule GraphlawEx.Capability.Registry do
   The GraphLaw capability registry as compile-time literals.
 
   Generated from the registry `graphlaw.capability-registry/1` (GraphLaw `26.11.25`, ABI
-  `1`). All digests are BLAKE3 literals of the form `"blake3:<hex>"`.
-  `digest/0` (alias `registry_blake3/0`) is the registry's own `registry_blake3` as carried by the
-  registry document; this module does not recompute it. `surface_digest/0` is the registry's
-  `surface_blake3`, the BLAKE3 digest over the canonical surface document (ABI version, op names,
-  dialect names) that a live engine's `capabilities` response can be compared against.
-  `receipt_surface_digest/0` is the registry's `receipt_surface_blake3` (`nil` when the registry
-  predates it). `digests/0` returns all three.
+  `1`). Digests target SHA-512 ABI v2 (`"sha512:<128-hex>"`: `registry_sha512`,
+  `surface_sha512`, `receipt_surface_sha512`).
+  `digest/0` is the registry's own registry digest as carried by the registry document; this
+  module does not recompute it. `surface_digest/0` is the registry's surface digest over the
+  canonical surface document (ABI version, op names, dialect names) that a live engine's
+  `capabilities` response can be compared against. `receipt_surface_digest/0` is the registry's
+  receipt surface digest (`nil` when the registry predates it). `digests/0` returns all three.
 
   All maps use atom keys. A field map has the keys `:name :order :type :required :nullable :doc
   :enum :default`; `:enum` is informational and is never enforced client-side.
@@ -2166,19 +2166,19 @@ defmodule GraphlawEx.Capability.Registry do
   @spec abi_version() :: pos_integer()
   def abi_version, do: @abi_version
 
-  @doc "The registry digest literal (`\"blake3:<hex>\"`), the registry's own `registry_blake3`."
+  @doc "The registry digest literal (`\"sha512:<hex>\"` in SHA-512 ABI v2), the registry's own `registry_sha512`."
   @spec digest() :: String.t()
   def digest, do: @digest
 
-  @doc "Alias of `digest/0`: the registry's own `registry_blake3` literal."
+  @doc "Legacy alias of `digest/0` for the registry digest literal (pending SHA-512 ABI v2 `registry_sha512` migration)."
   @spec registry_blake3() :: String.t()
   def registry_blake3, do: digest()
 
-  @doc "The surface digest literal (`\"blake3:<hex>\"`) over ABI version, op names and dialect names."
+  @doc "The surface digest literal (`\"sha512:<hex>\"` in SHA-512 ABI v2) over ABI version, op names and dialect names."
   @spec surface_digest() :: String.t()
   def surface_digest, do: @surface_digest
 
-  @doc "The receipt surface digest literal (`\"blake3:<hex>\"`), or `nil` when the registry carries none."
+  @doc "The receipt surface digest literal (`\"sha512:<hex>\"` in SHA-512 ABI v2), or `nil` when the registry carries none."
   @spec receipt_surface_digest() :: String.t() | nil
   def receipt_surface_digest, do: @receipt_surface_digest
 
