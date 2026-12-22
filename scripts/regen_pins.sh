@@ -10,7 +10,7 @@ case "${1:-}" in ""|--check) ;; *) echo "usage: regen_pins.sh [--check]" >&2; ex
 step() { local n="$1"; shift; "$@"; local rc=$?; echo "STEP $n rc=$rc"; [ $rc -eq 0 ] || { echo "REGEN-PINS-FAILED at $n" >&2; exit $rc; }; }
 if [ "${1:-}" != "--check" ]; then
   step chain-precheck bash scripts/receipt_chain_sync.sh --check
-  # Legacy file receipts/CHAIN.blake3 still exists on disk; cut over atomically to CHAIN.sha512.
+  # Receipt chain sidecar targets SHA-512 ABI v2 (receipts/CHAIN.sha512); allow only chain sidecar diffs.
   [ -z "$(git status --porcelain receipts/ | grep -vE 'CHAIN\.(blake3|sha512)')" ] \
     || { echo "REGEN-PINS-REFUSED(receipts): untracked/modified receipts/ files; review before chaining" >&2; exit 1; }
   step registry-write cargo run --locked --features abi --bin graphlaw-registry -- --write

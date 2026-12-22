@@ -59,7 +59,7 @@ fn sha512_hex32(bytes: &[u8]) -> String {
 #[test]
 fn pinned_fixtures_match_manifest() {
     let manifest = std::fs::read_to_string(format!("{FIXTURE_ROOT}/manifest.sha512"))
-        .expect("manifest.blake3 present");
+        .expect("manifest.sha512 present");
     let mut pinned = 0;
     for line in manifest.lines().filter(|l| !l.trim().is_empty()) {
         let (hash, path) = line

@@ -1,5 +1,5 @@
 # PINNED COPY — provenance: ggen-marketplace:packs/strata-temprun-pack/ontology.ttl
-# blake3 of the pinned body below (the complete pack file, verbatim):
+# SHA-512[..32] of the pinned body below (the complete pack file, verbatim):
 # b0fb26b5d1ecd6a5fbfbcf5ce51040c7eca88c8c8f4ac3a580c0235459946edb
 # Pinned for the temprun framing differential court (tests/temprun_framing.rs).
 # If the pack ontology changes, re-pin and update this hash line.

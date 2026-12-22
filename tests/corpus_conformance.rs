@@ -161,7 +161,7 @@ fn asset_manifest_pins_every_byte() {
         fs::write(&path, &actual).unwrap();
         return;
     }
-    let pinned = fs::read_to_string(&path).expect("ASSETS.blake3 missing; regenerate it");
+    let pinned = fs::read_to_string(&path).expect("ASSETS.sha512 missing; regenerate it");
     if pinned != actual {
         let a: std::collections::BTreeSet<_> = actual.lines().collect();
         let p: std::collections::BTreeSet<_> = pinned.lines().collect();

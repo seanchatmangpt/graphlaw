@@ -50,7 +50,7 @@ pipe:Mu5EmitRun a owl:Class ;
 pipe:Receipt a owl:Class ;
     rdfs:subClassOf prov:Entity ;
     rdfs:label "Receipt" ;
-    rdfs:comment "A cryptographic transition receipt (BLAKE3 + Ed25519) produced by μ₅ Emit, binding all input and output hashes." .
+    rdfs:comment "A cryptographic transition receipt (SHA-512 + Ed25519 under ABI v2) produced by μ₅ Emit, binding all input and output hashes." .
 
 pipe:operationId a owl:DatatypeProperty ;
     rdfs:label "operationId" ;
@@ -59,7 +59,7 @@ pipe:operationId a owl:DatatypeProperty ;
 
 pipe:blake3Hash a owl:DatatypeProperty ;
     rdfs:label "blake3Hash" ;
-    rdfs:comment "BLAKE3 cryptographic hash of content" ;
+    rdfs:comment "Legacy ABI v1 content hash predicate retained pending 0xE820 ABI v2 cutover (ABI v2 uses full 128-hex lowercase sha512: SHA-512 digests)." ;
     rdfs:range xsd:string .
 
 pipe:ed25519Signature a owl:DatatypeProperty ;

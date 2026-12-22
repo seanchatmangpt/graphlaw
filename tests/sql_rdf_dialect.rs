@@ -1026,7 +1026,7 @@ ex:Q a sql:SelectStatement ;
             assert_eq!(
                 receipt.query_hash,
                 admitted_statement_hash(&canon, &compiled.params),
-                "receipt must equal BLAKE3(Canon(G_AST) || P_params) recomputed from the public API"
+                "receipt must equal SHA-512(SHA-512(Canon(G_AST))[..32] || P_params)[..32] recomputed from the public API"
             );
         }
     }

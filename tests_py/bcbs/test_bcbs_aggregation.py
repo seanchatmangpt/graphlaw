@@ -6,7 +6,7 @@ independent conformance oracle). No mocks (Chicago).
 
 BCBS 239 risk-data aggregation: three subsidiary drawdown INSERT documents
 execute in-module; each response is sealed as a chained child in a driver-side
-BLAKE3 fold (genesis = 32 zero bytes; fold(t+1) = BLAKE3(fold(t) || wire_bytes(t+1))
+SHA-512 fold (genesis = 64 zero bytes; fold(t+1) = SHA-512(fold(t) || wire_bytes(t+1))
 over the exact wire bytes of the child responses); the parent SELECT SUM(amount)
 over the union executes only after the fold verifies (validate-then-aggregate)
 and its own response is folded in last. Tampering any child byte flips the
@@ -19,14 +19,13 @@ verification and tamper flip remain the unconditional witnesses.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import tempfile
 
 import pytest
 
 from conftest import Packet4  # lane conftest, same directory
-
-blake3 = pytest.importorskip("blake3", reason="driver-side BLAKE3 fold")
 
 ACTIVITIES = [
     "open_session",
@@ -36,7 +35,7 @@ ACTIVITIES = [
     "aggregate_parent_sum",
     "close_session",
 ]
-GENESIS = bytes(32)
+GENESIS = bytes(64)
 SUBSIDIARIES = [("SUB-A", "100.25"), ("SUB-B", "200.50"), ("SUB-C", "300.75")]
 SESSION = "bcbs-pm4py"
 
@@ -114,7 +113,7 @@ class EhDriver:
 # ---------------------------------------------------------------- BCBS fold
 
 def fold(h_acc: bytes, wire: bytes) -> bytes:
-    return blake3.blake3(h_acc + wire).digest()
+    return hashlib.sha512(h_acc + wire).digest()
 
 
 def run_scenario(spawn, scenario: str):
