@@ -65,8 +65,8 @@ The canonical relink recipe (`WASI_SDK_PATH` at the unpacked frozen-duckdb
 cache SDK plus the in-tree wrap shim from `tests/fixtures/wasm-shim/`;
 full command in `docs/WASM.md`) produces
 `target/wasm32-wasip1/wasm/graphlaw_wasm.wasm` (the `wasm` member is version-pinned in
-`wasm/Cargo.toml`; the same commit must carry `registry/ARTIFACTS.blake3` and
-`priv/graphlaw.wasm.blake3` for any version bump). `tests/wasm_abi.rs` runs it in a real wasm runtime
+`wasm/Cargo.toml`; the same commit must carry `registry/ARTIFACTS.sha512` and
+`priv/graphlaw.wasm.sha512` for any version bump). `tests/wasm_abi.rs` runs it in a real wasm runtime
 when `GRAPHLAW_WASM` points at it. The `graphlaw` lib facade must also compile
 for `wasm32-unknown-unknown` (no WASI imports allowed in the facade); the
 artifact itself is WASI-only. Building `graphlaw` for WASI works directly from the

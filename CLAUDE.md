@@ -84,7 +84,7 @@ cannot exit 1 is the failure.
 - `docs/jira/v<version>/` — active milestone window (the newest `docs/jira/v*`
   directory; list it to find the current one). Older windows were archived out of
   the tree 2026-11-09; recover from git history.
-- `receipts/` — durable receipts (per-file blake3 digests; `receipts/CHAIN.blake3`
+- `receipts/` — durable receipts (per-file sha512 digests; `receipts/CHAIN.sha512`
   is the sidecar chain written by `scripts/receipt_chain_sync.sh`, re-run after
   any receipts/ change; the in-memory OCEL frame chain rule lives in
   `src/receipt_chain.rs`). Index: `RECEIPTS-INDEX.md`.
@@ -93,7 +93,7 @@ cannot exit 1 is the failure.
 
 | Artifact | Regenerate |
 |---|---|
-| `registry/ARTIFACTS.blake3`, `registry/capability-registry.json` | registry sync flow (`src/registry.rs` / `graphlaw-registry` bin) |
+| `registry/ARTIFACTS.sha512`, `registry/capability-registry.json` | registry sync flow (`src/registry.rs` / `graphlaw-registry` bin) |
 | `registry/mcp-manifest.json` | registry sync flow (`src/registry.rs` / `graphlaw-registry` bin) |
 | conformance vectors | `scripts/gen_w3c_manifest.sh` |
 | generated docs under `docs/reference-generated/` | their generators, never patch |
@@ -157,7 +157,7 @@ cannot exit 1 is the failure.
 Loaded again on session start by `.claude/hooks/lithography_card.py`.
 
 - A pinned axiom is re-pinned only with a receipt. A generated projection
-  (`docs/reference-generated/`, `registry/ARTIFACTS.blake3`,
+  (`docs/reference-generated/`, `registry/ARTIFACTS.sha512`,
   `registry/capability-registry.json`, `registry/capability-registry.ttl`,
   `registry/mcp-manifest.json`)
   is regenerated, never patched. A leaf edit names one owned path and one court.
@@ -165,8 +165,8 @@ Loaded again on session start by `.claude/hooks/lithography_card.py`.
 - Tool refusals: `GENERIC_AGENT_REFUSED`, `REFUSED(topology)`,
   `MANIFEST-REFUSED`, `DISK-REFUSED`,
   `LITHO-REFUSED(generated|registry-artifact|pin-file|staging|unreadable)`.
-  Pin files are `courts/code-partition/axioms.blake3`,
-  `axioms.blake3.next`, and `manifest.json`. A path containing `_split/`
+  Pin files are `courts/code-partition/axioms.sha512`,
+  `axioms.sha512.next`, and `manifest.json`. A path containing `_split/`
   is staging. File tools refuse those; Bash remains the coordinator hatch.
 - Cheapest court rung first. A loud SKIP is not a pass. A deny is not a
   receipt. Do not rephrase a refused tool into a second attempt.

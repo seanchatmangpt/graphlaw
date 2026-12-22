@@ -33,7 +33,7 @@ echo "== Stage 1: Rust =="
 ver_eq "Cargo.toml" Cargo.toml '^version = "26\.11\.25"'
 ver_eq "registry/mcp-manifest.json" registry/mcp-manifest.json '"version": "26\.11\.25"'
 exists "registry/capability-registry.json" registry/capability-registry.json
-exists "registry/ARTIFACTS.blake3" registry/ARTIFACTS.blake3
+exists "registry/ARTIFACTS.sha512" registry/ARTIFACTS.sha512
 exists "docs/refusals.md" docs/refusals.md
 ver_eq "CHANGELOG.md" CHANGELOG.md '26\.11\.25'
 for s in mutation_court.sh spc_court.sh; do exists "script $s" "scripts/$s"; done
@@ -48,10 +48,12 @@ ver_eq "MANIFEST.json graphlaw_version" "$M" '"graphlaw_version": "26\.11\.25"'
 if [ -f "$W" ] && [ -f "$M" ]; then
   have_sha=$(shasum -a 256 "$W" | awk '{print $1}')
   if rg -q "\"sha256\": \"$have_sha\"" "$M"; then pass "wasm sha256 matches MANIFEST.json"; else fail "wasm sha256 vs MANIFEST.json" "$have_sha not in $M"; fi
-  if command -v b3sum >/dev/null 2>&1; then
-    have_b3=$(b3sum "$W" | awk '{print $1}')
-    if rg -q "\"blake3\": \"$have_b3\"" "$M"; then pass "wasm blake3 matches MANIFEST.json"; else fail "wasm blake3 vs MANIFEST.json" "$have_b3 not in $M"; fi
-  else loud_skip "wasm blake3" "b3sum absent (remedy: brew install b3sum)"; fi
+  W_SHA512=graphlaw_ex/priv/graphlaw/graphlaw.wasm.sha512
+  if [ -f "$W_SHA512" ]; then
+    have_sha512=$(shasum -a 512 "$W" | awk '{print $1}')
+    want_sha512=$(awk 'NR==1{print $1}' "$W_SHA512")
+    if [ "$have_sha512" = "$want_sha512" ]; then pass "wasm sha512 matches $W_SHA512"; else fail "wasm sha512 vs $W_SHA512" "$have_sha512 != $want_sha512"; fi
+  else fail "wasm sha512 file present" "missing $W_SHA512"; fi
 else fail "wasm + MANIFEST present" "missing $W or $M"; fi
 
 echo "== Stage 2: Elixir =="

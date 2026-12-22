@@ -31,7 +31,7 @@ def pubkey(seed_hex: str, binary: Optional[str] = None) -> str:
 
 
 def sign(seed_hex: str, path: str, out: Optional[str] = None, binary: Optional[str] = None) -> dict:
-    """Sign a file; returns the attestation {key_id, payload_blake3, signature}."""
+    """Sign a file; returns the attestation {key_id, payload_sha512, signature}."""
     cmd = [_bin(binary), "sign", "--key-seed-hex", seed_hex, "--in", path]
     if out:
         cmd += ["--out", out]
@@ -83,8 +83,8 @@ _NS = "urn:graphlaw:"
 def receipt_payload(r: dict) -> str:
     """Canonical receipt payload; `r` is a receipt object from a `law` response."""
     body = {"added": r["added"], "authority": r["authority"], "child": r["child"],
-            "lease_id": r.get("lease_id"), "parent": r["parent"], "plan_blake3": r.get("plan_blake3"),
-            "revision": str(r["revision"]), "step": r["step"], "subject_blake3": r.get("subject_blake3")}
+            "lease_id": r.get("lease_id"), "parent": r["parent"], "plan_sha512": r.get("plan_sha512"),
+            "revision": str(r["revision"]), "step": r["step"], "subject_sha512": r.get("subject_sha512")}
     return json.dumps(body, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
 
 
@@ -93,11 +93,11 @@ def receipt_ntriples(r: dict, attestation: Optional[dict] = None) -> str:
     subj = f"<{_NS}receipt:{r['child']}>"
     facts = [("parent", r["parent"]), ("child", r["child"]), ("step", r["step"]),
              ("authority", r["authority"]), ("revision", str(r["revision"])), ("added", str(r["added"]))]
-    for k in ("lease_id", "plan_blake3", "subject_blake3"):
+    for k in ("lease_id", "plan_sha512", "subject_sha512"):
         if r.get(k):
             facts.append((k, r[k]))
     if attestation:
-        facts += [("attest_payload_blake3", attestation["payload_blake3"]),
+        facts += [("attest_payload_sha512", attestation["payload_sha512"]),
                   ("attest_key_id", attestation["key_id"]), ("attest_signature", attestation["signature"])]
     esc = lambda s: s.replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n")
     return "".join(f'{subj} <{_NS}p:{k}> "{esc(v)}" .\n' for k, v in facts)

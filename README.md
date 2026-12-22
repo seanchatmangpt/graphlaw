@@ -25,7 +25,7 @@ Every command below was executed against this exact tree; expected outputs are r
 
 ```sh
 cargo run --example quickstart_plan
-# plan-action -> ni:///sha-512;… (one per action; graphlaw hashes with sha2::Sha512, zero blake3 crate)
+# plan-action -> ni:///sha-512;… (one per action; graphlaw hashes with SHA-512 via sha2::Sha512, zero legacy digest crate)
 # final state: ni:///sha-512;…  (last receipt child == final state id)
 
 cargo run --example refused_plan
