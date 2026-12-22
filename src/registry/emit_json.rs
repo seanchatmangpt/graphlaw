@@ -84,8 +84,8 @@ fn surface_document() -> Value {
     })
 }
 
-/// Canonical receipt-surface document: SHA-512[..32] digests (tagged `blake3:`)
-/// of the receipt-critical compiler/eval sources, pinned so a receipt's standing
+/// Canonical receipt-surface document: full 64-byte lowercase 128-hex `sha512:`
+/// digests of the receipt-critical compiler/eval sources, pinned so a receipt's standing
 /// can be tied to the exact bytes of the code that minted it.
 fn receipt_surface_document() -> Value {
     const FILES: &[(&str, &[u8])] = &[
@@ -637,7 +637,7 @@ const MODELS: &[ModelRow] = &[
                 "string",
                 true,
                 false,
-                "Lowercase hex SHA-512[..32] (first 256 bits) of the canonical payload.",
+                "Full 64-byte lowercase 128-hex `sha512:` digest of the canonical payload.",
             ),
             (
                 "key_id",

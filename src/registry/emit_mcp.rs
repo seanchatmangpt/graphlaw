@@ -177,8 +177,8 @@ pub fn mcp_manifest_pretty() -> String {
     out
 }
 
-/// `blake3:<hex>` (SHA-512[..32]) of the canonical manifest document, the ARTIFACTS
-/// `mcp-manifest` row input (canonical bytes, never the pretty file bytes).
+/// Full 64-byte lowercase 128-hex `sha512:<hex>` digest of the canonical manifest
+/// document, the ARTIFACTS `mcp-manifest` row input (canonical bytes, never the pretty file bytes).
 pub fn mcp_manifest_sha512() -> String {
     sha512_of(canonical(&mcp_manifest_value()).as_bytes())
 }
