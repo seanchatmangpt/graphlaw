@@ -206,6 +206,7 @@ enum Mode {
 
 fn run() -> Result<ExitCode, RunError> {
     let mut wasm: Option<PathBuf> = None;
+    let mut expect_sha512: Option<String> = None;
     let mut expect_blake3: Option<String> = None;
     let mut mode = Mode::Eval;
     let mut epoch_ticks: Option<u64> = None;
@@ -217,6 +218,10 @@ fn run() -> Result<ExitCode, RunError> {
             "--wasm" => match args.next() {
                 Some(p) => wasm = Some(PathBuf::from(p)),
                 None => return Err(RunError::Usage("--wasm needs a path".into())),
+            },
+            "--expect-sha512" => match args.next() {
+                Some(h) => expect_sha512 = Some(h),
+                None => return Err(RunError::Usage("--expect-sha512 needs a hex digest".into())),
             },
             "--expect-blake3" => match args.next() {
                 Some(h) => expect_blake3 = Some(h),
@@ -252,15 +257,11 @@ fn run() -> Result<ExitCode, RunError> {
         RunError::Usage(format!("cannot read wasm artifact {}: {e}", path.display()))
     })?;
 
+    if let Some(hex) = &expect_sha512 {
+        check_digest(&path, hex, graphlaw::canon::sha512_hex(&bytes))?;
+    }
     if let Some(hex) = &expect_blake3 {
-        let got = blake3_hex(&bytes);
-        if &got != hex {
-            return Err(RunError::DigestMismatch {
-                path: path.clone(),
-                expected: hex.clone(),
-                got,
-            });
-        }
+        check_digest(&path, hex, blake3_hex(&bytes))?;
     }
 
     let mut host = Host::new(&bytes, epoch_ticks.unwrap_or(EPOCH_TICKS))?;
@@ -669,6 +670,18 @@ fn base64_decode(s: &str, max_decoded: usize) -> Option<Vec<u8>> {
         }
         _ => None,
     }
+}
+
+/// Compare `got` digest against `expected` hex, returning `DigestMismatch` on mismatch.
+fn check_digest(path: &std::path::Path, expected: &str, got: String) -> Result<(), RunError> {
+    if got != expected {
+        return Err(RunError::DigestMismatch {
+            path: path.to_path_buf(),
+            expected: expected.to_string(),
+            got,
+        });
+    }
+    Ok(())
 }
 
 /// SHA-512[..32] digest of `bytes` as lowercase hex (`graphlaw::canon::sha512_hex32`).

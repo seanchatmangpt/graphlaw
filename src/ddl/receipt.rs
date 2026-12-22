@@ -15,7 +15,7 @@ const DOMAIN_RECEIPT: &[u8] = b"graphlaw.ddl.projection.receipt.v1";
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FileDigest {
     pub path: String,
-    pub blake3_hex: String,
+    pub sha512_hex: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -58,7 +58,7 @@ fn fold(graph_hex: &str, files: &[FileDigest]) -> String {
     h.update((files.len() as u64).to_le_bytes());
     for f in files {
         put(&mut h, f.path.as_bytes());
-        put(&mut h, f.blake3_hex.as_bytes());
+        put(&mut h, f.sha512_hex.as_bytes());
     }
     finish_hex32(h)
 }
@@ -72,7 +72,7 @@ fn digest_files(files: &[(&str, &[u8])]) -> Result<Vec<FileDigest>, DdlRefusal> 
         .iter()
         .map(|(p, b)| FileDigest {
             path: (*p).to_string(),
-            blake3_hex: file_digest(b),
+            sha512_hex: file_digest(b),
         })
         .collect();
     out.sort_by(|a, b| a.path.cmp(&b.path));

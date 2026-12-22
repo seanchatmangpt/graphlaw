@@ -36,8 +36,8 @@ fn fold_hex32(graph_hex: &str, files: &[FileDigest]) -> String {
     for f in files {
         h.update((f.path.len() as u64).to_le_bytes());
         h.update(f.path.as_bytes());
-        h.update((f.blake3_hex.len() as u64).to_le_bytes());
-        h.update(f.blake3_hex.as_bytes());
+        h.update((f.sha512_hex.len() as u64).to_le_bytes());
+        h.update(f.sha512_hex.as_bytes());
     }
     hex::encode(&h.finalize()[..32])
 }
@@ -113,7 +113,7 @@ fn compile_receipt_and_sha512_replay_are_byte_identical() {
     assert_eq!(r1.graph_digest_hex.len(), 64);
     for (f, (path, bytes)) in r1.files.iter().zip(files.iter()) {
         assert_eq!(f.path, *path);
-        assert_eq!(f.blake3_hex, sha512_hex32(DOMAIN_FILE, &[bytes]));
+        assert_eq!(f.sha512_hex, sha512_hex32(DOMAIN_FILE, &[bytes]));
     }
     assert_eq!(
         r1.receipt_digest_hex,

@@ -720,10 +720,10 @@ fn corrupting_one_receipt_digest_byte_breaks_byte_identity() {
     let wasm = common::wasm_bytes(&req);
     assert_eq!(native, wasm, "uncorrupted pair must be identical");
 
-    // corrupt one hex char of a blake3 digest inside the wasm response
+    // corrupt one hex char of a sha512 digest inside the wasm response
     let hay = String::from_utf8_lossy(&wasm).into_owned();
-    let marker = "blake3:";
-    let pos = hay.find(marker).expect("response carries a blake3 digest");
+    let marker = "sha512:";
+    let pos = hay.find(marker).expect("response carries a sha512 digest");
     let mut corrupt = wasm.clone();
     let corrupt_at = pos + marker.len();
     let flip = |b: &mut u8| {
