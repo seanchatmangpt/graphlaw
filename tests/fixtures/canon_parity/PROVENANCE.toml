@@ -4,17 +4,17 @@ generator_profile = "purrdf::parse_dataset(application/trig)+try_canonicalize"
 canon_profile = "rdfc12 Sha256 RDFC_V2_CORPUS_POLICY"
 
 [fixture.bnode_shared]
-trig_blake3 = "5a58dd1f99f1fff60fe26619b11c4191d9f5d872b8f12f3a0b11190d8add5c3a"
-expected_nq_blake3 = "902580a6e06498e552125b6beb712dc024a759c2889de6e3d2f7a357dee59314"
+trig_sha512_32 = "5a58dd1f99f1fff60fe26619b11c4191d9f5d872b8f12f3a0b11190d8add5c3a"
+expected_nq_sha512_32 = "902580a6e06498e552125b6beb712dc024a759c2889de6e3d2f7a357dee59314"
 
 [fixture.named_graph]
-trig_blake3 = "42acea21cb9af51c56d750e65a68fe04bc06230bc6667145cac9e0aa0e9a67e3"
-expected_nq_blake3 = "f8bfeb5b0e12583d59fd70727ff75c3a8daf05bd07bdb008afab671b8f81e877"
+trig_sha512_32 = "42acea21cb9af51c56d750e65a68fe04bc06230bc6667145cac9e0aa0e9a67e3"
+expected_nq_sha512_32 = "f8bfeb5b0e12583d59fd70727ff75c3a8daf05bd07bdb008afab671b8f81e877"
 
 [fixture.noncharacters]
-trig_blake3 = "bdfbcc8e06693a2c777fa942f36f876810ff18f1f3b12ab73d9ab671cac6666d"
-expected_nq_blake3 = "cffaaed9b11d145bd482e4cf315e6c093ecdf196e2d30c38d01bd7592bc658af"
+trig_sha512_32 = "bdfbcc8e06693a2c777fa942f36f876810ff18f1f3b12ab73d9ab671cac6666d"
+expected_nq_sha512_32 = "cffaaed9b11d145bd482e4cf315e6c093ecdf196e2d30c38d01bd7592bc658af"
 
 [fixture.reifier_annotation]
-trig_blake3 = "08a9427d81634b956c703a28d9af537544c6f943eef3f81e3801a2ae157972ab"
-expected_nq_blake3 = "5514f79adb1f2c3f94b8d68c86d000368bf53538d966ca8e9599f60874f588b9"
+trig_sha512_32 = "08a9427d81634b956c703a28d9af537544c6f943eef3f81e3801a2ae157972ab"
+expected_nq_sha512_32 = "5514f79adb1f2c3f94b8d68c86d000368bf53538d966ca8e9599f60874f588b9"

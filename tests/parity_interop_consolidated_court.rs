@@ -146,8 +146,8 @@ mod canon_parity {
         for name in FIXTURES {
             let entry = &fixtures[*name];
             for (key, file) in [
-                ("trig_blake3", format!("{name}.trig")),
-                ("expected_nq_blake3", format!("{name}.expected.nq")),
+                ("trig_sha512_32", format!("{name}.trig")),
+                ("expected_nq_sha512_32", format!("{name}.expected.nq")),
             ] {
                 let recorded = entry
                     .get(key)
@@ -161,7 +161,7 @@ mod canon_parity {
                 assert_eq!(
                     recorded,
                     &graphlaw::canon::sha512_hex32(&bytes),
-                    "{file}: blake3 differs from PROVENANCE; regenerate only with rev 2223f89"
+                    "{file}: sha512_hex32 differs from PROVENANCE; regenerate only with rev 2223f89"
                 );
             }
         }

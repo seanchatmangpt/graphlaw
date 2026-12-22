@@ -9,8 +9,8 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 FIX="$ROOT/tests/fixtures/canon_parity"
 
 command -v cargo >/dev/null 2>&1 || { echo "refusing to fake-pass: cargo missing"; exit 2; }
-command -v b3sum >/dev/null 2>&1 || { echo "refusing to fake-pass: b3sum missing"; exit 2; }
-b3() { b3sum --no-names "$1"; }
+command -v shasum >/dev/null 2>&1 || { echo "refusing to fake-pass: shasum missing"; exit 2; }
+sha512_hex32() { shasum -a 512 "$1" | cut -c1-64; }
 git -C "$PURRDF" cat-file -e "$REV^{commit}" || { echo "rev $REV absent in $PURRDF"; exit 2; }
 
 SCRATCH="$(mktemp -d)"
@@ -80,8 +80,8 @@ PROFILE="purrdf::parse_dataset(application/trig)+try_canonicalize"
     name="$(basename "$f" .trig)"
     echo
     echo "[fixture.$name]"
-    echo "trig_blake3 = \"$(b3 "$f")\""
-    echo "expected_nq_blake3 = \"$(b3 "$OUT/$name.expected.nq")\""
+    echo "trig_sha512_32 = \"$(sha512_hex32 "$f")\""
+    echo "expected_nq_sha512_32 = \"$(sha512_hex32 "$OUT/$name.expected.nq")\""
   done
 } > "$OUT/PROVENANCE.toml"
 

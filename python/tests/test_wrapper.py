@@ -22,7 +22,7 @@ needs = pytest.mark.skipif(
 
 @needs
 def test_capabilities_and_parse_one_session():
-    with GraphLaw(wasm=WASM, expect_blake3=DIGEST) as gl:
+    with GraphLaw(wasm=WASM, expect_sha512=DIGEST) as gl:
         assert gl.capabilities()
         r = gl.parse(TTL, "turtle")
         assert r["quads"] == 1
@@ -37,7 +37,7 @@ def test_refusal_is_typed_exception():
 
 @needs
 def test_digest_mismatch_is_runner_exit():
-    gl = GraphLaw(wasm=WASM, expect_blake3="0" * 64)
+    gl = GraphLaw(wasm=WASM, expect_sha512="0" * 128)
     with pytest.raises(RunnerExit) as e:
         gl.capabilities()
     assert e.value.code == 84

@@ -385,7 +385,7 @@ fn exercise(op: &str) -> (Value, &'static str) {
             let r = ok(json!({"op": "canonical", "data": {"text": nt(), "dialect": "ntriples"}}));
             assert!(r["id"].as_str().is_some_and(|i| !i.is_empty()), "{r}");
             assert_eq!(r["quads"], 1, "{r}");
-            (r, "id (blake3 canonical); nquads; quads")
+            (r, "id (sha512_32 canonical); nquads; quads")
         }
         "sparql" => {
             let r = ok(json!({
@@ -522,7 +522,7 @@ ex:C a sql:CreateStatement ;
             // Receipt-bearing: query_hash + receipt IRI + cursor are the
             // audit channel of op-15.
             let hash = r["query_hash"].as_str().expect("query_hash");
-            assert_eq!(hash.len(), 64, "hex blake3 query_hash: {r}");
+            assert_eq!(hash.len(), 64, "hex sha512_32 query_hash: {r}");
             let receipt = r["receipt"].as_str().expect("receipt IRI");
             assert!(
                 receipt.contains(&hash[..16]),
@@ -531,7 +531,7 @@ ex:C a sql:CreateStatement ;
             assert!(r["cursor"].is_null(), "0-row exec mints no cursor: {r}");
             (
                 r,
-                "receipt (IRI); query_hash (blake3); rows_emitted; cursor (null for 0-row); more",
+                "receipt (IRI); query_hash (sha512_32); rows_emitted; cursor (null for 0-row); more",
             )
         }
         "carrier_project" => {

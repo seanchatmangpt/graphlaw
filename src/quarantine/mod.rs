@@ -399,7 +399,7 @@ pub enum Verdict {
     /// The data graph conforms; the receipt binds input bytes and verdict.
     Admitted {
         /// Truncated `SHA-512[..32]` receipt.
-        receipt_blake3: [u8; 32],
+        receipt_sha512: [u8; 32],
     },
     /// The data graph was refused.
     Refused {
@@ -515,7 +515,7 @@ pub fn admit(
     match passed {
         Some(refusal) => refusal,
         None => Verdict::Admitted {
-            receipt_blake3: receipt(state.id(), shapes, shapes_dialect, data_dialect),
+            receipt_sha512: receipt(state.id(), shapes, shapes_dialect, data_dialect),
         },
     }
 }

@@ -42,7 +42,7 @@ ex:bob a ex:Person .
 
     pub fn receipt_of(v: Verdict) -> [u8; 32] {
         match v {
-            Verdict::Admitted { receipt_blake3 } => receipt_blake3,
+            Verdict::Admitted { receipt_sha512 } => receipt_sha512,
             other => panic!("expected admission, got {other:?}"),
         }
     }

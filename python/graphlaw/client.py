@@ -62,7 +62,7 @@ class GraphLaw:
         self,
         runner: Optional[str] = None,
         wasm: Optional[str] = None,
-        expect_blake3: Optional[str] = None,
+        expect_sha512: Optional[str] = None,
         epoch_ticks: Optional[int] = None,
     ):
         args = [runner or _default_runner()]
@@ -70,8 +70,8 @@ class GraphLaw:
         env = dict(os.environ)
         if wasm:
             env["GRAPHLAW_WASM"] = wasm
-        if expect_blake3:
-            args += ["--expect-blake3", expect_blake3]
+        if expect_sha512:
+            args += ["--expect-sha512", expect_sha512]
         if epoch_ticks:
             args += ["--epoch-ticks", str(epoch_ticks)]
         self._proc = subprocess.Popen(

@@ -258,12 +258,12 @@ fn verify_quarantine_case(case: QuarantineCase) -> (bool, Option<[u8; 32]>) {
         &ShapesDialect::Shacl,
     );
     match (case, verdict) {
-        (QuarantineCase::Admitted, Verdict::Admitted { receipt_blake3 }) => {
+        (QuarantineCase::Admitted, Verdict::Admitted { receipt_sha512 }) => {
             assert_ne!(
-                receipt_blake3, [0u8; 32],
+                receipt_sha512, [0u8; 32],
                 "admitted receipt must be non-zero"
             );
-            (true, Some(receipt_blake3))
+            (true, Some(receipt_sha512))
         }
         (QuarantineCase::ShapeViolation, Verdict::Refused { kind, details }) => {
             assert_eq!(kind, RefusedKind::ShapeViolation);
@@ -297,9 +297,7 @@ fn jtbd_pccf_lease_quarantine_cross_product_matrix() {
             let elapsed_us = started.elapsed().as_micros();
 
             if let Some(digest) = receipt {
-                // Assert deterministic receipt across all admitted cells.
-                // Note: src/quarantine/mod.rs currently computes `receipt_blake3`
-                // using truncated SHA-512 rather than BLAKE3.
+                // Assert deterministic `receipt_sha512` across all admitted cells.
                 match admitted_receipt {
                     None => admitted_receipt = Some(digest),
                     Some(first) => assert_eq!(
@@ -540,7 +538,7 @@ fn quarantine_receipt_sensitivity_and_vacuity_bypasses() {
         &ShapesDialect::Shacl,
     );
     let Verdict::Admitted {
-        receipt_blake3: base_receipt,
+        receipt_sha512: base_receipt,
     } = base
     else {
         panic!("expected admitted base verdict, got {base:?}");
@@ -553,7 +551,7 @@ fn quarantine_receipt_sensitivity_and_vacuity_bypasses() {
 :Socrates a :Human .
 ";
     let Verdict::Admitted {
-        receipt_blake3: equiv_receipt,
+        receipt_sha512: equiv_receipt,
     } = admit(
         equivalent_data,
         Dialect::Turtle,
@@ -572,7 +570,7 @@ fn quarantine_receipt_sensitivity_and_vacuity_bypasses() {
     :name \"Plato\" .
 ";
     let Verdict::Admitted {
-        receipt_blake3: diff_data_receipt,
+        receipt_sha512: diff_data_receipt,
     } = admit(
         different_data,
         Dialect::Turtle,
