@@ -2,8 +2,8 @@
 
 Authoritative byte-offset comparison between the two reconciled `768`-byte (`12 x 64`-byte cache-line aligned, `#[repr(C, align(64))]`) `PCCF` wire-frame representations:
 
-- **`graphlaw`** ([`src/pccf.rs`](../src/pccf.rs)): `Pccf` (`PCCFV2\0\0` header at `0x200`, Little-Endian, `OFF_ROOT_SEAL = 0x2C0`, refusal `0xE112`)
-- **`planlaw`** ([`../../planlaw/src/dmedi.rs`](../../planlaw/src/dmedi.rs)): `PccfV2Envelope` (`PCCF0002` header at `0x000`, Big-Endian, `OFF_PCCF_ROOT_SEAL = 0x2C0`, refusal `0xE812`)
+- **`graphlaw`** ([`src/pccf.rs`](../src/pccf.rs#L41)): `Pccf` (`PCCFV2\0\0` header at `0x200`, Little-Endian, `OFF_ROOT_SEAL = 0x2C0`, refusal `0xE112`)
+- **`planlaw`** ([`../../planlaw/src/dmedi.rs`](../../planlaw/src/dmedi.rs#L45)): `PccfV2Envelope` (`PCCF0002` header at `0x000`, Big-Endian, `OFF_PCCF_ROOT_SEAL = 0x2C0`, refusal `0xE812`)
 
 ---
 
@@ -86,3 +86,16 @@ Authoritative byte-offset comparison between the two reconciled `768`-byte (`12 
 | `0x080..0x280` | 512 B | `PCCF_LADDER_OFFSET..640` | 8 radix-256 `SHA-512` ladder lanes (`8 x 64 B`), lane `l` at `0x080 + l * 64` | `[ [u8; 64]; 8 ]` |
 | `0x280..0x2C0` | 64 B | `640..OFF_PCCF_ROOT_SEAL` | `binding` = `SHA-512("affidavit.pccf.v2.lease-bind" \|\| base_bind \|\| lease_id_BE \|\| epoch_BE)` | `[u8; 64]` |
 | `0x2C0..0x300` | 64 B | `OFF_PCCF_ROOT_SEAL..PCCF_V2_LEN` | `env_hash` = `SHA-512(bytes[0x000..0x2C0])` | `[u8; 64]` |
+
+---
+
+## 4. Open Convergence Item: `AoQ` 192-Byte Wire Prefix Magic (`b"AOQ1"` → `b"AOQ\0"`)
+
+Separate from the `768`-byte `PCCF` frame above, the companion `192`-byte (`3 x 64 B`, `0xC0`) `AoQ` wire prefix has a pending magic-byte convergence between `planlaw` and `smalt/crates/aoq-wire`:
+
+| Crate / File | Symbol | Magic (`0x00..0x04`) | Length / Max Payload | Header Auth / Status |
+| --- | --- | --- | --- | --- |
+| `planlaw` ([`../../planlaw/src/dmedi.rs`](../../planlaw/src/dmedi.rs#L49-L60)) | `Aoq1V4Prefix` (`AOQ1_MAGIC`) | `b"AOQ1"` (version `0x0004` BE) | `192 B` / `65_536 B` | Keyed `SHA-512` tag (`b"AOQ1-V4-HDR-TAG!" \|\| auth_key \|\| bytes[0..128]`); **pending convergence** to `b"AOQ\0"` |
+| `smalt` ([`../../smalt/crates/aoq-wire/src/lib.rs`](../../smalt/crates/aoq-wire/src/lib.rs#L21-L25)) | `AOQ_MAGIC` (`AoQ v26.12.21`) | `b"AOQ\0"` (`AOQ_CALVER_BCD = 0x2612_2100` BE) | `192 B` / `65_536 B` | Canonical; AES-256-GMAC `prefix_tag` over `176 B` AAD (`aoq_wire_fuzz.rs:189` rejects `b"AOQ1"`) |
+
+> **Status:** `OFF_PCCF_ROOT_SEAL = 0x2C0` is reconciled with `graphlaw::pccf::OFF_ROOT_SEAL = 0x2C0`. The `AoQ` prefix magic (`b"AOQ1"` → `b"AOQ\0"`) and header layout (`version`/`epoch`/`seq` LE vs `calver`/`lease_epoch`/`frame_seq` BE + `AES-256-GMAC`) remain open for wire convergence; cross-feeding `planlaw::dmedi::Aoq1V4Prefix` into `aoq-wire` currently fails closed with `WireError::BadMagic`.
