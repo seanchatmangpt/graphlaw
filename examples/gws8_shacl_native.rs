@@ -1,6 +1,6 @@
 //! GWS-8 native leg: run the exact GWS-8 request JSON through the graphlaw
 //! native ABI entry (`graphlaw::abi::call`) — the same function the wasm FFI
-//! exports — n* times, and report wall timings plus the BLAKE3 of the first
+//! exports — n* times, and report wall timings plus the SHA-512 of the first
 //! response bytes.
 //!
 //! usage: gws8_shacl_native <request.json> <n>
@@ -12,13 +12,15 @@
 //!
 //! This is a bench harness, not a lane: it writes no jsonl. Output is one
 //! JSON object on stdout:
-//! `{"engine":"native","n":5,"ops_per_sec":...,"response_blake3":"<64hex>","response_bytes":40,...}`
+//! `{"engine":"native","n":5,"ops_per_sec":...,"response_sha512":"sha512:<128hex>","response_bytes":40,...}`
 //! Bare run (no args): usage line + fixture path on stderr, exit 2 (no panic).
 //! Court: no dedicated test executes this file; the same `shacl` op with
 //! injected input is refused-by-design in tests/gws4_ipc_injection_court.rs.
 
 use std::io::Read;
 use std::time::Instant;
+
+use sha2::{Digest, Sha512};
 
 fn main() {
     let mut args = std::env::args().skip(1);
@@ -61,7 +63,7 @@ fn main() {
     }
     let total = t0.elapsed();
 
-    let hash = blake3::hash(&first).to_string();
+    let hash = format!("sha512:{}", hex::encode(Sha512::digest(&first)));
     let total_ms = total.as_secs_f64() * 1000.0;
     println!(
         "{}",
@@ -72,7 +74,7 @@ fn main() {
             "per_call_ms": total_ms / f64::from(n),
             "ops_per_sec": (f64::from(n)) / total.as_secs_f64(),
             "response_bytes": first.len(),
-            "response_blake3": hash,
+            "response_sha512": hash,
         })
     );
 }

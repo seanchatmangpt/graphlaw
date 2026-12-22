@@ -179,12 +179,6 @@ const ORACLE_ALLOWLIST: &[(&str, &str, &str)] = &[
          mutated variants, must differ).",
     ),
     (
-        "tests/refusal_crosswalk_differential.rs",
-        "blake3_hex",
-        "hash helper over real pinned fixture bytes; asserts compare against the pinned \
-         manifest.blake3, an external constant.",
-    ),
-    (
         "tests/registry_dispatch.rs",
         "message",
         "real response-envelope field extractor; asserts the real kernel error text.",
@@ -196,14 +190,14 @@ const ORACLE_ALLOWLIST: &[(&str, &str, &str)] = &[
     ),
     (
         "tests/strata_gate_differential.rs",
-        "blake3_hex",
-        "hash helper over real pinned fixture bytes; asserts compare against the pinned \
-         manifest.blake3, an external constant.",
+        "sha512_hex32",
+        "SHA-512 hash helper over real pinned fixture bytes; asserts compare against the \
+         pinned manifest.sha512, an external constant (pending SHA-512 ABI v2 128-hex migration).",
     ),
     (
         "tests/strata_gate_differential.rs",
         "hex",
-        "encoding helper; asserts compare against pinned manifest.blake3 constants.",
+        "encoding helper; asserts compare against pinned manifest.sha512 constants (pending SHA-512 ABI v2 128-hex migration).",
     ),
     (
         "tests/wasm_abi.rs",

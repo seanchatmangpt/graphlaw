@@ -8,14 +8,15 @@ defmodule GraphlawEx.Result.Receipt do
   @moduledoc ~S"""
   One transition receipt of a `law` result (`GraphlawEx.Result.Admitted`).
 
-  The fields mirror the kernel wire producers exactly (src/abi/ops/governance.rs):
-  plan receipts (:432-441, step/parent/child/added/authority/revision/
-  plan_blake3/lease_id, with `index` for plan steps) and transition receipts
-  (:501-508, same core fields plus `subject_blake3`).
+  The fields mirror the kernel wire producers (`src/abi/ops/governance.rs`):
+  plan receipts (`:374-381`, `step`/`parent`/`child`/`added`/`authority`/`revision`/
+  `plan_sha512`/`lease_id`, with `index` for plan steps) and transition receipts
+  (`:441-447`, same core fields). The struct retains the legacy ABI v1 field names
+  for `plan_sha512` and `subject_sha512` pending coordinated ABI v2 cutover.
 
   Note: attestations are recorded as RDF triples inside the state
-  (src/receipt.rs:104-108), never as JSON on the wire; `subject_blake3` is a
-  reserved payload field (src/attest.rs:506-526) not yet emitted on the wire.
+  (`src/receipt.rs:181-185`), never as JSON on the wire; `subject_sha512` is a
+  reserved payload field (`src/attest.rs:516`) not yet emitted on the wire.
   `:raw` preserves the wire map losslessly, so `from_map(m).raw == m` for every `m`.
   `from_map/1` never raises; `from_map!/1` raises `ArgumentError` for a map missing
   `"step"`, `"parent"` or `"child"` (use `parse/1` for a structured
@@ -51,7 +52,7 @@ defmodule GraphlawEx.Result.Receipt do
           lease_id: term(),
           # plan receipts only
           index: term(),
-          # reserved payload field (src/attest.rs:506-526), not yet emitted on the wire
+          # legacy ABI v1 field for kernel `subject_sha512` (src/attest.rs:516), not yet emitted on the wire
           subject_blake3: term(),
           raw: term()
         }
@@ -114,7 +115,7 @@ defmodule GraphlawEx.Result.Receipt do
       plan_blake3: Map.get(map, "plan_blake3"),
       lease_id: Map.get(map, "lease_id"),
       index: Map.get(map, "index"),
-      # reserved payload field (src/attest.rs:506-526), not yet emitted on the wire
+      # legacy ABI v1 field for kernel `subject_sha512` (src/attest.rs:516), not yet emitted on the wire
       subject_blake3: Map.get(map, "subject_blake3"),
       raw: map
     }

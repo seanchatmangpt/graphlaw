@@ -122,7 +122,7 @@ mod tc_mega_antivacuity {
         assert_eq!(r.parent, state.id());
         assert_eq!(r.child, state.id());
         let d = digest(&r);
-        assert_eq!(d.len(), 64, "BLAKE3 hex digest length");
+        assert_eq!(d.len(), 64, "SHA-512[..32] hex digest length");
         assert!(d.chars().all(|c| c.is_ascii_hexdigit()), "digest hex: {d}");
     }
 
@@ -277,7 +277,7 @@ mod temprun_framing {
 
     const ST: &str = "https://strata.chatman.ai/ontology#";
     const PINNED: &str = "tests/fixtures/strata-temprun-ontology.ttl";
-    const PIN_BLAKE3: &str = "b0fb26b5d1ecd6a5fbfbcf5ce51040c7eca88c8c8f4ac3a580c0235459946edb";
+    const PIN_SHA512_32: &str = "b0fb26b5d1ecd6a5fbfbcf5ce51040c7eca88c8c8f4ac3a580c0235459946edb";
 
     /// The arena constants, read from the loaded RDF graph (not hardcoded).
     #[derive(Debug, Clone, Copy)]
@@ -291,8 +291,8 @@ mod temprun_framing {
         let text = String::from_utf8(bytes).expect("fixture is UTF-8");
         // Provenance: the pinned copy's own header must still name the pin hash.
         assert!(
-            text.contains(PIN_BLAKE3),
-            "pinned fixture header is missing blake3 {PIN_BLAKE3}"
+            text.contains(PIN_SHA512_32),
+            "pinned fixture header is missing SHA-512[..32] {PIN_SHA512_32}"
         );
         // And the body after the header must hash to the pin.
         const HEADER_LINES: usize = 5;
@@ -307,8 +307,8 @@ mod temprun_framing {
         };
         let hex = graphlaw::canon::sha512_hex32(body.as_bytes());
         assert_eq!(
-            hex, PIN_BLAKE3,
-            "pinned ontology body drifted from the documented blake3"
+            hex, PIN_SHA512_32,
+            "pinned ontology body drifted from the documented SHA-512[..32]"
         );
         LawState::parse(text.as_bytes(), Dialect::Turtle, None)
             .expect("pinned temprun ontology parses as Turtle")

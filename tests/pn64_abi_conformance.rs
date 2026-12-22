@@ -38,7 +38,7 @@ const PACK_DIR: &str = concat!(
 /// (129/130, 2/12, 8/16, 16/8, 8/96, 36/257); the legacy st:
 /// RonrTransition/Place/DaoVerb vocabulary is superseded by the pn:
 /// individuals, per that commit's reconcile note).
-/// Prior pins: 5feaf382… (sha256, pre-blake3-migration; re-pinned for
+/// Prior pins: 5feaf382… (sha256, pre-SHA-512 ABI v2 migration; re-pinned for
 /// ggen-marketplace 8a9949c49, itself re-pinned 2026-10-13, lane L147, from
 /// e3b4caa8…).
 const ONTOLOGY_SHA512_32: &str = "8c4d92daa25eda0e9e47a9db5158096d2b67e93df32abd4ed76cf73fa5d8740b";
@@ -470,7 +470,7 @@ fn divergence_witness_off_enabled_domain() {
 // Lean witness cross-anchor: `ProcInt.PN64.fire_law_equivalence_on_enabled`
 // and `ProcInt.PN64.fire_law_diverges_off_domain`, machine-checked in
 // /Users/sac/mfact/procint/ProcInt/Petri/PN64Conservation.lean
-// (blake3 3601e1bb7e6ff6e89e2ac60eb8b8d57cd72b2a4bd94d2f5b9773f778d7ac0e88,
+// (pre-SHA-512 ABI v2 legacy digest 3601e1bb7e6ff6e89e2ac60eb8b8d57cd72b2a4bd94d2f5b9773f778d7ac0e88,
 // mfact HEAD 92b08da5c8, toolchain leanprover/lean4:v4.31.0), receipted in
 // /Users/sac/mfact/witnesses.jsonl (lean-witness/v1 schema, axioms
 // propext/Quot.sound). The Rust property tests below mirror those theorems

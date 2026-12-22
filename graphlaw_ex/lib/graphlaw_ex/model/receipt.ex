@@ -18,8 +18,8 @@ defmodule GraphlawEx.Model.Receipt do
   - `:revision` (`string`), required: Backend authority revision.
   - `:added` (`integer`), required: Quads added by the step.
   - `:lease_id` (`string`), nullable: Lease id when the step ran under a lease.
-  - `:plan_blake3` (`string`), nullable: Plan digest for plan steps.
-  - `:subject_blake3` (`string`), nullable: Digest of the external subject, when bound.
+  - `:plan_blake3` (`string`), nullable: Plan digest for plan steps (ABI v1 legacy field name; engine `graphlaw::law::Receipt` uses `plan_sha512` under ABI v2, pending coordinated Elixir+test cutover).
+  - `:subject_blake3` (`string`), nullable: Digest of the external subject, when bound (ABI v1 legacy field name; engine `graphlaw::law::Receipt` uses `subject_sha512` under ABI v2, pending coordinated Elixir+test cutover).
 
   `from_map/1` never raises and `to_map/1` re-emits unknown keys, so a decoded value round-trips.
   A decoded model is an observation and grants no authority.
@@ -37,6 +37,7 @@ defmodule GraphlawEx.Model.Receipt do
     :revision,
     :added,
     :lease_id,
+    # ABI v1 legacy digest field names; keep until coordinated Elixir+test cutover to `plan_sha512` / `subject_sha512`.
     :plan_blake3,
     :subject_blake3,
     extra: %{}

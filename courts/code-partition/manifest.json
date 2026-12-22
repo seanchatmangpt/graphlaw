@@ -70,7 +70,7 @@
       "partition": "AXIOMATIC-KERNEL",
       "lines": 791,
       "mixed": {},
-      "reason": "Ed25519 signing + BLAKE3 receipt identity: encoding ground truth over the receipt wire.",
+      "reason": "Ed25519 signing + SHA-512 ABI v2 receipt identity: encoding ground truth over the receipt wire.",
       "blake3": "cb2b164d0a84a973eb08fea193f694a77bf38507d45b5528596c483945740454"
     },
     {
@@ -300,7 +300,7 @@
       "partition": "AXIOMATIC-KERNEL",
       "lines": 256,
       "mixed": {},
-      "reason": "receipt identity and digest folding: BLAKE3(Canon(G_AST)||P_params) ground truth.",
+      "reason": "receipt identity and digest folding: SHA-512 ABI v2 (Canon(G_AST)||P_params) ground truth.",
       "blake3": "d34cd2edc803ef037c26d96217f51ee073d62a663562937a36f100915238c939"
     },
     {

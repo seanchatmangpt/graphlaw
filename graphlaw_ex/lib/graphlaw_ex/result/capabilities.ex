@@ -19,8 +19,8 @@ defmodule GraphlawEx.Result.Capabilities do
   - `:other_dialects` (`list<string>`): Non-RDF dialect wire names.
   - `:ops` (`list<string>`): ABI op names in registry order.
   - `:registry_schema` (`string`): Registry schema id; absent on engines older than v26.9.29.
-  - `:registry_blake3` (`string`): Registry digest; absent on engines older than v26.9.29.
-  - `:surface_blake3` (`string`): Surface digest; absent on engines older than v26.9.29.
+  - `:registry_blake3` (`string`): Legacy ABI v1 field for the registry digest (pending coordinated cutover to SHA-512 ABI v2 `registry_sha512`, `"sha512:<128-hex>"`); absent on engines older than v26.9.29.
+  - `:surface_blake3` (`string`): Legacy ABI v1 field for the surface digest (pending coordinated cutover to SHA-512 ABI v2 `surface_sha512`, `"sha512:<128-hex>"`); absent on engines older than v26.9.29.
 
   Field types are the registry types; a value whose wire type does not match is kept as it arrived.
   `Inspect` omits `:raw`.

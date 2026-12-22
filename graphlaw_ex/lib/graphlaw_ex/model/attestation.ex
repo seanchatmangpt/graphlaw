@@ -11,7 +11,7 @@ defmodule GraphlawEx.Model.Attestation do
 
   One key per registry field, plus `:extra` (every wire key this version does not model):
 
-  - `:payload_blake3` (`string`), required: Lowercase hex BLAKE3 of the canonical payload.
+  - `:payload_blake3` (`string`), required: ABI v1 legacy lowercase hex payload digest (pending coordinated cutover to `:payload_sha512`, full 128-hex lowercase SHA-512).
   - `:key_id` (`string`), required: Identifier of the signing key.
   - `:signature` (`string`), required: Lowercase hex Ed25519 signature over the payload.
 

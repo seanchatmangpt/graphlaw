@@ -202,7 +202,7 @@ def test_run_packet4_eval_turtle_law_doc(require_wasm_artifact, graphlaw_binarie
     frame = packet4_frame(
         eval_envelope({"op": "parse", "text": TURTLE_LAW_DOC, "dialect": "turtle"})
     )
-    rc, replies, err = packet4_session(["--expect-blake3", WASM_DIGEST], [frame])
+    rc, replies, err = packet4_session(["--expect-sha512", WASM_DIGEST], [frame])
     assert rc == 0, f"stderr={err}"
     assert len(replies) == 1, f"expected 1 reply frame, got {len(replies)}; stderr={err}"
     reply = json.loads(replies[0].decode("utf-8"))
@@ -216,7 +216,7 @@ def test_run_packet4_eval_turtle_law_doc(require_wasm_artifact, graphlaw_binarie
     sql_frame = packet4_frame(
         eval_envelope({"op": "parse", "text": TURTLE_LAW_DOC, "dialect": "sql"})
     )
-    sql_rc, sql_replies, sql_err = packet4_session(["--expect-blake3", WASM_DIGEST], [sql_frame])
+    sql_rc, sql_replies, sql_err = packet4_session(["--expect-sha512", WASM_DIGEST], [sql_frame])
     assert sql_rc == 0, f"stderr={sql_err}"
     sql = json.loads(sql_replies[0].decode("utf-8"))["result"]
     assert sql["ok"] is True, sql
@@ -239,9 +239,10 @@ def test_run_packet4_two_frames_one_process(require_wasm_artifact, graphlaw_bina
 
 
 def test_run_digest_mismatch_is_loud_refusal_exit_84(require_wasm_artifact):
+    """Exit 84 on mismatch using the pinned 64-hex digest with legacy --expect-blake3."""
     bad_digest = "0" * 64
     rc, _replies, err = packet4_session(["--expect-blake3", bad_digest], [])
-    # Refusal fires before any frame is served.
+    # Refusal fires before any frame is served; 64-hex bad_digest keeps --expect-blake3 (ABI v1).
     assert rc == 84, f"stderr={err}"
     assert "ARTIFACT DIGEST MISMATCH" in err
 

@@ -8,6 +8,8 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 COURT_DIR="$ROOT/courts/code-partition"
 MANIFEST="$COURT_DIR/manifest.json"
+# ABI v1 holdover: courts/code-partition/axioms.sha512 exists on disk, but G2 remains
+# coupled to manifest.json ("blake3" keys) and scripts/partition_court_selfcheck_g2.py (b3sum).
 AXIOMS="$COURT_DIR/axioms.blake3"
 LEAKS="$COURT_DIR/admitted-leaks.json"
 
@@ -56,6 +58,8 @@ if ghost: die(f"G1: {len(ghost)} manifest entries with no file on disk: {ghost}"
 
 # ---------- G2 AXIOM-IMMUTABILITY ----------
 note("\n-- G2 AXIOM-IMMUTABILITY --")
+# ABI v1 holdover: G2 still uses b3sum / "blake3" because courts/code-partition/manifest.json
+# and scripts/partition_court_selfcheck_g2.py have not yet migrated to sha512 / shasum -a 512.
 def b3(path):
     r = subprocess.run(["b3sum", path], capture_output=True, text=True)
     if r.returncode != 0:

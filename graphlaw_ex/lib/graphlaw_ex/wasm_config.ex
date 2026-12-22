@@ -35,6 +35,10 @@ defmodule GraphlawEx.WasmConfig do
   If the manifest is unreadable the pin is `nil`; loaders must treat `nil` as a
   refusal, never as "unpinned".
 
+  Note: `pinned_blake3/0`, `pinned_blake3_result/2`, and `expected_blake3/1` are
+  ABI v1 legacy pin APIs retained until coordinated cutover to ABI v2 `sha512`
+  (64-byte / 128 lowercase hex digests).
+
   ## Import allowlist
 
   `import_allowlist/0` reads `host_abi.imports` from the manifest: the closed
@@ -169,7 +173,8 @@ defmodule GraphlawEx.WasmConfig do
 
   @doc """
   The user-cache engine path `~/.cache/graphlaw_ex/<digest>/graphlaw.wasm` for the
-  pinned legacy digest, or `nil` when the pin is unavailable. Pure path computation.
+  pinned ABI v1 legacy digest (`pinned_blake3/0`, pending coordinated ABI v2
+  `sha512` cutover), or `nil` when the pin is unavailable. Pure path computation.
   """
   @spec cache_path() :: String.t() | nil
   def cache_path do
@@ -183,9 +188,10 @@ defmodule GraphlawEx.WasmConfig do
   @type cache_error :: {:no_pin, String.t()} | {:no_cache_dir, String.t()}
 
   @doc """
-  Like `cache_path/0` but typed: `{:error, {:no_pin, message}}` when the legacy
-  digest pin is unavailable, `{:error, {:no_cache_dir, message}}` when no cache root
-  can be resolved (none of `GRAPHLAW_CACHE_DIR`, `XDG_CACHE_HOME`, `HOME` set).
+  Like `cache_path/0` but typed: `{:error, {:no_pin, message}}` when the ABI v1
+  legacy digest pin is unavailable (pending coordinated ABI v2 `sha512` cutover),
+  `{:error, {:no_cache_dir, message}}` when no cache root can be resolved (none
+  of `GRAPHLAW_CACHE_DIR`, `XDG_CACHE_HOME`, `HOME` set).
   """
   @spec cache_path_result() :: {:ok, String.t()} | {:error, cache_error()}
   def cache_path_result do
@@ -194,7 +200,7 @@ defmodule GraphlawEx.WasmConfig do
       {:ok, Path.join([root, hex, "graphlaw.wasm"])}
     else
       {:error, _} = error -> error
-      {:no_pin, _} -> {:error, {:no_pin, "no BLAKE3 pin in MANIFEST.json or sidecar"}}
+      {:no_pin, _} -> {:error, {:no_pin, "no legacy ABI v1 digest pin in MANIFEST.json or sidecar (ABI v2 sha512 cutover pending)"}}
     end
   end
 
@@ -281,10 +287,11 @@ defmodule GraphlawEx.WasmConfig do
   end
 
   @doc """
-  The pinned engine legacy digest: `artifact.blake3` in the manifest (the authority),
-  cross-checked against the `<wasm>.blake3` sidecar when one exists. `nil` when
-  the manifest pin is unusable or the sidecar disagrees (fail closed); see
-  `pinned_blake3_result/2` for the typed reason.
+  ABI v1 legacy pinned engine digest: `artifact.blake3` in the manifest (the
+  authority), cross-checked against the `<wasm>.blake3` sidecar when one exists.
+  Retained until coordinated cutover to ABI v2 `sha512` (128 lowercase hex chars).
+  Returns `nil` when the manifest pin is unusable or the sidecar disagrees (fail
+  closed); see `pinned_blake3_result/2` for the typed reason.
   """
   @spec pinned_blake3() :: String.t() | nil
   def pinned_blake3 do
@@ -295,7 +302,8 @@ defmodule GraphlawEx.WasmConfig do
   end
 
   @doc """
-  Typed form of `pinned_blake3/0`. The manifest `artifact.blake3` is the
+  Typed form of the ABI v1 legacy `pinned_blake3/0` pin (retained until
+  coordinated ABI v2 `sha512` cutover). The manifest `artifact.blake3` is the
   authority; a vendored sidecar is only a cross-check. A sidecar that disagrees
   with the manifest is `{:error, %Refusal{code: :invalid_json}}`-class refusal
   (`:blake3_pin_mismatch` detail), never a silent override. `pinned_blake3/0`
@@ -325,8 +333,9 @@ defmodule GraphlawEx.WasmConfig do
           {:error,
            Refusal.new(
              :invalid_json,
-             "blake3 sidecar #{wasm_path}.blake3 (#{other}) disagrees with MANIFEST " <>
-               "artifact.blake3 (#{manifest_hex}); the manifest is the authority",
+             "legacy ABI v1 sidecar #{wasm_path}.blake3 (#{other}) disagrees with MANIFEST " <>
+               "artifact.blake3 (#{manifest_hex}); the manifest is the authority " <>
+               "(ABI v2 sha512 cutover pending)",
              %{path: wasm_path <> ".blake3", detail: :blake3_pin_mismatch}
            )}
       end
@@ -337,8 +346,9 @@ defmodule GraphlawEx.WasmConfig do
   end
 
   @doc """
-  The legacy digest a load must match: a hex string, `:unpinned` (explicit foreign
-  `:wasm_path` without a sidecar), or `nil` (pin unavailable, fail closed).
+  The ABI v1 legacy digest a load must match (retained until coordinated ABI v2
+  `sha512` cutover): a hex string, `:unpinned` (explicit foreign `:wasm_path`
+  without a sidecar), or `nil` (pin unavailable, fail closed).
   `opts[:expected_blake3]` wins when given.
   """
   @spec expected_blake3(keyword()) :: String.t() | :unpinned | nil

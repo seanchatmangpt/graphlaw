@@ -11,9 +11,10 @@ defmodule GraphlawEx.Result do
     * `:bindings` - solution rows as maps `variable => GraphlawEx.Result.Term.t() | nil`
       (`nil` is an unbound cell). Empty for results without solutions.
     * `:quads` - N-Quads lines of the result graph (blank lines dropped).
-    * `:receipt_blake3` - 64-char lowercase hex BLAKE3 identity of the result
-      (canonical `id`, or the last receipt's `plan_blake3`), or `nil` when the
-      engine response carries none.
+    * `:receipt_blake3` - legacy ABI v1 64-char lowercase hex digest field
+      for the result identity (canonical `id`, or the last receipt's
+      `plan_blake3`), or `nil` when the engine response carries none
+      (pending SHA-512 ABI v2 `receipt_sha512` / `plan_sha512` cutover).
     * `:stats` - `%{rows: n, quads: n, receipts: n}` counted from the decoded data.
 
   `from_decoded/1` accepts an already decoded `GraphlawEx.Result.Sparql`,

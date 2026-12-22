@@ -1,6 +1,6 @@
 //! Content-addressed law states and receipted transitions.
 //!
-//! A [`LawState`] is an immutable RDF dataset identified by the BLAKE3 of its
+//! A [`LawState`] is an immutable RDF dataset identified by the SHA-512 digest of its
 //! RDFC-1.0 canonical form, so two states with the same statements have the same
 //! id regardless of blank-node labels or statement order. A transition is
 //! `admit -> derive -> receipt`: every step names the upstream authority that
@@ -1066,7 +1066,7 @@ impl LawState {
         Self::from_dataset(parse_rdf(bytes, dialect, base)?)
     }
 
-    /// `blake3:` of the RDFC-1.0 canonical N-Quads.
+    /// Content-addressed digest of the RDFC-1.0 canonical N-Quads.
     pub fn id(&self) -> &str {
         &self.id
     }
