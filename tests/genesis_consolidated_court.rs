@@ -744,7 +744,7 @@ mod digest {
     //! Gates, Chicago-style on real canonicalization output:
     //! - determinism (byte-identical across calls)
     //! - mutation (1-triple change -> different digest)
-    //! - cross-check vs the legacy `blake3:`-tagged identity layer wrapping SHA-512[..32] (same canonical-input sensitivity)
+    //! - cross-check vs `LawState::from_dataset`'s `sha512:` identity (same canonical-input sensitivity)
     //! - bnode-relabeling invariance (RDFC-1.0's contract)
     //! - G1 format fence: `ni:///sha-512;<86 chars, base64url, no '='>`
 
@@ -781,13 +781,12 @@ ex:s ex:q "lit" .
         purrdf::parse_dataset(ttl.as_bytes(), "text/turtle", None).expect("turtle parses")
     }
 
-    /// Formats the legacy `blake3:` identity tag wrapping SHA-512[..32] of canonical N-Quads.
-    fn blake3_identity(graph: &RdfDataset) -> String {
-        let canon = try_canonicalize(graph).expect("canonicalize");
-        format!(
-            "blake3:{}",
-            graphlaw::canon::sha512_hex32(canon.nquads.as_bytes())
-        )
+    /// Returns `LawState::from_dataset`'s `sha512:` identity of canonical N-Quads.
+    fn sha512_identity(graph: std::sync::Arc<RdfDataset>) -> String {
+        graphlaw::law::LawState::from_dataset(graph)
+            .expect("LawState")
+            .id()
+            .to_string()
     }
 
     #[test]
@@ -832,20 +831,36 @@ ex:s ex:q "lit" .
     }
 
     #[test]
-    fn cross_check_blake3_identity_moves_together() {
+    fn cross_check_sha512_identity_moves_together() {
         // Same canonical input sensitivity: mutating the graph must move BOTH the
-        // sha-512 genesis digest and law.rs's legacy `blake3:`-tagged identity
-        // (wrapping SHA-512[..32]) in the same direction (both change), because
-        // both digest the same canonical N-Quads bytes.
+        // ni:///sha-512 genesis digest and LawState's `sha512:` identity in the
+        // same direction (both change), because both digest the same canonical
+        // N-Quads bytes.
         let ga = parse(A);
         let gb = parse(B);
-        let (sha_a, blake_a) = (genesis_digest(&ga).unwrap(), blake3_identity(&ga));
-        let (sha_b, blake_b) = (genesis_digest(&gb).unwrap(), blake3_identity(&gb));
+        let (sha_a, id_a) = (
+            genesis_digest(&ga).unwrap(),
+            sha512_identity(std::sync::Arc::clone(&ga)),
+        );
+        let (sha_b, id_b) = (
+            genesis_digest(&gb).unwrap(),
+            sha512_identity(std::sync::Arc::clone(&gb)),
+        );
         assert_ne!(sha_a, sha_b);
-        assert_ne!(blake_a, blake_b);
-        // And the sha-512 hex form decodes to the same digest the ni form encodes:
+        assert_ne!(id_a, id_b);
+        let hex_a = id_a.strip_prefix("sha512:").expect("sha512 prefix A");
+        let hex_b = id_b.strip_prefix("sha512:").expect("sha512 prefix B");
+        assert_eq!(hex_a.len(), 128);
+        assert_eq!(hex_b.len(), 128);
+        assert!(
+            hex_a
+                .chars()
+                .all(|c| c.is_ascii_hexdigit() && !c.is_ascii_uppercase())
+        );
+        // And the sha-512 hex form matches the LawState id and ni digest input:
         let (_ni, hex) = genesis_digest_parts(&ga).expect("parts");
         assert_eq!(hex.len(), 128);
+        assert_eq!(hex_a, hex);
     }
 
     #[test]

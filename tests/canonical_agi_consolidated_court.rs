@@ -104,8 +104,8 @@ p:alice p:knows p:bob .
     fn canonical_returns_rdfc_id_and_canonical_nquads() {
         let r = ok(json!({"op": "canonical", "data": {"text": DOC_TTL, "dialect": "turtle"}}));
         let id = r["id"].as_str().expect("id is a string");
-        assert!(id.starts_with("blake3:"), "id is blake3:-prefixed: {id}");
-        assert_eq!(id.len(), 7 + 64, "id is a full blake3 hex digest");
+        assert!(id.starts_with("sha512:"), "id is sha512:-prefixed: {id}");
+        assert_eq!(id.len(), 7 + 128, "id is a full sha512 hex digest");
         let nq = r["nquads"].as_str().expect("nquads is a string");
         assert!(
             nq.contains("<http://example.org/alice>"),

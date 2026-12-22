@@ -2514,13 +2514,13 @@ mod transition_isolation {
         }
 
         let mut tampered = receipts.clone();
-        tampered[2].parent = "blake3:deadbeef".to_string();
+        tampered[2].parent = "sha512:deadbeef".to_string();
         assert!(
             audit(root.id(), &tampered).is_err(),
             "a broken chain must refuse to audit"
         );
         assert!(
-            final_id.starts_with("blake3:"),
+            final_id.starts_with("sha512:"),
             "the auditor reconstructs ids, not content: {final_id}"
         );
     }

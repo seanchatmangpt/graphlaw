@@ -682,6 +682,6 @@ mod refusal_mapping_court {
         // Positive control: the remapped from_dataset path is not a blanket refusal.
         let s = LawState::parse(b"<urn:a> <urn:p> <urn:b> .\n", Dialect::NTriples, None)
             .expect("plain n-triples parse and canonicalize");
-        assert!(s.id().starts_with("blake3:"));
+        assert!(s.id().starts_with("sha512:"));
     }
 }

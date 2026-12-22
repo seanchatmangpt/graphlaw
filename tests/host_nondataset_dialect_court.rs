@@ -130,7 +130,7 @@ fn canonical_is_unsupported_for_medialess_dialects_and_stable_for_sql() {
         if *name == "sql" {
             ok(&c1, name);
             let id = c1["id"].as_str().expect("canonical id");
-            assert!(id.starts_with("blake3:"), "{c1}");
+            assert!(id.starts_with("sha512:"), "{c1}");
             let c2 = call_json(&json!({"op":"canonical","data":{"dialect":name,"text":text}}));
             assert_eq!(c1["id"], c2["id"], "sql canonical id unstable");
             assert_eq!(c1["nquads"], c2["nquads"], "sql canonical nquads unstable");

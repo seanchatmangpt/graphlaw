@@ -1051,8 +1051,8 @@ impl LawState {
         let canon =
             crate::canon::try_canonicalize(&dataset).map_err(|e| Refusal::from_canon_error(&e))?;
         let id = format!(
-            "blake3:{}",
-            crate::canon::sha512_hex32(canon.nquads.as_bytes())
+            "sha512:{}",
+            crate::canon::sha512_hex(canon.nquads.as_bytes())
         );
         Ok(LawState { dataset, id })
     }
