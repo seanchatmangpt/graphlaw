@@ -78,8 +78,8 @@ fn owned_artifacts_rows() -> [String; 4] {
 }
 
 const ARTIFACTS_TRAILING_COMMENTS: &[&str] = &[
-    "# receipt-surface: blake3 of the canonical graphlaw.receipt-surface/1 document",
-    "#   (per-file blake3+bytes for src/duckdb_eval.rs and src/sql_ast.rs, the receipt-minting",
+    "# receipt-surface: sha512 of the canonical graphlaw.receipt-surface/1 document",
+    "#   (per-file sha512+bytes for src/duckdb_eval.rs and src/sql_ast.rs, the receipt-minting",
     "#   surface); recomputed by graphlaw::registry::receipt_surface_sha512(). Re-pin via",
     "#   `cargo run --bin graphlaw-registry -- --write` whenever either file changes.",
 ];

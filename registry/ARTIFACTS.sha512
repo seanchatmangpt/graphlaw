@@ -20,7 +20,7 @@ registry sha512:0dbb057943056236933cab7cb5c89446b8f4adcf910c6701c0305642f4fd87cf
 surface sha512:cf9cdf23f14bf1fff7b090a8d365e8742f435b088e6f1f1ddc13cbab104760a470bc1d97e13584ce85a246d2c61c02b3cd693a02f9d397b5a0ff3a62bee83914 - capability-registry.json
 receipt-surface sha512:1a70a99752d1066ac7bcc6800410b8afd5d64fe599d76360bcd7521c9b756efb63ac0c1d55dc383cb1195024dba204520d69f82b624bc299db75fa5b2920196f - src/duckdb_eval.rs+src/sql_ast.rs
 mcp-manifest sha512:d4b420da49e306185a391af11af8afbcf24e54a2ad197fdc126ad63e33fd2ea92f0855557b0254e8d0e3b858bcb7d2879f167b75fd01587504cd19ec8f9a8599 - registry/mcp-manifest.json
-# receipt-surface: blake3 of the canonical graphlaw.receipt-surface/1 document
-#   (per-file blake3+bytes for src/duckdb_eval.rs and src/sql_ast.rs, the receipt-minting
+# receipt-surface: sha512 of the canonical graphlaw.receipt-surface/1 document
+#   (per-file sha512+bytes for src/duckdb_eval.rs and src/sql_ast.rs, the receipt-minting
 #   surface); recomputed by graphlaw::registry::receipt_surface_sha512(). Re-pin via
 #   `cargo run --bin graphlaw-registry -- --write` whenever either file changes.
