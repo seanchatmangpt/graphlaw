@@ -1,8 +1,11 @@
 //! Reconciled 768-byte `PccfV2` wire-frame leaf (12 x 64-byte cache lines).
 //!
 //! Standing: `parse_pccf` length fence (`PCCF_LEN` = 768) and `verify_pccf_v2`
-//! SHA-512 root seal check are real; retired 736-byte drafts are rejected with
-//! `0xE112`. This module is a pure wire-frame leaf (not a [`crate::law::Step`]).
+//! SHA-512 root seal check are real; retired 736-byte drafts are rejected.
+//! `PccfRefusal::registry_code` reports the canonical `sjira` refusal code
+//! `0xE607` (`ERR_PCCFV2_768B_CONSERVATION_MISMATCH`), while `PccfRefusal::code`
+//! retains legacy compatibility code `0xE112`. This module is a pure wire-frame
+//! leaf (not a [`crate::law::Step`]).
 //!
 //! # Cache-Line Layout (`0x000..0x300`, 64-byte aligned)
 //! - Lines 0..=7 (`0x000..0x200`, 512 B): 8-rung `SHA-512` proof ladder (`8 x 64 B`).
@@ -26,7 +29,7 @@ pub const PCCF_LEN: usize = 768;
 pub const PCCF_LADDER_LEN: usize = 512;
 /// Header + range + deontic + seal bindings span (`4 x 64 B = 256 B`).
 pub const PCCF_BINDINGS_LEN: usize = 256;
-/// Retired draft frame length — explicitly rejected (`0xE112`).
+/// Retired draft frame length — explicitly rejected (`0xE607`; legacy `code()` = `0xE112`).
 pub const RETIRED_PCCF_V1_LEN: usize = 736;
 
 /// Byte offset of Lines 0..=7 (8-rung SHA-512 proof ladder).
@@ -131,7 +134,8 @@ impl Default for Pccf {
     }
 }
 
-/// Append-only typed refusal codes for `PccfV2` parsing and verification (`0xE112`).
+/// Append-only typed refusal codes for `PccfV2` parsing and verification
+/// (registry code `0xE607`; legacy `code()` = `0xE112`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum PccfRefusal {
@@ -174,9 +178,21 @@ pub enum PccfRefusal {
 }
 
 impl PccfRefusal {
-    /// Canonical `HEX-REG-RFC-0001` refusal code (`ERR_PROOF_ENVELOPE_INVALID`).
+    /// Legacy compatibility refusal code (`"0xE112"`).
+    ///
+    /// Preserved for existing callers and tests asserting `err.code() == "0xE112"`.
+    /// In `sjira` `rules/graphlaw/refusal_registry.toml`, `0xE112` is owned by
+    /// `ERR_PROOF_ENVELOPE_INVALID` (`RFC-ACRD-0001 §9.1`, with the `cbom_export.py`
+    /// `PccfV2` sense previously re-homed to `0xE821`). Prefer [`Self::registry_code`]
+    /// (`"0xE607"`) for new `PccfV2` integrations.
     pub const fn code(&self) -> &'static str {
         "0xE112"
+    }
+
+    /// Canonical `sjira` refusal registry code (`"0xE607"` =
+    /// `ERR_PCCFV2_768B_CONSERVATION_MISMATCH`, spec `S086`).
+    pub const fn registry_code(&self) -> &'static str {
+        "0xE607"
     }
 }
 
@@ -198,7 +214,8 @@ pub fn seal_pccf_v2(frame: &mut Pccf) {
     frame.raw[OFF_ROOT_SEAL..PCCF_LEN].copy_from_slice(&digest);
 }
 
-/// Constant-time 768-byte `PccfV2` structural + `SHA-512` root seal verifier (`0xE112`).
+/// Verify a 768-byte `PccfV2` frame's structure and `SHA-512` root seal
+/// (constant-time digest compare; refusal `0xE607`, legacy `code()` = `0xE112`).
 pub fn verify_pccf_v2(bytes: &[u8]) -> Result<Pccf, PccfRefusal> {
     let frame = parse_pccf(bytes)?;
     if frame.raw[OFF_MAGIC..OFF_MAGIC + 8] != PCCF_V2_MAGIC {
@@ -293,5 +310,30 @@ mod courts {
             verify_pccf_v2(&flipped).unwrap_err(),
             PccfRefusal::BadRootDigest
         );
+    }
+
+    #[test]
+    fn registry_code_maps_to_0xe607_and_preserves_legacy_0xe112() {
+        let variants = [
+            PccfRefusal::BadLength {
+                got: RETIRED_PCCF_V1_LEN,
+            },
+            PccfRefusal::BadMagic,
+            PccfRefusal::BadVersion { got: 1 },
+            PccfRefusal::BadEngineProfile { got: 0x00 },
+            PccfRefusal::BadReceiptProfile { got: 0x04 },
+            PccfRefusal::BadStatutoryFlags { got: 1 << 5 },
+            PccfRefusal::BadTimingWindow {
+                cwa_issued: 10,
+                return_cutoff: 9,
+            },
+            PccfRefusal::BadRootDigest,
+        ];
+        for err in variants {
+            assert_eq!(err.registry_code(), "0xE607");
+            assert_eq!(err.code(), "0xE112");
+        }
+        const CODE: &str = PccfRefusal::BadRootDigest.registry_code();
+        assert_eq!(CODE, "0xE607");
     }
 }
