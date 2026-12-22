@@ -134,13 +134,13 @@ WASI_SDK_PATH="$HOME/.frozen-duckdb/cache/v2.0.0-dev-wasm32-wasip1" \
   cargo build --locked -p graphlaw-wasm --target wasm32-wasip1 --profile wasm
 ```
 
-The DuckDB-linked artifact is 62,909,537 B (~63 MB class). The current pin
-is `c92caeb6…c1b9c` (62,909,537 B), minted 2026-10-29 by the GL28-13
-ICU-root-removal relink (stage-1 `-Oz` cache, `--wrap=fcntl` shim recipe),
-verified live on all four pin surfaces
-(`priv/graphlaw.wasm.blake3`, the `registry/ARTIFACTS.blake3` wasm row,
-`js/npm/src/generated/artifact-meta.ts`, and a live `b3sum` of
-`priv/graphlaw.wasm`; the `registry/ARTIFACTS.blake3` wasm row re-pin is
+The DuckDB-linked artifact is 62,909,469 B (~63 MB class; prior GL28-13
+relink was 62,909,537 B). The current pin in `registry/ARTIFACTS.sha512`
+and `priv/graphlaw.wasm.sha512` is the full 128-hex lowercase `SHA-512`
+digest `1bdd60d7…7419` (62,909,469 B), pinned across the pin surfaces
+(`priv/graphlaw.wasm.sha512`, the `registry/ARTIFACTS.sha512` wasm row,
+`js/npm/src/generated/artifact-meta.ts`, and a live `shasum -a 512` of
+`priv/graphlaw.wasm`; the `registry/ARTIFACTS.sha512` wasm row re-pin is
 coordinator-hatch — see the GL28-13 report).
 Superseded pins are listed once, under "Pin currency" below. The smalt
 sandbox's 64 MiB linear-memory wall (spec in the sibling `smalt` repo,
@@ -154,18 +154,19 @@ through the same `compile_turtle` path inside the wasm module, and columnar
 
 ## Verify the bytes
 
-The artifact is pinned by BLAKE3 digest and byte size, dual-pinned:
+The artifact is pinned by `SHA-512` digest (ABI v2, full 128-hex lowercase
+`sha512:`) and byte size, dual-pinned:
 
-- `registry/ARTIFACTS.blake3` — the `wasm` row (pin, size in bytes).
-- `priv/graphlaw.wasm.blake3` — sidecar next to the shipped copy
+- `registry/ARTIFACTS.sha512` — the `wasm` row (pin, size in bytes).
+- `priv/graphlaw.wasm.sha512` — sidecar next to the shipped copy
   (`priv/graphlaw.wasm`).
 
 After a build, check both:
 
 ```sh
-b3sum target/wasm32-wasip1/wasm/graphlaw_wasm.wasm
-b3sum priv/graphlaw.wasm
-cat priv/graphlaw.wasm.blake3 registry/ARTIFACTS.blake3
+shasum -a 512 target/wasm32-wasip1/wasm/graphlaw_wasm.wasm
+shasum -a 512 priv/graphlaw.wasm
+cat priv/graphlaw.wasm.sha512 registry/ARTIFACTS.sha512
 ```
 
 The digest is a **pin, not a live check**: it was minted at a specific source
@@ -173,25 +174,25 @@ state and stays valid only until the next rebuild. After any change to `src/`
 or `wasm/`, the artifact changes and the pins MUST be re-minted from a real
 build (never hand-written). Both pin files move in the same commit.
 
-Observed reproducibility (from `registry/ARTIFACTS.blake3`): two builds, each
+Observed reproducibility (from `registry/ARTIFACTS.sha512`): two builds, each
 after `cargo clean -p graphlaw-wasm --target wasm32-wasip1 --profile wasm`,
 same target dir and machine, produced identical bytes. Not verified across
 separate target dirs or machines.
 
 ### Pin currency (re-read 2026-11-09 against the tree)
 
-The `wasm` row of `registry/ARTIFACTS.blake3` reads
-`c92caeb6…1b9c`
-(62,909,537 B), crate 26.10.28 (`Cargo.toml`, `wasm/Cargo.toml`), toolchain
-`rust-toolchain.toml` 1.98.0. The `priv/graphlaw.wasm.blake3` sidecar carries
-the same digest (the 2026-10-29 GL28-13 relink, new-EH DuckDB-linked);
+The `wasm` row of `registry/ARTIFACTS.sha512` reads
+`1bdd60d7…7419`
+(62,909,469 B, 128-hex lowercase `SHA-512`), crate 26.10.28 (`Cargo.toml`, `wasm/Cargo.toml`), toolchain
+`rust-toolchain.toml` 1.98.0. The `priv/graphlaw.wasm.sha512` sidecar carries
+the same digest;
 `js/npm/src/generated/artifact-meta.ts` is re-pinned by the sanctioned
 `js/npm/scripts/build.mjs` flow. The graphlaw-registry bin does not manage the
 wasm row; hand edits there are LITHO-REFUSED. This section is refreshed by the
 re-pin procedure in the upgrade checklist, never hand-written from a guess.
 
 Superseded pins (each listed with its supersession reason in the `# historical
-pin` comment lines of `registry/ARTIFACTS.blake3`, which is the single
+pin` comment lines of `registry/ARTIFACTS.sha512`, which is the single
 register): `0858a760…` (60,895,924 B, 2026-10-28 purrdf dependency-swap rebuild),
 `348c97fd…` / `c38b1fdb…` (74,097,211 B, v26.10.28 release re-mint and its
 shim-less relink), `430da572…` (60,893,336 B), `58a44095…` (58,124,612 B),
@@ -223,7 +224,9 @@ construction — callers pass `now_unix` explicitly.
 `contracts/abi-manifest.json` is the machine-checked ABI contract: exports
 with wasm signatures, the hashed 39 advertised ops in canonical order (the 14 original ops, then the purrdf 5.1.0 expansion; hidden op `duckdb` is dispatched by the module and omitted from that table until a digest bump), the 128-byte
 `OcelCausalFrame` layout, limits, and response envelope — digested by
-`manifest_blake3`.
+`manifest_sha512` (ABI v2 full 128-hex lowercase `sha512:`; note that the
+checked-in manifest JSON requires re-rendering via the court command below
+if it still carries a legacy digest field).
 
 `tests/abi_manifest_court.rs` holds the court: it regenerates the manifest
 from live constants and compares. Byte-identical → PASS; divergence that is
@@ -294,9 +297,10 @@ Run in order; each step gates the next:
 2. Build with the canonical relink-8 recipe (build command above):
    `WASI_SDK_PATH` at the frozen-duckdb cache SDK root plus `RUSTFLAGS`
    with `-C target-feature=+exception-handling` and the wrap-shim link args.
-3. Re-pin the dual digests from the real build: update the `wasm` row in
-   `registry/ARTIFACTS.blake3` (header line too: `digest=`, `size=`,
-   `pin-source=`) and rewrite `priv/graphlaw.wasm.blake3` (plus refresh
+3. Re-pin the dual `SHA-512` digests (128-hex lowercase `shasum -a 512`)
+   from the real build: update the `wasm` row in
+   `registry/ARTIFACTS.sha512` (header line too: `digest=`, `size=`,
+   `pin-source=`) and rewrite `priv/graphlaw.wasm.sha512` (plus refresh
    `priv/graphlaw.wasm`) in the same commit.
 4. `cargo test --test wasm_native_differential` — 35 cases byte-identical
    native vs wasm; the upgrade witness (W08). Skips must be zero or loud.

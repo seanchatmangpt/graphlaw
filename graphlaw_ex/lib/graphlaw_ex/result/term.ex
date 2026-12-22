@@ -5,7 +5,7 @@
 
 defmodule GraphlawEx.Result.Term do
   @moduledoc ~S"""
-  A SPARQL-JSON-like term in a decoded result (registry `blake3:5a0ca3cd5f8dba59392eac9f2feed93622e99bd74bc7f97216fcfdc22fda5acc`).
+  A SPARQL-JSON-like term in a decoded result (canonical SHA-512 registry digest).
 
   The wire object `{"type": ..., "value": ..., "datatype": ..., "xml:lang": ...}` becomes
   `%GraphlawEx.Result.Term{type: ..., value: ..., datatype: ..., lang: ..., raw: original_map}`.

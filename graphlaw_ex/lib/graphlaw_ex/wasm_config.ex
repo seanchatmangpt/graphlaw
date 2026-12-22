@@ -12,7 +12,7 @@ defmodule GraphlawEx.WasmConfig do
   In order: `opts[:wasm_path]`, the `GRAPHLAW_WASM_PATH` environment variable,
   `config :graphlaw_ex, :wasm_path`, the vendored `priv/graphlaw/graphlaw.wasm`
   when it exists, then the user cache
-  `<cache root>/<blake3>/graphlaw.wasm` when it exists (no network), else the
+  `<cache root>/<digest>/graphlaw.wasm` when it exists (no network), else the
   vendored path. Cache and priv paths stay pinned.
 
   The cache root is `GRAPHLAW_CACHE_DIR`, else `$XDG_CACHE_HOME/graphlaw_ex`,
@@ -168,8 +168,8 @@ defmodule GraphlawEx.WasmConfig do
   end
 
   @doc """
-  The user-cache engine path `~/.cache/graphlaw_ex/<blake3>/graphlaw.wasm` for the
-  pinned BLAKE3, or `nil` when the pin is unavailable. Pure path computation.
+  The user-cache engine path `~/.cache/graphlaw_ex/<digest>/graphlaw.wasm` for the
+  pinned legacy digest, or `nil` when the pin is unavailable. Pure path computation.
   """
   @spec cache_path() :: String.t() | nil
   def cache_path do
@@ -183,8 +183,8 @@ defmodule GraphlawEx.WasmConfig do
   @type cache_error :: {:no_pin, String.t()} | {:no_cache_dir, String.t()}
 
   @doc """
-  Like `cache_path/0` but typed: `{:error, {:no_pin, message}}` when the BLAKE3
-  pin is unavailable, `{:error, {:no_cache_dir, message}}` when no cache root
+  Like `cache_path/0` but typed: `{:error, {:no_pin, message}}` when the legacy
+  digest pin is unavailable, `{:error, {:no_cache_dir, message}}` when no cache root
   can be resolved (none of `GRAPHLAW_CACHE_DIR`, `XDG_CACHE_HOME`, `HOME` set).
   """
   @spec cache_path_result() :: {:ok, String.t()} | {:error, cache_error()}
@@ -281,7 +281,7 @@ defmodule GraphlawEx.WasmConfig do
   end
 
   @doc """
-  The pinned engine BLAKE3: `artifact.blake3` in the manifest (the authority),
+  The pinned engine legacy digest: `artifact.blake3` in the manifest (the authority),
   cross-checked against the `<wasm>.blake3` sidecar when one exists. `nil` when
   the manifest pin is unusable or the sidecar disagrees (fail closed); see
   `pinned_blake3_result/2` for the typed reason.
@@ -337,7 +337,7 @@ defmodule GraphlawEx.WasmConfig do
   end
 
   @doc """
-  The BLAKE3 a load must match: a hex string, `:unpinned` (explicit foreign
+  The legacy digest a load must match: a hex string, `:unpinned` (explicit foreign
   `:wasm_path` without a sidecar), or `nil` (pin unavailable, fail closed).
   `opts[:expected_blake3]` wins when given.
   """
