@@ -93,11 +93,9 @@ fn unmet_goal_not_is_refused_after_the_last_action_and_met_is_admitted() {
     assert_eq!(admitted.state.id(), state(&at("b")).id());
 }
 
-/// Digest of the positive-only plan `a-b` under the current SHA-512[..32]
-/// digest function (retaining the legacy `blake3:` prefix; re-pinned after the
-/// BLAKE3 -> SHA-512[..32] migration in commit `930c03d`).
+/// Full 128-hex `sha512:`-prefixed SHA-512 digest of the positive-only plan `a-b`.
 const POSITIVE_DIGEST: &str =
-    "blake3:0520c4439bef7ca25a7dc433461ac879101a512fc4a3917462f32af2b60d997b";
+    "sha512:0520c4439bef7ca25a7dc433461ac879101a512fc4a3917462f32af2b60d997bd1b2c50da71433054a0ac51ded5e730afabcc4795187c2652353eecf1e229c09";
 
 #[test]
 fn digest_of_an_existing_positive_plan_is_unchanged() {
@@ -109,6 +107,8 @@ fn digest_of_an_existing_positive_plan_is_unchanged() {
     p.actions[0].del = at("a").trim_end().into();
     p.goal = at("b").trim_end().into();
     assert_eq!(p.digest(), POSITIVE_DIGEST);
+    assert!(p.digest().starts_with("sha512:"));
+    assert_eq!(p.digest().len(), 135);
     assert!(!p.canonical_json().contains("pre_not"));
     assert!(!p.canonical_json().contains("goal_not"));
     // Non-empty negation changes the digest.
@@ -201,6 +201,8 @@ fn builders_express_negation() {
     by_hand.goal = trim(at("b"));
     by_hand.goal_not = trim(at("a"));
     assert_eq!(built.digest(), by_hand.digest());
+    assert!(built.digest().starts_with("sha512:"));
+    assert_eq!(built.digest().len(), 135);
     assert_eq!(built.actions[0].pre_not, trim(occupied("b")));
     let err = Plan::builder()
         .requires_not(t("urn:c:b", "urn:p:occupied", "urn:v:yes"))

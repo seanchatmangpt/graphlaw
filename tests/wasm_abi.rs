@@ -433,7 +433,17 @@ fn native_and_wasm_law_plan_responses_are_byte_identical() {
     assert_eq!(native, wasm, "native and wasm responses diverge");
     let v: Value = serde_json::from_slice(&native).unwrap();
     assert_eq!(v["ok"], true, "{v}");
-    assert!(v["receipts"][0]["plan_sha512"].is_string());
+    let plan_sha512 = v["receipts"][0]["plan_sha512"]
+        .as_str()
+        .expect("plan_sha512 string");
+    assert!(
+        plan_sha512.starts_with("sha512:")
+            && plan_sha512.len() == 135
+            && plan_sha512[7..]
+                .bytes()
+                .all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f')),
+        "expected sha512:<128-hex> (len 135), got {plan_sha512}"
+    );
     assert_eq!(ok(json!({"op": "capabilities"}))["abi_version"], 1);
 }
 

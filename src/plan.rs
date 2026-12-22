@@ -543,10 +543,10 @@ impl Plan {
         )
     }
 
-    /// `SHA-512[..32]` hex digest of [`Plan::canonical_json`] (retains legacy ABI v1 prefix at runtime).
+    /// Full 128-hex `sha512:`-prefixed SHA-512 digest of [`Plan::canonical_json`].
     pub fn digest(&self) -> String {
-        let d = crate::canon::sha512_hex32(self.canonical_json().as_bytes());
-        format!("blake3:{d}")
+        let d = crate::canon::sha512_hex(self.canonical_json().as_bytes());
+        format!("sha512:{d}")
     }
 
     /// Replay the plan over `start`. Refuses at the first violated
