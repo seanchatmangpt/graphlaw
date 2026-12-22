@@ -116,7 +116,7 @@ defmodule GraphlawEx.MixProject do
       # Obtain it with `mix graphlaw_ex.fetch` (GitHub Release v26.12.1) or
       # GRAPHLAW_WASM_PATH. Order: GRAPHLAW_WASM_PATH -> staged priv/graphlaw -> fetch.
       files: ~w(lib guides mix.exs README.md CHANGELOG.md graphlaw_ex.livemd LICENSE* LICENSES
-           priv/graphlaw/MANIFEST.json priv/graphlaw/graphlaw.wasm.blake3
+           priv/graphlaw/MANIFEST.json priv/graphlaw/graphlaw.wasm.sha512
            priv/graphlaw/graphlaw.wasm.sha256),
       licenses: ["MIT"],
       links: %{

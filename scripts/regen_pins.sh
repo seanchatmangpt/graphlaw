@@ -10,7 +10,8 @@ case "${1:-}" in ""|--check) ;; *) echo "usage: regen_pins.sh [--check]" >&2; ex
 step() { local n="$1"; shift; "$@"; local rc=$?; echo "STEP $n rc=$rc"; [ $rc -eq 0 ] || { echo "REGEN-PINS-FAILED at $n" >&2; exit $rc; }; }
 if [ "${1:-}" != "--check" ]; then
   step chain-precheck bash scripts/receipt_chain_sync.sh --check
-  [ -z "$(git status --porcelain receipts/ | grep -v 'CHAIN.blake3')" ] \
+  # Legacy file receipts/CHAIN.blake3 still exists on disk; cut over atomically to CHAIN.sha512.
+  [ -z "$(git status --porcelain receipts/ | grep -vE 'CHAIN\.(blake3|sha512)')" ] \
     || { echo "REGEN-PINS-REFUSED(receipts): untracked/modified receipts/ files; review before chaining" >&2; exit 1; }
   step registry-write cargo run --locked --features abi --bin graphlaw-registry -- --write
   step wasm-build bash scripts/wasm_local_build.sh
@@ -22,11 +23,12 @@ wasm_check() {
   local art="${CARGO_TARGET_DIR:-target-wasm}/wasm32-wasip1/wasm/graphlaw_wasm.wasm"
   [ -f "$art" ] || art="target-wasm/wasm32-wasip1/wasm/graphlaw_wasm.wasm"
   [ -f "$art" ] || { echo "SKIP(wasm-pin-check): no built artifact at $art (run scripts/wasm_local_build.sh); NOT verified" >&2; return 2; }
-  command -v b3sum >/dev/null 2>&1 || { echo "SKIP(wasm-pin-check): b3sum absent; NOT verified" >&2; return 2; }
+  [ -x /usr/bin/shasum ] || { echo "SKIP(wasm-pin-check): /usr/bin/shasum absent; NOT verified" >&2; return 2; }
   local want got
-  want="$(awk '$1=="wasm" && $4=="graphlaw_wasm.wasm" {print $2}' registry/ARTIFACTS.blake3 | tail -n 1)"
-  [ -n "$want" ] || { echo "wasm-pin-check: no wasm row in registry/ARTIFACTS.blake3" >&2; return 1; }
-  got="$(b3sum "$art" | awk '{print $1}')"
+  want="$(awk '$1=="wasm" && $4=="graphlaw_wasm.wasm" {print $2}' registry/ARTIFACTS.sha512 | tail -n 1)"
+  want="${want#sha512:}"
+  [ -n "$want" ] || { echo "wasm-pin-check: no wasm row in registry/ARTIFACTS.sha512" >&2; return 1; }
+  got="$(/usr/bin/shasum -a 512 "$art" | awk '{print $1}')"
   [ "$got" = "$want" ] || { echo "wasm-pin-check: MISMATCH built=$got pinned=$want" >&2; return 1; }
 }
 [ "${1:-}" = "--check" ] && step wasm-pin-check wasm_check

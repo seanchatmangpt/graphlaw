@@ -34,7 +34,7 @@ ROOT="${GRAPHLAW_ROOT:-$(cd "$(dirname "$0")/.." && pwd)}"
 ASH="${ASH_GRAPHLAW_ROOT:-$ROOT/../ash_graphlaw}"
 
 CANON="$ROOT/priv/graphlaw.wasm"
-PIN="$ROOT/priv/graphlaw.wasm.blake3"
+PIN="$ROOT/priv/graphlaw.wasm.sha512"
 
 refuse() { echo "REFUSED: $1" >&2; exit 2; }
 
@@ -92,7 +92,7 @@ self_test() {
   mkdir -p "$d/gl/priv" "$d/gl/graphlaw_ex/priv/graphlaw" "$d/gl/js/npm/wasm" \
            "$d/ash/priv/graphlaw"
   printf 'canonical-bytes-0123456789' > "$d/gl/priv/graphlaw.wasm"
-  printf '%s  priv/graphlaw.wasm\n' "$(b3 "$d/gl/priv/graphlaw.wasm")" > "$d/gl/priv/graphlaw.wasm.blake3"
+  printf '%s  priv/graphlaw.wasm\n' "$(b3 "$d/gl/priv/graphlaw.wasm")" > "$d/gl/priv/graphlaw.wasm.sha512"
   printf 'canonical-bytes-0123456789' > "$d/gl/graphlaw_ex/priv/graphlaw/graphlaw.wasm"
   printf 'canonical-bytes-0123456789' > "$d/ash/priv/graphlaw/graphlaw.wasm"
   printf 'canonical-bytes-0123456789-STALE-TAIL' > "$d/gl/js/npm/wasm/graphlaw.wasm"
@@ -111,7 +111,7 @@ self_test() {
   "${env[@]}" bash "$0" --check >/dev/null 2>&1; rc=$?
   if [ "$rc" -ne 1 ]; then echo "SELF-TEST FAIL: pin mismatch not detected (rc=$rc)"; fails=$((fails+1)); fi
   # control 4: missing pin must refuse (exit 2)
-  rm "$d/gl/priv/graphlaw.wasm.blake3"
+  rm "$d/gl/priv/graphlaw.wasm.sha512"
   "${env[@]}" bash "$0" --check >/dev/null 2>&1; rc=$?
   if [ "$rc" -ne 2 ]; then echo "SELF-TEST FAIL: missing pin not refused (rc=$rc)"; fails=$((fails+1)); fi
 

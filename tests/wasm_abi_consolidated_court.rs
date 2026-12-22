@@ -447,7 +447,7 @@ mod copies_identical {
     use std::path::{Path, PathBuf};
 
     const CANONICAL_REL: &str = "priv/graphlaw.wasm";
-    const PIN_REL: &str = "priv/graphlaw.wasm.blake3";
+    const PIN_REL: &str = "priv/graphlaw.wasm.sha512";
     const GRAPHLAW_EX_REL: &str = "graphlaw_ex/priv/graphlaw/graphlaw.wasm";
     const JS_NPM_REL: &str = "js/npm/wasm/graphlaw.wasm";
     const ASH_REL: &str = "../ash_graphlaw/priv/graphlaw/graphlaw.wasm";

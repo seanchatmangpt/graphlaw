@@ -155,7 +155,7 @@ fn manifest_text() -> String {
 
 #[test]
 fn asset_manifest_pins_every_byte() {
-    let path = root().join("ASSETS.blake3");
+    let path = root().join("ASSETS.sha512");
     let actual = manifest_text();
     if std::env::var_os("UPDATE_ASSET_MANIFEST").is_some() {
         fs::write(&path, &actual).unwrap();

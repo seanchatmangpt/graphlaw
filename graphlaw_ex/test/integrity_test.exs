@@ -76,7 +76,7 @@ defmodule GraphlawEx.IntegrityTest do
     assert is_binary(m_blake3) and byte_size(m_blake3) == 64
     assert is_binary(m_sha256) and byte_size(m_sha256) == 64
 
-    b3_sidecar = Path.join(priv, "graphlaw.wasm.blake3")
+    b3_sidecar = Path.join(priv, "graphlaw.wasm.sha512")
     sha_sidecar = Path.join(priv, "graphlaw.wasm.sha256")
 
     for {path, expected} <- [{b3_sidecar, m_blake3}, {sha_sidecar, m_sha256}] do

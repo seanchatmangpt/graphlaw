@@ -19,7 +19,7 @@ describe('wasm artifact integrity', () => {
   });
 
   it('WASM_BLAKE3 matches the repo-root pin (priv/graphlaw.wasm.blake3)', () => {
-    const pinned = readFileSync(`${repoRoot}priv/graphlaw.wasm.blake3`, 'utf8')
+    const pinned = readFileSync(`${repoRoot}priv/graphlaw.wasm.sha512`, 'utf8')
       .trim()
       .split(/\s+/)[0];
     expect(WASM_BLAKE3).toBe(pinned);

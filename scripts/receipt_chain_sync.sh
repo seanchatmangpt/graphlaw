@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-# receipt_chain_sync.sh — BLAKE3 sidecar chain over receipts/ (lane L52).
+# receipt_chain_sync.sh — SHA-512 sidecar chain over receipts/ (lane L52).
 #
 # Enumerates every file under receipts/ (recursive, sorted by relpath),
-# computes b3sum per file, and writes receipts/CHAIN.blake3:
+# computes /usr/bin/shasum -a 512 per file, and writes receipts/CHAIN.blake3
+# (legacy path; cut over atomically to receipts/CHAIN.sha512 when re-minting):
 #   one line per receipt:   <digest>  <relpath>
 #   final line:             chain_head  <digest-of-concatenated-digests>
 #
@@ -26,6 +27,8 @@ if [ "${2:-}" != "" ]; then
   REPO_ROOT="$(cd "$2" && pwd)"
 fi
 RECEIPTS_DIR="$REPO_ROOT/receipts"
+# Legacy file receipts/CHAIN.blake3 still exists on disk and must be cut over
+# atomically to $RECEIPTS_DIR/CHAIN.sha512 when re-minting the chain.
 CHAIN="$RECEIPTS_DIR/CHAIN.blake3"
 MODE="${1:-sync}"
 
@@ -40,7 +43,7 @@ cd "$REPO_ROOT"
 FILES=()
 while IFS= read -r f; do
   FILES+=("$f")
-done < <(cd "$RECEIPTS_DIR" && find . -type f ! -name 'CHAIN.blake3' -print | sed 's|^\./||' | LC_ALL=C sort | sed 's|^|receipts/|')
+done < <(cd "$RECEIPTS_DIR" && find . -type f ! -name 'CHAIN.blake3' ! -name 'CHAIN.sha512' -print | sed 's|^\./||' | LC_ALL=C sort | sed 's|^|receipts/|')
 
 if [ "${#FILES[@]}" -eq 0 ]; then
   echo "TAMPER-CHECK-SKIP: no receipt files under $RECEIPTS_DIR" >&2
@@ -48,8 +51,8 @@ if [ "${#FILES[@]}" -eq 0 ]; then
 fi
 
 # Current per-file digests, sorted order.
-CURRENT="$(b3sum "${FILES[@]}")"
-CURRENT_HEAD="$(printf '%s' "$CURRENT" | b3sum | awk '{print $1}')"
+CURRENT="$(/usr/bin/shasum -a 512 "${FILES[@]}")"
+CURRENT_HEAD="$(printf '%s' "$CURRENT" | /usr/bin/shasum -a 512 | awk '{print $1}')"
 
 verify_against_chain() {
   if [ ! -f "$CHAIN" ]; then
@@ -65,7 +68,7 @@ verify_against_chain() {
   local drifted=0
   local chain_body chain_head_computed
   chain_body="$(grep -v '^chain_head ' "$CHAIN" || true)"
-  chain_head_computed="$(printf '%s' "$chain_body" | b3sum | awk '{print $1}')"
+  chain_head_computed="$(printf '%s' "$chain_body" | /usr/bin/shasum -a 512 | awk '{print $1}')"
   if [ "$existing_head" != "$chain_head_computed" ]; then
     echo "TAMPER-DETECTED: chain_head mismatch (chain=$existing_head computed=$chain_head_computed)" >&2
     drifted=1
@@ -92,7 +95,7 @@ verify_against_chain() {
       continue
     fi
     local actual
-    actual="$(b3sum "$relpath" | awk '{print $1}')"
+    actual="$(/usr/bin/shasum -a 512 "$relpath" | awk '{print $1}')"
     if [ "$actual" != "$digest" ]; then
       echo "TAMPER-DETECTED: $relpath (chain=$digest actual=$actual)" >&2
       drifted=1

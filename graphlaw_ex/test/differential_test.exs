@@ -54,7 +54,7 @@ defmodule GraphlawEx.DifferentialTest do
     native = native("native_canonical.json")
     assert {:ok, result} = API.canonical(data: golden("data.ttl"))
     assert result.id == native["id"]
-    assert result.id == String.trim(golden("id.blake3"))
+    assert result.id == String.trim(golden("id.sha512"))
   end
 
   test "canonical id from the engine loaded under the real manifest sha256 pin equals id.blake3" do
@@ -68,7 +68,7 @@ defmodule GraphlawEx.DifferentialTest do
     # The engine started in setup_all was admitted under this pin (not
     # :unpinned); a wrong pin would have refused the load and failed setup.
     assert {:ok, result} = API.canonical(data: golden("data.ttl"))
-    assert result.id == String.trim(golden("id.blake3"))
+    assert result.id == String.trim(golden("id.sha512"))
   end
 
   test "SPARQL variables and rows equal native output" do

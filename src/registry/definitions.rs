@@ -777,7 +777,7 @@ pub const OPS: &[Op] = &[
         request: &[DATA],
         responses: &[one(&[
             req("files", "object", "Base64 Parquet bytes keyed by table name."),
-            req("manifest", "object", "Per-table rows/bytes/BLAKE3, total_bytes, source_manifest_b64, source_manifest_sha512."),
+            req("manifest", "object", "Per-table rows/bytes/SHA-512, total_bytes, source_manifest_b64, source_manifest_sha512."),
             req("lossless", "boolean", "No losses reported."),
         ])],
         refusal_kinds: KINDS_ROUTED, refusal_codes: CODES_LIMIT },

@@ -9,7 +9,7 @@ from graphlaw import GraphLaw, GraphLawError, RunnerExit
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 WASM = os.path.join(REPO, "priv", "graphlaw.wasm")
-DIGEST = open(WASM + ".blake3").read().split()[0]
+DIGEST = open(WASM + ".sha512").read().split()[0]
 RUNNER = os.path.join(REPO, "target", "debug", "graphlaw-run-eh")
 
 TTL = '@prefix ex: <http://example.org/> . ex:a ex:b ex:c .'

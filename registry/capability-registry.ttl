@@ -1621,7 +1621,7 @@
 
 <https://graphlaw.dev/registry#op/columnar_project/response/default/manifest>
     a gac:CapabilityField ;
-    gac:fieldDoc "Per-table rows/bytes/BLAKE3, total_bytes, source_manifest_b64, source_manifest_sha512." ;
+    gac:fieldDoc "Per-table rows/bytes/SHA-512, total_bytes, source_manifest_b64, source_manifest_sha512." ;
     gac:fieldName "manifest" ;
     gac:fieldNullable false ;
     gac:fieldOrder 2 ;

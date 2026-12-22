@@ -63,7 +63,7 @@ async function blake3Of(path, data) {
 
 const sha = await blake3Of(source, bytes);
 
-const pinnedPath = join(repoRoot, 'priv', 'graphlaw.wasm.blake3');
+const pinnedPath = join(repoRoot, 'priv', 'graphlaw.wasm.sha512');
 const pinned = readFileSync(pinnedPath, 'utf8').trim().split(/\s+/)[0];
 if (source === join(repoRoot, 'priv', 'graphlaw.wasm') && sha !== pinned) {
   console.error(`build: checked-in artifact digest drift!\n  on disk: ${sha}\n  pinned:  ${pinned}`);

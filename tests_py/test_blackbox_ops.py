@@ -33,7 +33,7 @@ WASM_PATH = os.path.join(REPO, "priv", "graphlaw.wasm")
 # The pin is the sidecar written with priv/graphlaw.wasm. A second hardcoded
 # digest exits 84 before the SQL parse runs whenever the wasm row is re-pinned.
 WASM_DIGEST = open(
-    os.path.join(REPO, "priv", "graphlaw.wasm.blake3"), encoding="utf-8"
+    os.path.join(REPO, "priv", "graphlaw.wasm.sha512"), encoding="utf-8"
 ).read().split()[0]
 
 

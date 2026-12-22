@@ -631,7 +631,7 @@ fn m_inconsistent_variant_tagging_is_non_conforming() {
 #[test]
 fn artifacts_pin_file_carries_the_live_registry_and_surface_digests() {
     let _g = registry_file_lock();
-    let text = read("ARTIFACTS.blake3");
+    let text = read("ARTIFACTS.sha512");
     let rows: Vec<Vec<&str>> = text
         .lines()
         .filter(|l| !l.starts_with('#') && !l.trim().is_empty())
@@ -673,7 +673,7 @@ fn artifacts_pin_file_carries_the_live_registry_and_surface_digests() {
 fn artifacts_write_repin_matches_live_digests() {
     let _g = registry_file_lock();
     // Real write path over the real committed file (Chicago: no mocks).
-    let path = registry_dir().join("ARTIFACTS.blake3");
+    let path = registry_dir().join("ARTIFACTS.sha512");
     let before = std::fs::read_to_string(&path).expect("ARTIFACTS.blake3 readable");
 
     // Run the emitter's --write for real, then verify the committed rows equal the
@@ -751,7 +751,7 @@ fn artifacts_write_repin_matches_live_digests() {
 fn artifacts_check_flags_stale_owned_row() {
     let _g = registry_file_lock();
     // Negative control: a mutated digest in an owned row must make --check exit 1.
-    let path = registry_dir().join("ARTIFACTS.blake3");
+    let path = registry_dir().join("ARTIFACTS.sha512");
     let before = std::fs::read_to_string(&path).expect("ARTIFACTS.blake3 readable");
     let mut mutant = before.replacen(
         &format!("registry {}", graphlaw::registry::registry_blake3()),
