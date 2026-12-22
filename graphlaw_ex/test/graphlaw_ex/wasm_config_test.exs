@@ -2,6 +2,8 @@
 #
 # SPDX-License-Identifier: MIT
 defmodule GraphlawEx.WasmConfigTest do
+  # Note: Legacy digest-expectation test coverage in this module awaits
+  # coordinated ABI v2 `expected_sha512/1` migration; assertions remain unchanged.
   use ExUnit.Case, async: false
 
   alias GraphlawEx.WasmConfig
