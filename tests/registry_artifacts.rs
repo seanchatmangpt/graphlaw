@@ -108,10 +108,10 @@ fn canonical(v: &Value, out: &mut String) {
     }
 }
 
-fn blake3_of(v: &Value) -> String {
+fn sha512_of(v: &Value) -> String {
     let mut s = String::new();
     canonical(v, &mut s);
-    format!("blake3:{}", graphlaw::canon::sha512_hex32(s.as_bytes()))
+    format!("sha512:{}", graphlaw::canon::sha512_hex(s.as_bytes()))
 }
 
 /// Pretty form required of the committed file: sorted keys, 2-space indent, LF.
@@ -203,11 +203,11 @@ fn c_registry_digest_and_surface_digest_recompute() {
     let _g = registry_file_lock();
     let doc = json_doc();
     let mut without = doc.clone();
-    without.as_object_mut().unwrap().remove("registry_blake3");
+    without.as_object_mut().unwrap().remove("registry_sha512");
     assert_eq!(
-        doc["registry_blake3"],
-        json!(blake3_of(&without)),
-        "registry_blake3"
+        doc["registry_sha512"],
+        json!(sha512_of(&without)),
+        "registry_sha512"
     );
 
     let names = |v: &Value| -> Vec<Value> {
@@ -224,9 +224,9 @@ fn c_registry_digest_and_surface_digest_recompute() {
         "rdf_dialects": names(&doc["rdf_dialects"]),
     });
     assert_eq!(
-        doc["surface_blake3"],
-        json!(blake3_of(&surface)),
-        "surface_blake3"
+        doc["surface_sha512"],
+        json!(sha512_of(&surface)),
+        "surface_sha512"
     );
 }
 
@@ -265,8 +265,8 @@ fn schema() -> Value {
 
 fn is_sha(s: &Value) -> bool {
     s.as_str().is_some_and(|s| {
-        s.strip_prefix("blake3:").is_some_and(|h| {
-            h.len() == 64 && h.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
+        s.strip_prefix("sha512:").is_some_and(|h| {
+            h.len() == 128 && h.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
         })
     })
 }
@@ -339,7 +339,7 @@ fn e_schema_file_is_2020_12_and_pins_the_contract() {
         "graphlaw.capability-registry/1"
     );
     assert_eq!(s["properties"]["ops"]["minItems"], 14);
-    assert_eq!(s["$defs"]["blake3"]["pattern"], "^blake3:[0-9a-f]{64}$");
+    assert_eq!(s["$defs"]["sha512"]["pattern"], "^sha512:[0-9a-f]{128}$");
     assert_eq!(type_vocab(&s).len(), 14, "closed type vocabulary size");
 }
 
@@ -353,8 +353,8 @@ fn f_registry_json_satisfies_schema_rules() {
     assert_eq!(doc["schema"], s["properties"]["schema"]["const"]);
     assert_eq!(doc["abi_version"], 1);
     assert!(
-        is_sha(&doc["surface_blake3"]) && is_sha(&doc["registry_blake3"]),
-        "blake3 pattern"
+        is_sha(&doc["surface_sha512"]) && is_sha(&doc["registry_sha512"]),
+        "sha512 pattern"
     );
     assert_eq!(doc["graphlaw_version"], env!("CARGO_PKG_VERSION"));
 
@@ -447,10 +447,10 @@ fn g_negative_controls_for_schema_rules_reject_mutations() {
     let vocab = type_vocab(&s);
     let doc = json_doc();
     check_fields(&doc["ops"][0]["request"]["fields"], &s, &vocab, "control");
-    assert!(is_sha(&doc["registry_blake3"]));
+    assert!(is_sha(&doc["registry_sha512"]));
 
     // A bad digest string and an out-of-vocabulary type are both rejected by the rules.
-    assert!(!is_sha(&json!("blake3:ABC")));
+    assert!(!is_sha(&json!("sha512:ABC")));
     assert!(!is_sha(&json!("md5:00")));
     let bad = json!([{"name":"x","order":1,"type":"quaternion","required":true,
                       "nullable":false,"doc":"d","enum":null,"default":null}]);
@@ -649,12 +649,12 @@ fn artifacts_pin_file_carries_the_live_registry_and_surface_digests() {
     );
     assert_eq!(find("surface")[1], graphlaw::registry::surface_sha512());
     let wasm = find("wasm");
-    assert_eq!(wasm[1].len(), 64, "wasm digest is 64 hex chars");
+    assert_eq!(wasm[1].len(), 128, "wasm digest is 128 hex chars");
     assert!(wasm[1].bytes().all(|b| b.is_ascii_hexdigit()));
     assert!(wasm[2].parse::<u64>().unwrap() > 0);
     // Negative control: a stale registry digest must not equal the live one.
     assert_ne!(
-        "blake3:0000000000000000000000000000000000000000000000000000000000000000",
+        format!("sha512:{}", "0".repeat(128)),
         graphlaw::registry::registry_sha512()
     );
     // When the pinned build itself is under test, the pin must match its bytes.
@@ -662,7 +662,7 @@ fn artifacts_pin_file_carries_the_live_registry_and_surface_digests() {
         let path = std::env::var("GRAPHLAW_WASM").expect("GRAPHLAW_WASM set with the pin check");
         let bytes = std::fs::read(path).expect("wasm readable");
         assert_eq!(
-            graphlaw::canon::sha512_hex32(&bytes),
+            graphlaw::canon::sha512_hex(&bytes),
             wasm[1],
             "wasm pin is stale"
         );
@@ -755,7 +755,7 @@ fn artifacts_check_flags_stale_owned_row() {
     let before = std::fs::read_to_string(&path).expect("ARTIFACTS.sha512 readable");
     let mut mutant = before.replacen(
         &format!("registry {}", graphlaw::registry::registry_sha512()),
-        &format!("registry blake3:{}", "0".repeat(64)),
+        &format!("registry sha512:{}", "0".repeat(128)),
         1,
     );
     assert_ne!(mutant, before, "mutation applied");
@@ -1029,9 +1029,9 @@ fn wasm_outstanding_cap_has_one_source_of_truth() {
 fn receipt_surface_pin_matches_live_files_and_refuses_drift() {
     let _g = registry_file_lock();
     let pin = graphlaw::registry::receipt_surface_sha512();
-    assert!(pin.starts_with("blake3:") && pin.len() == 71, "{pin}");
+    assert!(pin.starts_with("sha512:") && pin.len() == 135, "{pin}");
     assert_eq!(
-        json_doc()["receipt_surface_blake3"],
+        json_doc()["receipt_surface_sha512"],
         json!(pin),
         "registry JSON carries the receipt-surface pin"
     );
@@ -1047,8 +1047,8 @@ fn receipt_surface_pin_matches_live_files_and_refuses_drift() {
         let bytes = std::fs::read(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(path))
             .unwrap_or_else(|e| panic!("{path} readable: {e}"));
         assert_eq!(
-            f["blake3"],
-            json!(format!("blake3:{}", graphlaw::canon::sha512_hex32(&bytes))),
+            f["sha512"],
+            json!(format!("sha512:{}", graphlaw::canon::sha512_hex(&bytes))),
             "{path} per-file digest"
         );
         assert_eq!(f["bytes"], json!(bytes.len()), "{path} byte count");
@@ -1056,16 +1056,16 @@ fn receipt_surface_pin_matches_live_files_and_refuses_drift() {
         let mut mutated = bytes.clone();
         mutated[0] ^= 0xFF;
         assert_ne!(
-            graphlaw::canon::sha512_hex32(&mutated),
-            f["blake3"].as_str().unwrap().trim_start_matches("blake3:"),
+            graphlaw::canon::sha512_hex(&mutated),
+            f["sha512"].as_str().unwrap().trim_start_matches("sha512:"),
             "{path} drift control"
         );
     }
 
     // The pin is the canonical digest of the embedded document (same invariants
-    // as surface_blake3: canonical bytes, not pretty file bytes).
-    assert_eq!(blake3_of(&surface), pin, "pin == canonical(embedded doc)");
+    // as surface_sha512: canonical bytes, not pretty file bytes).
+    assert_eq!(sha512_of(&surface), pin, "pin == canonical(embedded doc)");
 
     // Zero digest is never the pin.
-    assert_ne!(pin, format!("blake3:{}", "0".repeat(64)));
+    assert_ne!(pin, format!("sha512:{}", "0".repeat(128)));
 }
