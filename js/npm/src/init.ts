@@ -42,6 +42,7 @@ export async function initGraphlaw(options: GraphlawInitOptions = {}): Promise<W
     const rt = await loadRuntime(options.runtime ?? (isWeb ? 'web' : 'node'));
     const bytes = options.wasmBytes ?? (await rt.loadWasmBytes());
     if (!options.skipDigestCheck) {
+      // ABI v1 holdover: verifies generated artifact-meta pin until scripts/build.mjs and artifact-meta.ts migrate to SHA-512.
       const actual = blake3Hex(bytes);
       if (actual !== WASM_BLAKE3) throw new GraphlawIntegrityError(WASM_BLAKE3, actual);
     }

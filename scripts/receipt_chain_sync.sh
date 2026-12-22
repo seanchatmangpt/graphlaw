@@ -2,13 +2,13 @@
 # receipt_chain_sync.sh — SHA-512 sidecar chain over receipts/ (lane L52).
 #
 # Enumerates every file under receipts/ (recursive, sorted by relpath),
-# computes /usr/bin/shasum -a 512 per file, and writes receipts/CHAIN.blake3
-# (legacy path; cut over atomically to receipts/CHAIN.sha512 when re-minting):
+# computes /usr/bin/shasum -a 512 per file, and writes the legacy sidecar
+# chain path (cut over to receipts/CHAIN.sha512 when re-minting):
 #   one line per receipt:   <digest>  <relpath>
 #   final line:             chain_head  <digest-of-concatenated-digests>
 #
 # Modes:
-#   (default)        sync: verify existing chain, then write/update CHAIN.blake3.
+#   (default)        sync: verify existing chain, then write/update the chain file.
 #                    TAMPER-DETECTED + exit 1 if any receipt file's digest
 #                    changed vs the existing chain (receipts are immutable;
 #                    a new file only extends the chain, it never rewrites one).
@@ -19,7 +19,7 @@
 #   scripts/receipt_chain_sync.sh [--check] [repo-root]
 #
 # Idempotent: second sync run with no receipt changes verifies and writes
-# a byte-identical CHAIN.blake3.
+# a byte-identical chain file.
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -27,8 +27,8 @@ if [ "${2:-}" != "" ]; then
   REPO_ROOT="$(cd "$2" && pwd)"
 fi
 RECEIPTS_DIR="$REPO_ROOT/receipts"
-# Legacy file receipts/CHAIN.blake3 still exists on disk and must be cut over
-# atomically to $RECEIPTS_DIR/CHAIN.sha512 when re-minting the chain.
+# Commit 849f695 renamed the on-disk sidecar to $RECEIPTS_DIR/CHAIN.sha512
+# (still holding 64-hex legacy digests); CHAIN keeps the legacy path until re-minting.
 CHAIN="$RECEIPTS_DIR/CHAIN.blake3"
 MODE="${1:-sync}"
 

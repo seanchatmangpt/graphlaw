@@ -242,8 +242,9 @@ defmodule GraphlawEx.CapabilityTest do
                }
              ] = admitted.receipts
 
-      # `subject_blake3` is a reserved payload field (src/attest.rs:506-526),
-      # not yet emitted on the wire; unknown keys land in `:raw` losslessly.
+      # `subject_blake3` (legacy ABI v1 field for kernel `subject_sha512` at
+      # src/attest.rs:516, pending coordinated ABI v2 cutover) is not yet
+      # emitted on the wire; unknown keys land in `:raw` losslessly.
       assert raw_receipt["plan_blake3"] == "b3cafe"
 
       future = %{wire_map | "receipts" => [Map.put(raw_receipt, "future_unknown_field", 1)]}

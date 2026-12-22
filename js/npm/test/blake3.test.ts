@@ -1,6 +1,7 @@
 // blake3.test.ts — validates the pure-TypeScript BLAKE3 (src/blake3.ts)
 // against the b3sum CLI as an external authority (real collaborator, no
 // mocks). Skips loudly when b3sum is not installed on the dev machine.
+// ABI v1 legacy compatibility test pending SHA-512 migration.
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';

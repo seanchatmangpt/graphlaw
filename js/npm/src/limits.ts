@@ -9,7 +9,7 @@
  * not mirrored here fails the test, and vice versa.
  *
  * Mirrored from registry document with:
- *   registry_blake3: blake3:15e8aacb2ad07185ed5d1808a06dee1a6ab729eedab2ada65c7f91337cf54827
+ *   registry_sha512: sha512:0dbb057943056236933cab7cb5c89446b8f4adcf910c6701c0305642f4fd87cf5f0a8e41ba3942d8fd8c3f056c0cb4761f6e52fbc2523d54fe5ba80aba741155
  *
  * Registry `limits` (key -> value):
  *

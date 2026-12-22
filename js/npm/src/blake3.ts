@@ -3,6 +3,8 @@
 // reference implementation (BLAKE3-team/BLAKE3, src/lib/reference_impl.rs,
 // CC0). No dependencies, node/web safe.
 //
+// ABI v1 holdover: pure-TS module retained for legacy pkg compat pending SHA-512 ABI v2 cutover.
+//
 // Validated against the `b3sum` CLI (external authority) on empty, short,
 // block-boundary, multi-chunk and multi-megabyte inputs; see
 // test/blake3.test.ts.

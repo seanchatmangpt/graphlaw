@@ -1,13 +1,17 @@
 // build.mjs — assembles the package: copies the pinned wasm artifact and
-// repins its BLAKE3 digest into src/generated/artifact-meta.ts.
+// repins its digest into src/generated/artifact-meta.ts.
 //
-// Phase 1 copies the checked-in, blake3-pinned artifact (priv/graphlaw.wasm).
+// ABI v1 HOLDOVER: this script still computes 64-hex BLAKE3 (`WASM_BLAKE3`) via
+// `b3sum` / `src/blake3.ts`; ABI v2 (`0x0014` / `0xE820`) requires 128-hex
+// lowercase SHA-512 (`*_sha512` / `sha512:`) and zero BLAKE3.
+//
+// Phase 1 copies the checked-in artifact (priv/graphlaw.wasm).
 // Pass GRAPHLAW_WASM_SOURCE=/path/to/graphlaw.wasm to use a fresh build
 // (the digest is then taken from the bytes you provide).
 //
-// Digest strategy: neither node:crypto nor WebCrypto implement BLAKE3, so
-// this script computes it with, in order of preference:
-//   1. the `b3sum` CLI (external authority; `cargo install b3sum`), or
+// ABI v1 holdover digest strategy: neither node:crypto nor WebCrypto implement
+// BLAKE3, so this holdover path computes it with, in order of preference:
+//   1. the `b3sum` CLI (ABI v1 external authority; banned under profile 0x0014 / 0xE820), or
 //   2. the repo's own pure-TypeScript implementation (src/blake3.ts),
 //      transpiled in-memory with the devDependency `typescript`.
 // Both paths must agree byte-for-byte (test/blake3.test.ts proves the TS
@@ -25,7 +29,10 @@ const defaultSource = join(repoRoot, 'priv', 'graphlaw.wasm');
 const source = process.env.GRAPHLAW_WASM_SOURCE ?? defaultSource;
 const bytes = readFileSync(source);
 
-/** b3sum over a file path; null when the binary is unavailable. */
+/**
+ * ABI v1 holdover: `b3sum` over a file path; null when the binary is unavailable.
+ * Under ABI v2 (`0x0014` / `0xE820`), `b3sum` is banned; migrate to SHA-512.
+ */
 function digestViaB3sum(path) {
   try {
     const out = execFileSync('b3sum', [path], { encoding: 'utf8' });
@@ -35,7 +42,10 @@ function digestViaB3sum(path) {
   }
 }
 
-/** BLAKE3 via src/blake3.ts transpiled with the typescript devDependency. */
+/**
+ * ABI v1 holdover: BLAKE3 via src/blake3.ts transpiled with the typescript devDependency.
+ * Retained only until init.ts / artifact-meta.ts / tests migrate to ABI v2 SHA-512 (`*_sha512`).
+ */
 async function digestViaLocalTs(data) {
   const { transpileModule } = await import('typescript');
   const tsSource = readFileSync(join(pkgRoot, 'src', 'blake3.ts'), 'utf8');
@@ -51,6 +61,7 @@ async function digestViaLocalTs(data) {
   return mod.blake3Hex(new Uint8Array(data));
 }
 
+// ABI v1 holdover: cross-check `b3sum` and `src/blake3.ts` while `WASM_BLAKE3` remains in use.
 async function blake3Of(path, data) {
   const viaB3 = digestViaB3sum(path);
   const viaTs = await digestViaLocalTs(data);
@@ -63,6 +74,8 @@ async function blake3Of(path, data) {
 
 const sha = await blake3Of(source, bytes);
 
+// ABI v1 holdover blocker: priv/graphlaw.wasm.sha512 holds a 128-hex SHA-512 digest,
+// whereas `sha` above is still a 64-hex BLAKE3 digest until ABI v2 migration lands.
 const pinnedPath = join(repoRoot, 'priv', 'graphlaw.wasm.sha512');
 const pinned = readFileSync(pinnedPath, 'utf8').trim().split(/\s+/)[0];
 if (source === join(repoRoot, 'priv', 'graphlaw.wasm') && sha !== pinned) {

@@ -17,7 +17,10 @@
 //!   (`FUEL_PER_REQUEST`, exhaustion = typed exit 98) with epoch
 //!   interruption driven by a host watchdog that increments the engine epoch
 //!   every 50 ms: a guest stalling past the armed deadline traps `Interrupt`
-//!   and exits typed 99 (`--epoch-ticks` re-arms the deadline).
+//!   and exits typed 99 (`--epoch-ticks` re-arms the deadline);
+//! - artifact digest check (exit 84 on mismatch): `--expect-sha512 <128-hex>`
+//!   is primary (ABI v2 full SHA-512); `--expect-blake3 <64-hex>` is retained
+//!   solely as an ABI v1 compatibility flag (checking `sha512_hex32`).
 //!
 //! Import policy is unchanged: only `wasi_snapshot_preview1` imports are
 //! accepted; anything else is a typed instantiation refusal (exit 96).
@@ -219,10 +222,12 @@ fn run() -> Result<ExitCode, RunError> {
                 Some(p) => wasm = Some(PathBuf::from(p)),
                 None => return Err(RunError::Usage("--wasm needs a path".into())),
             },
+            // Primary ABI v2 digest check (128 lowercase hex SHA-512).
             "--expect-sha512" => match args.next() {
                 Some(h) => expect_sha512 = Some(h),
                 None => return Err(RunError::Usage("--expect-sha512 needs a hex digest".into())),
             },
+            // ABI v1 compat flag (64 lowercase hex SHA-512[..32] via `blake3_hex`).
             "--expect-blake3" => match args.next() {
                 Some(h) => expect_blake3 = Some(h),
                 None => return Err(RunError::Usage("--expect-blake3 needs a hex digest".into())),
@@ -684,8 +689,10 @@ fn check_digest(path: &std::path::Path, expected: &str, got: String) -> Result<(
     Ok(())
 }
 
-/// SHA-512[..32] digest of `bytes` as lowercase hex (`graphlaw::canon::sha512_hex32`).
-/// Function name retained for CLI flag compatibility (`--expect-blake3`).
+/// ABI v1 compatibility helper for `--expect-blake3`: computes 64-hex
+/// `SHA-512[..32]` via `graphlaw::canon::sha512_hex32` (not BLAKE3). Primary
+/// digest verification uses `--expect-sha512` (`graphlaw::canon::sha512_hex`,
+/// 128-hex ABI v2). Function name retained solely for ABI v1 CLI compat.
 fn blake3_hex(bytes: &[u8]) -> String {
     graphlaw::canon::sha512_hex32(bytes)
 }

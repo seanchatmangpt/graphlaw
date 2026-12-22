@@ -1,6 +1,6 @@
 // Artifact integrity: the copied wasm matches the pinned digest from the
 // build (src/generated/artifact-meta.ts), which itself matches the
-// repo-root pin (priv/graphlaw.wasm.blake3); bytes are a real wasm module.
+// repo-root pin (priv/graphlaw.wasm.sha512); bytes are a real wasm module.
 import { readFileSync, statSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { blake3Hex } from '../src/blake3.js';
@@ -18,7 +18,7 @@ describe('wasm artifact integrity', () => {
     expect(sha).toBe(WASM_BLAKE3);
   });
 
-  it('WASM_BLAKE3 matches the repo-root pin (priv/graphlaw.wasm.blake3)', () => {
+  it('WASM_BLAKE3 matches the repo-root pin (priv/graphlaw.wasm.sha512)', () => {
     const pinned = readFileSync(`${repoRoot}priv/graphlaw.wasm.sha512`, 'utf8')
       .trim()
       .split(/\s+/)[0];

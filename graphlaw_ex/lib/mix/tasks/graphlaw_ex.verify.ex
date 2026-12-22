@@ -2,10 +2,12 @@
 #
 # SPDX-License-Identifier: MIT
 defmodule Mix.Tasks.GraphlawEx.Verify do
-  @shortdoc "Verifies the vendored engine against its pinned BLAKE3 (publish/CI gate)"
+  @shortdoc "Verifies the vendored engine against its ABI v1 legacy pin (BLAKE3; pending ABI v2 SHA-512 cutover, publish/CI gate)"
   @moduledoc """
-  Hashes the engine `graphlaw.wasm` with BLAKE3 and compares it to the pin.
-  Exits non-zero with `REFUSED_ARTIFACT_INTEGRITY` on any mismatch.
+  Verifies the engine `graphlaw.wasm` against its ABI v1 legacy digest pin
+  (pending coordinated ABI v2 `sha512` cutover) via
+  `GraphlawEx.EngineLoad.verify_artifact/2`. Exits non-zero with
+  `REFUSED_ARTIFACT_INTEGRITY` on any mismatch.
 
   This is a publish/CI-time gate; the library never runs it at boot.
 
@@ -15,11 +17,13 @@ defmodule Mix.Tasks.GraphlawEx.Verify do
   ## Options
 
     * `--path` - engine file to verify (default: `GraphlawEx.WasmConfig.wasm_path/0`).
-      A path other than the vendored engine is verified against its
-      `<path>.blake3` sidecar; with no sidecar there is no pin and the task fails.
+      A path other than the vendored engine is verified against its ABI v1 legacy
+      `<path>.blake3` sidecar (pending ABI v2 `sha512` cutover); with no sidecar
+      there is no pin and the task fails.
 
-  The pin comes only from `GraphlawEx.WasmConfig` (MANIFEST.json
-  `artifact.blake3`, sidecar first as WasmConfig resolves it). When the manifest
+  The ABI v1 legacy pin comes only from `GraphlawEx.WasmConfig` (`MANIFEST.json`
+  `artifact.blake3` for the vendored engine, or the `<path>.blake3` sidecar for
+  a foreign `--path`, pending ABI v2 `sha512` cutover). When the manifest
   carries `artifact.size`, the byte size must match too.
 
   See also `mix graphlaw_ex.doctor` for a full environment report.
@@ -57,6 +61,7 @@ defmodule Mix.Tasks.GraphlawEx.Verify do
 
     case EngineLoad.verify_artifact(bytes, verify_opts) do
       :ok ->
+        # ABI v1 legacy pin check (pending ABI v2 sha512 cutover); output format is pinned by test/mix_tasks_test.exs.
         case WasmConfig.expected_blake3(verify_opts) do
           pin when is_binary(pin) ->
             check_size!(path, byte_size(bytes), verify_opts)
@@ -65,8 +70,9 @@ defmodule Mix.Tasks.GraphlawEx.Verify do
 
           _unpinned_or_missing ->
             Mix.raise(
-              "REFUSED_ARTIFACT_INTEGRITY: #{path} has no BLAKE3 pin " <>
-                "(no MANIFEST artifact.blake3 or #{path}.blake3 sidecar); nothing to verify against"
+              "REFUSED_ARTIFACT_INTEGRITY: #{path} has no legacy ABI v1 digest pin " <>
+                "(no MANIFEST legacy artifact pin or #{path} sidecar; ABI v2 sha512 cutover pending); " <>
+                "nothing to verify against"
             )
         end
 
