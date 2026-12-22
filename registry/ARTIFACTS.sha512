@@ -1,4 +1,4 @@
-# graphlaw working-tree artifact pins. The wasm row pins the bytes built from this tree (per-release digests live in each release's GitHub assets and CHANGELOG). Format: <kind> <blake3> <bytes> <name>
+# graphlaw working-tree artifact pins. The wasm row pins the bytes built from this tree (per-release digests live in each release's GitHub assets and CHANGELOG). Format: <kind> <sha512> <bytes> <name>
 # historical pin 332ea2188fafb465666e71407e8f940c5b60a15184e6ad6567bb4f723fe2c30c size=6793617 (26.10.21, sql parse returned valid with no dataset id)
 # historical pin 74ec3c8d6cdb3db1ff1869ac8b2454c2cf94d08f2a211b0b7d2af2c36b08a7a5 size=7098370 (26.10.21 workspace bytes, before the 26.10.22 version string)
 # historical pin 117507e06d36fc3c761e7cc0c24bee805ddc93a94a46fab561f95ce1c1539da2 size=7099340 (26.10.22, before the admit:sql law step)

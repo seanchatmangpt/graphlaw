@@ -10,7 +10,8 @@
 //!
 //! Fixtures are byte-identical pinned copies of
 //! /Users/sac/ggen-marketplace/packs/strata-*-pack/{ontology.ttl,gates/*.rq},
-//! SHA-512[..32]-pinned in `manifest.blake3` (regenerate pins by re-copying from the
+//! SHA-512[..32]-pinned in `manifest.sha512` (legacy 64-hex pin held pending
+//! `SHA-512` ABI v2 128-hex migration; regenerate pins by re-copying from the
 //! marketplace pack source; the manifest is the pin of record).
 //!
 //! rdflib is exercised through a real python3 subprocess (Chicago: real
@@ -49,12 +50,12 @@ fn fixture_path(pack: &str, rel: &str) -> String {
     format!("{FIXTURE_ROOT}/{pack}/{rel}")
 }
 
-/// Compute SHA-512[..32] lowercase hex (matches the re-pinned legacy `manifest.blake3`).
+/// Compute SHA-512[..32] lowercase hex (matches `manifest.sha512`; legacy 64-hex pin held pending `SHA-512` ABI v2 migration).
 fn sha512_hex32(bytes: &[u8]) -> String {
     graphlaw::canon::sha512_hex32(bytes)
 }
 
-/// Verify pinned bytes match manifest.blake3 before any evaluation runs.
+/// Verify pinned bytes match `manifest.sha512` before any evaluation runs.
 #[test]
 fn pinned_fixtures_match_manifest() {
     let manifest = std::fs::read_to_string(format!("{FIXTURE_ROOT}/manifest.sha512"))

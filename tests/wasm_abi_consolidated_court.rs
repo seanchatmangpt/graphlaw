@@ -166,7 +166,7 @@ mod coldchain_e2e {
 
     /// Deterministic audit digest over the query artifact + corpus, bound into
     /// every admitted triple (case-study §7.2). FNV-1a 64-bit, hex-encoded; the
-    /// digest identity is the court's, not a GxP BLAKE3 claim.
+    /// digest identity is the court's, not a GxP SHA-512 claim.
     fn audit_hex(query_ttl: &str, corpus_ttl: &str) -> String {
         let mut hash: u64 = 0xcbf29ce484222325;
         for b in query_ttl
