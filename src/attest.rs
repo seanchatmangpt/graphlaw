@@ -546,13 +546,13 @@ impl<'a> From<&'a Receipt> for ReceiptFields<'a> {
 ///     added: 2,
 ///     lease_id: None,
 ///     plan_sha512: None,
-///     subject_sha512: Some("blake3:abc"),
+///     subject_sha512: Some("sha512:abc"),
 /// };
 /// assert_eq!(
 ///     receipt_payload(&f),
 ///     "{\"added\":2,\"authority\":\"duckdb\",\"child\":\"c\",\"lease_id\":null,\
 ///      \"parent\":\"p\",\"plan_sha512\":null,\"revision\":\"v1\",\
-///      \"step\":\"derive:rdfs\",\"subject_sha512\":\"blake3:abc\"}"
+///      \"step\":\"derive:rdfs\",\"subject_sha512\":\"sha512:abc\"}"
 /// );
 /// ```
 pub fn receipt_payload(f: &ReceiptFields<'_>) -> String {

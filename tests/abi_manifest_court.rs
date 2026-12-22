@@ -252,7 +252,7 @@ fn expected_hash_bytes() -> [u8; 99] {
     buf
 }
 
-/// Pinned BLAKE3 digest of the golden frame's `to_hash_bytes`.
+/// Pinned canonical hex encoding of the golden frame's `to_hash_bytes` (99-byte layout; ABI v2 uses SHA-512).
 const GOLDEN_FRAME_HASH_HEX: &str = "0807060504030201887766554433221100ff0000000000000100000002000000030000000400000005000000060000000700000008000000bebafecaefbeaddeefbe2aa5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5";
 
 #[test]

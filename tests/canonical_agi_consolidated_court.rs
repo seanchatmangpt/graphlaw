@@ -73,7 +73,7 @@ mod agi_floor_common {
 }
 
 mod canonical_abi {
-    //! Pins the `canonical` ABI op contract: RDFC-1.0 canonical form + BLAKE3
+    //! Pins the `canonical` ABI op contract: RDFC-1.0 canonical form + SHA-512
     //! identity through `graphlaw::abi::call` — the same surface the wasm kernel
     //! (`gl_call`) exposes to hosts.
     use serde_json::{Value, json};

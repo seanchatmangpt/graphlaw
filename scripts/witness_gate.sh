@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # witness_gate.sh — M02 lane (v26.10.22)
 # Law: a factual build/run witness in docs/**/*.md must cite an existing
-# receipts/ row or an existing path. Scans blake3 digests (64-hex) and
+# receipts/ row or an existing path. Scans 64-hex digests (SHA-512 ABI v2 uses 128-hex) and
 # `target-lane*` citations; each must resolve to a receipts/ file containing
 # it, or an existing dir/file on disk.
 # Skips fenced code blocks (quoted court output) and lines carrying a validly
@@ -69,7 +69,7 @@ scan_files() {
     f=${m%%:*}; rest=${m#*:}; ln=${rest%%:*}; line=${rest#*:}
     for dig in $(printf '%s\n' "$line" | grep -oE '[0-9a-f]{64}'); do
       if ! printf '%s\n' "$RECEIPT_DIGESTS" | grep -qx "$dig"; then
-        echo "WITNESS-GATE FAIL: $f:$ln unregistered blake3 digest $dig"
+        echo "WITNESS-GATE FAIL: $f:$ln unregistered 64-hex digest $dig"
       fi
     done
     for lane in $(printf '%s\n' "$line" | grep -oE 'target-lane[A-Za-z0-9_-]*' | sort -u); do
@@ -93,7 +93,7 @@ PROBE_FILE="$WORK/probe.md"
 } > "$PROBE_FILE"
 _probe_out=$(scan_files "$PROBE_FILE" 2>/dev/null)
 case "$_probe_out" in
-  *"probe.md:1 unregistered blake3 digest $_probe"*) ;;
+  *"probe.md:1 unregistered 64-hex digest $_probe"*) ;;
   *) echo "WITNESS-GATE REFUSED: self-check: scan pipeline failed to flag planted unregistered digest" >&2; exit 2 ;;
 esac
 case "$_probe_out" in

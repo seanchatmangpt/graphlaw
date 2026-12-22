@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # sync_wasm_copies.sh - copy the canonical graphlaw.wasm to every consumer copy, then
-# verify every copy against the blake3 pin. NEVER builds a wasm (builds were not
+# verify every copy against the SHA-512 pin. NEVER builds a wasm (builds were not
 # byte-reproducible on 2026-09-30: copy only).
 #
-# Canonical : priv/graphlaw.wasm  (pin: priv/graphlaw.wasm.blake3, also registry/ARTIFACTS.blake3)
+# Canonical : priv/graphlaw.wasm  (pin: priv/graphlaw.wasm.sha512, also registry/ARTIFACTS.sha512)
 # Copies    : graphlaw_ex/priv/graphlaw/graphlaw.wasm
 #             ../ash_graphlaw/priv/graphlaw/graphlaw.wasm   (override: ASH_GRAPHLAW_ROOT)
 #             js/npm/wasm/graphlaw.wasm

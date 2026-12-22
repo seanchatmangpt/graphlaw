@@ -44,7 +44,7 @@ Modes (exactly one per invocation):
   --print-json     Print the capability registry JSON to stdout
   --print-ttl      Print the capability registry Turtle to stdout
   --print-mcp      Print the MCP tool manifest JSON to stdout
-  --print-digests  Print the live surface/registry/mcp-manifest BLAKE3 digests
+  --print-digests  Print the live surface/registry/mcp-manifest SHA-512 digests
 
 Exit codes: 0 ok, 1 drift (`--check`), 2 usage or I/O error.";
 

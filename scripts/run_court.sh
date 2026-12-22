@@ -6,7 +6,7 @@
 #   bash scripts/run_court.sh <name> <command> [args...]
 # Log: receipts/logs/<UTC timestamp>-<name>.log (colon-free, chain-attested:
 # receipt_chain_sync.sh enumerates receipts/ recursively, so logs fold into
-# CHAIN.blake3 like any other receipt).
+# CHAIN.sha512 like any other receipt).
 set -u
 NAME="${1:?usage: run_court.sh <name> <command> [args...]}"
 shift

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# receipt_replay_court.sh — K7-class court: the blake3 chain proves byte-immutability,
+# receipt_replay_court.sh — K7-class court: the SHA-512 chain proves byte-immutability,
 # not truth. A fabricated receipt (never-executed output) verifies clean against the
 # chain. This court re-executes the embedded `cargo test --test X` command from a
 # sample of receipts and compares embedded counts vs observed counts.

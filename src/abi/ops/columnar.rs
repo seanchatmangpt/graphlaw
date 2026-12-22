@@ -2,7 +2,7 @@
 //! Parquet codec, in memory only.
 //!
 //! * `columnar_project` — dataset spec -> five Parquet files (base64, keyed by
-//!   `Table::name()`) plus a manifest (per-table rows/bytes/BLAKE3, the
+//!   `Table::name()`) plus a manifest (per-table rows/bytes/SHA-512, the
 //!   `PURRCOLM` source manifest). Written through `write_to` into `Vec` sinks;
 //!   no filesystem, no threads, so the op is identical on host and
 //!   `wasm32-wasip1`. `WriteOptions::default()` throughout.

@@ -246,8 +246,8 @@ impl Step<'_> {
 /// assert_eq!(receipt.parent, s.id());
 /// assert_eq!(receipt.child, child.id());
 /// assert_eq!(receipt.step, "derive:rdfs");
-/// let bound = receipt.with_subject("blake3:abc");
-/// assert_eq!(bound.subject_sha512.as_deref(), Some("blake3:abc"));
+/// let bound = receipt.with_subject("sha512:abc");
+/// assert_eq!(bound.subject_sha512.as_deref(), Some("sha512:abc"));
 /// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -264,7 +264,7 @@ pub struct Receipt {
     pub added: usize,
     /// Id of the [`Lease`] the step ran under (`None` for unleased steps).
     pub lease_id: Option<String>,
-    /// BLAKE3 digest of the admitted plan (plan-action receipts only).
+    /// SHA-512 digest of the admitted plan (plan-action receipts only).
     pub plan_sha512: Option<String>,
     /// Caller-provided digest of the external subject this receipt is about
     /// (e.g. a git commit or artifact); included in the signed payload.

@@ -9,9 +9,9 @@
 //! `other_dialects` lists from here, so there is no second literal.
 //!
 //! Digest rule: `canonical(v)` is compact JSON with object keys sorted by byte
-//! order; `surface_sha512` hashes (SHA-512[..32], tagged `blake3:`) the surface
+//! order; `surface_sha512` hashes (SHA-512, tagged `sha512:`) the surface
 //! document (ABI version, op names, dialect names) and `registry_sha512` hashes
-//! (SHA-512[..32], tagged `blake3:`) the whole registry document with the
+//! (SHA-512, tagged `sha512:`) the whole registry document with the
 //! `registry_sha512` key removed. Digests are over canonical bytes, never over
 //! the pretty file bytes.
 
