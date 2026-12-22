@@ -22,7 +22,7 @@ mod refusal_crosswalk_differential {
     //!
     //! Fixtures are byte-identical pinned copies of the pack (ontology,
     //! 6 gates, queries/crosswalk.rq), SHA-512[..32]-pinned in
-    //! tests/fixtures/refusal_crosswalk/manifest.blake3. The manifest is the pin
+    //! tests/fixtures/refusal_crosswalk/manifest.sha512. The manifest is the pin
     //! of record; a drift meta-test compares pin vs the live sibling file and
     //! BLOCKS (skips) when the sibling checkout is absent.
     //!
@@ -97,10 +97,10 @@ mod refusal_crosswalk_differential {
         format!("{FIXTURE_ROOT}/{rel}")
     }
 
-    /// Verify pinned bytes match manifest.blake3 before any evaluation runs.
+    /// Verify pinned bytes match manifest.sha512 before any evaluation runs.
     fn pinned_fixtures_match_manifest() {
         let manifest = std::fs::read_to_string(format!("{FIXTURE_ROOT}/manifest.sha512"))
-            .expect("manifest.blake3 present");
+            .expect("manifest.sha512 present");
         let mut pinned = 0;
         for line in manifest.lines().filter(|l| !l.trim().is_empty()) {
             let (hash, path) = line

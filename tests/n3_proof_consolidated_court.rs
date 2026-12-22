@@ -1077,7 +1077,7 @@ mod limit_census {
 
 mod proof_lease {
     //! Proof-lease court (WP P01): `verify_leased_proof` binds `check_proof`
-    //! to a caller lease digest — the BLAKE3 of the exact source bytes.
+    //! to a caller lease digest — the SHA-512 of the exact source bytes.
 
     use graphlaw::attest::{SigningKey, TrustedKeys, lease_digest, sign_bytes, verify_bytes};
     use graphlaw::n3::{
