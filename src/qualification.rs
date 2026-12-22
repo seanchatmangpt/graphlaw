@@ -119,7 +119,7 @@ pub fn generate_falsifier(law: &Value, seed: &Value) -> Result<Value, String> {
         "replace_with_distinct_digest" => {
             object.insert(
                 dimension.to_string(),
-                Value::String(format!("blake3:{}", "f".repeat(64))),
+                Value::String(format!("sha512:{}", "f".repeat(128))),
             );
         }
         "substitute_collaborator" => {
@@ -131,7 +131,7 @@ pub fn generate_falsifier(law: &Value, seed: &Value) -> Result<Value, String> {
         "alter_replay_digest" => {
             object.insert(
                 dimension.to_string(),
-                Value::String(format!("blake3:{}", "e".repeat(64))),
+                Value::String(format!("sha512:{}", "e".repeat(128))),
             );
         }
         "omit_attempt" => {
