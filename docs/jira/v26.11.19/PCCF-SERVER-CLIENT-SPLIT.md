@@ -1,5 +1,7 @@
 # PCCF-SERVER-CLIENT-SPLIT
 
+> **Historical status — SUPERSEDED:** The 736-byte layout described in this v26.11.19 document is **SUPERSEDED** by the live 768-byte `PccfV2` envelope (`512 B` 8-rung SHA-512 ladder + `256 B` bindings) enforced in `src/pccf.rs` (retired `736 B` drafts rejected via `0xE112`). The original spec body below is retained for historical reference only.
+
 Standing: UNVERIFIED
 
 Plan + scaffold receipt for the server/client PCCf split (cindy wave

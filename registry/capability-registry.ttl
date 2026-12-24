@@ -798,7 +798,7 @@
 
 <https://graphlaw.dev/registry#model/Attestation/payload_sha512>
     a gac:ModelField ;
-    gac:modelFieldDoc "Lowercase hex SHA-512[..32] (first 256 bits) of the canonical payload." ;
+    gac:modelFieldDoc "Full 64-byte lowercase 128-hex `sha512:` digest of the canonical payload." ;
     gac:modelFieldName "payload_sha512" ;
     gac:modelFieldNullable false ;
     gac:modelFieldOf <https://graphlaw.dev/registry#model/Attestation> ;
@@ -6345,7 +6345,7 @@
     gac:graphlawVersion "26.12.18" ;
     gac:opCount 39 ;
     gac:receiptSurfaceSha512 "sha512:1a70a99752d1066ac7bcc6800410b8afd5d64fe599d76360bcd7521c9b756efb63ac0c1d55dc383cb1195024dba204520d69f82b624bc299db75fa5b2920196f" ;
-    gac:registrySha512 "sha512:934f6ba184de24a75ad174b819835d315684286a75adc54f17c78da1585afbf1bf1759f97d5fc3e1c0707c36be3fcc2e5bea82b7fb16354fe50938b3d7becd7e" ;
+    gac:registrySha512 "sha512:0dbb057943056236933cab7cb5c89446b8f4adcf910c6701c0305642f4fd87cf5f0a8e41ba3942d8fd8c3f056c0cb4761f6e52fbc2523d54fe5ba80aba741155" ;
     gac:schemaId "graphlaw.capability-registry/1" ;
     gac:surfaceSha512 "sha512:cf9cdf23f14bf1fff7b090a8d365e8742f435b088e6f1f1ddc13cbab104760a470bc1d97e13584ce85a246d2c61c02b3cd693a02f9d397b5a0ff3a62bee83914" .
 
