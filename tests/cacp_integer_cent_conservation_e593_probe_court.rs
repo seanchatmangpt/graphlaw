@@ -49,14 +49,8 @@ const VALID_TWIN: &str =
 const RED_WITNESS: &str =
     include_str!("../../sjira/rules/cacp/fixtures/cacp_integer_cent_conservation_red_witness.ttl");
 
-const GIFT_ANCHOR: &str =
-    "3TgDb87QNpj-5v25lh7rlHNTqyubAxYAjPQPx5ipjEy3dGuv_Ecag4_hszUGDn2vPb_xcxR9jlYGwM0nXFl6ng";
-
-const PREFIXES: &str = "@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\n\
-@prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .\n\
-@prefix prov: <http://www.w3.org/ns/prov#> .\n\
-@prefix dcterms: <http://purl.org/dc/terms/> .\n\
-@prefix earl: <http://www.w3.org/ns/earl#> .\n";
+const LEDGER_PRE: &str =
+    "N5BExN4ZtKw0aS3pdIvTSkbEcSoLJJFnUxS9q_5yPgFMig8YBiSUJO8ki_jAJ006IBW7ysjonm8y2QA8nae_fg";
 
 // ---- Helpers ------------------------------------------------------------------
 
@@ -127,28 +121,16 @@ fn neutered_shape(from: &str, to: &str) -> String {
         .replace("0xE593", "0xE593_NEUTERED")
 }
 
-/// Slice the red witness down to exactly one poison record family
-/// (bundle + its members) so each poison is evaluated in isolation,
-/// the same way the co-tenant paired gate loads payloads.
-fn witness_slice(from_marker: &str, end_marker: &str) -> String {
-    let start = RED_WITNESS
-        .find(from_marker)
-        .unwrap_or_else(|| panic!("witness marker {from_marker} missing — fixture moved"));
-    let body = &RED_WITNESS[start..];
-    let end = body.find(end_marker).unwrap_or(body.len());
-    format!("{PREFIXES}\n{}", &body[..end])
-}
-
 // ---- Drift guard ---------------------------------------------------------------
 
 #[test]
 fn authored_surface_is_the_referent() {
     for token in [
-        "urn:oid:1.3.6.1.4.1.99999.44.1",
-        "urn:oid:1.3.6.1.4.1.99999.44.2",
-        "urn:oid:1.3.6.1.4.1.99999.44.3",
-        "urn:oid:1.3.6.1.4.1.99999.44.6",
-        "urn:oid:1.3.6.1.4.1.99999.44.7",
+        "urn:oid:1.3.6.1.4.1.99999.14.40",
+        "urn:oid:1.3.6.1.4.1.99999.14.41",
+        "urn:oid:1.3.6.1.4.1.99999.14.42",
+        "urn:oid:1.3.6.1.4.1.99999.14.43",
+        "urn:oid:1.3.6.1.4.1.99999.14.44",
         "0xE593",
         "INTEGER_CENT_CONSERVATION_FAIL",
         "ni:///sha-512;[A-Za-z0-9_-]{86}",
@@ -159,13 +141,13 @@ fn authored_surface_is_the_referent() {
         );
     }
     for token in [
-        "urn:oid:1.3.6.1.4.1.99999.44.10",
-        "urn:oid:1.3.6.1.4.1.99999.44.11",
-        "urn:oid:1.3.6.1.4.1.99999.44.12",
-        GIFT_ANCHOR,
-        "AMOUNT-DECLARED",
-        "AMOUNT-CONSERVED",
-        "\"100000\"^^xsd:integer",
+        "urn:uuid:29000000-0000-4000-8000-00000000ef01",
+        "urn:uuid:29000000-0000-4000-8000-00000000ef11",
+        "urn:uuid:29000000-0000-4000-8000-00000000ef12",
+        LEDGER_PRE,
+        "CENTS-DEBIT",
+        "CENTS-CREDIT",
+        "\"12550\"^^xsd:integer",
     ] {
         assert!(
             VALID_TWIN.contains(token),
@@ -175,9 +157,9 @@ fn authored_surface_is_the_referent() {
     for token in [
         "POISON A",
         "POISON B",
-        "urn:oid:1.3.6.1.4.1.99999.44.20",
-        "urn:oid:1.3.6.1.4.1.99999.44.30",
-        "\"100000.50\"^^xsd:decimal",
+        "urn:uuid:29000000-0000-4000-8000-00000000ef21",
+        "urn:uuid:29000000-0000-4000-8000-00000000ef22",
+        "\"12550.5\"^^xsd:decimal",
     ] {
         assert!(
             RED_WITNESS.contains(token),
@@ -201,7 +183,7 @@ fn probe_shape_twin_and_witness_parse_as_turtle() {
             Value::Bool(true),
             "{label}: authored surface must parse through the real ABI: {r}"
         );
-        let quads = r["quads"].as_u64().unwrap_or(0);
+        let quads = r["quads"].as_u64().expect("quads integer");
         assert!(quads >= 1, "{label}: parsed ok but 0 quads: {r}");
     }
 }
@@ -223,13 +205,13 @@ fn probe_valid_twin_conforms_under_real_shape() {
 
 #[test]
 fn poison_a_fractional_cents_is_refused() {
-    // Records .20/.21/.22 only — the fractional conserved leg.
-    let payload = witness_slice("<urn:oid:1.3.6.1.4.1.99999.44.20>", "# POISON B");
+    // Isolate the fractional-cent assertion over valid canonical digests.
+    let payload = VALID_TWIN.replace("\"12550\"^^xsd:integer", "\"12550.5\"^^xsd:decimal");
     let r = shacl_call(&payload, SHAPES);
-    assert_violates_with(&r, "Poison A", "dcterms:extent");
+    assert_violates_with(&r, "Poison A", "prov:value");
 
-    // Mutant control: removing the ICC-03 integer datatype clause must ADMIT
-    // Poison A — the probe flips, so the refusal is carried by the shape,
+    // Mutant control: removing the ICC-03/04 integer datatype clause must ADMIT
+    // fractional cents — the probe flips, so the refusal is carried by the shape,
     // not vacuous.
     let neutered = neutered_shape("sh:datatype xsd:integer ;", "");
     let rn = shacl_call(&payload, &neutered);
@@ -238,16 +220,17 @@ fn poison_a_fractional_cents_is_refused() {
 
 #[test]
 fn poison_b_missing_conserved_leg_is_refused() {
-    // Record .30/.31 only — one member, AMOUNT-DECLARED only.
-    let payload = witness_slice("<urn:oid:1.3.6.1.4.1.99999.44.30>", "");
-    let r = shacl_call(&payload, SHAPES);
+    let r = shacl_call(RED_WITNESS, SHAPES);
     assert_violates_with(&r, "Poison B", "prov:hadMember");
 
-    // Mutant control: relaxing the closed-pair cardinality (2 -> 1) and
-    // both qualified min-counts (1 -> 0) must ADMIT Poison B.
+    // Mutant control: relaxing closed-pair cardinality + canonical anchor/member regexes on
+    // the single-member red witness flips the closed-pair violation off.
     let neutered = neutered_shape("sh:minCount 2 ;", "sh:minCount 1 ;")
-        .replace("sh:qualifiedMinCount 1 ;", "sh:qualifiedMinCount 0 ;");
-    let rn = shacl_call(&payload, &neutered);
+        .replace("sh:qualifiedMinCount 1 ;", "sh:qualifiedMinCount 0 ;")
+        .replace("sh:pattern \"^ni:///sha-512;[A-Za-z0-9_-]{86}$\" ;", "")
+        .replace("sh:datatype xsd:integer ;", "")
+        .replace("sh:pattern \"^CENTS-(DEBIT|CREDIT)\" ;", "");
+    let rn = shacl_call(RED_WITNESS, &neutered);
     assert_conforms(&rn, "Poison B / neutered ICC-02 shape");
 }
 
@@ -324,7 +307,7 @@ fn assert_stratifies(rules: &[Value], label: &str) {
         Value::Bool(true),
         "{label}: stratification must succeed: {s}"
     );
-    let max = s["max_stratum"].as_i64().unwrap_or(0);
+    let max = s["max_stratum"].as_i64().expect("max_stratum integer");
     assert!(
         max >= 1,
         "{label}: negation-carrying program needs strata above 0: {s}"
