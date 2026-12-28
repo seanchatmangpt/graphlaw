@@ -148,7 +148,7 @@ fn authored_surface_is_the_referent() {
         "donation-record",
         "ack-record",
         "^ni:///sha-512;[A-Za-z0-9_-]{86}$",
-        "did:web:tenant\\.",
+        "did:web:tenant\\\\.",
     ] {
         assert!(
             SHAPES.contains(token),
@@ -200,7 +200,7 @@ fn probe_shape_and_twin_parse_as_turtle() {
             Value::Bool(true),
             "{label}: authored surface must parse through the real ABI: {r}"
         );
-        let quads = r["quads"].as_u64().unwrap_or(0);
+        let quads = r["quads"].as_u64().expect("quads integer");
         assert!(quads >= 1, "{label}: parsed ok but 0 quads: {r}");
     }
 }
@@ -317,8 +317,8 @@ fn poison_c_padded_noncanonical_digest_is_refused() {
 fn poison_d_dcat_reification_is_refused_0xE801() {
     // Swap the donation join for a DCAT reified bundle -> N3-07 (0xE801).
     let payload = twin_with(&format!(
-        "{ACK_BASE}  prov:hadMember <urn:uuid:reified-ack-bundle> ;\n\n\
-<urn:uuid:reified-ack-bundle>\n  a dcat:Dataset ;\n  rdfs:label \"REIFIED-ACK-DCAT-BUNDLE\" ;\n"
+        "{ACK_BASE}  prov:hadMember <urn:uuid:reified-ack-bundle> .\n\n\
+<urn:uuid:reified-ack-bundle>\n  a <http://www.w3.org/ns/dcat#Dataset> ;\n  rdfs:label \"REIFIED-ACK-DCAT-BUNDLE\" ;\n"
     ));
     let r = shacl_call(&payload, SHAPES);
     assert_violates_with(&r, "Poison D", "0xE801");
