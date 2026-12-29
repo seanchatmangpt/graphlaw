@@ -1857,7 +1857,8 @@ defmodule GraphlawEx.Capability.Registry do
       "TierMismatch",
       "DuckDb",
       "BareSql",
-      "Fuse"
+      "Fuse",
+      "ShaclJs"
     ],
     "regimes" => ["simple", "rdf", "rdfs", "owl-rl", "d"]
   }
@@ -2151,7 +2152,8 @@ defmodule GraphlawEx.Capability.Registry do
     %{kind: "TierMismatch", error_class: :forbidden},
     %{kind: "DuckDb", error_class: :invalid},
     %{kind: "BareSql", error_class: :invalid},
-    %{kind: "Fuse", error_class: :forbidden}
+    %{kind: "Fuse", error_class: :forbidden},
+    %{kind: "ShaclJs", error_class: :invalid}
   ]
 
   @doc "The registry schema id, for example `\"graphlaw.capability-registry/1\"`."

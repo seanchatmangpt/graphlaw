@@ -104,6 +104,7 @@ Engine refusal kinds, via `GraphlawEx.Error.Class.of_kind/1`:
 | `ResourceLimit` | `:forbidden` |
 | `TierMismatch` | `:forbidden` |
 | `Fuse` | `:forbidden` |
+| `ShaclJs` | `:invalid` |
 | `Unsupported` | `:unknown` |
 
 The kind table equals the registry's `refusal_kind_classes` (tested). Kind and code classes

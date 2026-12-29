@@ -68,6 +68,8 @@ defmodule GraphlawEx.ErrorClassParityTest do
 
   for guide <- @guides do
     test "#{guide} mapping tables equal the code tables" do
+      code_table = Class.table()
+      kind_table = Class.kind_table()
       rows = guide_rows(unquote(guide))
 
       code_rows =
@@ -75,10 +77,10 @@ defmodule GraphlawEx.ErrorClassParityTest do
 
       kind_rows = for {key, class} <- rows, not String.starts_with?(key, ":"), do: {key, class}
 
-      assert Map.new(code_rows) == Class.table()
-      assert length(code_rows) == map_size(Class.table())
-      assert Map.new(kind_rows) == Class.kind_table()
-      assert length(kind_rows) == map_size(Class.kind_table())
+      assert Map.new(code_rows) == code_table
+      assert length(code_rows) == map_size(code_table)
+      assert Map.new(kind_rows) == kind_table
+      assert length(kind_rows) == map_size(kind_table)
     end
   end
 end

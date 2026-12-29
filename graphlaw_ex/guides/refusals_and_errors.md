@@ -105,6 +105,7 @@ The struct's `class` field is the Chatman taxonomy class, not the category above
 | `ResourceLimit` | `:forbidden` |
 | `TierMismatch` | `:forbidden` |
 | `Fuse` | `:forbidden` |
+| `ShaclJs` | `:invalid` |
 | `Unsupported` | `:unknown` |
 
 The kind table equals `refusal_kind_classes` in `registry/capability-registry.json` (tested).
