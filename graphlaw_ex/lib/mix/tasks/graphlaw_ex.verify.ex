@@ -2,10 +2,9 @@
 #
 # SPDX-License-Identifier: MIT
 defmodule Mix.Tasks.GraphlawEx.Verify do
-  @shortdoc "Verifies the vendored engine against its ABI v1 legacy pin (BLAKE3; pending ABI v2 SHA-512 cutover, publish/CI gate)"
+  @shortdoc "Verifies the vendored engine against its ABI v2 SHA-512 pin (publish/CI gate)"
   @moduledoc """
-  Verifies the engine `graphlaw.wasm` against its ABI v1 legacy digest pin
-  (pending coordinated ABI v2 `sha512` cutover) via
+  Verifies the engine `graphlaw.wasm` against its ABI v2 `sha512` digest pin via
   `GraphlawEx.EngineLoad.verify_artifact/2`. Exits non-zero with
   `REFUSED_ARTIFACT_INTEGRITY` on any mismatch.
 
@@ -17,14 +16,13 @@ defmodule Mix.Tasks.GraphlawEx.Verify do
   ## Options
 
     * `--path` - engine file to verify (default: `GraphlawEx.WasmConfig.wasm_path/0`).
-      A path other than the vendored engine is verified against its ABI v1 legacy
-      `<path>.blake3` sidecar (pending ABI v2 `sha512` cutover); with no sidecar
-      there is no pin and the task fails.
+      A path other than the vendored engine is verified against its ABI v2
+      `<path>.sha512` sidecar; with no sidecar there is no pin and the task fails.
 
-  The ABI v1 legacy pin comes only from `GraphlawEx.WasmConfig` (`MANIFEST.json`
-  `artifact.blake3` for the vendored engine, or the `<path>.blake3` sidecar for
-  a foreign `--path`, pending ABI v2 `sha512` cutover). When the manifest
-  carries `artifact.size`, the byte size must match too.
+  The ABI v2 pin comes only from `GraphlawEx.WasmConfig` (`MANIFEST.json`
+  `artifact.sha512` for the vendored engine, or the `<path>.sha512` sidecar for
+  a foreign `--path`). When the manifest carries `artifact.size`, the byte size
+  must match too.
 
   See also `mix graphlaw_ex.doctor` for a full environment report.
   """
@@ -57,21 +55,24 @@ defmodule Mix.Tasks.GraphlawEx.Verify do
           )
       end
 
-    verify_opts = if Keyword.has_key?(opts, :path), do: [wasm_path: path], else: []
+    verify_opts =
+      if Keyword.has_key?(opts, :path),
+        do: [wasm_path: path, expected_sha512: WasmConfig.expected_sha512(wasm_path: path)],
+        else: [expected_sha512: WasmConfig.expected_sha512([])]
 
     case EngineLoad.verify_artifact(bytes, verify_opts) do
       :ok ->
-        # ABI v1 legacy pin check (pending ABI v2 sha512 cutover); output format is pinned by test/mix_tasks_test.exs.
-        case WasmConfig.expected_blake3(verify_opts) do
+        # ABI v2 sha512 pin check; output format is pinned by test/mix_tasks_test.exs.
+        case WasmConfig.expected_sha512(verify_opts) do
           pin when is_binary(pin) ->
             check_size!(path, byte_size(bytes), verify_opts)
             Mix.shell().info("graphlaw_ex: #{path} (#{byte_size(bytes)} bytes)")
-            Mix.shell().info("graphlaw_ex: blake3 #{pin} OK")
+            Mix.shell().info("graphlaw_ex: #{pin} OK")
 
           _unpinned_or_missing ->
             Mix.raise(
-              "REFUSED_ARTIFACT_INTEGRITY: #{path} has no legacy ABI v1 digest pin " <>
-                "(no MANIFEST legacy artifact pin or #{path} sidecar; ABI v2 sha512 cutover pending); " <>
+              "REFUSED_ARTIFACT_INTEGRITY: #{path} has no ABI v2 sha512 digest pin " <>
+                "(no MANIFEST artifact.sha512 or #{path}.sha512 sidecar); " <>
                 "nothing to verify against"
             )
         end
@@ -101,16 +102,36 @@ defmodule Mix.Tasks.GraphlawEx.Verify do
         :error -> true
       end
 
-    with true <- vendored?,
-         {:ok, manifest} <- WasmConfig.manifest(),
-         size when is_integer(size) <- get_in(manifest, ["artifact", "size"]),
-         true <- size != actual do
-      Mix.raise(
-        "REFUSED_ARTIFACT_INTEGRITY: #{path} size mismatch: " <>
-          "expected #{size} bytes, actual #{actual}"
-      )
+    if vendored? do
+      case WasmConfig.manifest() do
+        {:ok, manifest} ->
+          case get_in(manifest, ["artifact", "size"]) do
+            size when is_integer(size) and size != actual ->
+              Mix.raise(
+                "REFUSED_ARTIFACT_INTEGRITY: #{path} size mismatch: " <>
+                  "expected #{size} bytes, actual #{actual}"
+              )
+
+            size when is_integer(size) ->
+              :ok
+
+            nil ->
+              :ok
+
+            other ->
+              Mix.raise(
+                "REFUSED_ARTIFACT_INTEGRITY: invalid artifact.size in manifest for #{path}: " <>
+                  inspect(other)
+              )
+          end
+
+        {:error, reason} ->
+          Mix.raise(
+            "REFUSED_ARTIFACT_INTEGRITY: cannot read manifest for #{path}: #{inspect(reason)}"
+          )
+      end
     else
-      _ -> :ok
+      :ok
     end
   end
 end

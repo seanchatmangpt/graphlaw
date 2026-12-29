@@ -32,9 +32,10 @@ defmodule A2AAuthorityCeilingCourtTest do
   }
 
   # Trust anchors come from Application env only (caller opts are ignored unless
-  # `allow_caller_keys`). A well-formed anchor that does not match the forged
-  # leases here: dispatch happens, the engine judges the lease.
-  @anchor String.duplicate("ab", 32)
+  # `allow_caller_keys`). A well-formed 32-byte (64-hex) Ed25519 verifying key
+  # anchor that does not match the forged leases here: dispatch happens, the
+  # engine judges the lease.
+  @anchor "d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a"
 
   setup context do
     previous = Application.fetch_env(:graphlaw_ex, :trusted_keys)
@@ -217,7 +218,7 @@ defmodule A2AAuthorityCeilingCourtTest do
     assert identity.key_id == "ops-2026"
 
     assert is_binary(identity.lease_digest) and
-             Regex.match?(~r/^[0-9a-f]{64}$/, identity.lease_digest)
+             Regex.match?(~r/\Asha512:[0-9a-f]{128}\z/, identity.lease_digest)
 
     assert GraphlawEx.Authority.identity(nil) == nil
   end

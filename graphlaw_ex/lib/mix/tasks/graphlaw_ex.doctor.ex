@@ -17,7 +17,7 @@ defmodule Mix.Tasks.GraphlawEx.Doctor do
     * `config :graphlaw_ex` validity (`GraphlawEx.Config.validate/0`)
     * resolved engine artifact path (exists, size)
     * sha256 pin present in `MANIFEST.json`, and the artifact matches it
-    * legacy ABI v1 digest pin present, and the artifact matches it
+    * sha512 pin present (ABI v2), and the artifact matches it
     * the engine boots (pin, import surface, required exports)
     * a canonical round trip (`GraphlawEx.Capability.Graph.canonicalize/1`)
       through the running pool, or through an ephemeral `GraphlawEx.Host` when
@@ -29,7 +29,6 @@ defmodule Mix.Tasks.GraphlawEx.Doctor do
   use Mix.Task
 
   alias GraphlawEx.EngineLoad
-  alias GraphlawEx.EngineLoad.Blake3
   alias GraphlawEx.WasmConfig
 
   @probe "<urn:graphlaw:doctor> <urn:graphlaw:p> \"ok\" .\n"
@@ -84,12 +83,12 @@ defmodule Mix.Tasks.GraphlawEx.Doctor do
   defp pins_and_engine(path) do
     case File.read(path) do
       {:ok, bytes} ->
-        [sha256_check(bytes), blake3_check(bytes), engine_check(bytes)]
+        [sha256_check(bytes), sha512_check(bytes, path), engine_check(bytes)]
 
       {:error, _} ->
         [
           line(:fail, "sha256 pin", "skipped: artifact unreadable; run mix graphlaw_ex.fetch"),
-          line(:fail, "legacy digest pin", "skipped: artifact unreadable; run mix graphlaw_ex.fetch"),
+          line(:fail, "sha512 pin", "skipped: artifact unreadable; run mix graphlaw_ex.fetch"),
           line(:fail, "engine load", "skipped: artifact unreadable; run mix graphlaw_ex.fetch")
         ]
     end
@@ -108,15 +107,21 @@ defmodule Mix.Tasks.GraphlawEx.Doctor do
     end
   end
 
-  defp blake3_check(bytes) do
-    case WasmConfig.pinned_blake3() do
+  defp sha512_check(bytes, path) do
+    case WasmConfig.expected_sha512(wasm_path: path) do
       nil ->
-        line(:fail, "legacy digest pin", "no sidecar or manifest legacy artifact pin")
+        line(:fail, "sha512 pin", "no sidecar or manifest artifact.sha512 pin")
 
-      pin ->
-        case Blake3.hash_hex(bytes) do
-          ^pin -> line(:ok, "legacy digest pin", pin)
-          actual -> line(:fail, "legacy digest pin", "mismatch: expected #{pin}, actual #{actual}")
+      :unpinned ->
+        line(:warn, "sha512 pin", "unpinned foreign artifact path #{path}")
+
+      pin when is_binary(pin) ->
+        actual = "sha512:" <> (:crypto.hash(:sha512, bytes) |> Base.encode16(case: :lower))
+
+        if byte_size(actual) == byte_size(pin) and :crypto.hash_equals(actual, pin) do
+          line(:ok, "sha512 pin", pin)
+        else
+          line(:fail, "sha512 pin", "mismatch: expected #{pin}, actual #{actual}")
         end
     end
   end
@@ -130,7 +135,8 @@ defmodule Mix.Tasks.GraphlawEx.Doctor do
         line(:fail, "engine load", "#{inspect(refusal.code)}: #{refusal.message}")
     end
   rescue
-    error -> line(:fail, "engine load", Exception.message(error))
+    error ->
+      line(:fail, "engine load", "#{inspect(error.__struct__)}: #{Exception.message(error)}")
   end
 
   defp round_trip(path) do

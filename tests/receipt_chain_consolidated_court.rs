@@ -14,8 +14,8 @@ fn make_chained_record(
     i: u64,
     ts_ns: u64,
     payload_hash_hex: String,
-    prev: [u8; 32],
-) -> (ReceiptRecord, [u8; 32]) {
+    prev: [u8; 64],
+) -> (ReceiptRecord, [u8; 64]) {
     let mut record = ReceiptRecord {
         version: RECEIPT_RECORD_VERSION,
         instruction_id: i,
@@ -61,10 +61,10 @@ mod causal_order {
 
     fn chain_with_ts(ts: &[u64]) -> Vec<ReceiptRecord> {
         let mut records = Vec::new();
-        let mut prev = [0u8; 32];
+        let mut prev = [0u8; 64];
         for (idx, t) in ts.iter().enumerate() {
             let i = idx as u64 + 1;
-            let (record, h) = make_chained_record(i, *t, format!("{i:02x}").repeat(32), prev);
+            let (record, h) = make_chained_record(i, *t, format!("{i:02x}").repeat(64), prev);
             prev = h;
             records.push(record);
         }
@@ -112,7 +112,7 @@ mod causal_order {
             [BASE_TS + 900_000_000, BASE_TS, BASE_TS],
         ] {
             let mut records = chain_with_ts(&ts);
-            records[1].prev_chain_hash_hex = "ab".repeat(32);
+            records[1].prev_chain_hash_hex = "ab".repeat(64);
             let v = validate(&records);
             assert!(!v.ok, "broken linkage must fail for ts {ts:?}: {v:?}");
         }
@@ -158,7 +158,7 @@ mod causal_order {
     #[test]
     fn broken_linkage_with_large_ts_regression_is_refused_by_linkage_stage() {
         let mut records = chain_with_ts(&[BASE_TS + 500_000_000, BASE_TS]);
-        records[1].prev_chain_hash_hex = "ab".repeat(32);
+        records[1].prev_chain_hash_hex = "ab".repeat(64);
         let v = ReceiptValidator::validate(&records, &FixedClock(u64::MAX));
         assert!(!v.ok, "{v:?}");
         assert!(monotonic_outcome(&v).is_pass(), "{v:?}");
@@ -180,8 +180,8 @@ mod store_crash {
     use std::io::Write as _;
     use std::sync::{Arc, Barrier};
 
-    fn chained(i: u64, prev: [u8; 32]) -> ReceiptRecord {
-        make_chained_record(i, i * 1000, format!("{:02x}", i % 256).repeat(32), prev).0
+    fn chained(i: u64, prev: [u8; 64]) -> ReceiptRecord {
+        make_chained_record(i, i * 1000, format!("{:02x}", i % 256).repeat(64), prev).0
     }
 
     fn scratch(tag: &str) -> std::path::PathBuf {
@@ -227,7 +227,7 @@ mod store_crash {
     fn complete_record_missing_newline_is_kept() {
         let dir = scratch("nonl");
         let store = ReceiptStore::open(&dir).unwrap();
-        let r1 = chained(1, [0; 32]);
+        let r1 = chained(1, [0; 64]);
         std::fs::write(store.path(), serde_json::to_string(&r1).unwrap()).unwrap();
         store.append_with(|p| Ok(chained(2, p))).unwrap();
         let all = store.load_all().unwrap();
@@ -282,7 +282,7 @@ mod store_crash {
         }
         let all = ReceiptStore::open(&dir).unwrap().load_all().unwrap();
         assert_eq!(all.len() as u64, THREADS * PER);
-        assert_eq!(all[0].prev_chain_hash_hex, hex::encode([0u8; 32]));
+        assert_eq!(all[0].prev_chain_hash_hex, hex::encode([0u8; 64]));
         for w in all.windows(2) {
             assert_eq!(
                 w[1].prev_chain_hash_hex, w[0].chain_hash_hex,
@@ -310,7 +310,7 @@ mod store_crash {
     fn load_all_includes_complete_record_missing_newline() {
         let dir = scratch("load-nonl");
         let store = ReceiptStore::open(&dir).unwrap();
-        let r1 = chained(1, [0; 32]);
+        let r1 = chained(1, [0; 64]);
         std::fs::write(store.path(), serde_json::to_string(&r1).unwrap()).unwrap();
         assert_eq!(store.load_all().unwrap(), vec![r1]);
     }
@@ -358,7 +358,7 @@ mod store_crash {
         }
         let all = ReceiptStore::open(&dir).unwrap().load_all().unwrap();
         assert_eq!(all.len(), 6);
-        assert_eq!(all[0].prev_chain_hash_hex, hex::encode([0u8; 32]));
+        assert_eq!(all[0].prev_chain_hash_hex, hex::encode([0u8; 64]));
         for w in all.windows(2) {
             assert_eq!(w[1].prev_chain_hash_hex, w[0].chain_hash_hex);
         }
@@ -376,9 +376,9 @@ mod validator {
 
     fn chained_records(n: u64) -> Vec<ReceiptRecord> {
         let mut records = Vec::new();
-        let mut prev = [0u8; 32];
+        let mut prev = [0u8; 64];
         for i in 1..=n {
-            let (record, h) = make_chained_record(i, i * 1000, format!("{i:02x}").repeat(32), prev);
+            let (record, h) = make_chained_record(i, i * 1000, format!("{i:02x}").repeat(64), prev);
             prev = h;
             records.push(record);
         }
@@ -523,8 +523,8 @@ mod epoch_migration_port {
             ts_ns: 1_728_470_400_000_000_000,
             duration_ms: Some(42),
             origin: None,
-            payload_hash_hex: "ab".repeat(32),
-            prev_chain_hash_hex: "cd".repeat(32),
+            payload_hash_hex: "ab".repeat(64),
+            prev_chain_hash_hex: "cd".repeat(64),
             chain_hash_hex: String::new(),
             andon: Andon::Green,
             obligation_count: 5,
@@ -670,12 +670,12 @@ mod epoch_migration_port {
     #[test]
     fn migration_receipt_new_pins_legacy_observed_ceiling_and_round_trips() {
         assert_eq!(MIGRATION_LAW_1_TO_2, "M_1_to_2");
-        let receipt = MigrationReceipt::new("aa".repeat(32), "bb".repeat(32));
+        let receipt = MigrationReceipt::new("aa".repeat(64), "bb".repeat(64));
         assert_eq!(receipt.migration_law, "M_1_to_2");
         assert_eq!(receipt.from_schema, SCHEMA_V1);
         assert_eq!(receipt.to_schema, SCHEMA_V2);
-        assert_eq!(receipt.final_v1_chain_hash_hex, "aa".repeat(32));
-        assert_eq!(receipt.first_v2_chain_hash_hex, "bb".repeat(32));
+        assert_eq!(receipt.final_v1_chain_hash_hex, "aa".repeat(64));
+        assert_eq!(receipt.first_v2_chain_hash_hex, "bb".repeat(64));
         assert_eq!(
             receipt.carries_forward,
             vec![
@@ -708,6 +708,7 @@ mod epoch_migration_port {
 /// Receipt fields with escaped literal content (quote, backslash, newline,
 /// unicode) round-trip exactly through `record_signed` / `require_signed`.
 mod escaped_literal {
+    use graphlaw::BackendAuthority;
     use graphlaw::attest::{SigningKey, TrustedKeys, sign_receipt};
     use graphlaw::dialect::Dialect;
     use graphlaw::law::{LawError, LawState, Receipt, ReceiptReason, Step};
@@ -725,9 +726,16 @@ mod escaped_literal {
 
     fn nasty(r: Receipt, s: &str) -> Receipt {
         Receipt {
-            lease_id: Some(format!("lease\"{s}\\end")),
-            plan_sha512: Some(format!("plan\\\"{s}\nline2\r\nline3")),
-            subject_sha512: Some(format!("sub \"q\" \\\\ \u{e9}\u{4e2d}\u{1f600} {s}")),
+            authority: BackendAuthority {
+                authority: "auth\"q\" \\\\ \nline2\r\nline3",
+                revision: "rev\\\"1\\end\u{e9}\u{4e2d}\u{1f600}",
+                ..r.authority
+            },
+            lease_id: Some(format!(
+                "lease\\\"{s}\\end\nline2\r\nline3 \"q\" \\\\ \u{e9}\u{4e2d}\u{1f600}"
+            )),
+            plan_sha512: Some(format!("sha512:{}", "ab".repeat(64))),
+            subject_sha512: Some(format!("sha512:{}", "cd".repeat(64))),
             ..r
         }
     }

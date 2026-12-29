@@ -19,8 +19,8 @@ defmodule GraphlawEx.Result.Capabilities do
   - `:other_dialects` (`list<string>`): Non-RDF dialect wire names.
   - `:ops` (`list<string>`): ABI op names in registry order.
   - `:registry_schema` (`string`): Registry schema id; absent on engines older than v26.9.29.
-  - `:registry_blake3` (`string`): Legacy ABI v1 field for the registry digest (pending coordinated cutover to SHA-512 ABI v2 `registry_sha512`, `"sha512:<128-hex>"`); absent on engines older than v26.9.29.
-  - `:surface_blake3` (`string`): Legacy ABI v1 field for the surface digest (pending coordinated cutover to SHA-512 ABI v2 `surface_sha512`, `"sha512:<128-hex>"`); absent on engines older than v26.9.29.
+  - `:registry_sha512` (`string`): Registry digest (`"sha512:<128-hex>"`); absent on engines older than v26.9.29.
+  - `:surface_sha512` (`string`): Surface digest (`"sha512:<128-hex>"`); absent on engines older than v26.9.29.
 
   Field types are the registry types; a value whose wire type does not match is kept as it arrived.
   `Inspect` omits `:raw`.
@@ -42,8 +42,8 @@ defmodule GraphlawEx.Result.Capabilities do
     :other_dialects,
     :ops,
     :registry_schema,
-    :registry_blake3,
-    :surface_blake3,
+    :registry_sha512,
+    :surface_sha512,
     :raw
   ]
 
@@ -56,8 +56,8 @@ defmodule GraphlawEx.Result.Capabilities do
           other_dialects: [String.t()] | nil,
           ops: [String.t()] | nil,
           registry_schema: String.t() | nil,
-          registry_blake3: String.t() | nil,
-          surface_blake3: String.t() | nil,
+          registry_sha512: String.t() | nil,
+          surface_sha512: String.t() | nil,
           raw: term()
         }
 
@@ -76,8 +76,8 @@ defmodule GraphlawEx.Result.Capabilities do
       other_dialects: Decode.get(map, "other_dialects", "list<string>"),
       ops: Decode.get(map, "ops", "list<string>"),
       registry_schema: Decode.get(map, "registry_schema", "string"),
-      registry_blake3: Decode.get(map, "registry_blake3", "string"),
-      surface_blake3: Decode.get(map, "surface_blake3", "string"),
+      registry_sha512: Decode.get(map, "registry_sha512", "string"),
+      surface_sha512: Decode.get(map, "surface_sha512", "string"),
       raw: map
     }
   end

@@ -1,5 +1,5 @@
-//! One OCEL causal frame + the denial lane bitfield + the rolling SHA-512[..32]
-//! receipt chain (byte-exact port of `bcinr-powl-receipt 26.7.28`).
+//! One OCEL causal frame + the denial lane bitfield + the rolling SHA-512
+//! receipt chain (ABI v2 64-byte extension of `bcinr-powl-receipt 26.7.28`).
 
 /// A packed object reference encoding type index (high 8 bits) and object
 /// id (low 24 bits) in a single `u32`.
@@ -121,9 +121,9 @@ impl DenialPolarity {
     }
 }
 
-/// One OCEL causal frame: a cache-line-sized record of a single
+/// One OCEL causal frame: a cache-line-aligned record of a single
 /// manufacturing step, its denial verdict, its object set, and the rolling
-/// hash of its causal predecessor. Size: 128 bytes, aligned to 64.
+/// hash of its causal predecessor. Size: 192 bytes, aligned to 64.
 #[derive(Clone)]
 #[repr(C, align(64))]
 pub struct OcelCausalFrame {
@@ -142,22 +142,22 @@ pub struct OcelCausalFrame {
     pub activity_idx: u16,
     /// Classifier byte for the POWL node kind (XOR, SEQ, LOOP, etc.).
     pub node_kind: u8,
-    /// Internal padding to maintain 128-byte alignment.
+    /// Internal padding before `prior_hash`.
     pub pad: [u8; 5],
-    /// SHA-512[..32] hash of the preceding frame (or genesis zeros for the first
+    /// SHA-512 hash of the preceding frame (or genesis zeros for the first
     /// frame).
-    pub prior_hash: [u8; 32],
+    pub prior_hash: [u8; 64],
 }
 
-const _: () = assert!(core::mem::size_of::<OcelCausalFrame>() == 128);
+const _: () = assert!(core::mem::size_of::<OcelCausalFrame>() == 192);
 
 impl OcelCausalFrame {
     /// Serialise this frame into a fixed-size byte buffer for hashing.
     /// Layout (all integers little-endian):
     /// `[0..8] instruction_id | [8..16] fired_mask | [16..24] denial.0 |
     /// [24..56] obj_refs (8 x u32 LE) | [56..64] ts_ns | [64..66]
-    /// activity_idx | [66..67] node_kind | [67..99] prior_hash (verbatim)`.
-    /// Total: 99 bytes.
+    /// activity_idx | [66..67] node_kind | [67..131] prior_hash (verbatim)`.
+    /// Total: 131 bytes.
     ///
     /// Worked example (real bytes, little-endian): a frame with
     /// `instruction_id = 1`, everything else zero except
@@ -176,21 +176,21 @@ impl OcelCausalFrame {
     ///     activity_idx: 3,
     ///     node_kind: 9,
     ///     pad: [0; 5],
-    ///     prior_hash: [0u8; 32],
+    ///     prior_hash: [0u8; 64],
     /// };
     /// let b = f.to_hash_bytes();
-    /// assert_eq!(b.len(), 99);
+    /// assert_eq!(b.len(), 131);
     /// assert_eq!(&b[0..8], &[1, 0, 0, 0, 0, 0, 0, 0]);   // instruction_id LE
     /// assert_eq!(&b[8..16], &[0u8; 8]);                  // fired_mask
     /// assert_eq!(&b[16..24], &[0u8; 8]);                 // denial.0
     /// assert_eq!(&b[24..28], &[1, 0, 0, 0]);             // obj_refs[0] u32 LE
     /// assert_eq!(&b[56..64], &[0u8; 8]);                 // ts_ns
     /// assert_eq!(&b[64..67], &[3, 0, 9]);                // activity_idx LE + node_kind
-    /// assert!(b[67..99].iter().all(|&x| x == 0));        // prior_hash (verbatim)
+    /// assert!(b[67..131].iter().all(|&x| x == 0));       // prior_hash (verbatim)
     /// ```
     #[must_use]
-    pub fn to_hash_bytes(&self) -> [u8; 99] {
-        let mut buf = [0u8; 99];
+    pub fn to_hash_bytes(&self) -> [u8; 131] {
+        let mut buf = [0u8; 131];
         let mut pos = 0;
 
         for i in 0..8 {
@@ -228,15 +228,15 @@ impl OcelCausalFrame {
         buf[pos] = self.node_kind;
         pos += 1;
 
-        buf[pos..pos + 32].copy_from_slice(&self.prior_hash);
+        buf[pos..pos + 64].copy_from_slice(&self.prior_hash);
 
         buf
     }
 }
 
-/// Rolling SHA-512[..32] receipt for an ordered sequence of [`OcelCausalFrame`]s:
-/// `chain_hash(t+1) = SHA-512[..32](chain_hash(t) || frame_bytes(t+1))`.
-/// The genesis hash is SHA-512[..32] of 32 zero bytes.
+/// Rolling SHA-512 receipt for an ordered sequence of [`OcelCausalFrame`]s:
+/// `chain_hash(t+1) = SHA-512(chain_hash(t) || frame_bytes(t+1))`.
+/// The genesis hash is SHA-512 of 64 zero bytes.
 ///
 /// Worked example of the chain rule, with real hash values produced by
 /// this exact code path:
@@ -245,7 +245,7 @@ impl OcelCausalFrame {
 /// use graphlaw::receipt_chain::frame::{DenialPolarity, OcelCausalFrame,
 ///     OcelCausalReceipt, PackedObjRef};
 ///
-/// let frame = |id: u64, prior: [u8; 32]| OcelCausalFrame {
+/// let frame = |id: u64, prior: [u8; 64]| OcelCausalFrame {
 ///     instruction_id: id,
 ///     fired_mask: 0,
 ///     denial: DenialPolarity::ADMITTED,
@@ -257,11 +257,11 @@ impl OcelCausalFrame {
 ///     prior_hash: prior,
 /// };
 ///
-/// let mut r = OcelCausalReceipt::genesis([7u8; 32]);
-/// // Genesis hash: SHA-512[..32] of 32 zero bytes.
+/// let mut r = OcelCausalReceipt::genesis([7u8; 64]);
+/// // Genesis hash: SHA-512 of 64 zero bytes.
 /// assert_eq!(
 ///     hex(&r.chain_hash),
-///     "5046adc1dba838867b2bbbfdd0c3423e58b57970b5267a90f57960924a87f196"
+///     "7be9fda48f4179e611c698a73cff09faf72869431efee6eaad14de0cb44bbf66503f752b7a8eb17083355f3ce6eb7d2806f236b25af96a24e22b887405c20081"
 /// );
 ///
 /// let f1 = frame(1, r.chain_hash);
@@ -274,26 +274,26 @@ impl OcelCausalFrame {
 /// assert_eq!(r.replay_ptr, 1);
 ///
 /// // The two-link chain recomputes byte-exactly via chain_from_frame:
-/// let h1 = graphlaw::receipt_chain::chain_from_frame(&[0u8; 32], &frame(1, [0u8; 32]));
+/// let h1 = graphlaw::receipt_chain::chain_from_frame(&[0u8; 64], &frame(1, [0u8; 64]));
 /// assert_eq!(
 ///     hex(&h1),
-///     "051456081dcabc76073c21cae2fa36c798d9583591f5ee15f92927d598f2a7ae"
+///     "c2d5f50b44dc031367169861496c309e5a76b6f980d7d3f37ade4fa6f9c165610155328971dcf5cc9ae4b92a974176bff8162975de44104676e7a658b19e8a28"
 /// );
 /// let h2 = graphlaw::receipt_chain::chain_from_frame(&h1, &frame(2, h1));
 /// assert_eq!(
 ///     hex(&h2),
-///     "50fc65b830b36dadd1c6ce6bd9621a1326bb22a5806c6c7d5396889f4486283a"
+///     "d65c5ee5c07192dcd1599ada302147d344de9134159f00dc45cb9a1d1bf953dc725335b6a0ba627b36fd1f0f2e52e36321f6659615e9b5c041e3a05e85b4b3fd"
 /// );
 ///
 /// fn hex(b: &[u8]) -> String { b.iter().map(|x| format!("{:02x}", x)).collect() }
 /// ```
 pub struct OcelCausalReceipt {
     /// Current rolling hash (advances with each chain() call).
-    pub chain_hash: [u8; 32],
+    pub chain_hash: [u8; 64],
     /// Number of frames chained so far.
     pub frame_count: u64,
     /// Opaque run identifier supplied at genesis.
-    pub run_id: [u8; 32],
+    pub run_id: [u8; 64],
     /// Replay pointer: index of the last frame that can serve as a replay
     /// root.
     pub replay_ptr: u64,
@@ -301,21 +301,21 @@ pub struct OcelCausalReceipt {
 
 impl OcelCausalReceipt {
     /// Create a genesis receipt for the given `run_id`. The initial
-    /// `chain_hash` is SHA-512[..32] of 32 zero bytes.
+    /// `chain_hash` is SHA-512 of 64 zero bytes.
     ///
     /// ```
     /// use graphlaw::receipt_chain::frame::OcelCausalReceipt;
-    /// let g = OcelCausalReceipt::genesis([0u8; 32]);
+    /// let g = OcelCausalReceipt::genesis([0u8; 64]);
     /// assert_eq!(g.frame_count, 0);
     /// assert_eq!(g.replay_ptr, 0);
-    /// // SHA-512[..32] of 32 zero bytes (independent of run_id):
+    /// // SHA-512 of 64 zero bytes (independent of run_id):
     /// assert_eq!(
     ///     g.chain_hash,
-    ///     hex("5046adc1dba838867b2bbbfdd0c3423e58b57970b5267a90f57960924a87f196")
+    ///     hex("7be9fda48f4179e611c698a73cff09faf72869431efee6eaad14de0cb44bbf66503f752b7a8eb17083355f3ce6eb7d2806f236b25af96a24e22b887405c20081")
     /// );
     ///
-    /// fn hex(s: &str) -> [u8; 32] {
-    ///     let mut out = [0u8; 32];
+    /// fn hex(s: &str) -> [u8; 64] {
+    ///     let mut out = [0u8; 64];
     ///     for (i, b) in out.iter_mut().enumerate() {
     ///         *b = u8::from_str_radix(&s[2 * i..2 * i + 2], 16).unwrap();
     ///     }
@@ -323,8 +323,8 @@ impl OcelCausalReceipt {
     /// }
     /// ```
     #[must_use]
-    pub fn genesis(run_id: [u8; 32]) -> Self {
-        let chain_hash: [u8; 32] = crate::canon::sha512_32(&[0u8; 32]);
+    pub fn genesis(run_id: [u8; 64]) -> Self {
+        let chain_hash: [u8; 64] = crate::canon::sha512_bytes(&[0u8; 64]);
         Self {
             chain_hash,
             frame_count: 0,
@@ -334,13 +334,13 @@ impl OcelCausalReceipt {
     }
 
     /// Advance the chain by one frame:
-    /// `SHA-512[..32](chain_hash || frame.to_hash_bytes())`.
+    /// `SHA-512(chain_hash || frame.to_hash_bytes())`.
     ///
     /// ```
     /// use graphlaw::receipt_chain::frame::{DenialPolarity, OcelCausalFrame,
     ///     OcelCausalReceipt, PackedObjRef};
     ///
-    /// let mut r = OcelCausalReceipt::genesis([0u8; 32]);
+    /// let mut r = OcelCausalReceipt::genesis([0u8; 64]);
     /// let f = OcelCausalFrame {
     ///     instruction_id: 1,
     ///     fired_mask: 0,
@@ -357,7 +357,7 @@ impl OcelCausalReceipt {
     /// assert_eq!(r.replay_ptr, 0);
     /// // chain_hash advances off the genesis value:
     /// assert_ne!(hex(&r.chain_hash),
-    ///     "5046adc1dba838867b2bbbfdd0c3423e58b57970b5267a90f57960924a87f196");
+    ///     "7be9fda48f4179e611c698a73cff09faf72869431efee6eaad14de0cb44bbf66503f752b7a8eb17083355f3ce6eb7d2806f236b25af96a24e22b887405c20081");
     ///
     /// fn hex(b: &[u8]) -> String { b.iter().map(|x| format!("{:02x}", x)).collect() }
     /// ```
@@ -367,8 +367,7 @@ impl OcelCausalReceipt {
         let mut h = Sha512::new();
         h.update(self.chain_hash);
         h.update(frame_bytes);
-        let d = h.finalize();
-        self.chain_hash = d[..32].try_into().unwrap();
+        self.chain_hash = h.finalize().into();
         self.frame_count += 1;
         self.replay_ptr = self.frame_count - 1;
     }

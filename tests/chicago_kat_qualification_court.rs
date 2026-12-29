@@ -1,5 +1,5 @@
 //! Consolidated Chicago-pure court covering:
-//! 1. BLAKE3 known-answer vectors + 1-bit flip inequality witness.
+//! 1. SHA-512 known-answer vectors + 1-bit flip inequality witness.
 //! 2. Source mutant-marker scanner + synthetic anti-vacuity witness.
 //! 3. Qualification algebra lattice, falsifier generation, profile inheritance,
 //!    OCEL temporal ordering, and their negative refusal witnesses.
@@ -7,150 +7,148 @@
 use std::fs;
 use std::path::Path;
 
-use purrdf_hash::hex::Lower;
-
-// Official BLAKE3 vectors (commit f55849f89cd85083c1c9daa2c5de20766f309c00).
-// Input for length `n` is bytes `i % 251`; digest is lowercase hex (32 bytes).
+// Official SHA-512 (FIPS 180-4) vectors over deterministic byte sequence `i % 251`.
+// Input for length `n` is bytes `i % 251`; digest is lowercase hex (64 bytes / 128 hex).
 const KAT: [(usize, &str); 35] = [
     (
         0,
-        "af1349b9f5f9a1a6a0404dea36dcc9499bcb25c9adc112b7cc9a93cae41f3262",
+        "cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e",
     ),
     (
         1,
-        "2d3adedff11b61f14c886e35afa036736dcd87a74d27b5c1510225d0f592e213",
+        "b8244d028981d693af7b456af8efa4cad63d282e19ff14942c246e50d9351d22704a802a71c3580b6370de4ceb293c324a8423342557d4e5c38438f0e36910ee",
     ),
     (
         2,
-        "7b7015bb92cf0b318037702a6cdd81dee41224f734684c2c122cd6359cb1ee63",
+        "80536c6170dd8626dc081af148d39ec2fd5d090cc578a76647e7903fd34bd02e4333ece57b0e24ff116f43429b6ff541834bd40ef0c8d3563acef5ed0fd254b8",
     ),
     (
         3,
-        "e1be4d7a8ab5560aa4199eea339849ba8e293d55ca0a81006726d184519e647f",
+        "8081da5f9c1e3d0e1aa16f604d5e5064543cff5d7bace2bb312252461e151b3fe0f034ea8dc1dacff3361a892d625fbe1b614cda265f87a473c24b0fa1d91dfd",
     ),
     (
         4,
-        "f30f5ab28fe047904037f77b6da4fea1e27241c5d132638d8bedce9d40494f32",
+        "4ec54b09e2b209ddb9a678522bb451740c513f488cb27a0883630718571745141920036aebdb78c0b4cd783a4a6eecc937a40c6104e427512d709a634b412f60",
     ),
     (
         5,
-        "b40b44dfd97e7a84a996a91af8b85188c66c126940ba7aad2e7ae6b385402aa2",
+        "b7b70a0b14d7fa213c6ccd3cbffc8bb8f8e11a85f1113b0eb26a00208f2b9b3a1dd4aaf39962861e16ab062274342a1ce1f9dba3654f36fc338245589f296c28",
     ),
     (
         6,
-        "06c4e8ffb6872fad96f9aaca5eee1553eb62aed0ad7198cef42e87f6a616c844",
+        "2f3831bccc94cf061bcfa5f8c23c1429d26e3bc6b76edad93d9025cb91c903af6cf9c935dc37193c04c2c66e7d9de17c358284418218afea2160147aaa912f4c",
     ),
     (
         7,
-        "3f8770f387faad08faa9d8414e9f449ac68e6ff0417f673f602a646a891419fe",
+        "b7c0b47f42f7202bf7d28d6834bee365fc01ce3f0c8c8df24b4d940406c2e9c230ba88854e946ebcd786c18c748969fdf012362b7c96400604b6058950feaad4",
     ),
     (
         8,
-        "2351207d04fc16ade43ccab08600939c7c1fa70a5c0aaca76063d04c3228eaeb",
+        "8a414c5860cf1be7bc8531442f69a65ef2ecf0b7cad9994bcb407097eb74ccb92e93aabd24bde60331123b4d900684ca7be6027099d4946bf537f4d6c6df3d82",
     ),
     (
         63,
-        "e9bc37a594daad83be9470df7f7b3798297c3d834ce80ba85d6e207627b7db7b",
+        "9dc9c5598e55dc42955695320839788e353f1d7f6ba74df74c80a8a52f463c0697f57f68835d1418f4ce9b6530cd79bd0f4c6f7e13c93feb1218c0b65c2c0561",
     ),
     (
         64,
-        "4eed7141ea4a5cd4b788606bd23f46e212af9cacebacdc7d1f4c6dc7f2511b98",
+        "ee4320ebaf3fdb4f2c832b137200c08e235e0fa7bbd0eb1740c7063ba8a0d151da77e003398e1714a955d475b05e3e950b639503b452ec185de4229bc4873949",
     ),
     (
         65,
-        "de1e5fa0be70df6d2be8fffd0e99ceaa8eb6e8c93a63f2d8d1c30ecb6b263dee",
+        "02856cef735f9acec6b9e33f0fbc8f9804d2aa54187f382b8ae842e5d3696c07459aad2a5aed25ea5e117eb1c7ba35da6a7a8adce9e6afe3ad79e9fa42d5bba8",
     ),
     (
         127,
-        "d81293fda863f008c09e92fc382a81f5a0b4a1251cba1634016a0f86a6bd640d",
+        "eab89674feaa34e27aebeeff3c0a4d70070bb872d5e9f186cf1dbbdee517b6e35724d629ff025a5b07185e911ada7e3c8acf830aa0e4f71777bd2d44f504f7f0",
     ),
     (
         128,
-        "f17e570564b26578c33bb7f44643f539624b05df1a76c81f30acd548c44b45ef",
+        "1dffd5e3adb71d45d2245939665521ae001a317a03720a45732ba1900ca3b8351fc5c9b4ca513eba6f80bc7b1d1fdad4abd13491cb824d61b08d8c0e1561b3f7",
     ),
     (
         129,
-        "683aaae9f3c5ba37eaaf072aed0f9e30bac0865137bae68b1fde4ca2aebdcb12",
+        "1d9da57fbbdab09afb3506ab2d223d06109d65c1c8ad197f50138f714bc4c3f2fe5787922639c680acad1c651f955990425954ce2cba0c5cc83f2667d878eb0f",
     ),
     (
         1023,
-        "10108970eeda3eb932baac1428c7a2163b0e924c9a9e25b35bba72b28f70bd11",
+        "c260dc7074f5d12c5226aecfdb8e3f9b6457b14d980aa0d28b2082d78377ee8c33d65466d9f369cfb347e86d806ab5a9488dd93b63252341106f3604d8e96879",
     ),
     (
         1024,
-        "42214739f095a406f3fc83deb889744ac00df831c10daa55189b5d121c855af7",
+        "9af3eed7e9dd11428bb922c6830c32065154532303781f8ea4f20792d616703884d564ebfd2bfa65faed8fc8fd91d9e1d3f12897fbb1e2247632db70ce30573e",
     ),
     (
         1025,
-        "d00278ae47eb27b34faecf67b4fe263f82d5412916c1ffd97c8cb7fb814b8444",
+        "1f0cb287c12671e2f498170ff2762886686ceb88b7d63f944708d3060752376ff38e4a88ab7ceb0bb437083e7f1d051049b8d94356e72e4d59adcc102f585ac0",
     ),
     (
         2048,
-        "e776b6028c7cd22a4d0ba182a8bf62205d2ef576467e838ed6f2529b85fba24a",
+        "586dec844d81eca239c38078af4e1531b7490aff64b7bc8939c7613b7332653eb142638f5e53c7fa755315bc25dbe97979deb832e586e9c7c5dd9cfb318b8940",
     ),
     (
         2049,
-        "5f4d72f40d7a5f82b15ca2b2e44b1de3c2ef86c426c95c1af0b6879522563030",
+        "c86261239b9dbf452f0b5ba56fd312c5f3eced55cfa7057e522a378fa5a707fbababd9c7c559160dd5b64a9826cf2db5e09a99fcdb8f411c8ae2f26f9bee8395",
     ),
     (
         3072,
-        "b98cb0ff3623be03326b373de6b9095218513e64f1ee2edd2525c7ad1e5cffd2",
+        "1e287e9aac34fe5a7471d2c0de64d49e9587c8818825f411ad076a18fd898ca72940b9b5e906c0df2c2a003eedf31ade6355175aa98cbc678c1a9f33ba7a008a",
     ),
     (
         3073,
-        "7124b49501012f81cc7f11ca069ec9226cecb8a2c850cfe644e327d22d3e1cd3",
+        "22c0842940ca4deab80afea00b266e0954657e23dd7088701290c37cb52229487f51606d4c91f816a06ddd7e31e4e2d2c8f438313d9a1ca60f978881eaefceb6",
     ),
     (
         4096,
-        "015094013f57a5277b59d8475c0501042c0b642e531b0a1c8f58d2163229e969",
+        "3b5e033c335c4a168b9b370c752db690ede9cc918abb9a2d18736536c83908ddd4be0bef9018c9fc2b4700befa1d91bf12cee544e0c06cdcea822bf2ebdf36a2",
     ),
     (
         4097,
-        "9b4052b38f1c5fc8b1f9ff7ac7b27cd242487b3d890d15c96a1c25b8aa0fb995",
+        "792d06a3e2418827f6059cd78dbb16d07bf86bfd3f542e326dac9fe5ed9e5037cdd2ac00be625add28e0e2408aa6118671e9e57872c6b78a327b1692be444078",
     ),
     (
         5120,
-        "9cadc15fed8b5d854562b26a9536d9707cadeda9b143978f319ab34230535833",
+        "054c48a4cbe912b341f3e45ad5e73961b7cc67f2b1f4d47999958bec47d040cf3dadece423278c8f666a008fac7a53a4e7661b19a531dd6b88d2bf7ae9aa4ecb",
     ),
     (
         5121,
-        "628bd2cb2004694adaab7bbd778a25df25c47b9d4155a55f8fbd79f2fe154cff",
+        "b85a273680ac5038ab5056dd2c02691a22e853f96be5ea945ef9e332a9edd73b2d7812d739762027f535206d4e9124da914bda458ff65093396302f47da06f96",
     ),
     (
         6144,
-        "3e2e5b74e048f3add6d21faab3f83aa44d3b2278afb83b80b3c35164ebeca205",
+        "b5db874932e5b8561da0e1462ceb9cc5e1e504c913d594f768cf770e8978d23a067cdd8cb533f06f27945188543ac24866916f0d8a3da66ef1f72e0d6c10479c",
     ),
     (
         6145,
-        "f1323a8631446cc50536a9f705ee5cb619424d46887f3c376c695b70e0f0507f",
+        "d3b6961f70dd3695323f2de0b2253cf299dcaea6ef6e6e30d762ab2ec422eb0667c82ac571fb719a5b437466181723c6617c9335a38cef566913ed07a8bf1026",
     ),
     (
         7168,
-        "61da957ec2499a95d6b8023e2b0e604ec7f6b50e80a9678b89d2628e99ada77a",
+        "a1b4ecca2194e67ddbce9c45ce8cc5e7fbc88484992a2211d2925a810ebf6f80049635d8d4da71e56fa05e83143e602dde1d4530d4486f15c0f1d354d988d597",
     ),
     (
         7169,
-        "a003fc7a51754a9b3c7fae0367ab3d782dccf28855a03d435f8cfe74605e7817",
+        "985ff6149b9f49a72e2b577609646ce8d3b58ddd6ee0db4715258a30b9c7141459d77dc9c7c207a3709fed1613d8131838943ed69e3e2c255a06c58c189b8104",
     ),
     (
         8192,
-        "aae792484c8efe4f19e2ca7d371d8c467ffb10748d8a5a1ae579948f718a2a63",
+        "80b7e9a1fceebc4d2552a21ef78c0bc39008b9454f6f647f06ac2767de3a0225dcfd517f71604cfc5a6dfc2eba5106da66c26eaef3141249cc699a085f600e81",
     ),
     (
         8193,
-        "bab6c09cb8ce8cf459261398d2e7aef35700bf488116ceb94a36d0f5f1b7bc3b",
+        "825d72249c6adeff4ab01490f1dcf174bb1872bafe8deae51bb9f7ead43be084cd690306fe2b20fa7b791bf32efe814b8b06667df2eb6235ff2c1bbbfb9a0e4a",
     ),
     (
         16384,
-        "f875d6646de28985646f34ee13be9a576fd515f76b5b0a26bb324735041ddde4",
+        "7b44b9db91a7c2fc297ed21471c4aa8524f16a56e7bdc0edaed54016c685976016b1d9820d398fa993296665ca192eef09b636c7616da3192708a1b40f2e1272",
     ),
     (
         31744,
-        "62b6960e1a44bcc1eb1a611a8d6235b6b4b78f32e7abc4fb4c6cdcce94895c47",
+        "884bcc1b61bcce54830265ad44e240e6f742a30d473775a39c92c4e5c95032f9ec1a7eff516567b7846fae9ddc8f6a2828e1f763ac630f1bbfe631ed87e6428a",
     ),
     (
         102400,
-        "bc3e3d41a1146b069abffad3c0d44860cf664390afce4d9661f7902e7943e085",
+        "2acda2d1386c8cd9ef01c797cfd154b073e7ea26e4c5741e9f2aee089dc8106cb887526d5bbb04920c2b742b2dab945e2a8db4cd31f58ac945aec9df89b1f18d",
     ),
 ];
 
@@ -159,26 +157,18 @@ fn kat_input(len: usize) -> Vec<u8> {
 }
 
 #[test]
-fn blake3_kat_matches_official_vectors_and_flips_on_one_bit() {
+fn sha512_kat_matches_official_vectors_and_flips_on_one_bit() {
     assert_eq!(KAT.len(), 35);
     for (len, expected) in KAT {
-        assert_eq!(expected.len(), 64, "row len={len}: expected 64 hex chars");
+        assert_eq!(expected.len(), 128, "row len={len}: expected 128 hex chars");
         let mut data = kat_input(len);
-        let digest = purrdf_hash::blake3::hash(&data);
-        assert_eq!(
-            format!("{}", Lower(digest.as_bytes())),
-            expected,
-            "purrdf_hash BLAKE3 mismatch at len={len}"
-        );
+        let digest = graphlaw::canon::sha512_hex(&data);
+        assert_eq!(digest, expected, "graphlaw SHA-512 mismatch at len={len}");
         // Negative mutant witness: flipping 1 bit changes the digest.
         if len > 0 {
             data[len / 2] ^= 0x01;
-            let mutated = purrdf_hash::blake3::hash(&data);
-            assert_ne!(
-                digest.as_bytes(),
-                mutated.as_bytes(),
-                "no flip at len={len}"
-            );
+            let mutated = graphlaw::canon::sha512_hex(&data);
+            assert_ne!(digest, mutated, "no flip at len={len}");
         }
     }
 }
@@ -331,7 +321,7 @@ mod qualification {
         let cases = [
             (
                 include_str!("../qualification/laws/exact_subject.json"),
-                json!({"subject_digest": format!("blake3:{}", "a".repeat(64))}),
+                json!({"subject_digest": format!("sha512:{}", "a".repeat(128))}),
             ),
             (
                 include_str!("../qualification/laws/collaborator_identity.json"),
@@ -339,7 +329,7 @@ mod qualification {
             ),
             (
                 include_str!("../qualification/laws/replay_identity.json"),
-                json!({"replay_digest": format!("blake3:{}", "b".repeat(64))}),
+                json!({"replay_digest": format!("sha512:{}", "b".repeat(128))}),
             ),
             (
                 include_str!("../qualification/laws/attempt_presence.json"),

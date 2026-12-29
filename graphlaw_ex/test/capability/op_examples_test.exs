@@ -71,8 +71,7 @@ defmodule GraphlawEx.Capability.OpExamplesTest do
   end
 
   # -- round trips: canonical content-id equivalence -------------------------------
-  # ABI v1 (GraphLaw 26.11.25) live engine assertions below check the legacy id
-  # prefix returned by the vendored wasm artifact pending ABI v2 sha512: cutover.
+  # ABI v2 (sha512:) canonical content-id round-trip assertions.
 
   for example <- @examples,
       example["outcome"] == "ok",
@@ -89,16 +88,16 @@ defmodule GraphlawEx.Capability.OpExamplesTest do
 
       case example["op"] do
         "parse" ->
-          assert String.starts_with?(ok.id, "blake3:")
+          assert ok.id =~ ~r/\Asha512:[0-9a-f]{128}\z/
           assert canonical_id(source_spec(request)) == ok.id
 
         "convert" ->
-          assert String.starts_with?(ok.id, "blake3:")
+          assert ok.id =~ ~r/\Asha512:[0-9a-f]{128}\z/
           assert canonical_id(source_spec(request)) == ok.id
           assert canonical_id(%{"text" => ok.text, "dialect" => request["to"]}) == ok.id
 
         "canonical" ->
-          assert String.starts_with?(ok.id, "blake3:")
+          assert ok.id =~ ~r/\Asha512:[0-9a-f]{128}\z/
           assert canonical_id(%{"text" => ok.nquads, "dialect" => "nquads"}) == ok.id
       end
     end

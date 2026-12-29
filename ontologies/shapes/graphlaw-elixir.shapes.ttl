@@ -61,12 +61,12 @@ glsh:OpExample-code sh:path gle:refusalCode ; sh:maxCount 1 ; sh:datatype xsd:st
 
 glsh:ArtifactShape a sh:NodeShape ;
     sh:targetClass gle:Artifact ;
-    sh:property glsh:Artifact-name, glsh:Artifact-version, glsh:Artifact-size, glsh:Artifact-blake3,
+    sh:property glsh:Artifact-name, glsh:Artifact-version, glsh:Artifact-size, glsh:Artifact-sha512,
         glsh:Artifact-sha256, glsh:Artifact-repo, glsh:Artifact-asset .
 glsh:Artifact-name sh:path gle:artifactName ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string .
 glsh:Artifact-version sh:path gle:version ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string .
 glsh:Artifact-size sh:path gle:sizeBytes ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:integer ; sh:minInclusive 1 .
-glsh:Artifact-blake3 sh:path gle:blake3 ; sh:minCount 1 ; sh:maxCount 1 ; sh:pattern "^[0-9a-f]{64}$" .
+glsh:Artifact-sha512 sh:path gle:sha512 ; sh:minCount 1 ; sh:maxCount 1 ; sh:pattern "^[0-9a-f]{128}$" .
 glsh:Artifact-sha256 sh:path gle:sha256 ; sh:minCount 1 ; sh:maxCount 1 ; sh:pattern "^[0-9a-f]{64}$" .
 glsh:Artifact-repo sh:path gle:releaseRepo ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string .
 glsh:Artifact-asset sh:path gle:assetName ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string .

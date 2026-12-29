@@ -21,10 +21,10 @@ defmodule GraphlawEx.WasmConfig do
 
   ## Pin
 
-  The pin is `artifact.sha256` in `priv/graphlaw/MANIFEST.json`.
-  `expected_sha256/1` decides which digest a load must match:
+  The pin is `artifact.sha512` in `priv/graphlaw/MANIFEST.json`.
+  `expected_sha512/1` decides which digest a load must match:
 
-    * `opts[:expected_sha256]` wins when given (`:unpinned` is the explicit
+    * `opts[:expected_sha512]` wins when given (`:unpinned` is the explicit
       opt-out);
     * an explicit `opts[:wasm_path]` that differs from the vendored path is
       `:unpinned` (the caller chose the bytes and says so in code);
@@ -34,10 +34,6 @@ defmodule GraphlawEx.WasmConfig do
 
   If the manifest is unreadable the pin is `nil`; loaders must treat `nil` as a
   refusal, never as "unpinned".
-
-  Note: `pinned_blake3/0`, `pinned_blake3_result/2`, and `expected_blake3/1` are
-  ABI v1 legacy pin APIs retained until coordinated cutover to ABI v2 `sha512`
-  (64-byte / 128 lowercase hex digests).
 
   ## Import allowlist
 
@@ -118,6 +114,7 @@ defmodule GraphlawEx.WasmConfig do
   @type opts :: [
           wasm_path: String.t(),
           expected_sha256: String.t() | :unpinned,
+          expected_sha512: String.t() | :unpinned,
           fuel: pos_integer(),
           timeout_ms: pos_integer(),
           fuel_per_ms: pos_integer(),
@@ -150,13 +147,23 @@ defmodule GraphlawEx.WasmConfig do
       true
   """
   @spec validate(keyword()) :: :ok | {:error, [String.t()]}
-  def validate(config \\ Application.get_all_env(:graphlaw_ex)),
-    do: GraphlawEx.Config.validate(config)
+  def validate(config \\ Application.get_all_env(:graphlaw_ex)) do
+    if Keyword.keyword?(config) do
+      GraphlawEx.Config.validate(config)
+    else
+      {:error, ["expected a keyword list, got #{inspect(config)}"]}
+    end
+  end
 
   @doc "Like `validate/1` but raises `ArgumentError`; delegates to `GraphlawEx.Config.validate!/1`."
   @spec validate!(keyword()) :: :ok
-  def validate!(config \\ Application.get_all_env(:graphlaw_ex)),
-    do: GraphlawEx.Config.validate!(config)
+  def validate!(config \\ Application.get_all_env(:graphlaw_ex)) do
+    if Keyword.keyword?(config) do
+      GraphlawEx.Config.validate!(config)
+    else
+      raise ArgumentError, "expected a keyword list, got #{inspect(config)}"
+    end
+  end
 
   @doc "The vendored engine path inside this application's `priv` directory."
   @spec vendored_path() :: String.t()
@@ -172,9 +179,9 @@ defmodule GraphlawEx.WasmConfig do
   end
 
   @doc """
-  The user-cache engine path `~/.cache/graphlaw_ex/<digest>/graphlaw.wasm` for the
-  pinned ABI v1 legacy digest (`pinned_blake3/0`, pending coordinated ABI v2
-  `sha512` cutover), or `nil` when the pin is unavailable. Pure path computation.
+  The user-cache engine path `~/.cache/graphlaw_ex/<sha512-hex>/graphlaw.wasm` for
+  the pinned ABI v2 digest (`pinned_sha512/0`), or `nil` when the pin is
+  unavailable. Pure path computation.
   """
   @spec cache_path() :: String.t() | nil
   def cache_path do
@@ -188,19 +195,25 @@ defmodule GraphlawEx.WasmConfig do
   @type cache_error :: {:no_pin, String.t()} | {:no_cache_dir, String.t()}
 
   @doc """
-  Like `cache_path/0` but typed: `{:error, {:no_pin, message}}` when the ABI v1
-  legacy digest pin is unavailable (pending coordinated ABI v2 `sha512` cutover),
-  `{:error, {:no_cache_dir, message}}` when no cache root can be resolved (none
-  of `GRAPHLAW_CACHE_DIR`, `XDG_CACHE_HOME`, `HOME` set).
+  Like `cache_path/0` but typed: `{:error, {:no_pin, message}}` when the ABI v2
+  `artifact.sha512` pin is unavailable, `{:error, {:no_cache_dir, message}}` when
+  no cache root can be resolved (none of `GRAPHLAW_CACHE_DIR`, `XDG_CACHE_HOME`,
+  `HOME` set).
   """
   @spec cache_path_result() :: {:ok, String.t()} | {:error, cache_error()}
   def cache_path_result do
-    with {:ok, root} <- cache_root(),
-         hex when is_binary(hex) <- pinned_blake3() || {:no_pin, nil} do
-      {:ok, Path.join([root, hex, "graphlaw.wasm"])}
-    else
-      {:error, _} = error -> error
-      {:no_pin, _} -> {:error, {:no_pin, "no legacy ABI v1 digest pin in MANIFEST.json or sidecar (ABI v2 sha512 cutover pending)"}}
+    case cache_root() do
+      {:ok, root} ->
+        case pinned_sha512() do
+          "sha512:" <> hex ->
+            {:ok, Path.join([root, hex, "graphlaw.wasm"])}
+
+          nil ->
+            {:error, {:no_pin, "no valid ABI v2 artifact.sha512 pin in MANIFEST.json or sidecar"}}
+        end
+
+      {:error, _} = error ->
+        error
     end
   end
 
@@ -277,114 +290,164 @@ defmodule GraphlawEx.WasmConfig do
   @doc "The pinned engine SHA-256 (`artifact.sha256`), or `nil` when the manifest is unusable."
   @spec pinned_sha256() :: String.t() | nil
   def pinned_sha256 do
-    with {:ok, manifest} <- manifest(),
-         sha when is_binary(sha) <- get_in(manifest, ["artifact", "sha256"]),
-         true <- sha256_hex?(sha) do
-      String.downcase(sha)
-    else
-      _ -> nil
-    end
-  end
-
-  @doc """
-  ABI v1 legacy pinned engine digest: `artifact.blake3` in the manifest (the
-  authority), cross-checked against the `<wasm>.blake3` sidecar when one exists.
-  Retained until coordinated cutover to ABI v2 `sha512` (128 lowercase hex chars).
-  Returns `nil` when the manifest pin is unusable or the sidecar disagrees (fail
-  closed); see `pinned_blake3_result/2` for the typed reason.
-  """
-  @spec pinned_blake3() :: String.t() | nil
-  def pinned_blake3 do
-    case pinned_blake3_result() do
-      {:ok, hex} -> hex
-      {:error, _} -> nil
-    end
-  end
-
-  @doc """
-  Typed form of the ABI v1 legacy `pinned_blake3/0` pin (retained until
-  coordinated ABI v2 `sha512` cutover). The manifest `artifact.blake3` is the
-  authority; a vendored sidecar is only a cross-check. A sidecar that disagrees
-  with the manifest is `{:error, %Refusal{code: :invalid_json}}`-class refusal
-  (`:blake3_pin_mismatch` detail), never a silent override. `pinned_blake3/0`
-  maps every error to `nil` (fail closed), so `verify` and `doctor` fail.
-
-  Paths default to the application's priv manifest and vendored engine.
-  """
-  @spec pinned_blake3_result(String.t() | nil, String.t() | nil) ::
-          {:ok, String.t()} | {:error, Refusal.t() | :no_pin}
-  def pinned_blake3_result(manifest_path \\ nil, wasm_path \\ nil) do
-    with {:ok, manifest_path} <- resolve_manifest_path(manifest_path),
-         wasm_path = wasm_path || vendored_path(),
-         {:ok, raw} <- read_manifest(manifest_path),
-         {:ok, manifest} <- decode_manifest(raw, manifest_path),
-         hex when is_binary(hex) <- get_in(manifest, ["artifact", "blake3"]),
-         true <- sha256_hex?(hex) do
-      manifest_hex = String.downcase(hex)
-
-      case sidecar(wasm_path) do
-        :none ->
-          {:ok, manifest_hex}
-
-        {:ok, ^manifest_hex} ->
-          {:ok, manifest_hex}
-
-        {:ok, other} ->
-          {:error,
-           Refusal.new(
-             :invalid_json,
-             "legacy ABI v1 sidecar #{wasm_path}.blake3 (#{other}) disagrees with MANIFEST " <>
-               "artifact.blake3 (#{manifest_hex}); the manifest is the authority " <>
-               "(ABI v2 sha512 cutover pending)",
-             %{path: wasm_path <> ".blake3", detail: :blake3_pin_mismatch}
-           )}
-      end
-    else
-      {:error, _} = error -> error
-      _ -> {:error, :no_pin}
-    end
-  end
-
-  @doc """
-  The ABI v1 legacy digest a load must match (retained until coordinated ABI v2
-  `sha512` cutover): a hex string, `:unpinned` (explicit foreign `:wasm_path`
-  without a sidecar), or `nil` (pin unavailable, fail closed).
-  `opts[:expected_blake3]` wins when given.
-  """
-  @spec expected_blake3(keyword()) :: String.t() | :unpinned | nil
-  def expected_blake3(opts \\ []) do
-    case Keyword.fetch(opts, :expected_blake3) do
-      {:ok, value} ->
-        value
-
-      :error ->
-        case Keyword.get(opts, :wasm_path) do
-          path when is_binary(path) and path != "" ->
-            if Path.expand(path) == Path.expand(vendored_path()) do
-              pinned_blake3()
-            else
-              case sidecar(path) do
-                {:ok, hex} -> hex
-                :none -> :unpinned
-              end
-            end
+    case manifest() do
+      {:ok, manifest} ->
+        case get_in(manifest, ["artifact", "sha256"]) do
+          sha when is_binary(sha) ->
+            if sha256_hex?(sha), do: String.downcase(sha), else: nil
 
           _ ->
-            pinned_blake3()
+            nil
         end
+
+      {:error, _} ->
+        nil
     end
   end
 
   defp resolve_manifest_path(nil), do: app_path_result(@manifest_rel)
   defp resolve_manifest_path(path), do: {:ok, path}
 
-  defp sidecar(wasm_path) do
-    with {:ok, raw} <- File.read(wasm_path <> ".blake3"),
-         [token | _] <- String.split(raw),
-         true <- sha256_hex?(token) do
-      {:ok, String.downcase(token)}
-    else
-      _ -> :none
+  @doc """
+  ABI v2 pinned engine digest: `artifact.sha512` in the manifest (the
+  authority), cross-checked against the `<wasm>.sha512` sidecar when one exists.
+  Returns a canonical `"sha512:<128 lowercase hex>"` string, or `nil` when the
+  manifest pin is missing, invalid, or the sidecar disagrees or is invalid (fail
+  closed); see `pinned_sha512_result/2` for the typed reason.
+  """
+  @spec pinned_sha512() :: String.t() | nil
+  def pinned_sha512 do
+    case pinned_sha512_result() do
+      {:ok, digest} -> digest
+      {:error, _} -> nil
+    end
+  end
+
+  @doc """
+  Typed form of the ABI v2 `pinned_sha512/0` pin. The manifest
+  `artifact.sha512` is the authority; a `<wasm>.sha512` sidecar is only a
+  cross-check. Both must be canonical `"sha512:<128 lowercase hex>"` (non-zero).
+  Legacy prefixes, 64-hex digests, uppercase hex, all-zero digests, and
+  mismatched sidecars fail closed with `:invalid_sha512_pin` / `:"0xE820"`.
+
+  Paths default to the application's priv manifest and vendored engine.
+  """
+  @spec pinned_sha512_result(String.t() | nil, String.t() | nil) ::
+          {:ok, String.t()} | {:error, Refusal.t() | :no_pin}
+  def pinned_sha512_result(manifest_path \\ nil, wasm_path \\ nil) do
+    with {:ok, manifest_path} <- resolve_manifest_path(manifest_path),
+         wasm_path = wasm_path || vendored_path(),
+         {:ok, raw} <- read_manifest(manifest_path),
+         {:ok, manifest} <- decode_manifest(raw, manifest_path) do
+      case get_in(manifest, ["artifact", "sha512"]) do
+        nil ->
+          {:error, :no_pin}
+
+        digest when is_binary(digest) ->
+          if sha512_digest?(digest) do
+            verify_sha512_sidecar(wasm_path, digest)
+          else
+            {:error,
+             Refusal.new(
+               :wasm_digest_mismatch,
+               "invalid ABI v2 MANIFEST artifact.sha512 in #{manifest_path}: " <>
+                 "expected sha512:<128 lowercase hex>",
+               %{path: manifest_path, detail: :invalid_sha512_pin, guard_code: :"0xE820"}
+             )}
+          end
+
+        _other ->
+          {:error,
+           Refusal.new(
+             :wasm_digest_mismatch,
+             "invalid ABI v2 MANIFEST artifact.sha512 in #{manifest_path}: " <>
+               "expected sha512:<128 lowercase hex>",
+             %{path: manifest_path, detail: :invalid_sha512_pin, guard_code: :"0xE820"}
+           )}
+      end
+    end
+  end
+
+  @doc """
+  The ABI v2 digest a load must match: a `"sha512:<128 lowercase hex>"` string,
+  `:unpinned` (explicit foreign `:wasm_path` without a sidecar), or `nil` when
+  the pin is unavailable or invalid (fail closed).
+  `opts[:expected_sha512]` wins when given.
+  """
+  @spec expected_sha512(opts()) :: String.t() | :unpinned | nil
+  def expected_sha512(opts \\ []) do
+    case Keyword.fetch(opts, :expected_sha512) do
+      {:ok, :unpinned} ->
+        :unpinned
+
+      {:ok, value} when is_binary(value) ->
+        if sha512_digest?(value), do: value, else: nil
+
+      {:ok, _} ->
+        nil
+
+      :error ->
+        case Keyword.get(opts, :wasm_path) do
+          path when is_binary(path) and path != "" ->
+            if Path.expand(path) == Path.expand(vendored_path()) do
+              pinned_sha512()
+            else
+              case sidecar_sha512(path) do
+                {:ok, digest} -> digest
+                {:error, :invalid} -> nil
+                :none -> :unpinned
+              end
+            end
+
+          _ ->
+            pinned_sha512()
+        end
+    end
+  end
+
+  defp verify_sha512_sidecar(wasm_path, manifest_digest) do
+    case sidecar_sha512(wasm_path) do
+      :none ->
+        {:ok, manifest_digest}
+
+      {:ok, ^manifest_digest} ->
+        {:ok, manifest_digest}
+
+      {:ok, other} ->
+        {:error,
+         Refusal.new(
+           :wasm_digest_mismatch,
+           "ABI v2 sidecar #{wasm_path}.sha512 (#{other}) disagrees with MANIFEST " <>
+             "artifact.sha512 (#{manifest_digest}); the manifest is the authority",
+           %{path: wasm_path <> ".sha512", detail: :invalid_sha512_pin, guard_code: :"0xE820"}
+         )}
+
+      {:error, :invalid} ->
+        {:error,
+         Refusal.new(
+           :wasm_digest_mismatch,
+           "invalid ABI v2 sidecar #{wasm_path}.sha512: expected sha512:<128 lowercase hex>",
+           %{path: wasm_path <> ".sha512", detail: :invalid_sha512_pin, guard_code: :"0xE820"}
+         )}
+    end
+  end
+
+  defp sidecar_sha512(wasm_path) do
+    case File.read(wasm_path <> ".sha512") do
+      {:error, :enoent} ->
+        :none
+
+      {:ok, raw} ->
+        case String.split(raw) do
+          [token | _] ->
+            if sha512_digest?(token), do: {:ok, token}, else: {:error, :invalid}
+
+          [] ->
+            {:error, :invalid}
+        end
+
+      {:error, _} ->
+        {:error, :invalid}
     end
   end
 
@@ -417,12 +480,21 @@ defmodule GraphlawEx.WasmConfig do
   """
   @spec import_allowlist() :: {:ok, [import_allow()]} | :unavailable
   def import_allowlist do
-    with {:ok, manifest} <- manifest(),
-         [_ | _] = rows <- get_in(manifest, ["host_abi", "imports"]),
-         {:ok, allow} <- decode_imports(rows) do
-      {:ok, allow}
-    else
-      _ -> :unavailable
+    case manifest() do
+      {:ok, manifest} ->
+        case get_in(manifest, ["host_abi", "imports"]) do
+          [_ | _] = rows ->
+            case decode_imports(rows) do
+              {:ok, allow} -> {:ok, allow}
+              :error -> :unavailable
+            end
+
+          _ ->
+            :unavailable
+        end
+
+      {:error, _} ->
+        :unavailable
     end
   end
 
@@ -532,4 +604,10 @@ defmodule GraphlawEx.WasmConfig do
   defp present(_value), do: nil
 
   defp sha256_hex?(sha), do: byte_size(sha) == 64 and String.match?(sha, ~r/\A[0-9a-fA-F]{64}\z/)
+
+  defp sha512_digest?("sha512:" <> hex) when byte_size(hex) == 128 do
+    String.match?(hex, ~r/\A[0-9a-f]{128}\z/) and hex != String.duplicate("0", 128)
+  end
+
+  defp sha512_digest?(_), do: false
 end

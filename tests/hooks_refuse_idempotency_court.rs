@@ -90,7 +90,7 @@ fn marker_is_stable_across_binding_order_permutations() {
     assert_ne!(firing_marker("https://e/h", &other), base);
     assert_ne!(firing_marker("https://e/h2", &bound(&[0, 1, 2])), base);
     // explicit encoding is pinned (not Debug-derived)
-    assert!(base.starts_with("urn:graphlaw:hook-firing:") && base.len() == 25 + 64);
+    assert!(base.starts_with("urn:graphlaw:hook-firing:") && base.len() == 25 + 128);
 }
 
 #[test]

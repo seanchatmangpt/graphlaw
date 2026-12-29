@@ -361,7 +361,9 @@ impl<'a> Lexer<'a> {
 
     fn read_string(&mut self) -> Result<()> {
         let offset = self.pos;
-        let quote = self.bump().unwrap();
+        let Some(quote) = self.bump() else {
+            return Err(EyeronError::at("unterminated string literal", offset));
+        };
         let triple = self.starts_with(&format!("{}{}", quote, quote));
         if triple {
             self.bump();
@@ -470,8 +472,9 @@ impl<'a> Lexer<'a> {
     fn read_number(&mut self) -> Result<()> {
         let offset = self.pos;
         let mut value = String::new();
-        if matches!(self.peek(), Some('-' | '+')) {
-            value.push(self.bump().unwrap());
+        if let Some(sign @ ('-' | '+')) = self.peek() {
+            self.bump();
+            value.push(sign);
         }
         // OPT-46/OPT-51: the three per-character digit loops are replaced by
         // one SWAR run scan (whole-word fast path, scalar tail); the token
@@ -486,14 +489,17 @@ impl<'a> Lexer<'a> {
                 .is_some_and(|c| c.is_ascii_digit() || matches!(c, 'e' | 'E'));
             let leading_dot_number = value.is_empty() || value == "-" || value == "+";
             if after_dot_can_belong_to_number || leading_dot_number {
-                value.push(self.bump().unwrap());
+                self.bump();
+                value.push('.');
                 self.take_digit_run(&mut value);
             }
         }
-        if matches!(self.peek(), Some('e' | 'E')) {
-            value.push(self.bump().unwrap());
-            if matches!(self.peek(), Some('+' | '-')) {
-                value.push(self.bump().unwrap());
+        if let Some(exp @ ('e' | 'E')) = self.peek() {
+            self.bump();
+            value.push(exp);
+            if let Some(exp_sign @ ('+' | '-')) = self.peek() {
+                self.bump();
+                value.push(exp_sign);
             }
             let exponent_digits = self.take_digit_run(&mut value);
             if exponent_digits == 0 {

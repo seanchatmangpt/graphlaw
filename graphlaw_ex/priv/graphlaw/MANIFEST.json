@@ -1,10 +1,10 @@
 {
-  "graphlaw_version": "26.11.25",
+  "graphlaw_version": "26.12.18",
   "abi_version": 1,
   "artifact": {
     "sha256": "9aebf9f3c99207af9cb3294aa211d68a26d95fd9f0c569a257bec80f147037b3",
-    "url": "https://github.com/seanchatmangpt/graphlaw/releases/tag/v26.11.25",
-    "blake3": "66369e37ad71d8c19817951565aad669379aa9b97ef5dacf7dda403f304cb117"
+    "sha512": "sha512:1bdd60d7caba985b977ddad5def188e13f8b083cd340beb58b414aea57f18dd8be93e049c29e832a4b02d4ee58fa84b6ff0cf059e8ac2b38cdd28c271f947419",
+    "url": "https://github.com/seanchatmangpt/graphlaw/releases/tag/v26.12.18"
   },
   "host_abi": {
     "import_module": "wasi_snapshot_preview1",
@@ -38,6 +38,6 @@
       {"name": "proc_exit", "params": ["i32"], "results": []},
       {"name": "sched_yield", "params": [], "results": ["i32"]}
     ],
-    "exports": ["memory", "gl_alloc", "gl_call", "gl_free", "graphlaw_wasm_register_static_extensions", "__cxa_atexit", "__cxa_finalize", "__funcs_on_exit", "atexit"]
+    "exports": ["memory", "gl_alloc", "gl_call", "gl_free", "__cxa_atexit", "__cxa_finalize", "__funcs_on_exit", "atexit"]
   }
 }

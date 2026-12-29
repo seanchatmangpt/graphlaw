@@ -6,19 +6,19 @@ defmodule Mix.Tasks.GraphlawEx.Fetch do
 
   @moduledoc """
   Stages the graphlaw wasm at `GraphlawEx.WasmConfig.cache_path/0`
-  (`<cache root>/<blake3>/graphlaw.wasm`; the root is `GRAPHLAW_CACHE_DIR`, else
-  `$XDG_CACHE_HOME/graphlaw_ex`, else `~/.cache/graphlaw_ex`), which is where the
-  loader looks.
+  (`<cache root>/<sha512-hex>/graphlaw.wasm`; the root is `GRAPHLAW_CACHE_DIR`,
+  else `$XDG_CACHE_HOME/graphlaw_ex`, else `~/.cache/graphlaw_ex`), which is
+  where the loader looks.
   The wasm is not shipped in the Hex package.
 
   Resolution order:
 
-    1. `GRAPHLAW_WASM_PATH` set: verify sha256 + BLAKE3 of that file and copy it
+    1. `GRAPHLAW_WASM_PATH` set: verify SHA-512 of that file and copy it
        to the cache path. No network.
     2. Cache path present with matching digest: no-op.
     3. Otherwise download the GitHub Release asset for this package version
        (URL derived from graphlaw_ex's own `source_url` and version), verify
-       sha256 and BLAKE3 before placing it. Fails closed; partial files are deleted.
+       SHA-512 before placing it. Fails closed; partial files are deleted.
 
   This is the only place in the library that touches the network.
   """
@@ -48,7 +48,7 @@ defmodule Mix.Tasks.GraphlawEx.Fetch do
         {:error, {_code, message}} -> fail(message)
       end
 
-    expected = expected_sha256()
+    expected = expected_sha512()
 
     case opts[:path] || System.get_env("GRAPHLAW_WASM_PATH") do
       path when is_binary(path) and path != "" -> from_path(path, target, expected)
@@ -76,7 +76,14 @@ defmodule Mix.Tasks.GraphlawEx.Fetch do
 
         download(target, expected)
 
-      _ ->
+      {:error, :enoent} ->
+        download(target, expected)
+
+      {:error, reason} ->
+        Mix.shell().info(
+          "graphlaw_ex.fetch: cache read/verify error (#{inspect(reason)}), re-downloading"
+        )
+
         download(target, expected)
     end
   end
@@ -130,7 +137,12 @@ defmodule Mix.Tasks.GraphlawEx.Fetch do
          size when is_integer(size) and size > 0 <- get_in(manifest, ["artifact", "size"]) do
       size
     else
-      _ -> @default_max_bytes
+      other ->
+        Mix.shell().info(
+          "graphlaw_ex.fetch: manifest size unavailable (#{inspect(other)}), using default #{@default_max_bytes}"
+        )
+
+        @default_max_bytes
     end
   end
 
@@ -256,13 +268,11 @@ defmodule Mix.Tasks.GraphlawEx.Fetch do
     end
   end
 
-  defp verify(bytes, expected) do
-    actual = :crypto.hash(:sha256, bytes) |> Base.encode16(case: :lower)
-
-    if actual != expected do
-      {:error, {:REFUSED_ARTIFACT_INTEGRITY, %{expected: expected, actual: actual}}}
+  defp verify(bytes, expected_sha512) do
+    if is_binary(bytes) and is_binary(expected_sha512) do
+      GraphlawEx.EngineLoad.verify_artifact(bytes, expected_sha512: expected_sha512)
     else
-      GraphlawEx.EngineLoad.verify_artifact(bytes, [])
+      {:error, {:REFUSED_ARTIFACT_INTEGRITY, %{expected: expected_sha512, actual: nil}}}
     end
   end
 
@@ -296,7 +306,7 @@ defmodule Mix.Tasks.GraphlawEx.Fetch do
     do: "network error #{inspect(reason, limit: 10, printable_limit: 200)}; #{@remedy}"
 
   defp format_error({:REFUSED_ARTIFACT_INTEGRITY, %{expected: e, actual: a}}),
-    do: "REFUSED_ARTIFACT_INTEGRITY sha256 expected #{e}, actual #{a}; #{@remedy}"
+    do: "REFUSED_ARTIFACT_INTEGRITY sha512 expected #{e}, actual #{a}; #{@remedy}"
 
   defp format_error({:REFUSED_ARTIFACT_INTEGRITY, detail}),
     do: "REFUSED_ARTIFACT_INTEGRITY #{inspect(detail, limit: 10)}; #{@remedy}"
@@ -311,9 +321,9 @@ defmodule Mix.Tasks.GraphlawEx.Fetch do
   defp format_error(reason), do: inspect(reason, limit: 10, printable_limit: 200)
 
   # One pin source: `priv/graphlaw/MANIFEST.json` (same as `mix graphlaw_ex.doctor`).
-  defp expected_sha256 do
-    GraphlawEx.WasmConfig.pinned_sha256() ||
-      fail("missing or invalid artifact.sha256 in MANIFEST.json")
+  defp expected_sha512 do
+    GraphlawEx.WasmConfig.pinned_sha512() ||
+      fail("missing or invalid artifact.sha512 in MANIFEST.json")
   end
 
   @spec fail(String.t()) :: no_return()

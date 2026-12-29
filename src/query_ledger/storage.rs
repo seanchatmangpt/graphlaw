@@ -84,8 +84,24 @@ impl QueryLedger {
     /// accounting a court asserts against.
     pub fn accounted_descriptors(dir: impl AsRef<Path>) -> Result<u64, LedgerError> {
         let ledger = QueryLedger::open(dir)?;
-        let covered: u64 = ledger.gaps()?.iter().map(|(f, l)| l - f + 1).sum();
-        Ok(ledger.chain_state().next_seq + covered)
+        let covered: u64 = ledger.gaps()?.iter().try_fold(0u64, |acc, &(f, l)| {
+            let span = l
+                .checked_sub(f)
+                .and_then(|d| d.checked_add(1))
+                .ok_or_else(|| LedgerError::Malformed {
+                    file: String::from("gaps"),
+                })?;
+            acc.checked_add(span).ok_or_else(|| LedgerError::Malformed {
+                file: String::from("gaps"),
+            })
+        })?;
+        ledger
+            .chain_state()
+            .next_seq
+            .checked_add(covered)
+            .ok_or_else(|| LedgerError::ChainIndex {
+                detail: String::from("accounted descriptor count overflow"),
+            })
     }
 
     /// Persist a gap marker for descriptors `first..=last` that will never
@@ -136,7 +152,7 @@ impl QueryLedger {
         let body = encode_batch(&parent, first_seq, count, &self.buf);
         let digest = crate::canon::sha512_hex32(body.as_bytes());
         let path = self.dir.join(format!("{digest}.json"));
-        if !path.exists() {
+        if !regular_file_exists(&path)? {
             atomic_write_nodirsync(&path, body.as_bytes())?;
         }
         // .agg sidecar, keyed to the batch digest (F8: its SHA-512[..32] is written
@@ -144,7 +160,7 @@ impl QueryLedger {
         let agg = fold_batch(&digest, &self.buf);
         let agg_path = self.dir.join(format!("{digest}.agg"));
         let agg_bytes = encode_agg(&agg);
-        let agg_digest = if agg_path.exists() {
+        let agg_digest = if regular_file_exists(&agg_path)? {
             // Idempotent re-flush: digest the bytes actually on disk.
             sync_dir(&self.dir)?;
             crate::canon::sha512_hex32(&fs::read(&agg_path)?)
@@ -200,7 +216,10 @@ impl QueryLedger {
     /// Full chain verification: content addresses, chain linkage, fork /
     /// double-genesis refusal, and CHAIN agreement.
     pub fn verify(&self) -> Result<ChainState, LedgerError> {
-        verify_dir(&self.dir)
+        match verify_dir(&self.dir) {
+            Ok(state) => Ok(state),
+            Err(err) => Err(err),
+        }
     }
 
     /// Read all persisted gap markers.
@@ -227,14 +246,14 @@ impl QueryLedger {
             let _first: u64 = rest.parse().map_err(|_| LedgerError::Malformed {
                 file: name.to_string(),
             })?;
-            let bytes = fs::read(e.path())?;
+            let bytes = read_regular_file(&e.path())?;
             let mut c = Cur { b: &bytes, i: 0 };
             c.eat("{\"missing_first_seq\":").ok_or_else(malformed)?;
             let f = c.u().ok_or_else(malformed)?;
             c.eat(",\"missing_last_seq\":").ok_or_else(malformed)?;
             let l = c.u().ok_or_else(malformed)?;
             c.eat("}").ok_or_else(malformed)?;
-            if c.i != bytes.len() {
+            if c.i != bytes.len() || l < f {
                 return Err(LedgerError::Malformed {
                     file: name.to_string(),
                 });
@@ -266,7 +285,7 @@ impl QueryLedger {
                 continue;
             }
             let agg_path = self.dir.join(format!("{}.agg", b.digest));
-            if !agg_path.exists() {
+            if !regular_file_exists(&agg_path)? {
                 return Err(LedgerError::MissingAgg {
                     batch: b.digest.clone(),
                 });
@@ -346,9 +365,40 @@ struct LoadedBatch {
     records: Vec<Descriptor>,
 }
 
+/// Check via `symlink_metadata` that `path` exists as a regular file, failing
+/// closed on symlinks or non-regular files.
+fn regular_file_exists(path: &Path) -> Result<bool, LedgerError> {
+    match fs::symlink_metadata(path) {
+        Ok(m) if m.is_file() => Ok(true),
+        Ok(m) => Err(LedgerError::Io(format!(
+            "refusing {} at {}",
+            if m.file_type().is_symlink() {
+                "symlink"
+            } else {
+                "non-regular file"
+            },
+            path.display()
+        ))),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(false),
+        Err(e) => Err(e.into()),
+    }
+}
+
+/// Read `path` after verifying via `symlink_metadata` that it is a regular
+/// file (failing closed on symlinks, non-regular files, or missing files).
+fn read_regular_file(path: &Path) -> Result<Vec<u8>, LedgerError> {
+    if !regular_file_exists(path)? {
+        return Err(LedgerError::Io(format!(
+            "missing regular file at {}",
+            path.display()
+        )));
+    }
+    fs::read(path).map_err(Into::into)
+}
+
 fn read_chain_state(dir: &Path) -> Result<ChainState, LedgerError> {
     let path = dir.join("chain.json");
-    if !path.exists() {
+    if !regular_file_exists(&path)? {
         return Ok(ChainState {
             head: GENESIS.to_string(),
             tail: GENESIS.to_string(),
@@ -442,7 +492,7 @@ fn list_batch_files(dir: &Path) -> Result<Vec<(String, PathBuf)>, LedgerError> {
 fn load_batches(dir: &Path) -> Result<Vec<LoadedBatch>, LedgerError> {
     let mut out = Vec::new();
     for (digest, path) in list_batch_files(dir)? {
-        let bytes = fs::read(&path)?;
+        let bytes = read_regular_file(&path)?;
         let actual = crate::canon::sha512_hex32(&bytes);
         if actual != digest {
             return Err(LedgerError::DigestMismatch {
@@ -539,7 +589,7 @@ fn verify_dir(dir: &Path) -> Result<ChainState, LedgerError> {
             });
         }
         let agg_path = dir.join(format!("{batch}.agg"));
-        if !agg_path.exists() {
+        if !regular_file_exists(&agg_path)? {
             return Err(LedgerError::MissingAgg {
                 batch: batch.clone(),
             });
@@ -629,12 +679,12 @@ fn recover_orphans(dir: &Path) -> Result<(), LedgerError> {
     for d in &moved {
         for ext in ["json", "agg"] {
             let src = dir.join(format!("{d}.{ext}"));
-            if !src.exists() {
+            if !regular_file_exists(&src)? {
                 continue;
             }
             let mut dst = q.join(format!("{d}.{ext}"));
             let mut n = 1;
-            while dst.exists() {
+            while regular_file_exists(&dst)? {
                 dst = q.join(format!("{d}.{ext}.{n}"));
                 n += 1;
             }

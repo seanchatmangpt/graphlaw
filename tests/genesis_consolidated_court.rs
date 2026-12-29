@@ -910,7 +910,7 @@ mod rust {
     use graphlaw::law::LawState;
 
     #[test]
-    fn rdfc10_sha512_produces_86_char_ni_digest_without_blake3() {
+    fn rdfc10_sha512_produces_86_char_ni_digest_sha512_only() {
         let ttl = std::fs::read(GENESIS_TTL).expect("read genesis.ttl");
         let state = LawState::parse(&ttl, Dialect::Turtle, None).expect("parse genesis.ttl");
         let (canon, ni) = try_canonicalize_sha512(state.dataset()).expect("canonicalize");

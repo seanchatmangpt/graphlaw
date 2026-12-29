@@ -11,7 +11,7 @@ step() { local n="$1"; shift; "$@"; local rc=$?; echo "STEP $n rc=$rc"; [ $rc -e
 if [ "${1:-}" != "--check" ]; then
   step chain-precheck bash scripts/receipt_chain_sync.sh --check
   # Receipt chain sidecar targets SHA-512 ABI v2 (receipts/CHAIN.sha512); allow only chain sidecar diffs.
-  [ -z "$(git status --porcelain receipts/ | grep -vE 'CHAIN\.(blake3|sha512)')" ] \
+  [ -z "$(git status --porcelain receipts/ | grep -vE 'CHAIN\.sha512')" ] \
     || { echo "REGEN-PINS-REFUSED(receipts): untracked/modified receipts/ files; review before chaining" >&2; exit 1; }
   step registry-write cargo run --locked --features abi --bin graphlaw-registry -- --write
   step wasm-build bash scripts/wasm_local_build.sh

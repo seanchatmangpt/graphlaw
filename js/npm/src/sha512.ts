@@ -7,6 +7,7 @@ const SHA512_BYTE_LENGTH = 64;
 const SHA512_HEX_LENGTH = 128;
 const SHA512_PREFIX = "sha512:";
 const LOWERCASE_HEX_RE = /^[0-9a-f]{128}$/;
+const ALL_ZERO_SHA512_HEX = "0".repeat(SHA512_HEX_LENGTH);
 
 const HEX_TABLE: readonly string[] = Array.from({ length: 256 }, (_, i) =>
   i.toString(16).padStart(2, "0")
@@ -66,8 +67,8 @@ export async function sha512Tag(data: Uint8Array): Promise<string> {
 }
 
 /**
- * Assert that `tag` is a canonical `sha512:<128 lowercase hex>` digest tag.
- * Throws Error on missing prefix, wrong length, or non-lowercase hex characters.
+ * Assert that `tag` is a canonical non-zero `sha512:<128 lowercase hex>` digest tag.
+ * Throws Error on missing prefix, wrong length, non-lowercase hex characters, or all-zero digest.
  */
 export function assertSha512Tag(tag: string): void {
   if (typeof tag !== "string") {
@@ -84,5 +85,8 @@ export function assertSha512Tag(tag: string): void {
   }
   if (!LOWERCASE_HEX_RE.test(hex)) {
     throw new Error("Invalid digest tag: digest must be lowercase hexadecimal");
+  }
+  if (hex === ALL_ZERO_SHA512_HEX) {
+    throw new Error("Invalid digest tag: all-zero digest is forbidden");
   }
 }

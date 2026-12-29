@@ -13,8 +13,6 @@ Ledger of every hand-written file under `graphlaw_ex/lib`. Projections are liste
 | lib/graphlaw_ex/pool.ex | instance pool |
 | lib/graphlaw_ex/pool/leases.ex | lease bookkeeping |
 | lib/graphlaw_ex/engine_load.ex | engine artifact loading and pin check |
-| lib/graphlaw_ex/blake3.ex | blake3 binding |
-| lib/graphlaw_ex/engine_load/blake3.ex | blake3 for engine load |
 | lib/graphlaw_ex/application.ex | OTP supervision tree |
 | lib/graphlaw_ex/kill_switch.ex | runtime kill switch |
 | lib/graphlaw_ex/kill_switch/server.ex | supervised kill-switch restore and serialized install |

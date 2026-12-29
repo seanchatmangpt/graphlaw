@@ -18,8 +18,8 @@ defmodule GraphlawEx.Model.Receipt do
   - `:revision` (`string`), required: Backend authority revision.
   - `:added` (`integer`), required: Quads added by the step.
   - `:lease_id` (`string`), nullable: Lease id when the step ran under a lease.
-  - `:plan_blake3` (`string`), nullable: Plan digest for plan steps (ABI v1 legacy field name; engine `graphlaw::law::Receipt` uses `plan_sha512` under ABI v2, pending coordinated Elixir+test cutover).
-  - `:subject_blake3` (`string`), nullable: Digest of the external subject, when bound (ABI v1 legacy field name; engine `graphlaw::law::Receipt` uses `subject_sha512` under ABI v2, pending coordinated Elixir+test cutover).
+  - `:plan_sha512` (`string`), nullable: Plan digest for plan steps.
+  - `:subject_sha512` (`string`), nullable: Digest of the external subject, when bound.
 
   `from_map/1` never raises and `to_map/1` re-emits unknown keys, so a decoded value round-trips.
   A decoded model is an observation and grants no authority.
@@ -37,9 +37,8 @@ defmodule GraphlawEx.Model.Receipt do
     :revision,
     :added,
     :lease_id,
-    # ABI v1 legacy digest field names; keep until coordinated Elixir+test cutover to `plan_sha512` / `subject_sha512`.
-    :plan_blake3,
-    :subject_blake3,
+    :plan_sha512,
+    :subject_sha512,
     extra: %{}
   ]
 
@@ -51,8 +50,8 @@ defmodule GraphlawEx.Model.Receipt do
           revision: String.t() | nil,
           added: integer() | nil,
           lease_id: String.t() | nil,
-          plan_blake3: String.t() | nil,
-          subject_blake3: String.t() | nil,
+          plan_sha512: String.t() | nil,
+          subject_sha512: String.t() | nil,
           extra: %{optional(String.t()) => term()}
         }
 
@@ -64,8 +63,8 @@ defmodule GraphlawEx.Model.Receipt do
     "revision",
     "added",
     "lease_id",
-    "plan_blake3",
-    "subject_blake3"
+    "plan_sha512",
+    "subject_sha512"
   ]
 
   @required ["parent", "child", "step", "authority", "revision", "added"]
@@ -82,8 +81,8 @@ defmodule GraphlawEx.Model.Receipt do
     %{name: "revision", type: "string", required: true, nullable: false},
     %{name: "added", type: "integer", required: true, nullable: false},
     %{name: "lease_id", type: "string", required: false, nullable: true},
-    %{name: "plan_blake3", type: "string", required: false, nullable: true},
-    %{name: "subject_blake3", type: "string", required: false, nullable: true}
+    %{name: "plan_sha512", type: "string", required: false, nullable: true},
+    %{name: "subject_sha512", type: "string", required: false, nullable: true}
   ]
 
   @doc "Field introspection (name, registry type, required, nullable), in registry order."
@@ -110,8 +109,8 @@ defmodule GraphlawEx.Model.Receipt do
       revision: Map.get(wire, "revision"),
       added: Map.get(wire, "added"),
       lease_id: Map.get(wire, "lease_id"),
-      plan_blake3: Map.get(wire, "plan_blake3"),
-      subject_blake3: Map.get(wire, "subject_blake3"),
+      plan_sha512: Map.get(wire, "plan_sha512"),
+      subject_sha512: Map.get(wire, "subject_sha512"),
       extra: Map.drop(wire, @keys)
     }
   end
@@ -133,8 +132,8 @@ defmodule GraphlawEx.Model.Receipt do
         "revision",
         "added",
         "lease_id",
-        "plan_blake3",
-        "subject_blake3"
+        "plan_sha512",
+        "subject_sha512"
       ]
       |> Enum.zip([
         model.parent,
@@ -144,8 +143,8 @@ defmodule GraphlawEx.Model.Receipt do
         model.revision,
         model.added,
         model.lease_id,
-        model.plan_blake3,
-        model.subject_blake3
+        model.plan_sha512,
+        model.subject_sha512
       ])
       |> Enum.reject(fn {k, v} -> is_nil(v) and k not in @required end)
       |> Map.new()

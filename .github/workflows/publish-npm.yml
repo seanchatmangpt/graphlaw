@@ -40,7 +40,7 @@ jobs:
   # the validate job IS locally reproducible (build, digest check, npm test,
   # npm pack). Not an expected-red job; red means version drift or digest drift.
   validate:
-    name: validate and pack (version + blake3 digest gates)
+    name: validate and pack (version + sha512 digest gates)
     # HOLD semantics mirror release.yml: while the repository variable
     # RELEASE_HOLD is `true`, nothing runs (nothing is validated or published).
     # Job-level guard (rather than release.yml's step-level env check) is the
@@ -55,7 +55,7 @@ jobs:
       version: ${{ steps.versions.outputs.version }}
       artifact_name: ${{ steps.pack.outputs.artifact_name }}
       tarball: ${{ steps.pack.outputs.tarball }}
-      blake3: ${{ steps.pack.outputs.blake3 }}
+      sha512: ${{ steps.pack.outputs.sha512 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -70,10 +70,6 @@ jobs:
         with:
           toolchain: 1.98.0
           targets: wasm32-wasip1
-      # BLAKE3 digests (priv/graphlaw.wasm.blake3 pin + tarball digest) are
-      # computed with b3sum; Node crypto has no blake3. This job has rust.
-      - name: Install b3sum (cargo install b3sum --locked)
-        run: cargo install b3sum --locked
 
       - name: Verify tag matches package and crate versions (fail closed)
         id: versions
@@ -101,7 +97,7 @@ jobs:
           fi
           echo "version=$crate_ver" >> "$GITHUB_OUTPUT"
 
-      - name: Verify committed artifact bytes against the pinned blake3 (byte authority)
+      - name: Verify committed artifact bytes against the pinned sha512 (byte authority)
         run: |
           set -euo pipefail
           # The committed priv/graphlaw.wasm IS the courted artifact: the pin
@@ -112,10 +108,19 @@ jobs:
           # toolchain + duckdb-wasi archive (js.yml carries that gate for
           # main pushes). Integrity = bytes == pin; the npm integrity court
           # re-verifies artifact bytes == artifact-meta after the copy.
-          committed=$(b3sum priv/graphlaw.wasm | cut -d' ' -f1)
-          expected=$(cut -d' ' -f1 priv/graphlaw.wasm.blake3)
+          [ -f priv/graphlaw.wasm.sha512 ] || { echo "ERROR: missing pin file priv/graphlaw.wasm.sha512" >&2; exit 1; }
+          committed=$(sha512sum priv/graphlaw.wasm | cut -d' ' -f1)
+          expected=$(cut -d' ' -f1 priv/graphlaw.wasm.sha512)
           echo "committed artifact: $committed"
           echo "pin file:           $expected"
+          if [ -z "$committed" ] || ! [[ "$committed" =~ ^[0-9a-f]{128}$ ]] || [[ "$committed" =~ ^0+$ ]]; then
+            echo "ERROR: invalid committed artifact sha512 digest (empty, malformed, or all-zero)" >&2
+            exit 1
+          fi
+          if [ -z "$expected" ] || ! [[ "$expected" =~ ^[0-9a-f]{128}$ ]] || [[ "$expected" =~ ^0+$ ]]; then
+            echo "ERROR: invalid pinned sha512 digest in priv/graphlaw.wasm.sha512 (empty, malformed, or all-zero)" >&2
+            exit 1
+          fi
           [ "$committed" = "$expected" ] || { echo "ERROR: committed artifact drifted from pin; repin via the documented flow" >&2; exit 1; }
 
       - name: Install, build, and test the npm package
@@ -143,11 +148,11 @@ jobs:
             echo "tarball drift: two packs of the same tree differ in file list" >&2
             exit 1
           fi
-          sha=$(b3sum "$tgz" | cut -d' ' -f1)
-          echo "blake3 of $tgz: $sha"
+          sha=$(sha512sum "$tgz" | cut -d' ' -f1)
+          echo "sha512 of $tgz: $sha"
           echo "artifact_name=npm-tarball-${{ github.run_id }}" >> "$GITHUB_OUTPUT"
           echo "tarball=$tgz" >> "$GITHUB_OUTPUT"
-          echo "blake3=$sha" >> "$GITHUB_OUTPUT"
+          echo "sha512=$sha" >> "$GITHUB_OUTPUT"
 
       - name: Upload tarball artifact
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -181,30 +186,26 @@ jobs:
       - name: Upgrade npm to Trusted-Publishing-capable version (>= 11.5.1)
         run: npm install -g npm@latest
 
-      # b3sum re-verification below. This job has no rust setup, so add the
-      # toolchain (minimal profile is enough) and install b3sum from crates.io.
-      - uses: dtolnay/rust-toolchain@02cb101ec7c40f2c49e1d9714d64511d8e1b74de # master
-        with:
-          toolchain: stable
-      - name: Install b3sum (cargo install b3sum --locked)
-        run: cargo install b3sum --locked
-
       - name: Download validated tarball
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: ${{ needs.validate.outputs.artifact_name }}
           path: dist
 
-      - name: Re-verify tarball blake3
+      - name: Re-verify tarball sha512
         env:
-          EXPECTED_BLAKE3: ${{ needs.validate.outputs.blake3 }}
+          EXPECTED_SHA512: ${{ needs.validate.outputs.sha512 }}
           TARBALL: ${{ needs.validate.outputs.tarball }}
         run: |
           set -euo pipefail
           [ -f "dist/$TARBALL" ] || { echo "tarball missing: dist/$TARBALL" >&2; exit 1; }
-          got=$(b3sum "dist/$TARBALL" | cut -d' ' -f1)
-          if [ "$got" != "$EXPECTED_BLAKE3" ]; then
-            echo "blake3 mismatch across jobs: $got != $EXPECTED_BLAKE3" >&2
+          if [ -z "$EXPECTED_SHA512" ] || ! [[ "$EXPECTED_SHA512" =~ ^[0-9a-f]{128}$ ]] || [[ "$EXPECTED_SHA512" =~ ^0+$ ]]; then
+            echo "invalid expected sha512 digest: $EXPECTED_SHA512" >&2
+            exit 1
+          fi
+          got=$(sha512sum "dist/$TARBALL" | cut -d' ' -f1)
+          if [ "$got" != "$EXPECTED_SHA512" ]; then
+            echo "sha512 mismatch across jobs: $got != $EXPECTED_SHA512" >&2
             exit 1
           fi
 

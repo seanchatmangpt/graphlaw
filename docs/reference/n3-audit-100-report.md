@@ -377,7 +377,7 @@ filing's verification died.
 - /Users/sac/graphlaw/Cargo.toml:17 — proof half and vendored tests execute
   under zero rungs — why: verifier died.
 - tests/registry_artifacts.rs:640 — no default gate verifies the
-  ARTIFACTS.blake3 wasm row — why: line citations reproduce but two
+  ARTIFACTS.blake3 wasm row (historical ABI v1; retired under 0xE820) — why: line citations reproduce but two
   load-bearing universal claims fail independent re-derivation.
 - tests/corpus_conformance.rs:78 — .nt asset routed against the dialect law
   — why: verifier died.
@@ -395,7 +395,7 @@ filing's verification died.
 - src/bin/n3_derive.rs:40 — pinned authority's proof surface under zero
   rungs — why: verifier died.
 - tests/registry_artifacts.rs:639 — wasm digest court env-gated — why:
-  evidence reproduces (grep GRAPHLAW_REQUIRE_WASM_PIN = 0; blake3-vs-row
+  evidence reproduces (grep GRAPHLAW_REQUIRE_WASM_PIN = 0; blake3-vs-row [historical ABI v1; retired under 0xE820]
   check is env-gated, not absent); remaining why truncated in payload.
 - target/wasm32-wasip1/wasm/graphlaw_wasm.wasm:305 — staged wasm lacks the
   typed N3 Fuse arm — why: verifier died.
@@ -449,7 +449,7 @@ A3. The packet-4 stdio runner (src/bin/graphlaw_run_eh.rs): frame
     truncation/zero-length/oversized-prefix handling, and a packet-4 vs
     n3_derive differential on the same N3 document — unowned.
 A4. Receipt-chain flow: whether receipt_chain_sync.sh verifies the per-file
-    blake3 digests it claims, and whether src/receipt_chain.rs is wired into
+    blake3 digests it claims (historical ABI v1; retired under 0xE820), and whether src/receipt_chain.rs is wired into
     the N3 flow at all (CLAUDE.md flags chaining as not-yet-serialized).
 A5. Blackbox Python courts (tests_py/test_blackbox_ops.py,
     test_ubo_sanctions.py): exit-code consistency with the n3_derive

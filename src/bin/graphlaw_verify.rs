@@ -104,7 +104,9 @@ fn subject_key(dir: &Path, given: Option<String>) -> Result<String, String> {
     let mut names = Vec::new();
     for e in std::fs::read_dir(dir).map_err(|e| format!("{}: {e}", dir.display()))? {
         let e = e.map_err(|e| e.to_string())?;
-        if e.path().is_dir() {
+        let p = e.path();
+        let m = std::fs::symlink_metadata(&p).map_err(|err| format!("{}: {err}", p.display()))?;
+        if !m.file_type().is_symlink() && m.file_type().is_dir() {
             names.push(e.file_name().to_string_lossy().into_owned());
         }
     }
@@ -182,7 +184,9 @@ fn run(a: Args) -> Result<ExitCode, String> {
             && s.step == r.step
             && s.authority == r.authority
             && s.added == r.added
-            && s.plan_sha512 == r.plan_sha512;
+            && s.lease_id == r.lease_id
+            && s.plan_sha512 == r.plan_sha512
+            && s.subject_sha512 == r.subject_sha512;
         if !same {
             return Ok(refused(
                 "ReceiptMismatch",

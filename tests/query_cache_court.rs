@@ -278,7 +278,11 @@ fn parquet_view_registration_bumps() {
     assert!(!stored.cached);
     // A failing registration must still leave the cache untouched.
     let before = cache_epoch(&db);
-    let _ = db.register_parquet_view("nope_v", "/nonexistent/path/*.parquet", false);
+    assert!(
+        db.register_parquet_view("nope_v", "/nonexistent/path/*.parquet", false)
+            .is_err(),
+        "register_parquet_view must fail on missing path"
+    );
     // Registration with a real (missing) file fails at DuckDB; whether the
     // bump fired must not matter because no cached entry may survive a
     // mutating surface change — pin the successful-path bump with a real

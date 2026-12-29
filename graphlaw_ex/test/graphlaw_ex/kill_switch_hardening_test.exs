@@ -12,7 +12,7 @@ defmodule GraphlawEx.KillSwitchHardeningTest do
   alias GraphlawEx.KillSwitch.{Server, Store}
 
   @key_id "ops-2026"
-  @digest String.duplicate("ab", 32)
+  @digest "sha512:" <> String.duplicate("ab", 64)
 
   # Propagation target: a real function that reports to a named process.
   def propagate(doc), do: send(:ks_hardening_test, {:propagated, doc})
@@ -54,9 +54,9 @@ defmodule GraphlawEx.KillSwitchHardeningTest do
     assert {:error, %GraphlawEx.Refusal{code: :lease_revoked}} = KillSwitch.check(@digest)
 
     assert {:error, %GraphlawEx.Refusal{code: :lease_revoked}} =
-             KillSwitch.check(String.upcase(@digest))
+             KillSwitch.check("sha512:" <> String.upcase(String.duplicate("ab", 64)))
 
-    assert :ok = KillSwitch.check(String.duplicate("cd", 32))
+    assert :ok = KillSwitch.check("sha512:" <> String.duplicate("cd", 64))
   end
 
   test "persist failure keeps docs == durable docs and an identical retry persists",

@@ -114,7 +114,8 @@ defmodule GraphlawEx.Config do
   defp check_entry({:kill_switch_path, value}),
     do: ["`:kill_switch_path` must be a non-empty string path, got #{inspect(value)}"]
 
-  defp check_entry({key, value}) when key in [:allow_caller_keys, :kill_switch_test_mode] do
+  defp check_entry({key, value})
+       when key in [:allow_caller_keys, :allow_unpinned, :kill_switch_test_mode] do
     if is_boolean(value),
       do: [],
       else: ["`#{inspect(key)}` must be true or false, got #{inspect(value)}"]

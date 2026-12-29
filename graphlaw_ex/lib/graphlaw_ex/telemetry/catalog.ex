@@ -38,7 +38,8 @@ defmodule GraphlawEx.Telemetry.Catalog do
   @typedoc "Per-key redaction policy."
   @type redact_as :: :plain | :digest | :server | :reason | :stacktrace | :span_context
 
-  @max_plain_bytes 128
+  # Must fit 135-byte ABI v2 `sha512:<128 lowercase hex>` digests without silent truncation/drop.
+  @max_plain_bytes 160
 
   @key_policy %{
     # sensitive

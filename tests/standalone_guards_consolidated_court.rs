@@ -183,11 +183,12 @@ mod pccf_surface {
     use graphlaw::pccf::{
         ENGINE_2_CHARITABLE_DIRECT, FLAG_CWA_170F8_VALID, FLAG_NON_DAF_VERIFIED,
         FLAG_PL119_21_APPLIED, FLAG_ZERO_CUSTODY, OFF_ADMISSIBLE_DEDUCTION_CENTS,
-        OFF_CWA_ISSUED_EPOCH, OFF_ENGINE_PROFILE, OFF_FLOOR_HAIRCUT_CENTS, OFF_ORIGINATED_CENTS,
-        OFF_PLATFORM_FEE_CENTS, OFF_RECEIPT_PROFILE, OFF_RETURN_CUTOFF_EPOCH, OFF_SETTLED_CENTS,
-        OFF_STATUTORY_FLAGS, PCCF_CACHE_LINE, PCCF_LEN, Pccf, PccfRefusal,
-        RECEIPT_PROFILE_SHA512_PHASE0, RETIRED_PCCF_V1_LEN, parse_pccf, seal_pccf_v2,
-        verify_pccf_v2,
+        OFF_CARRYFORWARD_CENTS, OFF_CWA_ISSUED_EPOCH, OFF_ENGINE_PROFILE, OFF_FLOOR_HAIRCUT_CENTS,
+        OFF_LADDER, OFF_ODRL_POLICY_HASH, OFF_OID_ARC_TAIL, OFF_ORIGINATED_CENTS,
+        OFF_P28_SIL_LEASE_ID, OFF_PLATFORM_FEE_CENTS, OFF_RECEIPT_PROFILE,
+        OFF_RETURN_CUTOFF_EPOCH, OFF_SETTLED_CENTS, OFF_STATUTORY_FLAGS, PCCF_CACHE_LINE,
+        PCCF_LADDER_LEN, PCCF_LEN, Pccf, PccfRefusal, RECEIPT_PROFILE_SHA512_PHASE0,
+        RETIRED_PCCF_V1_LEN, parse_pccf, seal_pccf_v2, verify_pccf_v2,
     };
 
     const SRC: &str = include_str!("../src/pccf.rs");
@@ -228,6 +229,7 @@ mod pccf_surface {
     #[test]
     fn seal_and_verify_12_cache_line_pccf_v2_c3_envelope_and_1bit_tamper() {
         let mut frame = Pccf::default();
+        frame.raw[OFF_LADDER..OFF_LADDER + PCCF_LADDER_LEN].fill(0x11);
         frame.raw[OFF_ENGINE_PROFILE] = ENGINE_2_CHARITABLE_DIRECT;
         frame.raw[OFF_RECEIPT_PROFILE] = RECEIPT_PROFILE_SHA512_PHASE0;
         let flags = FLAG_PL119_21_APPLIED
@@ -236,21 +238,26 @@ mod pccf_surface {
             | FLAG_ZERO_CUSTODY;
         frame.raw[OFF_STATUTORY_FLAGS..OFF_STATUTORY_FLAGS + 2]
             .copy_from_slice(&flags.to_le_bytes());
+        frame.raw[OFF_OID_ARC_TAIL..OFF_OID_ARC_TAIL + 16].fill(0x22);
         // Worked GW-C3-01 example: $2,000,000 cash -> $100,000 floor, $1,900,000 admissible, $0 fee
         frame.raw[OFF_ORIGINATED_CENTS..OFF_ORIGINATED_CENTS + 16]
             .copy_from_slice(&200_000_000u128.to_le_bytes());
         frame.raw[OFF_SETTLED_CENTS..OFF_SETTLED_CENTS + 16]
-            .copy_from_slice(&200_000_000u128.to_le_bytes());
+            .copy_from_slice(&0u128.to_le_bytes());
         frame.raw[OFF_PLATFORM_FEE_CENTS..OFF_PLATFORM_FEE_CENTS + 8]
             .copy_from_slice(&0u64.to_le_bytes());
         frame.raw[OFF_FLOOR_HAIRCUT_CENTS..OFF_FLOOR_HAIRCUT_CENTS + 8]
             .copy_from_slice(&10_000_000u64.to_le_bytes());
         frame.raw[OFF_ADMISSIBLE_DEDUCTION_CENTS..OFF_ADMISSIBLE_DEDUCTION_CENTS + 8]
             .copy_from_slice(&190_000_000u64.to_le_bytes());
+        frame.raw[OFF_CARRYFORWARD_CENTS..OFF_CARRYFORWARD_CENTS + 8]
+            .copy_from_slice(&0u64.to_le_bytes());
         frame.raw[OFF_CWA_ISSUED_EPOCH..OFF_CWA_ISSUED_EPOCH + 8]
             .copy_from_slice(&1_797_379_200i64.to_le_bytes());
         frame.raw[OFF_RETURN_CUTOFF_EPOCH..OFF_RETURN_CUTOFF_EPOCH + 8]
             .copy_from_slice(&1_807_747_200i64.to_le_bytes());
+        frame.raw[OFF_P28_SIL_LEASE_ID..OFF_P28_SIL_LEASE_ID + 16].fill(0x33);
+        frame.raw[OFF_ODRL_POLICY_HASH..OFF_ODRL_POLICY_HASH + 32].fill(0x44);
 
         seal_pccf_v2(&mut frame);
         let verified = verify_pccf_v2(&frame.raw).expect("valid 768B PccfV2 must verify");

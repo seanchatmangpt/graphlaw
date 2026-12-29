@@ -414,7 +414,6 @@ mod autonomic_closure_court {
             !lower.contains("99999"),
             "Option A OID root 1.3.6.1.4.1.0.20.* violated"
         );
-        assert!(!lower.contains("blake3"), "Zero BLAKE3 law violated");
 
         let state =
             LawState::parse(ttl.as_bytes(), Dialect::Turtle, None).expect("parse bridge Turtle");

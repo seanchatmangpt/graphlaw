@@ -39,6 +39,6 @@ defmodule GraphlawEx.EngineLoadSafetyTest do
 
   test "verify_artifact with no pin is the typed integrity refusal" do
     assert {:error, {:REFUSED_ARTIFACT_INTEGRITY, %{reason: :no_pin}}} =
-             EngineLoad.verify_artifact(@no_exports, expected_blake3: nil)
+             EngineLoad.verify_artifact(@no_exports, expected_sha512: nil)
   end
 end

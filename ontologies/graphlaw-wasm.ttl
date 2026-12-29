@@ -9,7 +9,7 @@
 #   - wasm/src/lib.rs : the verified hand-written shell (gl_ prefix, vec buffer style,
 #                       packed-u64 return, call-consumes input release, no abi-version
 #                       export, outstanding-byte cap active).
-#   - src/registry.rs : the 14 ops (wire order) and 9 refusal codes (wire order),
+#   - src/registry.rs : the 39 ops (wire order) and 28 refusal codes (wire order),
 #                       mirrored into the generated abi_meta::OPS / ERROR_CODES tables
 #                       and guarded against drift by the native test in wasm/src/lib.rs.
 #
@@ -17,10 +17,9 @@
 # verified shell; the compile-time const-asserts in wasm/src/lib.rs keep
 # graphlaw::abi the single source of truth for the limits.
 
-@prefix wja: <https://ggen.dev/ontology/wasi-json-abi#> .
+@prefix wja: <urn:uuid:844e3a43-8fc2-5096-a1f0-313d1f93ce0e#> .
 @prefix glw: <https://graphlaw.dev/wasm#> .
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
-@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
 
 glw:module a wja:WasmModule ;
     rdfs:label "graphlaw WASI module" ;
@@ -40,10 +39,29 @@ glw:module a wja:WasmModule ;
     wja:symbolSuffix "" ;
     wja:hasOp glw:op-capabilities , glw:op-sniff , glw:op-parse , glw:op-convert ,
         glw:op-canonical , glw:op-sparql , glw:op-shacl , glw:op-shex , glw:op-n3 ,
-        glw:op-entail , glw:op-datalog , glw:op-hooks , glw:op-law , glw:op-policy ;
+        glw:op-entail , glw:op-datalog , glw:op-hooks , glw:op-law , glw:op-policy ,
+        glw:op-carrier-project , glw:op-carrier-decode , glw:op-columnar-project ,
+        glw:op-columnar-read , glw:op-describe , glw:op-dataset-statistics ,
+        glw:op-sssom-parse , glw:op-sssom-serialize , glw:op-imports-closure ,
+        glw:op-iri , glw:op-datalog-evidence , glw:op-datalog-check ,
+        glw:op-datalog-strata , glw:op-n3-prove , glw:op-n3-check ,
+        glw:op-entail-report , glw:op-reason-check , glw:op-entail-explain ,
+        glw:op-shapes-lint , glw:op-shapes-profile , glw:op-shapes-rules ,
+        glw:op-shapes-compile , glw:op-shapes-emit , glw:op-shapes-import ,
+        glw:op-sparql-update ;
     wja:hasErrorCode glw:err-refused , glw:err-resource-limit , glw:err-plan-refused ,
         glw:err-receipt-required , glw:err-receipt-refused , glw:err-lease-refused ,
-        glw:err-not-admitted , glw:err-unverified-lease-refused , glw:err-policy-refused .
+        glw:err-not-admitted , glw:err-duckdb , glw:err-unverified-lease-refused ,
+        glw:err-policy-refused , glw:err-carrier-refused ,
+        glw:err-carrier-unsupported-codec , glw:err-n3-proof-invalid ,
+        glw:err-entail-inconsistent , glw:err-reasoner-unsatisfiable ,
+        glw:err-reasoner-undecided , glw:err-explain-not-derived ,
+        glw:err-explain-existential , glw:err-explain-backward-disagreement ,
+        glw:err-explain-unchecked , glw:err-sparql-update-load-refused ,
+        glw:err-sparql-update-service-refused , glw:err-shapes-schema-compile-refused ,
+        glw:err-shapes-schema-namespace-refused , glw:err-shapes-schema-shapes-refused ,
+        glw:err-shapes-schema-emit-refused , glw:err-shapes-schema-import-refused ,
+        glw:err-fuse .
 
 # Ops, in wire order (= src/registry.rs OPS order).
 glw:op-capabilities a wja:Op ; wja:opName "capabilities" ; wja:opOrder 1 .
@@ -60,6 +78,31 @@ glw:op-datalog a wja:Op ; wja:opName "datalog" ; wja:opOrder 11 .
 glw:op-hooks a wja:Op ; wja:opName "hooks" ; wja:opOrder 12 .
 glw:op-law a wja:Op ; wja:opName "law" ; wja:opOrder 13 .
 glw:op-policy a wja:Op ; wja:opName "policy" ; wja:opOrder 14 .
+glw:op-carrier-project a wja:Op ; wja:opName "carrier_project" ; wja:opOrder 15 .
+glw:op-carrier-decode a wja:Op ; wja:opName "carrier_decode" ; wja:opOrder 16 .
+glw:op-columnar-project a wja:Op ; wja:opName "columnar_project" ; wja:opOrder 17 .
+glw:op-columnar-read a wja:Op ; wja:opName "columnar_read" ; wja:opOrder 18 .
+glw:op-describe a wja:Op ; wja:opName "describe" ; wja:opOrder 19 .
+glw:op-dataset-statistics a wja:Op ; wja:opName "dataset_statistics" ; wja:opOrder 20 .
+glw:op-sssom-parse a wja:Op ; wja:opName "sssom_parse" ; wja:opOrder 21 .
+glw:op-sssom-serialize a wja:Op ; wja:opName "sssom_serialize" ; wja:opOrder 22 .
+glw:op-imports-closure a wja:Op ; wja:opName "imports_closure" ; wja:opOrder 23 .
+glw:op-iri a wja:Op ; wja:opName "iri" ; wja:opOrder 24 .
+glw:op-datalog-evidence a wja:Op ; wja:opName "datalog_evidence" ; wja:opOrder 25 .
+glw:op-datalog-check a wja:Op ; wja:opName "datalog_check" ; wja:opOrder 26 .
+glw:op-datalog-strata a wja:Op ; wja:opName "datalog_strata" ; wja:opOrder 27 .
+glw:op-n3-prove a wja:Op ; wja:opName "n3_prove" ; wja:opOrder 28 .
+glw:op-n3-check a wja:Op ; wja:opName "n3_check" ; wja:opOrder 29 .
+glw:op-entail-report a wja:Op ; wja:opName "entail_report" ; wja:opOrder 30 .
+glw:op-reason-check a wja:Op ; wja:opName "reason_check" ; wja:opOrder 31 .
+glw:op-entail-explain a wja:Op ; wja:opName "entail_explain" ; wja:opOrder 32 .
+glw:op-shapes-lint a wja:Op ; wja:opName "shapes_lint" ; wja:opOrder 33 .
+glw:op-shapes-profile a wja:Op ; wja:opName "shapes_profile" ; wja:opOrder 34 .
+glw:op-shapes-rules a wja:Op ; wja:opName "shapes_rules" ; wja:opOrder 35 .
+glw:op-shapes-compile a wja:Op ; wja:opName "shapes_compile" ; wja:opOrder 36 .
+glw:op-shapes-emit a wja:Op ; wja:opName "shapes_emit" ; wja:opOrder 37 .
+glw:op-shapes-import a wja:Op ; wja:opName "shapes_import" ; wja:opOrder 38 .
+glw:op-sparql-update a wja:Op ; wja:opName "sparql_update" ; wja:opOrder 39 .
 
 # Refusal codes, in wire order (= src/registry.rs REFUSAL_CODES order).
 glw:err-refused a wja:ErrorCode ; wja:codeName "Refused" ; wja:codeOrder 1 .
@@ -69,5 +112,24 @@ glw:err-receipt-required a wja:ErrorCode ; wja:codeName "ReceiptRequired" ; wja:
 glw:err-receipt-refused a wja:ErrorCode ; wja:codeName "ReceiptRefused" ; wja:codeOrder 5 .
 glw:err-lease-refused a wja:ErrorCode ; wja:codeName "LeaseRefused" ; wja:codeOrder 6 .
 glw:err-not-admitted a wja:ErrorCode ; wja:codeName "NotAdmitted" ; wja:codeOrder 7 .
-glw:err-unverified-lease-refused a wja:ErrorCode ; wja:codeName "UnverifiedLeaseRefused" ; wja:codeOrder 8 .
-glw:err-policy-refused a wja:ErrorCode ; wja:codeName "PolicyRefused" ; wja:codeOrder 9 .
+glw:err-duckdb a wja:ErrorCode ; wja:codeName "DuckDb" ; wja:codeOrder 8 .
+glw:err-unverified-lease-refused a wja:ErrorCode ; wja:codeName "UnverifiedLeaseRefused" ; wja:codeOrder 9 .
+glw:err-policy-refused a wja:ErrorCode ; wja:codeName "PolicyRefused" ; wja:codeOrder 10 .
+glw:err-carrier-refused a wja:ErrorCode ; wja:codeName "CarrierRefused" ; wja:codeOrder 11 .
+glw:err-carrier-unsupported-codec a wja:ErrorCode ; wja:codeName "CarrierUnsupportedCodec" ; wja:codeOrder 12 .
+glw:err-n3-proof-invalid a wja:ErrorCode ; wja:codeName "N3-PROOF-INVALID" ; wja:codeOrder 13 .
+glw:err-entail-inconsistent a wja:ErrorCode ; wja:codeName "ENTAIL-INCONSISTENT" ; wja:codeOrder 14 .
+glw:err-reasoner-unsatisfiable a wja:ErrorCode ; wja:codeName "REASONER-UNSATISFIABLE" ; wja:codeOrder 15 .
+glw:err-reasoner-undecided a wja:ErrorCode ; wja:codeName "REASONER-UNDECIDED" ; wja:codeOrder 16 .
+glw:err-explain-not-derived a wja:ErrorCode ; wja:codeName "EXPLAIN-NOT-DERIVED" ; wja:codeOrder 17 .
+glw:err-explain-existential a wja:ErrorCode ; wja:codeName "EXPLAIN-EXISTENTIAL" ; wja:codeOrder 18 .
+glw:err-explain-backward-disagreement a wja:ErrorCode ; wja:codeName "EXPLAIN-BACKWARD-DISAGREEMENT" ; wja:codeOrder 19 .
+glw:err-explain-unchecked a wja:ErrorCode ; wja:codeName "EXPLAIN-UNCHECKED" ; wja:codeOrder 20 .
+glw:err-sparql-update-load-refused a wja:ErrorCode ; wja:codeName "SparqlUpdateLoadRefused" ; wja:codeOrder 21 .
+glw:err-sparql-update-service-refused a wja:ErrorCode ; wja:codeName "SparqlUpdateServiceRefused" ; wja:codeOrder 22 .
+glw:err-shapes-schema-compile-refused a wja:ErrorCode ; wja:codeName "SHAPES-SCHEMA-COMPILE-REFUSED" ; wja:codeOrder 23 .
+glw:err-shapes-schema-namespace-refused a wja:ErrorCode ; wja:codeName "SHAPES-SCHEMA-NAMESPACE-REFUSED" ; wja:codeOrder 24 .
+glw:err-shapes-schema-shapes-refused a wja:ErrorCode ; wja:codeName "SHAPES-SCHEMA-SHAPES-REFUSED" ; wja:codeOrder 25 .
+glw:err-shapes-schema-emit-refused a wja:ErrorCode ; wja:codeName "SHAPES-SCHEMA-EMIT-REFUSED" ; wja:codeOrder 26 .
+glw:err-shapes-schema-import-refused a wja:ErrorCode ; wja:codeName "SHAPES-SCHEMA-IMPORT-REFUSED" ; wja:codeOrder 27 .
+glw:err-fuse a wja:ErrorCode ; wja:codeName "Fuse" ; wja:codeOrder 28 .

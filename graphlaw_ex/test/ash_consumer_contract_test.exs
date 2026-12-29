@@ -71,10 +71,10 @@ defmodule GraphlawEx.AshConsumerContractTest do
     error = Error.wrap({:error, :whatever})
     assert error.code == :REFUSED_INVALID_INPUT
     assert error.class == :unsupported
-    # Never carries term content: type tag, size and digest prefix only.
+    # Never carries term content: type tag, size and digest only.
     assert error.evidence["term_type"] == "atom"
     assert is_integer(error.evidence["term_bytes"])
-    assert error.evidence["term_sha256_prefix"] =~ ~r/\A[0-9a-f]{16}\z/
+    assert error.evidence["term_sha512"] =~ ~r/\Asha512:[0-9a-f]{128}\z/
     refute Map.has_key?(error.evidence, "raw")
   end
 
@@ -114,16 +114,16 @@ defmodule GraphlawEx.AshConsumerContractTest do
     end
   end
 
-  test "Registry digests are blake3 literals, distinct, and consistent across accessors" do
+  test "Registry digests are sha512 literals, distinct, and consistent across accessors" do
     digests = Registry.digests()
     assert Enum.sort(Map.keys(digests)) == [:receipt_surface, :registry, :surface]
 
     for {_name, d} <- digests do
-      assert d =~ ~r/\Ablake3:[0-9a-f]{64}\z/
+      assert d =~ ~r/\Asha512:[0-9a-f]{128}\z/
     end
 
     assert digests.registry == Registry.digest()
-    assert digests.registry == Registry.registry_blake3()
+    assert digests.registry == Registry.registry_sha512()
     assert digests.surface == Registry.surface_digest()
     assert digests.receipt_surface == Registry.receipt_surface_digest()
     assert digests |> Map.values() |> Enum.uniq() |> length() == 3
@@ -175,8 +175,8 @@ defmodule GraphlawEx.AshConsumerContractTest do
       "revision" => "r",
       "added" => 3,
       "lease_id" => "l",
-      "plan_blake3" => "blake3:x",
-      "subject_blake3" => "blake3:y",
+      "plan_sha512" => "sha512:" <> String.duplicate("a", 128),
+      "subject_sha512" => "sha512:" <> String.duplicate("b", 128),
       "future_key" => 1
     }
 
@@ -243,12 +243,12 @@ defmodule GraphlawEx.AshConsumerContractTest do
   end
 
   @tag :wasm
-  test "Canonical id is blake3-prefixed, order-stable, blank-node-label-stable" do
+  test "Canonical id is sha512-prefixed, order-stable, blank-node-label-stable" do
     assert {:ok, r1} = Canonical.run(data: @ab <> @cd)
     assert {:ok, r2} = Canonical.run(data: @cd <> @ab)
     assert r1.id == r2.id
-    assert "blake3:" <> hex = r1.id
-    assert hex =~ ~r/\A[0-9a-f]{64}\z/
+    assert "sha512:" <> hex = r1.id
+    assert hex =~ ~r/\A[0-9a-f]{128}\z/
     assert r1.quads == 2
 
     assert {:ok, b1} = Canonical.run(data: "_:a <https://x/p> \"v\" .")

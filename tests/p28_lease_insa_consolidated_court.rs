@@ -15,7 +15,7 @@ mod insa_chain_differential {
     //!
     //! The SAME (pn, ocel) entry stream verified under BOTH engines' fold:
     //! 1. insa's fold (`insa-proof/src/sync.rs::step`, ported byte-for-byte)
-    //! 2. graphlaw's fold (`src/receipt_chain.rs`): 99-byte frame + double-mixed fold.
+    //! 2. graphlaw's fold (`src/receipt_chain`): 131-byte frame + SHA-512 fold.
     //!
     //! Divergence honesty: the two recipes differ — heads must differ; court
     //! asserts shared properties (determinism and truncation monotonicity).
@@ -35,11 +35,12 @@ mod insa_chain_differential {
     const INSA_KAT_HEAD_HEX: &str =
         "3f542324c34b8cac1034454421fcc19239ee5896b6278d4d6befbfee3df83c7d";
 
-    /// graphlaw head over the same fixture via build_admission_frame + chain_from_frame.
+    /// graphlaw head over the same fixture via build_admission_frame + chain_from_frame (ABI v2 64-byte SHA-512).
     const GRAPHLAW_HEAD_HEX: &str =
-        "2718394373c0c7ad74de8bf404b072fa6d69ac43882791d833a0bd06d1320678";
+        "a20a45de8feba1223d484738b314d79d81ee2cae60cd47c6d09a57d646d30333d13ce8a0d99021fae43fe617a3e139edf4b3a35b42cf14ddc9722747057e6917";
 
     const GENESIS: [u8; 32] = [0u8; 32];
+    const GRAPHLAW_GENESIS: [u8; 64] = [0u8; 64];
 
     fn kat() -> [u8; 32] {
         let mut h = [0u8; 32];
@@ -56,7 +57,7 @@ mod insa_chain_differential {
         h
     }
 
-    fn hex(h: &[u8; 32]) -> String {
+    fn hex(h: &[u8]) -> String {
         h.iter().map(|b| format!("{b:02x}")).collect()
     }
 
@@ -86,10 +87,10 @@ mod insa_chain_differential {
         h
     }
 
-    fn graphlaw_fold(entries: &[(u64, u64)]) -> [u8; 32] {
-        let mut chain = GENESIS;
+    fn graphlaw_fold(entries: &[(u64, u64)]) -> [u8; 64] {
+        let mut chain = GRAPHLAW_GENESIS;
         for (i, &(pn, ocel)) in entries.iter().enumerate() {
-            let payload_hash = graphlaw::canon::sha512_32(&{
+            let payload_hash = graphlaw::canon::sha512_bytes(&{
                 let mut b = Vec::with_capacity(16);
                 b.extend_from_slice(&pn.to_be_bytes());
                 b.extend_from_slice(&ocel.to_be_bytes());
@@ -159,7 +160,8 @@ mod insa_chain_differential {
         let insa_head = insa_fold(&FIXTURE);
         let g_head = graphlaw_fold(&FIXTURE);
         assert_ne!(
-            insa_head, g_head,
+            hex(&insa_head),
+            hex(&g_head),
             "engines unexpectedly converged — different recipes must not produce \
              the same head over the same entries; investigate before trusting"
         );
@@ -333,7 +335,7 @@ FILTER(?m != ?m2) }";
     }
 
     #[test]
-    fn ontology_matches_pinned_blake3() {
+    fn ontology_matches_pinned_sha512_32() {
         if !require_ontology() {
             return;
         }

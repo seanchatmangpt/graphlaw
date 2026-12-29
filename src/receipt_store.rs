@@ -440,6 +440,22 @@ fn publish_idempotent(dir: &Path, digest: &str, ext: &str, bytes: &[u8]) -> Resu
 /// writer (possibly in another process) and are left alone by [`ReceiptStore::open`].
 const TMP_GRACE: std::time::Duration = std::time::Duration::from_secs(30);
 
+fn is_regular_file(m: &fs::Metadata) -> bool {
+    !m.file_type().is_symlink() && m.file_type().is_file()
+}
+
+fn ensure_regular_file(path: &Path) -> std::io::Result<()> {
+    let m = fs::symlink_metadata(path)?;
+    if is_regular_file(&m) {
+        Ok(())
+    } else {
+        Err(std::io::Error::new(
+            std::io::ErrorKind::InvalidInput,
+            format!("`{}` is not a regular file", path.display()),
+        ))
+    }
+}
+
 fn sweep_dir(dir: &Path, min_age: std::time::Duration) -> Result<usize, StoreError> {
     let mut removed = 0;
     for e in fs::read_dir(dir)? {
@@ -448,12 +464,12 @@ fn sweep_dir(dir: &Path, min_age: std::time::Duration) -> Result<usize, StoreErr
             continue;
         }
         // A live writer may rename/remove its temp between read_dir and stat.
-        let meta = match e.metadata() {
+        let meta = match fs::symlink_metadata(e.path()) {
             Ok(m) => m,
             Err(err) if err.kind() == std::io::ErrorKind::NotFound => continue,
             Err(err) => return Err(err.into()),
         };
-        if !meta.is_file() {
+        if !is_regular_file(&meta) {
             continue;
         }
         // Propagate real metadata errors instead of treating them as age 0;
@@ -535,6 +551,13 @@ impl ReceiptStore {
     /// a true no-op when the file already holds identical bytes.
     pub fn put(&self, receipt: &Receipt, subject_sha: &str) -> Result<String, StoreError> {
         let sd = self.subject_dir(subject_sha)?;
+        if let Ok(meta) = fs::symlink_metadata(&sd) {
+            if !meta.file_type().is_dir() {
+                return Err(StoreError::Io(
+                    "subject dir is a symlink or non-directory".to_string(),
+                ));
+            }
+        }
         fs::create_dir_all(&sd)?;
         let body = encode(receipt);
         let digest = crate::canon::sha512_hex32(body.as_bytes());
@@ -593,7 +616,8 @@ impl ReceiptStore {
         for r in &rs {
             let digest = receipt_digest(r);
             let file = format!("{digest}.sig");
-            let text = match fs::read_to_string(sd.join(&file)) {
+            let path = sd.join(&file);
+            let text = match ensure_regular_file(&path).and_then(|()| fs::read_to_string(&path)) {
                 Ok(t) => t,
                 Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
                     return Err(StoreError::Unattested { file });
@@ -613,8 +637,22 @@ impl ReceiptStore {
     /// Digests of receipts stored for `subject` (sorted); empty when none.
     pub fn list(&self, subject_sha: &str) -> Result<Vec<String>, StoreError> {
         let sd = self.subject_dir(subject_sha)?;
-        if !sd.exists() {
-            return Ok(Vec::new());
+        match fs::symlink_metadata(&sd) {
+            Ok(m) if m.is_dir() => {}
+            Ok(m) if m.file_type().is_symlink() => {
+                return Err(StoreError::Io(format!(
+                    "subject path `{}` is a symlink",
+                    sd.display()
+                )));
+            }
+            Ok(_) => {
+                return Err(StoreError::Io(format!(
+                    "subject path `{}` is not a directory",
+                    sd.display()
+                )));
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
+            Err(e) => return Err(StoreError::Io(e.to_string())),
         }
         let mut out = Vec::new();
         for e in fs::read_dir(&sd)? {
@@ -630,6 +668,11 @@ impl ReceiptStore {
     /// Re-read every receipt for `subject`, recompute digests, and check they form one
     /// linear `parent -> child` chain. Returns the receipts in chain order.
     pub fn verify(&self, subject_sha: &str) -> Result<Vec<Receipt>, StoreError> {
+        if subject_sha.is_empty() {
+            return Err(StoreError::Malformed {
+                file: String::from("subject"),
+            });
+        }
         chain(self.load(subject_sha)?)
     }
 
@@ -640,6 +683,11 @@ impl ReceiptStore {
     /// on the path from `head` still refuses. Every stored file is still
     /// integrity-checked (digest, canonical form).
     pub fn verify_from(&self, subject_sha: &str, head: &str) -> Result<Vec<Receipt>, StoreError> {
+        if head.is_empty() {
+            return Err(StoreError::Malformed {
+                file: String::from("head"),
+            });
+        }
         chain_from(self.load(subject_sha)?, head)
     }
 
@@ -648,7 +696,9 @@ impl ReceiptStore {
         let mut rs = Vec::new();
         for d in self.list(subject_sha)? {
             let file = format!("{d}.json");
-            let bytes = fs::read(sd.join(&file))?;
+            let path = sd.join(&file);
+            ensure_regular_file(&path)?;
+            let bytes = fs::read(&path)?;
             let actual = crate::canon::sha512_hex32(&bytes);
             if actual != d {
                 return Err(StoreError::DigestMismatch {

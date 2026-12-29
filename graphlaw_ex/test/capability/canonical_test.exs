@@ -45,7 +45,7 @@ defmodule GraphlawEx.Capability.CanonicalTest do
     assert ra.id == rb.id
     assert ra.nquads == rb.nquads
     assert ra.quads == 2
-    assert String.starts_with?(ra.id, "blake3:")
+    assert ra.id =~ ~r/\Asha512:[0-9a-f]{128}\z/
   end
 
   @tag :wasm

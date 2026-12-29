@@ -139,7 +139,7 @@ fn shacl_shape_files_load_in_purrdf() {
 
 fn manifest_text() -> String {
     let mut out =
-        String::from("# blake3  bytes  dialect  path   (regenerate: UPDATE_ASSET_MANIFEST=1)\n");
+        String::from("# sha512  bytes  dialect  path   (regenerate: UPDATE_ASSET_MANIFEST=1)\n");
     for p in all_files() {
         let bytes = fs::read(&p).unwrap();
         let digest = graphlaw::canon::sha512_hex32(&bytes);

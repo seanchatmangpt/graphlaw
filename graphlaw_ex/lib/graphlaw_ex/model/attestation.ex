@@ -11,7 +11,7 @@ defmodule GraphlawEx.Model.Attestation do
 
   One key per registry field, plus `:extra` (every wire key this version does not model):
 
-  - `:payload_blake3` (`string`), required: ABI v1 legacy lowercase hex payload digest (pending coordinated cutover to `:payload_sha512`, full 128-hex lowercase SHA-512).
+  - `:payload_sha512` (`string`), required: Full 64-byte lowercase 128-hex `sha512:` digest of the canonical payload.
   - `:key_id` (`string`), required: Identifier of the signing key.
   - `:signature` (`string`), required: Lowercase hex Ed25519 signature over the payload.
 
@@ -24,29 +24,29 @@ defmodule GraphlawEx.Model.Attestation do
   alias GraphlawEx.Model.Codec
 
   defstruct [
-    :payload_blake3,
+    :payload_sha512,
     :key_id,
     :signature,
     extra: %{}
   ]
 
   @type t :: %__MODULE__{
-          payload_blake3: String.t() | nil,
+          payload_sha512: String.t() | nil,
           key_id: String.t() | nil,
           signature: String.t() | nil,
           extra: %{optional(String.t()) => term()}
         }
 
-  @keys ["payload_blake3", "key_id", "signature"]
+  @keys ["payload_sha512", "key_id", "signature"]
 
-  @required ["payload_blake3", "key_id", "signature"]
+  @required ["payload_sha512", "key_id", "signature"]
 
   @doc "The wire keys this model declares, in registry order."
   @spec keys() :: [String.t()]
   def keys, do: @keys
 
   @fields [
-    %{name: "payload_blake3", type: "string", required: true, nullable: false},
+    %{name: "payload_sha512", type: "string", required: true, nullable: false},
     %{name: "key_id", type: "string", required: true, nullable: false},
     %{name: "signature", type: "string", required: true, nullable: false}
   ]
@@ -68,7 +68,7 @@ defmodule GraphlawEx.Model.Attestation do
     wire = Codec.normalize_keys(map)
 
     %__MODULE__{
-      payload_blake3: Map.get(wire, "payload_blake3"),
+      payload_sha512: Map.get(wire, "payload_sha512"),
       key_id: Map.get(wire, "key_id"),
       signature: Map.get(wire, "signature"),
       extra: Map.drop(wire, @keys)
@@ -85,12 +85,12 @@ defmodule GraphlawEx.Model.Attestation do
   def to_map(%__MODULE__{} = model) do
     declared =
       [
-        "payload_blake3",
+        "payload_sha512",
         "key_id",
         "signature"
       ]
       |> Enum.zip([
-        model.payload_blake3,
+        model.payload_sha512,
         model.key_id,
         model.signature
       ])

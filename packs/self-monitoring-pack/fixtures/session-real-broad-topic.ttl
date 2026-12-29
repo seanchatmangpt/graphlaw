@@ -2965,7 +2965,7 @@
     smon:turnKind smon:Other .
 
 <http://seanchatmangpt.github.io/packs/self-monitoring/sessions/1f9798ec-f62d-48bb-80a0-e9817fafdb71#turn-138> a smon:Turn ;
-    dcterms:description "[assistant] Real bug, root cause identical for both failures — `case_id` construction overflows F08's 64-char limit (BLAKE3 hex digest alone is 64 chars, plus prefix). Fixing directly." ;
+    dcterms:description "[assistant] Real bug, root cause identical for both failures — `case_id` construction overflows F08's 64-char limit (SHA-512 hex digest is 128 chars, plus prefix). Fixing directly." ;
     dcterms:isPartOf <http://seanchatmangpt.github.io/packs/self-monitoring/sessions/1f9798ec-f62d-48bb-80a0-e9817fafdb71#session> ;
     dcterms:subject "kw-real-bug-root" ;
     smon:sequenceIndex 138 ;
@@ -4316,7 +4316,7 @@
     smon:turnKind smon:Other .
 
 <http://seanchatmangpt.github.io/packs/self-monitoring/sessions/1f9798ec-f62d-48bb-80a0-e9817fafdb71#turn-1553> a smon:Turn ;
-    dcterms:description "[assistant] Adversarial re-verification against the installed binary **confirms the capability is real**: - (A) `--files good1 --files good2` → **exit 0**, both files reported with distinct BLAKE3 hashes (`files_checked: 2`). - (B) ..." ;
+    dcterms:description "[assistant] Adversarial re-verification against the installed binary **confirms the capability is real**: - (A) `--files good1 --files good2` → **exit 0**, both files reported with distinct SHA-512 hashes (`files_checked: 2`). - (B) ..." ;
     dcterms:isPartOf <http://seanchatmangpt.github.io/packs/self-monitoring/sessions/1f9798ec-f62d-48bb-80a0-e9817fafdb71#session> ;
     dcterms:subject "kw-adversarial-verification-against" ;
     smon:sequenceIndex 1553 ;
@@ -4428,7 +4428,7 @@
     smon:turnKind smon:Other .
 
 <http://seanchatmangpt.github.io/packs/self-monitoring/sessions/1f9798ec-f62d-48bb-80a0-e9817fafdb71#turn-1568> a smon:Turn ;
-    dcterms:description "[assistant] All tools present: **b3sum 1.8.5** (real blake3), jq, `cargo-cicd`. The existing PostToolUse hook uses the best-effort `jq ... || true` pattern I'll mirror. `.cargo-cicd/` already has `ocel/` + `receipts/` — I'll add `li..." ;
+    dcterms:description "[assistant] All tools present: **shasum** (SHA-512), jq, `cargo-cicd`. The existing PostToolUse hook uses the best-effort `jq ... || true` pattern I'll mirror. `.cargo-cicd/` already has `ocel/` + `receipts/` — I'll add `li..." ;
     dcterms:isPartOf <http://seanchatmangpt.github.io/packs/self-monitoring/sessions/1f9798ec-f62d-48bb-80a0-e9817fafdb71#session> ;
     dcterms:subject "hook-ocel-receipt" ;
     smon:sequenceIndex 1568 ;
@@ -4750,7 +4750,7 @@
     smon:turnKind smon:Other .
 
 <http://seanchatmangpt.github.io/packs/self-monitoring/sessions/1f9798ec-f62d-48bb-80a0-e9817fafdb71#turn-1609> a smon:Turn ;
-    dcterms:description "[assistant] **17 tests, 0 failures** — the broker's real production consumer of `arazzo_runner_blake3:hex/1` is confirmed green against commit `6768faa7`. Closing this stale task honestly:" ;
+    dcterms:description "[assistant] **17 tests, 0 failures** — the broker's real production consumer of `arazzo_runner_sha512:hex/1` is confirmed green against commit `6768faa7`. Closing this stale task honestly:" ;
     dcterms:isPartOf <http://seanchatmangpt.github.io/packs/self-monitoring/sessions/1f9798ec-f62d-48bb-80a0-e9817fafdb71#session> ;
     dcterms:subject "kw-tests-failures-broker's" ;
     smon:sequenceIndex 1609 ;
@@ -7476,7 +7476,7 @@
     smon:turnKind smon:Other .
 
 <http://seanchatmangpt.github.io/packs/self-monitoring/sessions/1f9798ec-f62d-48bb-80a0-e9817fafdb71#turn-413> a smon:Turn ;
-    dcterms:description "[assistant] Adversarial check confirmed: real evidence (BLAKE3 fold of the transition's actual `ready_steps`/`commands`), real `admit_child_and_evaluate` call, verified live (`parent_closed: true` against the actual escript subproce..." ;
+    dcterms:description "[assistant] Adversarial check confirmed: real evidence (SHA-512 fold of the transition's actual `ready_steps`/`commands`), real `admit_child_and_evaluate` call, verified live (`parent_closed: true` against the actual escript subproce..." ;
     dcterms:isPartOf <http://seanchatmangpt.github.io/packs/self-monitoring/sessions/1f9798ec-f62d-48bb-80a0-e9817fafdb71#session> ;
     dcterms:subject "kw-adversarial-check-confirmed" ;
     smon:sequenceIndex 413 ;
@@ -8624,7 +8624,7 @@
     smon:turnKind smon:Other .
 
 <http://seanchatmangpt.github.io/packs/self-monitoring/sessions/1f9798ec-f62d-48bb-80a0-e9817fafdb71#turn-561> a smon:Turn ;
-    dcterms:description "[assistant] Adversarial check holds: F16's actual dispatch token literally becomes the consequence F18's `Broker` folds into its BLAKE3 chain, via the exact same lifecycle sequence LOCAL's own F11→F18 edge already uses — not two mod..." ;
+    dcterms:description "[assistant] Adversarial check holds: F16's actual dispatch token literally becomes the consequence F18's `Broker` folds into its SHA-512 chain, via the exact same lifecycle sequence LOCAL's own F11→F18 edge already uses — not two mod..." ;
     dcterms:isPartOf <http://seanchatmangpt.github.io/packs/self-monitoring/sessions/1f9798ec-f62d-48bb-80a0-e9817fafdb71#session> ;
     dcterms:subject "kw-adversarial-check-holds" ;
     smon:sequenceIndex 561 ;

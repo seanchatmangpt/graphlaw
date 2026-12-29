@@ -14,8 +14,12 @@ publish = false
 [lib]
 crate-type = ["cdylib"]
 
+[features]
+# Off by default for Ring 0 zero-DuckDB isolation (0xE107 / 0xE304).
+duckdb = ["graphlaw/duckdb"]
+
 [dependencies]
-# wasm is the unit that links the DuckDB engine (keeps pinned wasm artifact digests valid).
-graphlaw = { path = "..", features = ["abi", "duckdb"] }
+# Ring 0 zero-DuckDB isolation (0xE107, ERR_CONSTITUTIONAL_CONFLICT / SYM_DUCKDB_IN_CORE): do not link the duckdb feature unconditionally.
+graphlaw = { path = "..", features = ["abi"] }
 
 # [profile.wasm] lives in the workspace root Cargo.toml (cargo ignores member profiles).

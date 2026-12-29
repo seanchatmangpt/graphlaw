@@ -6,8 +6,7 @@ use std::fs::OpenOptions;
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
 
-use super::CoreError;
-use super::ReceiptRecord;
+use super::{ChainVerification, CoreError, ReceiptRecord};
 
 /// Default receipts directory when no configured path is available.
 pub const DEFAULT_RECEIPTS_DIR: &str = "receipts";
@@ -15,9 +14,9 @@ pub const DEFAULT_RECEIPTS_DIR: &str = "receipts";
 /// Ledger file name within the receipts directory.
 pub const LEDGER_FILE_NAME: &str = "receipts.jsonl";
 
-/// Genesis chain hash (32 zero bytes) used when the ledger has no entries
+/// Genesis chain hash (64 zero bytes) used when the ledger has no entries
 /// yet.
-pub const GENESIS_CHAIN_HASH: [u8; 32] = [0u8; 32];
+pub const GENESIS_CHAIN_HASH: [u8; 64] = [0u8; 64];
 
 /// Append-only JSONL receipt ledger.
 pub struct ReceiptStore {
@@ -62,8 +61,10 @@ impl ReceiptStore {
     ///
     /// # Errors
     /// Returns [`CoreError::SerializationFailed`] if `record` fails to
-    /// serialize, or [`CoreError::Io`] if the file can't be locked, written,
-    /// synced, or carries mid-file corruption (`RECEIPT-STORE-CORRUPT`).
+    /// serialize, [`CoreError::ReceiptChainRuleInvalid`] if an existing tail
+    /// record fails chain verification or carries [`GENESIS_CHAIN_HASH`], or
+    /// [`CoreError::Io`] if the file can't be locked, written, synced, or
+    /// carries mid-file corruption (`RECEIPT-STORE-CORRUPT`).
     pub fn append(&self, record: &ReceiptRecord) -> Result<(), CoreError> {
         self.append_with(|_prev| Ok(record.clone()))
     }
@@ -84,7 +85,7 @@ impl ReceiptStore {
     /// See [`ReceiptStore::append`]; plus any error returned by `build`.
     pub fn append_with(
         &self,
-        build: impl FnOnce([u8; 32]) -> Result<ReceiptRecord, CoreError>,
+        build: impl FnOnce([u8; 64]) -> Result<ReceiptRecord, CoreError>,
     ) -> Result<(), CoreError> {
         let io = |e: std::io::Error| CoreError::Io(e.to_string());
         // Creation is decided atomically by the filesystem (`create_new`), not
@@ -121,7 +122,7 @@ impl ReceiptStore {
         &self,
         file: &mut std::fs::File,
         created: bool,
-        build: impl FnOnce([u8; 32]) -> Result<ReceiptRecord, CoreError>,
+        build: impl FnOnce([u8; 64]) -> Result<ReceiptRecord, CoreError>,
     ) -> Result<(), CoreError> {
         let io = |e: std::io::Error| CoreError::Io(e.to_string());
         if (created || file.metadata().map_err(io)?.len() == 0)
@@ -142,7 +143,7 @@ impl ReceiptStore {
     fn append_locked(
         &self,
         file: &mut std::fs::File,
-        build: impl FnOnce([u8; 32]) -> Result<ReceiptRecord, CoreError>,
+        build: impl FnOnce([u8; 64]) -> Result<ReceiptRecord, CoreError>,
     ) -> Result<(), CoreError> {
         use std::io::{Read as _, Seek as _, SeekFrom};
         let io = |e: std::io::Error| CoreError::Io(e.to_string());
@@ -164,7 +165,20 @@ impl ReceiptStore {
         }
 
         let prev = match records.pop() {
-            Some(r) => r.chain_hash()?,
+            Some(last) => {
+                if !matches!(last.verify_chain()?, ChainVerification::Verified(_)) {
+                    return Err(CoreError::ReceiptChainRuleInvalid(
+                        "tail receipt record failed chain verification".to_string(),
+                    ));
+                }
+                let prev = last.chain_hash()?;
+                if prev == GENESIS_CHAIN_HASH {
+                    return Err(CoreError::ReceiptChainRuleInvalid(
+                        "tail receipt record carries all-zero genesis chain hash".to_string(),
+                    ));
+                }
+                prev
+            }
             None => GENESIS_CHAIN_HASH,
         };
         let record = build(prev)?;
@@ -223,7 +237,7 @@ impl ReceiptStore {
     /// # Errors
     /// See [`ReceiptStore::load_all`], plus [`CoreError::HexDecodeFailed`]
     /// if the last record's `chain_hash_hex` is malformed.
-    pub fn last_chain_hash(&self) -> Result<[u8; 32], CoreError> {
+    pub fn last_chain_hash(&self) -> Result<[u8; 64], CoreError> {
         let records = self.load_all()?;
         match records.last() {
             Some(r) => r.chain_hash(),
@@ -279,4 +293,106 @@ fn scan_ledger(bytes: &[u8]) -> Result<Scan, String> {
         complete_len,
         tail,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::PathBuf;
+
+    use super::super::{Andon, RECEIPT_RECORD_VERSION, epoch::SCHEMA_V1};
+    use super::*;
+
+    fn scratch(tag: &str) -> PathBuf {
+        let dir =
+            std::env::temp_dir().join(format!("graphlaw-store-unit-{tag}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        dir
+    }
+
+    fn make_chained_record(instruction_id: u64, prev: [u8; 64]) -> ReceiptRecord {
+        let mut record = ReceiptRecord {
+            version: RECEIPT_RECORD_VERSION,
+            instruction_id,
+            activity_idx: 0,
+            activity: None,
+            node_kind: 0,
+            ts_ns: instruction_id * 1_000,
+            duration_ms: None,
+            origin: None,
+            payload_hash_hex: format!("{:02x}", instruction_id % 256).repeat(64),
+            prev_chain_hash_hex: hex::encode(prev),
+            chain_hash_hex: String::new(),
+            andon: Andon::Green,
+            obligation_count: 0,
+            object_ids: vec![format!("law:instr{instruction_id}")],
+            signature_hex: None,
+            schema: SCHEMA_V1.to_string(),
+            v2: None,
+            chain_rule: None,
+        };
+        let hash = record.recompute_chain_hash().expect("recompute chain hash");
+        record.chain_hash_hex = hex::encode(hash);
+        record
+    }
+
+    #[test]
+    fn append_refuses_tampered_tail_record() {
+        let dir = scratch("tampered-tail");
+        let store = ReceiptStore::open(&dir).expect("open store");
+        let r1 = make_chained_record(1, GENESIS_CHAIN_HASH);
+        store.append(&r1).expect("append valid genesis record");
+
+        let mut tampered = r1.clone();
+        tampered.chain_hash_hex = "ff".repeat(64);
+        let tampered_bytes = format!(
+            "{}\n",
+            serde_json::to_string(&tampered).expect("serialize tampered")
+        );
+        std::fs::write(store.path(), tampered_bytes.as_bytes()).expect("write tampered tail");
+
+        let next = make_chained_record(2, [0xff; 64]);
+        let err = store
+            .append(&next)
+            .expect_err("append onto tampered tail must fail");
+        assert!(
+            matches!(err, CoreError::ReceiptChainRuleInvalid(_)),
+            "expected ReceiptChainRuleInvalid, got {err:?}"
+        );
+        assert_eq!(
+            std::fs::read(store.path()).expect("read ledger"),
+            tampered_bytes.as_bytes(),
+            "ledger must remain unmodified on refused append"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn append_refuses_zero_chain_hash_tail_record() {
+        let dir = scratch("zero-tail");
+        let store = ReceiptStore::open(&dir).expect("open store");
+        std::fs::create_dir_all(&dir).expect("dir exists");
+
+        let mut zero_tail = make_chained_record(1, GENESIS_CHAIN_HASH);
+        zero_tail.chain_hash_hex = hex::encode(GENESIS_CHAIN_HASH);
+        let zero_bytes = format!(
+            "{}\n",
+            serde_json::to_string(&zero_tail).expect("serialize zero tail")
+        );
+        std::fs::write(store.path(), zero_bytes.as_bytes()).expect("write zero tail");
+
+        let next = make_chained_record(2, GENESIS_CHAIN_HASH);
+        let err = store
+            .append(&next)
+            .expect_err("append onto all-zero tail chain hash must fail");
+        assert!(
+            matches!(err, CoreError::HexDecodeFailed(ref msg) if msg.contains("all-zero chain hash refused")),
+            "expected HexDecodeFailed all-zero refusal, got {err:?}"
+        );
+        assert_eq!(
+            std::fs::read(store.path()).expect("read ledger"),
+            zero_bytes.as_bytes(),
+            "ledger must remain unmodified on refused append"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }

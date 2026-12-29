@@ -7,18 +7,14 @@ defmodule GraphlawEx.Capability.Registry do
   @moduledoc ~S"""
   The GraphLaw capability registry as compile-time literals.
 
-  Generated from the registry `graphlaw.capability-registry/1` (GraphLaw `26.11.25`, ABI
-  `1`). **SHA-512 ABI v2 migration status:** this generated module currently retains the ABI
-  v1 (`26.11.25`) digest literals (superseded and banned under `0xE820` for ABI v2) pending
-  coordinated `ggen` regeneration of `graphlaw_ex` and `graphlaw-ash-capability-pack` to
-  SHA-512 ABI v2 (`"sha512:<128-hex>"`: `registry_sha512`, `surface_sha512`,
-  `receipt_surface_sha512` — already populated in `registry/capability-registry.json`,
-  awaiting coordinated ABI v2 schema/struct/manifest cutover).
-  `digest/0` is the registry's own registry digest as carried by the registry document; this
-  module does not recompute it. `surface_digest/0` is the registry's surface digest over the
-  canonical surface document (ABI version, op names, dialect names) that a live engine's
-  `capabilities` response can be compared against. `receipt_surface_digest/0` is the registry's
-  receipt surface digest (`nil` when the registry predates it). `digests/0` returns all three.
+  Generated from the registry `graphlaw.capability-registry/1` (GraphLaw `26.12.18`, ABI
+  `1`). `digest/0` is the registry's own SHA-512 registry digest (`registry_sha512`) as
+  carried by the registry document; this module does not recompute it. `surface_digest/0` is
+  the registry's SHA-512 surface digest (`surface_sha512`) over the canonical surface document
+  (ABI version, op names, dialect names) that a live engine's `capabilities` response can be
+  compared against. `receipt_surface_digest/0` is the registry's SHA-512 receipt surface
+  digest (`receipt_surface_sha512`, or `nil` when the registry predates it). `digests/0` returns
+  all three.
 
   All maps use atom keys. A field map has the keys `:name :order :type :required :nullable :doc
   :enum :default`; `:enum` is informational and is never enforced client-side.
@@ -77,14 +73,11 @@ defmodule GraphlawEx.Capability.Registry do
         }
 
   @schema "graphlaw.capability-registry/1"
-  @graphlaw_version "26.11.25"
+  @graphlaw_version "26.12.18"
   @abi_version 1
-  # ABI v1 (GraphLaw 26.11.25) legacy digest literals retained verbatim until coordinated
-  # ggen regeneration migrates graphlaw_ex + graphlaw-ash-capability-pack to SHA-512 ABI v2
-  # (registry_sha512 / surface_sha512 / receipt_surface_sha512; legacy algorithm banned by 0xE820).
-  @digest "blake3:5a0ca3cd5f8dba59392eac9f2feed93622e99bd74bc7f97216fcfdc22fda5acc"
-  @surface_digest "blake3:da96e1375a76610b5d91aedb9b01d5ac0807b0f850ce4440628c37a3b96b9ee9"
-  @receipt_surface_digest "blake3:8901820e9097d8fb17afde182dc30a5ac4b597662c9853e88c4e234747d365d9"
+  @digest "sha512:0dbb057943056236933cab7cb5c89446b8f4adcf910c6701c0305642f4fd87cf5f0a8e41ba3942d8fd8c3f056c0cb4761f6e52fbc2523d54fe5ba80aba741155"
+  @surface_digest "sha512:cf9cdf23f14bf1fff7b090a8d365e8742f435b088e6f1f1ddc13cbab104760a470bc1d97e13584ce85a246d2c61c02b3cd693a02f9d397b5a0ff3a62bee83914"
+  @receipt_surface_digest "sha512:1a70a99752d1066ac7bcc6800410b8afd5d64fe599d76360bcd7521c9b756efb63ac0c1d55dc383cb1195024dba204520d69f82b624bc299db75fa5b2920196f"
 
   @names [
     "capabilities",
@@ -196,7 +189,7 @@ defmodule GraphlawEx.Capability.Registry do
               default: nil
             },
             %{
-              name: "registry_blake3",
+              name: "registry_sha512",
               order: 9,
               type: "string",
               required: false,
@@ -206,7 +199,7 @@ defmodule GraphlawEx.Capability.Registry do
               default: nil
             },
             %{
-              name: "surface_blake3",
+              name: "surface_sha512",
               order: 10,
               type: "string",
               required: false,
@@ -2173,23 +2166,23 @@ defmodule GraphlawEx.Capability.Registry do
   @spec abi_version() :: pos_integer()
   def abi_version, do: @abi_version
 
-  @doc "The registry digest literal; currently retains the ABI v1 (`26.11.25`) literal pending SHA-512 ABI v2 (`\"sha512:<128-hex>\"`, `registry_sha512`) regeneration."
+  @doc "The registry SHA-512 digest literal (`\"sha512:<128-hex>\"`, `registry_sha512`)."
   @spec digest() :: String.t()
   def digest, do: @digest
 
-  @doc "Legacy ABI v1 alias of `digest/0` for the registry digest literal (pending SHA-512 ABI v2 `registry_sha512` migration; legacy digest algorithm banned under `0xE820`)."
-  @spec registry_blake3() :: String.t()
-  def registry_blake3, do: digest()
+  @doc "ABI v2 alias of `digest/0` for the registry digest literal."
+  @spec registry_sha512() :: String.t()
+  def registry_sha512, do: digest()
 
-  @doc "The surface digest literal over ABI version, op names and dialect names; currently retains the ABI v1 (`26.11.25`) literal pending SHA-512 ABI v2 (`\"sha512:<128-hex>\"`, `surface_sha512`) regeneration."
+  @doc "The surface SHA-512 digest literal (`\"sha512:<128-hex>\"`, `surface_sha512`) over ABI version, op names and dialect names."
   @spec surface_digest() :: String.t()
   def surface_digest, do: @surface_digest
 
-  @doc "The receipt surface digest literal, or `nil` when the registry carries none; currently retains the ABI v1 (`26.11.25`) literal pending SHA-512 ABI v2 (`\"sha512:<128-hex>\"`, `receipt_surface_sha512`) regeneration."
+  @doc "The receipt surface SHA-512 digest literal (`\"sha512:<128-hex>\"`, `receipt_surface_sha512`), or `nil` when absent."
   @spec receipt_surface_digest() :: String.t() | nil
   def receipt_surface_digest, do: @receipt_surface_digest
 
-  @doc "All registry digests: `:registry`, `:surface` and `:receipt_surface` (`nil` when absent); currently ABI v1 literals pending SHA-512 ABI v2 regeneration."
+  @doc "All registry SHA-512 digests: `:registry`, `:surface` and `:receipt_surface` (`nil` when absent)."
   @spec digests() :: %{
           registry: String.t(),
           surface: String.t(),

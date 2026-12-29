@@ -18,7 +18,7 @@
 #   bash scripts/sync_wasm_copies.sh --self-test  planted-fault negative controls in a scratch dir
 #
 # Exit codes: 0 all copies identical to the pinned canonical | 1 divergence / pin mismatch
-#             2 refused (b3sum or pin or canonical or target package root missing).
+#             2 refused (shasum or pin or canonical or target package root missing).
 set -u
 
 MODE="sync"
@@ -38,20 +38,20 @@ PIN="$ROOT/priv/graphlaw.wasm.sha512"
 
 refuse() { echo "REFUSED: $1" >&2; exit 2; }
 
-b3() { b3sum --no-names "$1" 2>/dev/null; }
+sha512_file() { shasum -a 512 "$1" 2>/dev/null | awk '{print $1}'; }
 
 run_sync() {
-  command -v b3sum >/dev/null 2>&1 || refuse "b3sum missing; refusing to fake-pass"
+  command -v shasum >/dev/null 2>&1 || refuse "shasum missing; refusing to fake-pass"
   [ -f "$PIN" ] || refuse "pin file missing: $PIN"
   [ -f "$CANON" ] || refuse "canonical wasm missing: $CANON"
 
   local pinned actual
   pinned=$(awk 'NR==1 {print $1}' "$PIN")
   [ -n "$pinned" ] || refuse "pin file has no hash on line 1: $PIN"
-  actual=$(b3 "$CANON")
-  [ -n "$actual" ] || refuse "b3sum failed on canonical: $CANON"
+  actual=$(sha512_file "$CANON")
+  [ -n "$actual" ] || refuse "shasum -a 512 failed on canonical: $CANON"
   if [ "$actual" != "$pinned" ]; then
-    echo "FAIL canonical $CANON blake3 $actual != pin $pinned" >&2
+    echo "FAIL canonical $CANON sha512 $actual != pin $pinned" >&2
     return 1
   fi
 
@@ -67,18 +67,18 @@ run_sync() {
     [ -d "$pkg" ] || refuse "target package root missing: $pkg (for $dst)"
     if [ "$MODE" = "sync" ]; then
       mkdir -p "$(dirname "$dst")" || refuse "cannot create $(dirname "$dst")"
-      got=$(b3 "$dst")
+      got=$(sha512_file "$dst")
       if [ "$got" != "$pinned" ]; then
         cp "$CANON" "$dst.tmp.$$" || refuse "copy failed: $dst"
         mv -f "$dst.tmp.$$" "$dst" || refuse "rename failed: $dst"
         echo "copied  $dst"
       fi
     fi
-    got=$(b3 "$dst")
+    got=$(sha512_file "$dst")
     if [ "$got" = "$pinned" ]; then
-      echo "ok      $dst blake3 $got"
+      echo "ok      $dst sha512 $got"
     else
-      echo "FAIL    $dst blake3 '${got:-unreadable}' != pin $pinned" >&2
+      echo "FAIL    $dst sha512 '${got:-unreadable}' != pin $pinned" >&2
       rc=1
     fi
   done
@@ -86,13 +86,13 @@ run_sync() {
 }
 
 self_test() {
-  command -v b3sum >/dev/null 2>&1 || refuse "b3sum missing; refusing to fake-pass"
+  command -v shasum >/dev/null 2>&1 || refuse "shasum missing; refusing to fake-pass"
   local d fails=0
   d=$(mktemp -d "${TMPDIR:-/tmp}/sync_wasm_selftest.XXXXXX") || refuse "mktemp failed"
   mkdir -p "$d/gl/priv" "$d/gl/graphlaw_ex/priv/graphlaw" "$d/gl/js/npm/wasm" \
            "$d/ash/priv/graphlaw"
   printf 'canonical-bytes-0123456789' > "$d/gl/priv/graphlaw.wasm"
-  printf '%s  priv/graphlaw.wasm\n' "$(b3 "$d/gl/priv/graphlaw.wasm")" > "$d/gl/priv/graphlaw.wasm.sha512"
+  printf '%s  priv/graphlaw.wasm\n' "$(sha512_file "$d/gl/priv/graphlaw.wasm")" > "$d/gl/priv/graphlaw.wasm.sha512"
   printf 'canonical-bytes-0123456789' > "$d/gl/graphlaw_ex/priv/graphlaw/graphlaw.wasm"
   printf 'canonical-bytes-0123456789' > "$d/ash/priv/graphlaw/graphlaw.wasm"
   printf 'canonical-bytes-0123456789-STALE-TAIL' > "$d/gl/js/npm/wasm/graphlaw.wasm"

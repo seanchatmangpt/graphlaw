@@ -73,7 +73,7 @@ defmodule GraphlawEx.Refusal.Table do
        "The call used up its fuel budget before the engine returned."},
     wasm_digest_mismatch:
       {:refused_identity, :R_missing_identity,
-       "The sha256 of the WASM bytes differs from the pinned digest, so the module is not the admitted GraphLaw release."},
+       "The sha512 of the WASM bytes differs from the pinned digest, so the module is not the admitted GraphLaw release."},
     wasm_import_surface_mismatch:
       {:refused_identity, :R_missing_identity,
        "The module imports outside the manifest's closed WASI allowlist, so it is not the pinned GraphLaw shape."},

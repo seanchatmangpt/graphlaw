@@ -5,7 +5,7 @@ defmodule GraphlawEx.MixProject do
   use Mix.Project
 
   @app :graphlaw_ex
-  @version "26.12.1"
+  @version "26.12.18"
   @source_url "https://github.com/seanchatmangpt/graphlaw"
 
   def project do

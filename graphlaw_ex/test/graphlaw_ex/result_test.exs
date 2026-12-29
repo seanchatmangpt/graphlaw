@@ -10,8 +10,8 @@ defmodule GraphlawEx.ResultTest do
 
   doctest GraphlawEx.Result
 
-  @hex String.duplicate("ab", 32)
-  @hex2 String.duplicate("01", 32)
+  @hex "sha512:" <> String.duplicate("ab", 64)
+  @hex2 "sha512:" <> String.duplicate("01", 64)
 
   defp uri(v), do: %{"type" => "uri", "value" => v}
 
@@ -33,7 +33,7 @@ defmodule GraphlawEx.ResultTest do
                r.bindings
 
       assert r.quads == []
-      assert r.receipt_blake3 == nil
+      assert r.receipt_sha512 == nil
       assert r.stats == %{rows: 2, quads: 0, receipts: 0}
     end
 
@@ -99,14 +99,14 @@ defmodule GraphlawEx.ResultTest do
     test "valid id and quads" do
       c = %Canonical{id: @hex, nquads: "<a> <b> <c> .\n", quads: 1}
       assert {:ok, r} = Result.from_decoded(c)
-      assert r.receipt_blake3 == @hex
+      assert r.receipt_sha512 == @hex
       assert r.bindings == []
       assert r.quads == ["<a> <b> <c> ."]
       assert r.stats == %{rows: 0, quads: 1, receipts: 0}
     end
 
     test "missing id is allowed and yields nil identity" do
-      assert {:ok, %Result{receipt_blake3: nil}} = Result.from_decoded(%Canonical{})
+      assert {:ok, %Result{receipt_sha512: nil}} = Result.from_decoded(%Canonical{})
     end
 
     test "uppercase, short, long and non-hex digests are refused" do
@@ -117,12 +117,12 @@ defmodule GraphlawEx.ResultTest do
             String.duplicate("g", 64),
             @hex <> "\n"
           ] do
-        assert_malformed(Result.from_decoded(%Canonical{id: bad}), "64 lowercase hex")
+        assert_malformed(Result.from_decoded(%Canonical{id: bad}), "128-hex lowercase sha512: digest")
       end
     end
 
     test "non-string id" do
-      assert_malformed(Result.from_decoded(%Canonical{id: 123}), "not a string")
+      assert_malformed(Result.from_decoded(%Canonical{id: 123}), "128-hex lowercase sha512: digest")
     end
 
     test "quad count mismatch" do
@@ -141,49 +141,49 @@ defmodule GraphlawEx.ResultTest do
     test "identity is the last receipt's plan digest; receipts counted" do
       a = %Admitted{
         states: [],
-        receipts: [%Receipt{plan_blake3: @hex2}, %Receipt{plan_blake3: @hex}],
+        receipts: [%Receipt{plan_sha512: @hex2}, %Receipt{plan_sha512: @hex}],
         nquads: "<a> <b> <c> .\n"
       }
 
       assert {:ok, r} = Result.from_decoded(a)
-      assert r.receipt_blake3 == @hex
+      assert r.receipt_sha512 == @hex
       assert r.quads == ["<a> <b> <c> ."]
       assert r.stats == %{rows: 0, quads: 1, receipts: 2}
     end
 
     test "no receipts yields nil identity" do
       assert {:ok, r} = Result.from_decoded(%Admitted{states: [], receipts: [], nquads: ""})
-      assert r.receipt_blake3 == nil
+      assert r.receipt_sha512 == nil
       assert r.stats.receipts == 0
     end
 
     test "last receipt without a plan digest yields nil identity" do
-      a = %Admitted{states: [], receipts: [%Receipt{plan_blake3: @hex}, %Receipt{}], nquads: ""}
-      assert {:ok, %Result{receipt_blake3: nil, stats: %{receipts: 2}}} = Result.from_decoded(a)
+      a = %Admitted{states: [], receipts: [%Receipt{plan_sha512: @hex}, %Receipt{}], nquads: ""}
+      assert {:ok, %Result{receipt_sha512: nil, stats: %{receipts: 2}}} = Result.from_decoded(a)
     end
 
     test "malformed last digest is refused, earlier digests are not inspected" do
-      bad = %Admitted{states: [], receipts: [%Receipt{plan_blake3: "xyz"}], nquads: ""}
-      assert_malformed(Result.from_decoded(bad), "64 lowercase hex")
+      bad = %Admitted{states: [], receipts: [%Receipt{plan_sha512: "xyz"}], nquads: ""}
+      assert_malformed(Result.from_decoded(bad), "128-hex lowercase sha512: digest")
 
       ok = %Admitted{
         states: [],
-        receipts: [%Receipt{plan_blake3: "xyz"}, %Receipt{plan_blake3: @hex}],
+        receipts: [%Receipt{plan_sha512: "xyz"}, %Receipt{plan_sha512: @hex}],
         nquads: ""
       }
 
-      assert {:ok, %Result{receipt_blake3: @hex}} = Result.from_decoded(ok)
+      assert {:ok, %Result{receipt_sha512: @hex}} = Result.from_decoded(ok)
     end
 
     test "decoded from an engine map end to end" do
       a =
         Admitted.from_map(%{
           "states" => [],
-          "receipts" => [%{"step" => "s", "plan_blake3" => @hex}],
+          "receipts" => [%{"step" => "s", "plan_sha512" => @hex}],
           "nquads" => "<a> <b> <c> .\n"
         })
 
-      assert {:ok, %Result{receipt_blake3: @hex, stats: %{receipts: 1, quads: 1}}} =
+      assert {:ok, %Result{receipt_sha512: @hex, stats: %{receipts: 1, quads: 1}}} =
                Result.from_decoded(a)
     end
   end

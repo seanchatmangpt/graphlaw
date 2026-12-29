@@ -1,7 +1,7 @@
 //! Canonical ABI manifest: one machine-readable JSON document describing the
 //! wasm FFI surface (`gl_alloc`/`gl_free`/`gl_call`), the request/response
 //! limits, the 39-op advertised op table (plus hidden `duckdb` op-15), the
-//! response envelope shape, and the 128-byte `OcelCausalFrame` layout — digested
+//! response envelope shape, and the 192-byte `OcelCausalFrame` layout — digested
 //! with full SHA-512 (tagged `sha512:`) exactly like `registry_sha512`
 //! (canonical bytes of the document without the digest key).
 //!
@@ -60,7 +60,7 @@ pub const EXPORTS: &[Export] = &[
     },
 ];
 
-/// One row of the 99-byte `to_hash_bytes` field table.
+/// One row of the 131-byte `to_hash_bytes` field table.
 struct FrameField {
     offset: usize,
     len: usize,
@@ -68,7 +68,7 @@ struct FrameField {
     ty: &'static str,
 }
 
-/// `OcelCausalFrame::to_hash_bytes` layout (`src/receipt_chain.rs`), LE.
+/// `OcelCausalFrame::to_hash_bytes` layout (`src/receipt_chain/frame.rs`), LE.
 const FRAME_FIELDS: &[FrameField] = &[
     FrameField {
         offset: 0,
@@ -114,9 +114,9 @@ const FRAME_FIELDS: &[FrameField] = &[
     },
     FrameField {
         offset: 67,
-        len: 32,
+        len: 64,
         name: "prior_hash",
-        ty: "32x-u8-verbatim",
+        ty: "64x-u8-verbatim",
     },
 ];
 
@@ -186,12 +186,12 @@ fn base_manifest() -> Value {
         },
         "frame": {
             "struct": "OcelCausalFrame",
-            "size_bytes": 128,
+            "size_bytes": 192,
             "align_bytes": 64,
-            "hash_bytes_len": 99,
+            "hash_bytes_len": 131,
             "hash_input": "to_hash_bytes() little-endian field table",
             "fields": frame_fields,
-            "prior_hash_semantics": "SHA-512[..32] of the preceding frame's to_hash_bytes; genesis is SHA-512[..32] of 32 zero bytes",
+            "prior_hash_semantics": "SHA-512 of the preceding frame's to_hash_bytes; genesis is SHA-512 of 64 zero bytes",
         },
     })
 }
@@ -246,13 +246,13 @@ mod tests {
     }
 
     #[test]
-    fn frame_field_table_covers_99_bytes_exactly() {
+    fn frame_field_table_covers_131_bytes_exactly() {
         let mut expected = 0;
         for f in FRAME_FIELDS {
             assert_eq!(f.offset, expected, "field {} not contiguous", f.name);
             expected += f.len;
         }
-        assert_eq!(expected, 99);
+        assert_eq!(expected, 131);
     }
 
     #[test]

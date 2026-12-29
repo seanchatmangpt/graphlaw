@@ -12,7 +12,7 @@ defmodule GraphlawEx.Error do
   (string-keyed, wire-safe) together with a whitelisted subset of the
   structured details (`kind`, `code`, `step`, `reason`, ...). The engine payload
   (`raw`) is never copied: unknown terms contribute only a type tag, byte size
-  and digest prefix (`term_type`, `term_bytes`, `term_sha256_prefix`). `inspect/2`
+  and digest prefix (`term_type`, `term_bytes`, `term_sha512`). `inspect/2`
   hides `:evidence`.
 
       iex> error = GraphlawEx.Error.from_refusal(GraphlawEx.Refusal.call_timeout())
@@ -235,10 +235,9 @@ defmodule GraphlawEx.Error do
     )
   end
 
-  # Total: a type tag + size + digest prefix, never the term's content.
+  # Total: a type tag + size + digest, never the term's content.
   defp from_other(other) do
-    bin = :erlang.term_to_binary(other)
-    <<prefix::binary-size(8), _::binary>> = :crypto.hash(:sha256, bin)
+    bin = :erlang.term_to_binary(other, [:deterministic])
 
     %__MODULE__{
       code: :REFUSED_INVALID_INPUT,
@@ -247,7 +246,7 @@ defmodule GraphlawEx.Error do
       evidence: %{
         "term_type" => type_tag(other),
         "term_bytes" => byte_size(bin),
-        "term_sha256_prefix" => Base.encode16(prefix, case: :lower)
+        "term_sha512" => "sha512:" <> Base.encode16(:crypto.hash(:sha512, bin), case: :lower)
       }
     }
   end

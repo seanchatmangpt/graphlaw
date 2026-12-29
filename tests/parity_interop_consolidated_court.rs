@@ -379,9 +379,11 @@ mod w3_c3_cpa {
     use graphlaw::pccf::{
         ENGINE_2_CHARITABLE_DIRECT, FLAG_CWA_170F8_VALID, FLAG_NON_DAF_VERIFIED,
         FLAG_PL119_21_APPLIED, FLAG_ZERO_CUSTODY, OFF_ADMISSIBLE_DEDUCTION_CENTS,
-        OFF_CWA_ISSUED_EPOCH, OFF_ENGINE_PROFILE, OFF_FLOOR_HAIRCUT_CENTS, OFF_ORIGINATED_CENTS,
-        OFF_PLATFORM_FEE_CENTS, OFF_RECEIPT_PROFILE, OFF_RETURN_CUTOFF_EPOCH, OFF_SETTLED_CENTS,
-        OFF_STATUTORY_FLAGS, Pccf, RECEIPT_PROFILE_SHA512_PHASE0, seal_pccf_v2, verify_pccf_v2,
+        OFF_CARRYFORWARD_CENTS, OFF_CWA_ISSUED_EPOCH, OFF_ENGINE_PROFILE, OFF_FLOOR_HAIRCUT_CENTS,
+        OFF_LADDER, OFF_ODRL_POLICY_HASH, OFF_OID_ARC_TAIL, OFF_ORIGINATED_CENTS,
+        OFF_P28_SIL_LEASE_ID, OFF_PLATFORM_FEE_CENTS, OFF_RECEIPT_PROFILE, OFF_RETURN_CUTOFF_EPOCH,
+        OFF_SETTLED_CENTS, OFF_STATUTORY_FLAGS, PCCF_LADDER_LEN, Pccf,
+        RECEIPT_PROFILE_SHA512_PHASE0, seal_pccf_v2, verify_pccf_v2,
     };
     use serde_json::{Value, json};
 
@@ -778,7 +780,9 @@ mod w3_c3_cpa {
         );
         let r = call_json(&json!({"op": "n3", "text": format!("{N3_RULES}\n{instances}")}));
         assert_eq!(r["ok"], true, "n3 failed: {r}");
-        let derived = r["derived"].as_str().unwrap_or("");
+        let derived = r["derived"]
+            .as_str()
+            .expect("n3 response missing derived string");
         for (needle, label) in [
             ("10000000", "GW-C3-01 floor 10,000,000c"),
             ("190000000", "GW-C3-01 admissible 190,000,000c"),
@@ -795,6 +799,7 @@ mod w3_c3_cpa {
 
         // Seal & verify reconciled 768-byte PccfV2 envelope for GW-C3-02
         let mut frame = Pccf::default();
+        frame.raw[OFF_LADDER..OFF_LADDER + PCCF_LADDER_LEN].fill(0x11);
         frame.raw[OFF_ENGINE_PROFILE] = ENGINE_2_CHARITABLE_DIRECT;
         frame.raw[OFF_RECEIPT_PROFILE] = RECEIPT_PROFILE_SHA512_PHASE0;
         let flags = FLAG_PL119_21_APPLIED
@@ -803,20 +808,25 @@ mod w3_c3_cpa {
             | FLAG_ZERO_CUSTODY;
         frame.raw[OFF_STATUTORY_FLAGS..OFF_STATUTORY_FLAGS + 2]
             .copy_from_slice(&flags.to_le_bytes());
+        frame.raw[OFF_OID_ARC_TAIL..OFF_OID_ARC_TAIL + 16].fill(0x22);
         frame.raw[OFF_ORIGINATED_CENTS..OFF_ORIGINATED_CENTS + 16]
             .copy_from_slice(&300_000_000u128.to_le_bytes());
         frame.raw[OFF_SETTLED_CENTS..OFF_SETTLED_CENTS + 16]
-            .copy_from_slice(&300_000_000u128.to_le_bytes());
+            .copy_from_slice(&0u128.to_le_bytes());
         frame.raw[OFF_PLATFORM_FEE_CENTS..OFF_PLATFORM_FEE_CENTS + 8]
             .copy_from_slice(&0u64.to_le_bytes());
         frame.raw[OFF_FLOOR_HAIRCUT_CENTS..OFF_FLOOR_HAIRCUT_CENTS + 8]
             .copy_from_slice(&50_000_000u64.to_le_bytes());
         frame.raw[OFF_ADMISSIBLE_DEDUCTION_CENTS..OFF_ADMISSIBLE_DEDUCTION_CENTS + 8]
             .copy_from_slice(&250_000_000u64.to_le_bytes());
+        frame.raw[OFF_CARRYFORWARD_CENTS..OFF_CARRYFORWARD_CENTS + 8]
+            .copy_from_slice(&0u64.to_le_bytes());
         frame.raw[OFF_CWA_ISSUED_EPOCH..OFF_CWA_ISSUED_EPOCH + 8]
             .copy_from_slice(&1_797_379_200i64.to_le_bytes());
         frame.raw[OFF_RETURN_CUTOFF_EPOCH..OFF_RETURN_CUTOFF_EPOCH + 8]
             .copy_from_slice(&1_807_747_200i64.to_le_bytes());
+        frame.raw[OFF_P28_SIL_LEASE_ID..OFF_P28_SIL_LEASE_ID + 16].fill(0x33);
+        frame.raw[OFF_ODRL_POLICY_HASH..OFF_ODRL_POLICY_HASH + 32].fill(0x44);
         seal_pccf_v2(&mut frame);
         let verified = verify_pccf_v2(&frame.raw).expect("valid GW-C3-02 PccfV2 frame must verify");
         assert_eq!(verified, frame);

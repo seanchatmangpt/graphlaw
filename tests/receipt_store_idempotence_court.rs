@@ -104,9 +104,11 @@ fn verify_from_head_ignores_an_earlier_forked_retry() {
     let dir = scratch("fork");
     let store = ReceiptStore::open(&dir).unwrap();
     let r1 = receipt();
+    let tip = format!("sha512:{}", "11".repeat(64));
+    let unknown = format!("sha512:{}", "00".repeat(64));
     let mut r2 = r1.clone();
     r2.parent = r1.child.clone();
-    r2.child = "blake3:tip".to_string();
+    r2.child = tip.clone();
     let mut retry = r1.clone();
     retry.lease_id = Some("retry".to_string()); // same parent, different digest: fork
     store.put(&r1, "s").unwrap();
@@ -118,14 +120,14 @@ fn verify_from_head_ignores_an_earlier_forked_retry() {
         Err(StoreError::BrokenChain { .. })
     ));
     assert_eq!(store.verify_from("s", &r1.child).unwrap(), vec![r2.clone()]);
-    assert_eq!(store.verify_from("s", "blake3:tip").unwrap(), vec![]);
+    assert_eq!(store.verify_from("s", &tip).unwrap(), vec![]);
     // A fork on the path from head still refuses.
     assert!(matches!(
         store.verify_from("s", &r1.parent),
         Err(StoreError::BrokenChain { .. })
     ));
     assert!(matches!(
-        store.verify_from("s", "blake3:unknown"),
+        store.verify_from("s", &unknown),
         Err(StoreError::BrokenChain { .. })
     ));
     std::fs::remove_dir_all(&dir).unwrap();

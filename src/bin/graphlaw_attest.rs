@@ -131,11 +131,9 @@ fn read(p: &std::path::Path) -> Result<Vec<u8>, String> {
 fn run(a: Args) -> Result<ExitCode, String> {
     if let Mode::Pubkey = a.mode {
         let seed_hex = a.seed_hex.as_deref().ok_or("pubkey needs --key-seed-hex")?;
-        let seed = graphlaw::attest::hex_decode(seed_hex).ok_or("--key-seed-hex: not hex")?;
-        let seed: [u8; 32] = seed
-            .try_into()
-            .map_err(|_| "--key-seed-hex: need 32 bytes")?;
-        println!("{}", SigningKey::from_seed(seed).verifying_key().to_hex());
+        let key =
+            SigningKey::from_seed_hex(seed_hex).map_err(|e| format!("--key-seed-hex: {e}"))?;
+        println!("{}", key.verifying_key().to_hex());
         return Ok(ExitCode::SUCCESS);
     }
     let input = a.input.as_deref().ok_or("missing --in")?;
@@ -144,11 +142,8 @@ fn run(a: Args) -> Result<ExitCode, String> {
         Mode::Pubkey => unreachable!("handled above"),
         Mode::Sign => {
             let seed_hex = a.seed_hex.as_deref().ok_or("sign needs --key-seed-hex")?;
-            let seed = graphlaw::attest::hex_decode(seed_hex).ok_or("--key-seed-hex: not hex")?;
-            let seed: [u8; 32] = seed
-                .try_into()
-                .map_err(|_| "--key-seed-hex: need 32 bytes")?;
-            let key = SigningKey::from_seed(seed);
+            let key =
+                SigningKey::from_seed_hex(seed_hex).map_err(|e| format!("--key-seed-hex: {e}"))?;
             let att = sign_bytes(&key, &payload);
             let json = att.to_json();
             let text = format!("{json}\n");

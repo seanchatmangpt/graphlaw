@@ -138,16 +138,16 @@ ex:stmt1 a sql:SelectStatement ;
     // ------------------------------------------------------- receipt machinery
 
     /// Seal one execution response as a chained child `ReceiptRecord`: the
-    /// response wire bytes are the payload (SHA-512[..32]), the chain rule is the real
+    /// response wire bytes are the payload (SHA-512), the chain rule is the real
     /// `recompute_chain_hash` path.
     fn seal_child(
-        prev_chain: [u8; 32],
+        prev_chain: [u8; 64],
         instruction_id: u64,
         ts_ns: u64,
         response_bytes: &[u8],
         subsidiary: &str,
     ) -> ReceiptRecord {
-        let payload_hash = graphlaw::canon::sha512_hex32(response_bytes);
+        let payload_hash = graphlaw::canon::sha512_hex(response_bytes);
         let mut record = ReceiptRecord {
             version: RECEIPT_RECORD_VERSION,
             instruction_id,
@@ -173,11 +173,11 @@ ex:stmt1 a sql:SelectStatement ;
         record
     }
 
-    /// The parent fold: `chain_hash(t+1) = SHA-512(chain_hash(t) || frame(t+1))[..32]`
+    /// The parent fold: `chain_hash(t+1) = SHA-512(chain_hash(t) || frame(t+1))`
     /// over the child chain hashes, each committed via `build_admission_frame`.
     /// Returns the folded digest that becomes the parent record's payload
     /// commitment.
-    fn fold_children(child_chain_hashes: &[[u8; 32]]) -> [u8; 32] {
+    fn fold_children(child_chain_hashes: &[[u8; 64]]) -> [u8; 64] {
         let mut acc = GENESIS_CHAIN_HASH;
         for (i, child) in (0u64..).zip(child_chain_hashes) {
             let meta = ReceiptMeta {
@@ -194,7 +194,7 @@ ex:stmt1 a sql:SelectStatement ;
     }
 
     fn fold_hex(children: &[ReceiptRecord]) -> String {
-        let hashes: Vec<[u8; 32]> = children
+        let hashes: Vec<[u8; 64]> = children
             .iter()
             .map(|c| c.chain_hash().expect("child chain hash"))
             .collect();
@@ -433,7 +433,7 @@ ex:stmt1 a sql:SelectStatement ;
             b"{\"forged\":true,\"no-execution-backed-receipt\":1}",
             "SUB-FORGED",
         );
-        forged.chain_hash_hex = hex::encode([0xAAu8; 32]); // asserted, not derived
+        forged.chain_hash_hex = hex::encode([0xAAu8; 64]); // asserted, not derived
 
         // Validate-then-aggregate: the forged ledger is refused FIRST.
         let mut candidate = children.clone();
@@ -485,7 +485,7 @@ ex:stmt1 a sql:SelectStatement ;
         // Bypass fold: the SUM is computed over row digests that never had their
         // chain linkage verified (payload hashes, not chain hashes — i.e. the
         // aggregation reads receipts but never runs the validator).
-        let bypass_hashes: Vec<[u8; 32]> = children
+        let bypass_hashes: Vec<[u8; 64]> = children
             .iter()
             .map(|c| c.payload_hash().expect("payload hash"))
             .collect();

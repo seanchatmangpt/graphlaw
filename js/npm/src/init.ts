@@ -1,12 +1,8 @@
 // init.ts — loads, integrity-checks, and instantiates the engine once.
 import { GraphlawInitError, GraphlawIntegrityError } from './errors.js';
 import { WASM_SHA512 } from './generated/artifact-meta.js';
+import { sha512Hex } from './sha512.js';
 import type { WasmAbi } from './wire.js';
-
-async function sha512Hex(bytes: Uint8Array): Promise<string> {
-  const digest = await globalThis.crypto.subtle.digest('SHA-512', new Uint8Array(bytes));
-  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
-}
 
 /** Host runtime used to load and instantiate the wasm module. */
 export type GraphlawRuntime = 'node' | 'web';

@@ -246,14 +246,23 @@ impl Cur<'_> {
             .ok()
     }
 
-    pub(super) fn hex32(&mut self) -> Option<[u8; 32]> {
-        let mut out = [0u8; 32];
-        for b in &mut out {
-            let hi = (self.b.get(self.i).copied().unwrap_or(0) as char).to_digit(16)?;
-            let lo = (self.b.get(self.i + 1).copied().unwrap_or(0) as char).to_digit(16)?;
-            *b = (hi * 16 + lo) as u8;
-            self.i += 2;
+    fn hex_nibble(b: u8) -> Option<u8> {
+        match b {
+            b'0'..=b'9' => Some(b - b'0'),
+            b'a'..=b'f' => Some(b - b'a' + 10),
+            _ => None,
         }
+    }
+
+    pub(super) fn hex32(&mut self) -> Option<[u8; 32]> {
+        let slice = self.b.get(self.i..self.i.checked_add(64)?)?;
+        let mut out = [0u8; 32];
+        for (dst, pair) in out.iter_mut().zip(slice.chunks_exact(2)) {
+            let hi = Self::hex_nibble(pair[0])?;
+            let lo = Self::hex_nibble(pair[1])?;
+            *dst = (hi << 4) | lo;
+        }
+        self.i += 64;
         Some(out)
     }
 }
@@ -295,6 +304,9 @@ pub(super) fn parse_batch(
         }
         c.eat("{\"h_query\":\"").ok_or_else(malformed)?;
         let h = c.hex32().ok_or_else(malformed)?;
+        if h == [0u8; 32] {
+            return Err(malformed());
+        }
         c.eat("\",\"rows_emitted\":").ok_or_else(malformed)?;
         let rows = u32::try_from(c.u().ok_or_else(malformed)?).map_err(|_| malformed())?;
         c.eat(",\"flags\":").ok_or_else(malformed)?;
@@ -461,6 +473,69 @@ mod tests {
         assert_eq!(GENESIS_SHA512.len(), 128);
         assert!(GENESIS_SHA512.bytes().all(|b| b == b'0'));
         assert_eq!(content_digest_sha512(b"abc").len(), 128);
+    }
+
+    #[test]
+    fn parse_batch_rejects_uppercase_h_query_fail_closed() {
+        let pattern = [0x01u8, 0x23, 0x45, 0x67, 0x89, 0xab, 0xcd, 0xef];
+        let mut h = [0u8; 32];
+        for (i, b) in h.iter_mut().enumerate() {
+            *b = pattern[i % pattern.len()];
+        }
+        let valid_desc = Descriptor {
+            h_query: h,
+            rows_emitted: 5,
+            flags: 0,
+            ts_unix_ms: 100,
+            epoch: 1,
+        };
+        let valid = encode_batch(GENESIS, 0, 1, &[valid_desc]);
+        let (_, _, _, records) = parse_batch(valid.as_bytes(), "t.json").unwrap();
+        assert_eq!(records, vec![valid_desc]);
+
+        let lower_hex = hex::encode(h);
+        let upper_hex = lower_hex.to_ascii_uppercase();
+        let upper_batch = valid.replacen(&lower_hex, &upper_hex, 1);
+        assert_ne!(upper_batch, valid);
+        assert!(matches!(
+            parse_batch(upper_batch.as_bytes(), "t.json"),
+            Err(LedgerError::Malformed { ref file }) if file == "t.json"
+        ));
+
+        let mut mixed_hex = lower_hex.clone();
+        mixed_hex.pop();
+        mixed_hex.push('F');
+        let mixed_batch = valid.replacen(&lower_hex, &mixed_hex, 1);
+        assert!(matches!(
+            parse_batch(mixed_batch.as_bytes(), "t.json"),
+            Err(LedgerError::Malformed { ref file }) if file == "t.json"
+        ));
+    }
+
+    #[test]
+    fn parse_batch_rejects_all_zero_h_query_fail_closed() {
+        let mut nonzero = [0u8; 32];
+        nonzero[31] = 1;
+        let valid_desc = Descriptor {
+            h_query: nonzero,
+            rows_emitted: 5,
+            flags: 0,
+            ts_unix_ms: 100,
+            epoch: 1,
+        };
+        let valid = encode_batch(GENESIS, 0, 1, &[valid_desc]);
+        let (_, _, _, records) = parse_batch(valid.as_bytes(), "t.json").unwrap();
+        assert_eq!(records, vec![valid_desc]);
+
+        let zero_desc = Descriptor {
+            h_query: [0u8; 32],
+            ..valid_desc
+        };
+        let zero_batch = encode_batch(GENESIS, 0, 1, &[zero_desc]);
+        assert!(matches!(
+            parse_batch(zero_batch.as_bytes(), "t.json"),
+            Err(LedgerError::Malformed { ref file }) if file == "t.json"
+        ));
     }
 }
 

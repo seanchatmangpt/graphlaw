@@ -7,8 +7,8 @@ defmodule GraphlawEx.KillSwitchDigestTest do
   alias GraphlawEx.KillSwitch.Ed25519
 
   @seed :binary.copy(<<7>>, 32)
-  @digest String.duplicate("ab", 32)
-  @other String.duplicate("cd", 32)
+  @digest "sha512:" <> String.duplicate("ab", 64)
+  @other "sha512:" <> String.duplicate("cd", 64)
 
   setup do
     :ok = KillSwitch.reset()
@@ -34,8 +34,12 @@ defmodule GraphlawEx.KillSwitchDigestTest do
   test "uppercase scope and uppercase probe digest both refuse; other digest passes", %{
     keys: keys
   } do
-    upper = String.upcase(@digest)
-    assert {:ok, %{scope: @digest}} = KillSwitch.install(signed_doc(upper, 1), keys)
+    upper = "sha512:" <> String.upcase(String.duplicate("ab", 64))
+
+    assert {:error, %GraphlawEx.Refusal{code: :lease_revoked, details: %{reason: :bad_scope}}} =
+             KillSwitch.install(signed_doc(upper, 1), keys)
+
+    assert {:ok, %{scope: @digest}} = KillSwitch.install(signed_doc(@digest, 1), keys)
 
     assert {:error, %GraphlawEx.Refusal{code: :lease_revoked}} = KillSwitch.check(upper)
     assert {:error, %GraphlawEx.Refusal{code: :lease_revoked}} = KillSwitch.check(@digest)
@@ -43,9 +47,10 @@ defmodule GraphlawEx.KillSwitchDigestTest do
   end
 
   test "lowercase scope refuses an uppercase probe digest (no fail-open)", %{keys: keys} do
+    upper = "sha512:" <> String.upcase(String.duplicate("ab", 64))
     assert {:ok, _} = KillSwitch.install(signed_doc(@digest, 1), keys)
 
-    assert {:error, %GraphlawEx.Refusal{details: %{wasm_sha256: @digest}}} =
-             KillSwitch.check(String.upcase(@digest))
+    assert {:error, %GraphlawEx.Refusal{details: %{wasm_sha512: ^upper}}} =
+             KillSwitch.check(upper)
   end
 end

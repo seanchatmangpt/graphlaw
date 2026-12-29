@@ -1550,8 +1550,9 @@ fn sql_rdf_joins_the_rdf_dataset_path() {
         "dialect": "sql",
     }));
     assert_eq!(parsed["ok"], true, "{parsed}");
+    let id = parsed["id"].as_str().unwrap_or("");
     assert!(
-        parsed["id"].as_str().unwrap_or("").starts_with("blake3:"),
+        id.starts_with("sha512:") && id.len() == 7 + 128,
         "{parsed}"
     );
     assert!(parsed["quads"].as_u64().unwrap_or(0) > 0, "{parsed}");

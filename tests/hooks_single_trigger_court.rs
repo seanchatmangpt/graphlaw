@@ -28,7 +28,9 @@ fn non_select_trigger_is_refused() {
         None,
     )
     .expect("parses");
-    assert!(trigger_solutions(&state, "ASK { ?s ?p ?o }").is_err());
+    let e = trigger_solutions(&state, "ASK { ?s ?p ?o }").unwrap_err();
+    assert_eq!(e.kind, graphlaw::dialect::RefusalKind::Unsupported);
+    assert!(e.message.contains("trigger must be SELECT"), "{e}");
 }
 
 #[test]

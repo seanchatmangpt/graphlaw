@@ -97,28 +97,28 @@ defmodule GraphlawEx.WasmConfigTest do
     end
   end
 
-  describe "expected_blake3/1" do
+  describe "expected_sha512/1" do
     @tag :tmp_dir
     test "foreign path is unpinned without a sidecar, pinned to the sidecar with one",
          %{tmp_dir: tmp} do
       foreign = Path.join(tmp, "foreign.wasm")
       File.write!(foreign, "x")
-      assert WasmConfig.expected_blake3(wasm_path: foreign) == :unpinned
+      assert WasmConfig.expected_sha512(wasm_path: foreign) == :unpinned
 
-      hex = String.duplicate("AB", 32)
-      File.write!(foreign <> ".blake3", hex <> "  foreign.wasm\n")
-      assert WasmConfig.expected_blake3(wasm_path: foreign) == String.downcase(hex)
+      digest = "sha512:" <> String.duplicate("ab", 64)
+      File.write!(foreign <> ".sha512", digest <> "  foreign.wasm\n")
+      assert WasmConfig.expected_sha512(wasm_path: foreign) == digest
 
-      assert WasmConfig.expected_blake3(wasm_path: foreign, expected_blake3: :unpinned) ==
+      assert WasmConfig.expected_sha512(wasm_path: foreign, expected_sha512: :unpinned) ==
                :unpinned
     end
 
     @tag :tmp_dir
-    test "a malformed sidecar is ignored", %{tmp_dir: tmp} do
+    test "a malformed sidecar fails closed", %{tmp_dir: tmp} do
       foreign = Path.join(tmp, "foreign.wasm")
       File.write!(foreign, "x")
-      File.write!(foreign <> ".blake3", "not-hex\n")
-      assert WasmConfig.expected_blake3(wasm_path: foreign) == :unpinned
+      File.write!(foreign <> ".sha512", "not-hex\n")
+      assert WasmConfig.expected_sha512(wasm_path: foreign) == nil
     end
   end
 

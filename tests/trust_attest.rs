@@ -60,18 +60,25 @@ fn receipt_reason(r: Result<LawState, LawError>) -> ReceiptReason {
     }
 }
 
+/// DEFCON 56 tightened `receipt::require()` to enforce `single()` uniqueness and
+/// canonical `sha512:` digests (fail-closed): unvalidated hand-written receipt
+/// triples (missing `parent`, non-`sha512:` `child`) are refused by both
+/// `receipt::require()` and `receipt::require_signed()`.
 #[test]
 fn a_hand_written_receipt_triples_pass_require_but_not_require_signed() {
-    let forged = LawState::parse(
-        b"<urn:graphlaw:receipt:blake3:ff> <urn:graphlaw:p:step> \"admit:shacl\" .\n\
-          <urn:graphlaw:receipt:blake3:ff> <urn:graphlaw:p:child> \"blake3:ff\" .\n",
-        Dialect::NTriples,
-        None,
-    )
-    .unwrap();
-    // The old gate proves presence only: forged triples satisfy it.
-    receipt::require(&forged, "admit:shacl").unwrap();
-    // The signed gate refuses them.
+    let digest = format!("sha512:{}", "ff".repeat(64));
+    let nt = format!(
+        "<urn:graphlaw:receipt:{digest}> <urn:graphlaw:p:step> \"admit:shacl\" .\n\
+         <urn:graphlaw:receipt:{digest}> <urn:graphlaw:p:child> \"{digest}\" .\n"
+    );
+    let forged = LawState::parse(nt.as_bytes(), Dialect::NTriples, None).unwrap();
+    // Unvalidated hand-written triples (missing `parent`, non-`sha512:` `child`)
+    // are refused fail-closed by `receipt::require`.
+    assert!(matches!(
+        receipt::require(&forged, "admit:shacl"),
+        Err(LawError::ReceiptRequired { .. })
+    ));
+    // The signed gate also refuses them.
     let trusted = trusting(&key(1));
     assert_eq!(
         receipt_reason(
@@ -146,7 +153,7 @@ fn d_tampering_a_signed_receipt_payload_fails_verification() {
         attest::verify_receipt(&m, &att, &trusted),
         Err(AttestError::BadSignature)
     );
-    let m = r.clone().with_subject("blake3:aa");
+    let m = r.clone().with_subject(format!("sha512:{}", "aa".repeat(64)));
     assert_eq!(
         attest::verify_receipt(&m, &att, &trusted),
         Err(AttestError::BadSignature)
@@ -186,7 +193,7 @@ fn d_tampering_a_signed_receipt_payload_fails_verification() {
 #[test]
 fn subject_digest_is_part_of_the_signed_payload_and_survives_the_state() {
     let (child, r) = real_receipt();
-    let r = r.with_subject("blake3:0123");
+    let r = r.with_subject(format!("sha512:{}", "ab".repeat(64)));
     let k = key(1);
     let recorded = receipt::record_signed(&child, &r, &attest::sign_receipt(&k, &r)).unwrap();
     receipt::require_signed(&recorded, "derive:rdfs", &trusting(&k)).unwrap();

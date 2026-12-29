@@ -6,7 +6,7 @@
   `receipts/2026-10-24-wasmi-retirement-step2-green-witness.md` (pytest
   19/0 ×2, runner-eh); deletion receipt
   `receipts/2026-10-24-wasmi-retirement-deletion.md` (`cargo tree -i
-  wasmi` absent-from-graph, pre-delete blob b3sum embedded); consumer
+  wasmi` absent-from-graph, historical pre-delete blob digest embedded); consumer
   flip zero-ref greps in the same receipts. R1 note: `6da1d33` deleted
   the runner source ahead of the step-2 witness — disclosed in the
   witness receipt; no further deletion lands on an unrun flip.
@@ -67,7 +67,7 @@ recoverable. It must contain:
   `cargo tree -i wasmi` showing wasmi no longer resolves in the dependency
   graph (post-delete run, embedded verbatim — a receipt with no embedded
   output is not a receipt).
-- **Per-file blake3 of pre-delete bytes**: each deleted file's blake3
+- **Per-file digest of pre-delete bytes** (historical 2026-10-24 deletion receipt used legacy blake3, later banned under 0xE820 in favor of SHA-512): each deleted file's digest
   digest computed from the pre-delete contents, so the exact removed bytes
   are identifiable and replayable from git history.
 - The green witness output from the flipped blackbox suite (step 2).

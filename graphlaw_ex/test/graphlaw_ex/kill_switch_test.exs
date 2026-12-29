@@ -145,12 +145,12 @@ defmodule GraphlawEx.KillSwitchTest do
 
   test "check: scope digest not matching the engine leaves the call admitted" do
     {pub, seed} = keypair()
-    other_digest = String.duplicate("ab", 32)
+    other_digest = "sha512:" <> String.duplicate("ab", 64)
 
     assert {:ok, _} =
              KillSwitch.install(revocation(4, other_digest, key_id(), seed), %{key_id() => pub})
 
-    assert KillSwitch.check("c0ffee") == :ok
+    assert KillSwitch.check("sha512:" <> String.duplicate("c0", 64)) == :ok
     assert KillSwitch.current_epoch() == 4
   end
 
@@ -252,9 +252,10 @@ defmodule GraphlawEx.KillSwitchTest do
 
       # Honest survivor: a higher epoch whose scope misses this engine re-admits.
       assert {:ok, _} =
-               KillSwitch.install(revocation(6, String.duplicate("cd", 32), key_id(), seed), %{
-                 key_id() => pub
-               })
+               KillSwitch.install(
+                 revocation(6, "sha512:" <> String.duplicate("cd", 64), key_id(), seed),
+                 %{key_id() => pub}
+               )
 
       assert KillSwitch.check(info_sha(host)) == :ok
       assert {:ok, %{"ok" => true}} = GraphlawEx.Host.request(host, %{"op" => "capabilities"})

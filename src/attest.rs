@@ -6,10 +6,10 @@
 //! verification needs only the payload, the attestation and a caller-supplied
 //! [`TrustedKeys`] set: no network, no clock.
 //!
-//! Attestation fields (all lowercase hex): `payload_sha512` is the
-//! `SHA-512[..32]` (first 256 bits) of the canonical payload, `key_id` is the
-//! `SHA-512[..32]` (first 256 bits) of the 32-byte public key,
-//! `signature` is the 64-byte Ed25519 signature over the payload bytes.
+//! Attestation fields: `payload_sha512` is `"sha512:<128 lowercase hex>"` of
+//! the canonical payload, `key_id` is `"sha512:<128 lowercase hex>"` of the
+//! 32-byte public key, `signature` is the 64-byte (128 lowercase hex) Ed25519
+//! signature over the payload bytes.
 
 use std::collections::BTreeMap;
 use std::fmt;
@@ -18,7 +18,7 @@ use ed25519_dalek::{
     Signature, Signer, SigningKey as DalekSigning, VerifyingKey as DalekVerifying,
 };
 
-use crate::canon::sha512_hex32;
+use crate::canon::{sha512_hex, sha512_hex32};
 use crate::law::{Lease, Receipt, SignedLease};
 
 /// Why an attestation was refused.
@@ -113,6 +113,12 @@ fn malformed(m: impl Into<String>) -> AttestError {
     AttestError::Malformed(m.into())
 }
 
+fn lower_hexlen(s: &str, n: usize) -> bool {
+    s.len() == n
+        && s.bytes()
+            .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+}
+
 /// An Ed25519 signing key (32-byte seed). Debug output never shows the seed.
 pub struct SigningKey(DalekSigning);
 
@@ -160,10 +166,16 @@ impl SigningKey {
     /// # Ok::<(), graphlaw::attest::AttestError>(())
     /// ```
     pub fn from_seed_hex(hex: &str) -> Result<Self, AttestError> {
+        if !lower_hexlen(hex, 64) {
+            return Err(malformed("seed must be 64 lowercase hex chars"));
+        }
         let bytes = hex_decode(hex).ok_or_else(|| malformed("seed is not hex"))?;
         let seed: [u8; 32] = bytes
             .try_into()
             .map_err(|_| malformed("seed must be 32 bytes"))?;
+        if seed == [0u8; 32] {
+            return Err(malformed("seed must not be all-zero"));
+        }
         Ok(Self::from_seed(seed))
     }
 
@@ -179,7 +191,11 @@ impl SigningKey {
     /// );
     /// ```
     pub fn verifying_key(&self) -> VerifyingKey {
-        VerifyingKey(self.0.verifying_key())
+        let vk = self.0.verifying_key();
+        if vk.as_bytes().iter().all(|&b| b == 0) {
+            unreachable!("Ed25519 verifying key cannot be all-zero");
+        }
+        VerifyingKey(vk)
     }
 }
 
@@ -215,10 +231,16 @@ impl VerifyingKey {
     /// # Ok::<(), graphlaw::attest::AttestError>(())
     /// ```
     pub fn from_hex(hex: &str) -> Result<Self, AttestError> {
+        if !lower_hexlen(hex, 64) {
+            return Err(malformed("public key must be 64 lowercase hex chars"));
+        }
         let bytes = hex_decode(hex).ok_or_else(|| malformed("public key is not hex"))?;
         let arr: [u8; 32] = bytes
             .try_into()
             .map_err(|_| malformed("public key must be 32 bytes"))?;
+        if arr == [0u8; 32] {
+            return Err(malformed("public key must not be all-zero"));
+        }
         Self::from_bytes(&arr)
     }
 
@@ -235,17 +257,18 @@ impl VerifyingKey {
         hex_encode(self.0.as_bytes())
     }
 
-    /// `SHA-512[..32]` (first 256 bits) of the public key bytes, lowercase hex.
+    /// `"sha512:<128 lowercase hex>"` of the public key bytes.
     ///
     /// ```
     /// use graphlaw::attest::SigningKey;
     ///
     /// let vk = SigningKey::from_seed([5; 32]).verifying_key();
-    /// assert_eq!(vk.key_id().len(), 64);
+    /// assert!(vk.key_id().starts_with("sha512:"));
+    /// assert_eq!(vk.key_id().len(), 135);
     /// assert_eq!(vk.key_id(), SigningKey::from_seed([5; 32]).verifying_key().key_id());
     /// ```
     pub fn key_id(&self) -> String {
-        sha512_hex32(self.0.as_bytes())
+        format!("sha512:{}", sha512_hex(self.0.as_bytes()))
     }
 }
 
@@ -403,17 +426,29 @@ impl Attestation {
     }
 
     fn check_shape(&self) -> Result<(), AttestError> {
-        let hexlen = |s: &str, n: usize| s.len() == n && s.bytes().all(|b| b.is_ascii_hexdigit());
-        if hexlen(&self.payload_sha512, 64)
-            && hexlen(&self.key_id, 64)
-            && hexlen(&self.signature, 128)
+        let is_sha512 = |s: &str| {
+            s.strip_prefix("sha512:")
+                .is_some_and(|hex| lower_hexlen(hex, 128))
+        };
+        if !is_sha512(&self.payload_sha512)
+            || !is_sha512(&self.key_id)
+            || !lower_hexlen(&self.signature, 128)
         {
-            Ok(())
-        } else {
-            Err(malformed(
-                "fields must be lowercase-or-uppercase hex of fixed length",
-            ))
+            return Err(malformed(
+                "payload_sha512 and key_id must be sha512:<128 lowercase hex>; signature must be 128 lowercase hex",
+            ));
         }
+        if self.payload_sha512["sha512:".len()..]
+            .bytes()
+            .all(|b| b == b'0')
+            || self.key_id["sha512:".len()..].bytes().all(|b| b == b'0')
+            || self.signature.bytes().all(|b| b == b'0')
+        {
+            return Err(malformed(
+                "payload_sha512, key_id, and signature must not be all-zero",
+            ));
+        }
+        Ok(())
     }
 }
 
@@ -433,7 +468,7 @@ impl Attestation {
 pub fn sign_bytes(key: &SigningKey, payload: &[u8]) -> Attestation {
     let sig = key.0.sign(payload);
     Attestation {
-        payload_sha512: sha512_hex32(payload),
+        payload_sha512: format!("sha512:{}", sha512_hex(payload)),
         key_id: key.verifying_key().key_id(),
         signature: hex_encode(&sig.to_bytes()),
     }
@@ -462,14 +497,11 @@ pub fn verify_bytes(
     trusted: &TrustedKeys,
 ) -> Result<(), AttestError> {
     att.check_shape()?;
-    let expected = sha512_hex32(payload);
-    let got_lower = att.payload_sha512.to_ascii_lowercase();
-    if !crate::canon::ct_eq_bytes(got_lower.as_bytes(), expected.as_bytes()) {
+    let expected = format!("sha512:{}", sha512_hex(payload));
+    if !crate::canon::ct_eq_bytes(att.payload_sha512.as_bytes(), expected.as_bytes()) {
         return Err(AttestError::BadSignature);
     }
-    let key = trusted
-        .get(&att.key_id.to_ascii_lowercase())
-        .ok_or(AttestError::UnknownKey)?;
+    let key = trusted.get(&att.key_id).ok_or(AttestError::UnknownKey)?;
     let raw = hex_decode(&att.signature).ok_or_else(|| malformed("signature is not hex"))?;
     let sig = Signature::from_slice(&raw).map_err(|_| malformed("signature length"))?;
     key.0
@@ -595,7 +627,11 @@ pub fn verify_receipt(
     att: &Attestation,
     trusted: &TrustedKeys,
 ) -> Result<(), AttestError> {
-    verify_bytes(receipt_payload(&receipt.into()).as_bytes(), att, trusted)
+    let payload = receipt_payload(&receipt.into());
+    if payload.is_empty() {
+        return Err(malformed("receipt payload must not be empty"));
+    }
+    verify_bytes(payload.as_bytes(), att, trusted)
 }
 
 /// Canonical lease payload (sorted keys, no whitespace; `scope` order preserved).
@@ -825,5 +861,115 @@ pub mod receipt_fold {
                 .bytes()
                 .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b)));
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn with_uppercase_hex(s: &str) -> String {
+        let upper = s.to_ascii_uppercase();
+        if upper != s {
+            upper
+        } else {
+            format!("A{}", &s[1..])
+        }
+    }
+
+    #[test]
+    fn shape_and_verify_fail_closed_on_uppercase_and_all_zero() {
+        let key = SigningKey::from_seed([9; 32]);
+        let mut trusted = TrustedKeys::new();
+        trusted.insert(key.verifying_key());
+        let valid = sign_bytes(&key, b"payload");
+        assert!(verify_bytes(b"payload", &valid, &trusted).is_ok());
+
+        let bad_cases = [
+            (
+                "uppercase payload_sha512",
+                Attestation {
+                    payload_sha512: with_uppercase_hex(&valid.payload_sha512),
+                    ..valid.clone()
+                },
+            ),
+            (
+                "uppercase key_id",
+                Attestation {
+                    key_id: with_uppercase_hex(&valid.key_id),
+                    ..valid.clone()
+                },
+            ),
+            (
+                "uppercase signature",
+                Attestation {
+                    signature: with_uppercase_hex(&valid.signature),
+                    ..valid.clone()
+                },
+            ),
+            (
+                "all-zero payload_sha512",
+                Attestation {
+                    payload_sha512: format!("sha512:{}", "0".repeat(128)),
+                    ..valid.clone()
+                },
+            ),
+            (
+                "all-zero key_id",
+                Attestation {
+                    key_id: format!("sha512:{}", "0".repeat(128)),
+                    ..valid.clone()
+                },
+            ),
+            (
+                "all-zero signature",
+                Attestation {
+                    signature: "0".repeat(128),
+                    ..valid
+                },
+            ),
+        ];
+
+        for (label, bad) in bad_cases {
+            assert!(
+                matches!(
+                    Attestation::from_json(&bad.to_json()),
+                    Err(AttestError::Malformed(_))
+                ),
+                "{label} must be refused by from_json"
+            );
+            assert!(
+                matches!(
+                    verify_bytes(b"payload", &bad, &trusted),
+                    Err(AttestError::Malformed(_))
+                ),
+                "{label} must be refused by verify_bytes"
+            );
+        }
+    }
+
+    #[test]
+    fn key_hex_parsers_fail_closed_on_uppercase_and_all_zero() {
+        let valid_seed = "ab".repeat(32);
+        let key = SigningKey::from_seed_hex(&valid_seed).expect("valid lowercase seed hex");
+        let valid_vk = key.verifying_key().to_hex();
+
+        assert!(matches!(
+            SigningKey::from_seed_hex(&with_uppercase_hex(&valid_seed)),
+            Err(AttestError::Malformed(_))
+        ));
+        assert!(matches!(
+            SigningKey::from_seed_hex(&"0".repeat(64)),
+            Err(AttestError::Malformed(_))
+        ));
+
+        assert!(matches!(
+            VerifyingKey::from_hex(&with_uppercase_hex(&valid_vk)),
+            Err(AttestError::Malformed(_))
+        ));
+        assert!(matches!(
+            VerifyingKey::from_hex(&"0".repeat(64)),
+            Err(AttestError::Malformed(_))
+        ));
     }
 }

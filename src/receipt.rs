@@ -38,6 +38,11 @@ pub const REFUSAL_RECEIPT_IRI_INVALID: &str = "RECEIPT-IRI-INVALID";
 /// Append-only; registered in `docs/refusals.md`.
 pub const REFUSAL_RECEIPT_RECORD_CONFLICT: &str = "RECEIPT-RECORD-CONFLICT";
 
+/// Stable refusal code: a receipt digest field is not canonical lowercase
+/// `sha512:<128 hex>` or is the all-zero digest.
+/// Append-only; see `docs/refusals.md` (register entry is coordinator-owned).
+pub const REFUSAL_RECEIPT_DIGEST_INVALID: &str = "RECEIPT-DIGEST-INVALID";
+
 const XSD_STRING: &str = "http://www.w3.org/2001/XMLSchema#string";
 
 /// One literal-object quad read directly from the dataset, with its graph
@@ -116,6 +121,19 @@ fn check_iri(iri: &str) -> Result<(), LawError> {
     }
 }
 
+/// Return `true` iff `s` has the canonical `"sha512:<128 lowercase hex>"` form
+/// and is not the all-zero digest.
+pub fn is_valid_sha512_prefixed(s: &str) -> bool {
+    let Some(hex) = s.strip_prefix("sha512:") else {
+        return false;
+    };
+    hex.len() == 128
+        && hex
+            .bytes()
+            .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+        && hex.bytes().any(|b| b != b'0')
+}
+
 fn lit(s: &str) -> String {
     format!("\"{}\"", crate::canon::escape_nt_literal_body(s))
 }
@@ -160,6 +178,25 @@ fn record_facts(
 ) -> Result<LawState, LawError> {
     let s = subject(&receipt.child);
     check_iri(&s)?;
+    for (field, maybe_digest) in [
+        ("parent", Some(receipt.parent.as_str())),
+        ("child", Some(receipt.child.as_str())),
+        ("plan_sha512", receipt.plan_sha512.as_deref()),
+        ("subject_sha512", receipt.subject_sha512.as_deref()),
+    ] {
+        if let Some(d) = maybe_digest
+            && !is_valid_sha512_prefixed(d)
+        {
+            return Err(LawError::Refused(Refusal {
+                kind: RefusalKind::Unsupported,
+                dialect: Some(Dialect::NTriples),
+                engine: Some(Dialect::NTriples.engine()),
+                message: RefusalMessage::Dynamic(format!(
+                    "[{REFUSAL_RECEIPT_DIGEST_INVALID}] receipt `{field}` must be canonical lowercase sha512:<128 hex> and non-zero"
+                )),
+            }));
+        }
+    }
     let facts = [
         ("parent", receipt.parent.clone()),
         ("child", receipt.child.clone()),
@@ -183,7 +220,7 @@ fn record_facts(
         facts.push(("attest_key_id", a.key_id.clone()));
         facts.push(("attest_signature", a.signature.clone()));
     }
-    // Idempotence / conflict law (attested form). Re-recording the exact same receipt (or
+    // Idempotence / conflict law. Re-recording the exact same receipt (or
     // attaching an attestation to a previously unattested one) is a no-op or
     // a pure extension; any differing value for an already-recorded predicate,
     // or a dropped optional field, would leave the subject ambiguous and is
@@ -202,14 +239,7 @@ fn record_facts(
         })
     };
     let mut missing: Vec<(&str, String)> = Vec::new();
-    // Plain `record` keeps its additive semantics (two distinct receipts may
-    // legitimately share a `child` when a step is a state no-op); the
-    // conflict law binds the attested form, whose subject must stay unique.
-    let enforce = att.is_some();
-    if !enforce {
-        missing = facts.clone();
-    }
-    for (p, o) in facts.iter().filter(|_| enforce) {
+    for (p, o) in &facts {
         match objects_of(&existing, &s, &pred(p)).as_slice() {
             [] => missing.push((*p, o.clone())),
             [x] if *x == o.as_str() => {}
@@ -221,7 +251,7 @@ fn record_facts(
         }
     }
     let prefix = format!("{NS}p:");
-    for f in existing.iter().filter(|f| enforce && f.subject == s) {
+    for f in existing.iter().filter(|f| f.subject == s) {
         if let Some(name) = f.predicate.strip_prefix(&prefix)
             && !is_attest(name)
             && !facts.iter().any(|(p, _)| *p == name)
@@ -231,7 +261,7 @@ fn record_facts(
             )));
         }
     }
-    if enforce && missing.is_empty() {
+    if missing.is_empty() {
         return Ok(state.clone());
     }
     let mut all: BTreeSet<String> = lines(state)?.into_iter().collect();
@@ -253,18 +283,38 @@ fn objects_of<'a>(fs: &'a [Fact], subj: &str, p: &str) -> Vec<&'a str> {
         .collect()
 }
 
+fn opt_valid_sha512(fs: &[Fact], subj: &str, name: &str) -> bool {
+    match objects_of(fs, subj, &pred(name)).as_slice() {
+        [] => true,
+        [d] => is_valid_sha512_prefixed(d),
+        _ => false,
+    }
+}
+
 /// Refuse unless a receipt for `step` is recorded in `state`, with its subject
-/// keyed by its own `child` id (a receipt about another subject is not accepted).
+/// keyed by its own `child` id (a receipt about another subject is not accepted),
+/// unique `step`/`parent`/`child` predicates, and canonical `sha512:` digests.
 pub fn require(state: &LawState, step: &str) -> Result<(), LawError> {
     let fs = facts_of(state);
     let step_pred = pred("step");
-    let child_pred = pred("child");
     let ok = fs.iter().any(|f| {
-        f.predicate == step_pred
-            && f.lexical == step
-            && objects_of(&fs, &f.subject, &child_pred)
-                .iter()
-                .any(|c| f.subject == subject(c))
+        if f.predicate != step_pred || f.lexical != step {
+            return false;
+        }
+        let subj = f.subject.as_str();
+        let (Some(s), Some(parent), Some(child)) = (
+            single(&fs, subj, "step"),
+            single(&fs, subj, "parent"),
+            single(&fs, subj, "child"),
+        ) else {
+            return false;
+        };
+        s == step
+            && subj == subject(child)
+            && is_valid_sha512_prefixed(parent)
+            && is_valid_sha512_prefixed(child)
+            && opt_valid_sha512(&fs, subj, "plan_sha512")
+            && opt_valid_sha512(&fs, subj, "subject_sha512")
     });
     if ok {
         Ok(())
@@ -295,15 +345,16 @@ pub fn require_signed(state: &LawState, step: &str, trusted: &TrustedKeys) -> Re
     candidates.dedup_by(|a, b| a.subject == b.subject);
     for f in candidates {
         let subj = &f.subject;
-        let Some(child) = single(&ls, subj, "child") else {
-            continue;
-        };
-        if subj != &subject(child) {
-            continue;
-        }
-        let reason = match check_attested(&ls, subj, step, child, trusted) {
-            Ok(()) => return Ok(()),
-            Err(r) => r,
+        // Record malformed/ambiguous `child` or subject mismatch rather than
+        // skipping, so malformed receipt triples cannot be silently masked as
+        // `ReceiptRequired`.
+        let reason = match single(&ls, subj, "child") {
+            None => ReceiptReason::BadSignature,
+            Some(child) if subj != &subject(child) => ReceiptReason::BadSignature,
+            Some(child) => match check_attested(&ls, subj, step, child, trusted) {
+                Ok(()) => return Ok(()),
+                Err(r) => r,
+            },
         };
         first_reason.get_or_insert(reason);
     }
@@ -369,6 +420,18 @@ fn check_attested(
         plan_sha512: opt("plan_sha512")?,
         subject_sha512: opt("subject_sha512")?,
     };
+    for maybe_digest in [
+        Some(fields.parent),
+        Some(fields.child),
+        fields.plan_sha512,
+        fields.subject_sha512,
+    ] {
+        if let Some(d) = maybe_digest
+            && !is_valid_sha512_prefixed(d)
+        {
+            return Err(ReceiptReason::BadSignature);
+        }
+    }
     verify_bytes(receipt_payload(&fields).as_bytes(), &att, trusted).map_err(|e| match e {
         AttestError::UnknownKey => ReceiptReason::UntrustedKey,
         _ => ReceiptReason::BadSignature,
@@ -432,5 +495,345 @@ mod tests {
         let plain = record(&child, &r).unwrap();
         let signed = record_signed(&plain, &r, &sign_receipt(&k, &r)).unwrap();
         require_signed(&signed, "derive:rdfs", &trusted).unwrap();
+    }
+
+    #[test]
+    fn require_signed_refuses_malformed_or_mismatched_child_triples() {
+        let k = SigningKey::from_seed([1; 32]);
+        let mut trusted = TrustedKeys::new();
+        trusted.insert(k.verifying_key());
+
+        // Missing `child` predicate on a candidate `step` subject.
+        let missing_child = LawState::parse(
+            b"<urn:graphlaw:receipt:x> <urn:graphlaw:p:step> \"derive:rdfs\" .\n",
+            Dialect::NTriples,
+            None,
+        )
+        .unwrap();
+        assert!(matches!(
+            require_signed(&missing_child, "derive:rdfs", &trusted),
+            Err(LawError::ReceiptRefused {
+                reason: ReceiptReason::BadSignature,
+                ..
+            })
+        ));
+
+        // Ambiguous (duplicate) `child` values on a candidate `step` subject.
+        let ambiguous_child = LawState::parse(
+            b"<urn:graphlaw:receipt:x> <urn:graphlaw:p:step> \"derive:rdfs\" .\n\
+              <urn:graphlaw:receipt:x> <urn:graphlaw:p:child> \"x\" .\n\
+              <urn:graphlaw:receipt:x> <urn:graphlaw:p:child> \"y\" .\n",
+            Dialect::NTriples,
+            None,
+        )
+        .unwrap();
+        assert!(matches!(
+            require_signed(&ambiguous_child, "derive:rdfs", &trusted),
+            Err(LawError::ReceiptRefused {
+                reason: ReceiptReason::BadSignature,
+                ..
+            })
+        ));
+
+        // Subject IRI does not match `urn:graphlaw:receipt:<child>`.
+        let mismatched_child = LawState::parse(
+            b"<urn:graphlaw:receipt:x> <urn:graphlaw:p:step> \"derive:rdfs\" .\n\
+              <urn:graphlaw:receipt:x> <urn:graphlaw:p:child> \"other\" .\n",
+            Dialect::NTriples,
+            None,
+        )
+        .unwrap();
+        assert!(matches!(
+            require_signed(&mismatched_child, "derive:rdfs", &trusted),
+            Err(LawError::ReceiptRefused {
+                reason: ReceiptReason::BadSignature,
+                ..
+            })
+        ));
+    }
+
+    #[test]
+    fn is_valid_sha512_prefixed_enforces_prefix_lowercase_128_hex_and_nonzero() {
+        let valid = format!("sha512:{}", "a1".repeat(64));
+        assert!(is_valid_sha512_prefixed(&valid));
+
+        // All-zero digest is rejected.
+        assert!(!is_valid_sha512_prefixed(&format!(
+            "sha512:{}",
+            "0".repeat(128)
+        )));
+        // Missing or wrong prefix.
+        assert!(!is_valid_sha512_prefixed(&"a1".repeat(64)));
+        assert!(!is_valid_sha512_prefixed(&format!(
+            "sha256:{}",
+            "a1".repeat(64)
+        )));
+        // Wrong length (64, 127, 129).
+        assert!(!is_valid_sha512_prefixed(&format!(
+            "sha512:{}",
+            "a1".repeat(32)
+        )));
+        assert!(!is_valid_sha512_prefixed(&format!(
+            "sha512:{}",
+            "a".repeat(127)
+        )));
+        assert!(!is_valid_sha512_prefixed(&format!(
+            "sha512:{}",
+            "a".repeat(129)
+        )));
+        // Uppercase or non-hex rejected.
+        assert!(!is_valid_sha512_prefixed(&format!(
+            "sha512:{}",
+            "A".repeat(128)
+        )));
+        assert!(!is_valid_sha512_prefixed(&format!(
+            "sha512:{}",
+            "g".repeat(128)
+        )));
+    }
+
+    fn receipt_state_with_signed_triples(receipt: &Receipt, key: &SigningKey) -> LawState {
+        let att = sign_receipt(key, receipt);
+        let subj = subject(&receipt.child);
+        let mut pairs = vec![
+            ("parent", receipt.parent.clone()),
+            ("child", receipt.child.clone()),
+            ("step", receipt.step.to_string()),
+            ("authority", receipt.authority.authority.to_string()),
+            ("revision", receipt.authority.revision.to_string()),
+            ("added", receipt.added.to_string()),
+            ("attest_payload_sha512", att.payload_sha512),
+            ("attest_key_id", att.key_id),
+            ("attest_signature", att.signature),
+        ];
+        if let Some(d) = &receipt.plan_sha512 {
+            pairs.push(("plan_sha512", d.clone()));
+        }
+        if let Some(d) = &receipt.subject_sha512 {
+            pairs.push(("subject_sha512", d.clone()));
+        }
+        let mut nt = String::new();
+        for (p, o) in pairs {
+            nt.push_str(&format!("<{subj}> <{}> {} .\n", pred(p), lit(&o)));
+        }
+        LawState::parse(nt.as_bytes(), Dialect::NTriples, None).unwrap()
+    }
+
+    #[test]
+    fn canonical_sha512_receipt_digests_are_accepted_by_record_and_require_signed() {
+        let (child, mut r) = base().transition(&Step::EntailRdfs).unwrap();
+        let valid_plan = format!("sha512:{}", "b2".repeat(64));
+        let valid_subject = format!("sha512:{}", "c3".repeat(64));
+        r.plan_sha512 = Some(valid_plan);
+        r.subject_sha512 = Some(valid_subject);
+
+        let plain = record(&child, &r).unwrap();
+        require(&plain, r.step).unwrap();
+
+        let k = SigningKey::from_seed([7; 32]);
+        let mut trusted = TrustedKeys::new();
+        trusted.insert(k.verifying_key());
+        let att = sign_receipt(&k, &r);
+        let signed = record_signed(&child, &r, &att).unwrap();
+        require_signed(&signed, r.step, &trusted).unwrap();
+    }
+
+    #[test]
+    fn red_witness_record_and_require_signed_refuse_invalid_digests() {
+        let (child, base_receipt) = base().transition(&Step::EntailRdfs).unwrap();
+        let k = SigningKey::from_seed([7; 32]);
+        let mut trusted = TrustedKeys::new();
+        trusted.insert(k.verifying_key());
+
+        let invalid_digests = [
+            ("truncated", format!("sha512:{}", "a1".repeat(32))),
+            ("uppercase", format!("sha512:{}", "A1".repeat(64))),
+            ("all-zero", format!("sha512:{}", "0".repeat(128))),
+        ];
+
+        for (label, bad_digest) in invalid_digests {
+            for field in ["parent", "child", "plan_sha512", "subject_sha512"] {
+                let mut r = base_receipt.clone();
+                match field {
+                    "parent" => r.parent = bad_digest.clone(),
+                    "child" => r.child = bad_digest.clone(),
+                    "plan_sha512" => r.plan_sha512 = Some(bad_digest.clone()),
+                    "subject_sha512" => r.subject_sha512 = Some(bad_digest.clone()),
+                    _ => unreachable!(),
+                }
+
+                // `record` refuses invalid digests with RECEIPT-DIGEST-INVALID.
+                match record(&child, &r) {
+                    Err(LawError::Refused(rf)) => {
+                        assert_eq!(rf.kind, RefusalKind::Unsupported, "{label}/{field}: {rf}");
+                        let msg = rf.to_string();
+                        assert!(
+                            msg.contains(REFUSAL_RECEIPT_DIGEST_INVALID) && msg.contains(field),
+                            "{label}/{field}: {msg}"
+                        );
+                    }
+                    other => panic!("record accepted {label} {field}: {other:?}"),
+                }
+
+                // `record_signed` also refuses invalid digests.
+                let att = sign_receipt(&k, &r);
+                match record_signed(&child, &r, &att) {
+                    Err(LawError::Refused(rf)) => {
+                        assert!(
+                            rf.to_string().contains(REFUSAL_RECEIPT_DIGEST_INVALID),
+                            "{label}/{field}: {rf}"
+                        );
+                    }
+                    other => panic!("record_signed accepted {label} {field}: {other:?}"),
+                }
+
+                // Even if validly signed triples are injected directly into a state
+                // bypassing `record_signed`, `require_signed` refuses them.
+                let forged_state = receipt_state_with_signed_triples(&r, &k);
+                assert!(
+                    matches!(
+                        require_signed(&forged_state, r.step, &trusted),
+                        Err(LawError::ReceiptRefused {
+                            reason: ReceiptReason::BadSignature,
+                            ..
+                        })
+                    ),
+                    "require_signed accepted {label} {field}"
+                );
+            }
+        }
+    }
+
+    fn receipt_state_with_plain_triples(receipt: &Receipt) -> LawState {
+        let subj = subject(&receipt.child);
+        let mut pairs = vec![
+            ("parent", receipt.parent.clone()),
+            ("child", receipt.child.clone()),
+            ("step", receipt.step.to_string()),
+        ];
+        if let Some(d) = &receipt.plan_sha512 {
+            pairs.push(("plan_sha512", d.clone()));
+        }
+        if let Some(d) = &receipt.subject_sha512 {
+            pairs.push(("subject_sha512", d.clone()));
+        }
+        let mut nt = String::new();
+        for (p, o) in pairs {
+            nt.push_str(&format!("<{subj}> <{}> {} .\n", pred(p), lit(&o)));
+        }
+        LawState::parse(nt.as_bytes(), Dialect::NTriples, None).unwrap()
+    }
+
+    #[test]
+    fn red_witness_require_refuses_invalid_digest_triples() {
+        let (_, mut base_receipt) = base().transition(&Step::EntailRdfs).unwrap();
+        base_receipt.plan_sha512 = Some(format!("sha512:{}", "b2".repeat(64)));
+        base_receipt.subject_sha512 = Some(format!("sha512:{}", "c3".repeat(64)));
+
+        // Paired positive control: valid canonical sha512 triples pass `require`.
+        let valid_state = receipt_state_with_plain_triples(&base_receipt);
+        require(&valid_state, base_receipt.step).unwrap();
+
+        let invalid_digests = [
+            ("truncated", format!("sha512:{}", "a1".repeat(32))),
+            ("uppercase", format!("sha512:{}", "A1".repeat(64))),
+            ("all-zero", format!("sha512:{}", "0".repeat(128))),
+        ];
+
+        for (label, bad_digest) in invalid_digests {
+            for field in ["parent", "child", "plan_sha512", "subject_sha512"] {
+                let mut r = base_receipt.clone();
+                match field {
+                    "parent" => r.parent = bad_digest.clone(),
+                    "child" => r.child = bad_digest.clone(),
+                    "plan_sha512" => r.plan_sha512 = Some(bad_digest.clone()),
+                    "subject_sha512" => r.subject_sha512 = Some(bad_digest.clone()),
+                    _ => unreachable!(),
+                }
+                let bad_state = receipt_state_with_plain_triples(&r);
+                assert!(
+                    matches!(
+                        require(&bad_state, r.step),
+                        Err(LawError::ReceiptRequired { .. })
+                    ),
+                    "require accepted {label} {field}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn red_witness_require_refuses_duplicate_conflicting_triples() {
+        let (_, mut r) = base().transition(&Step::EntailRdfs).unwrap();
+        r.plan_sha512 = Some(format!("sha512:{}", "b2".repeat(64)));
+        r.subject_sha512 = Some(format!("sha512:{}", "c3".repeat(64)));
+        let valid_state = receipt_state_with_plain_triples(&r);
+        require(&valid_state, r.step).unwrap();
+
+        let subj = subject(&r.child);
+        let alt_digest = format!("sha512:{}", "d4".repeat(64));
+        let conflicting_extras = [
+            ("step", "derive:owl-rl"),
+            ("parent", alt_digest.as_str()),
+            ("child", alt_digest.as_str()),
+            ("plan_sha512", alt_digest.as_str()),
+            ("subject_sha512", alt_digest.as_str()),
+        ];
+
+        let base_nt = String::from_utf8(
+            purrdf::serialize_dataset(
+                valid_state.dataset().as_ref(),
+                "application/n-quads",
+                purrdf::SerializeGraph::Dataset,
+            )
+            .unwrap(),
+        )
+        .unwrap();
+
+        for (field, extra_val) in conflicting_extras {
+            let poisoned_nt = format!("{base_nt}<{subj}> <{}> {} .\n", pred(field), lit(extra_val));
+            let poisoned = LawState::parse(poisoned_nt.as_bytes(), Dialect::NTriples, None).unwrap();
+            assert!(
+                matches!(
+                    require(&poisoned, r.step),
+                    Err(LawError::ReceiptRequired { .. })
+                ),
+                "require accepted duplicate conflicting `{field}`"
+            );
+        }
+
+        // Missing `parent` predicate is also refused.
+        let missing_parent_nt = format!(
+            "<{subj}> <{}> {} .\n<{subj}> <{}> {} .\n",
+            pred("step"),
+            lit(r.step),
+            pred("child"),
+            lit(&r.child),
+        );
+        let missing_parent =
+            LawState::parse(missing_parent_nt.as_bytes(), Dialect::NTriples, None).unwrap();
+        assert!(matches!(
+            require(&missing_parent, r.step),
+            Err(LawError::ReceiptRequired { .. })
+        ));
+    }
+
+    #[test]
+    fn conflicting_unattested_re_record_is_refused_and_does_not_poison_subject() {
+        let (child, r) = base().transition(&Step::EntailRdfs).unwrap();
+        let once = record(&child, &r).unwrap();
+        let twice = record(&once, &r).unwrap();
+        assert_eq!(once.id(), twice.id());
+        require(&twice, r.step).unwrap();
+
+        let mut edited = r.clone();
+        edited.added += 5;
+        let refused = record(&once, &edited).unwrap_err();
+        assert!(
+            format!("{refused:?}").contains(REFUSAL_RECEIPT_RECORD_CONFLICT),
+            "{refused:?}"
+        );
+        // The original receipt still verifies: the failed re-record left no trace.
+        require(&once, r.step).unwrap();
     }
 }

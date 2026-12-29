@@ -169,7 +169,8 @@ impl Default for Pccf {
 }
 
 /// Append-only typed refusal codes for `PccfV2` parsing and verification
-/// (registry code `0xE607`; legacy `code()` = `0xE112`).
+/// (registry code `0xE607`, or `0xE820` for [`Self::DisallowedNssProfile`];
+/// legacy `code()` = `0xE112`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum PccfRefusal {
@@ -209,6 +210,14 @@ pub enum PccfRefusal {
     },
     /// Line 11 `SHA-512` envelope root digest mismatch (1-bit tamper detected).
     BadRootDigest,
+    /// Line 9 integer-cent conservation violation (`originated_cents == 0`,
+    /// `u128` overflow, or component sum != `originated_cents`).
+    ConservationMismatch,
+    /// Required non-zero envelope field (`envelope_sha512_root`, 8-rung ladder,
+    /// `oid_arc_tail`, `p28_sil_lease_id`, or `odrl_policy_oid_hash`) is all-zero.
+    ZeroField,
+    /// Receipt profile is disallowed on NSS wire paths (e.g. `0x01` Phase-0).
+    DisallowedNssProfile,
 }
 
 impl PccfRefusal {
@@ -218,15 +227,28 @@ impl PccfRefusal {
     /// In `sjira` `rules/graphlaw/refusal_registry.toml`, `0xE112` is owned by
     /// `ERR_PROOF_ENVELOPE_INVALID` (`RFC-ACRD-0001 §9.1`, with the `cbom_export.py`
     /// `PccfV2` sense previously re-homed to `0xE821`). Prefer [`Self::registry_code`]
-    /// (`"0xE607"`) for new `PccfV2` integrations.
+    /// (`"0xE607"` / `"0xE820"`) for new `PccfV2` integrations.
     pub const fn code(&self) -> &'static str {
         "0xE112"
     }
 
     /// Canonical `sjira` refusal registry code (`"0xE607"` =
-    /// `ERR_PCCFV2_768B_CONSERVATION_MISMATCH`, spec `S086`).
+    /// `ERR_PCCFV2_768B_CONSERVATION_MISMATCH`, spec `S086`; `"0xE820"` for
+    /// [`Self::DisallowedNssProfile`]).
     pub const fn registry_code(&self) -> &'static str {
-        "0xE607"
+        match self {
+            Self::DisallowedNssProfile => "0xE820",
+            Self::BadLength { .. }
+            | Self::BadMagic
+            | Self::BadVersion { .. }
+            | Self::BadEngineProfile { .. }
+            | Self::BadReceiptProfile { .. }
+            | Self::BadStatutoryFlags { .. }
+            | Self::BadTimingWindow { .. }
+            | Self::BadRootDigest
+            | Self::ConservationMismatch
+            | Self::ZeroField => "0xE607",
+        }
     }
 }
 
@@ -248,7 +270,30 @@ pub fn seal_pccf_v2(frame: &mut Pccf) {
     frame.raw[OFF_ROOT_SEAL..PCCF_LEN].copy_from_slice(&digest);
 }
 
-/// Verify a 768-byte `PccfV2` frame's structure and `SHA-512` root seal
+fn is_all_zero(bytes: &[u8]) -> bool {
+    bytes.iter().all(|&b| b == 0)
+}
+
+fn read_u64_le(raw: &[u8; PCCF_LEN], off: usize) -> u64 {
+    let mut buf = [0u8; 8];
+    buf.copy_from_slice(&raw[off..off + 8]);
+    u64::from_le_bytes(buf)
+}
+
+fn read_i64_le(raw: &[u8; PCCF_LEN], off: usize) -> i64 {
+    let mut buf = [0u8; 8];
+    buf.copy_from_slice(&raw[off..off + 8]);
+    i64::from_le_bytes(buf)
+}
+
+fn read_u128_le(raw: &[u8; PCCF_LEN], off: usize) -> u128 {
+    let mut buf = [0u8; 16];
+    buf.copy_from_slice(&raw[off..off + 16]);
+    u128::from_le_bytes(buf)
+}
+
+/// Verify a 768-byte `PccfV2` frame's structure, required non-zero bindings,
+/// Line 9 monetary conservation, and `SHA-512` root seal
 /// (constant-time digest compare; refusal `0xE607`, legacy `code()` = `0xE112`).
 pub fn verify_pccf_v2(bytes: &[u8]) -> Result<Pccf, PccfRefusal> {
     let frame = parse_pccf(bytes)?;
@@ -259,9 +304,19 @@ pub fn verify_pccf_v2(bytes: &[u8]) -> Result<Pccf, PccfRefusal> {
     if version != PCCF_V2_VERSION {
         return Err(PccfRefusal::BadVersion { got: version });
     }
+    if is_all_zero(&frame.raw[OFF_ROOT_SEAL..PCCF_LEN]) {
+        return Err(PccfRefusal::ZeroField);
+    }
     let expected = Sha512::digest(&frame.raw[..OFF_ROOT_SEAL]);
     if !crate::canon::ct_eq_bytes(&frame.raw[OFF_ROOT_SEAL..PCCF_LEN], &expected) {
         return Err(PccfRefusal::BadRootDigest);
+    }
+    if is_all_zero(&frame.raw[OFF_LADDER..OFF_LADDER + PCCF_LADDER_LEN])
+        || is_all_zero(&frame.raw[OFF_OID_ARC_TAIL..OFF_OID_ARC_TAIL + 16])
+        || is_all_zero(&frame.raw[OFF_P28_SIL_LEASE_ID..OFF_P28_SIL_LEASE_ID + 16])
+        || is_all_zero(&frame.raw[OFF_ODRL_POLICY_HASH..OFF_ODRL_POLICY_HASH + 32])
+    {
+        return Err(PccfRefusal::ZeroField);
     }
     let engine_profile = frame.raw[OFF_ENGINE_PROFILE];
     if !matches!(
@@ -295,16 +350,26 @@ pub fn verify_pccf_v2(bytes: &[u8]) -> Result<Pccf, PccfRefusal> {
             got: statutory_flags,
         });
     }
-    let cwa_issued = i64::from_le_bytes(
-        frame.raw[OFF_CWA_ISSUED_EPOCH..OFF_CWA_ISSUED_EPOCH + 8]
-            .try_into()
-            .expect("8-byte slice"),
-    );
-    let return_cutoff = i64::from_le_bytes(
-        frame.raw[OFF_RETURN_CUTOFF_EPOCH..OFF_RETURN_CUTOFF_EPOCH + 8]
-            .try_into()
-            .expect("8-byte slice"),
-    );
+    let originated = read_u128_le(&frame.raw, OFF_ORIGINATED_CENTS);
+    let settled = read_u128_le(&frame.raw, OFF_SETTLED_CENTS);
+    let platform_fee = u128::from(read_u64_le(&frame.raw, OFF_PLATFORM_FEE_CENTS));
+    let floor_haircut = u128::from(read_u64_le(&frame.raw, OFF_FLOOR_HAIRCUT_CENTS));
+    let admissible_deduction = u128::from(read_u64_le(&frame.raw, OFF_ADMISSIBLE_DEDUCTION_CENTS));
+    let carryforward = u128::from(read_u64_le(&frame.raw, OFF_CARRYFORWARD_CENTS));
+    if originated == 0 {
+        return Err(PccfRefusal::ConservationMismatch);
+    }
+    let total_out = settled
+        .checked_add(platform_fee)
+        .and_then(|s| s.checked_add(floor_haircut))
+        .and_then(|s| s.checked_add(admissible_deduction))
+        .and_then(|s| s.checked_add(carryforward))
+        .ok_or(PccfRefusal::ConservationMismatch)?;
+    if total_out != originated {
+        return Err(PccfRefusal::ConservationMismatch);
+    }
+    let cwa_issued = read_i64_le(&frame.raw, OFF_CWA_ISSUED_EPOCH);
+    let return_cutoff = read_i64_le(&frame.raw, OFF_RETURN_CUTOFF_EPOCH);
     if return_cutoff < cwa_issued {
         return Err(PccfRefusal::BadTimingWindow {
             cwa_issued,
@@ -314,9 +379,46 @@ pub fn verify_pccf_v2(bytes: &[u8]) -> Result<Pccf, PccfRefusal> {
     Ok(frame)
 }
 
+/// Verify a 768-byte `PccfV2` frame for NSS wire admission.
+///
+/// Calls [`verify_pccf_v2`] and additionally enforces that `receipt_profile` (`0x20B`)
+/// maps to an NSS wire profile via [`receipt_profile_u8_to_wire_u16`], rejecting
+/// `RECEIPT_PROFILE_SHA512_PHASE0` (`0x01`) with [`PccfRefusal::DisallowedNssProfile`]
+/// (`"0xE820"`).
+pub fn verify_pccf_v2_nss(bytes: &[u8]) -> Result<Pccf, PccfRefusal> {
+    let frame = verify_pccf_v2(bytes)?;
+    receipt_profile_u8_to_wire_u16(frame.raw[OFF_RECEIPT_PROFILE])
+        .map_err(|_| PccfRefusal::DisallowedNssProfile)?;
+    Ok(frame)
+}
+
 #[cfg(test)]
 mod courts {
     use super::*;
+
+    fn sample_valid_pccf(receipt_profile: u8) -> Pccf {
+        let mut f = Pccf::default();
+        f.raw[OFF_LADDER..OFF_LADDER + PCCF_LADDER_LEN].fill(0x11);
+        f.raw[OFF_ENGINE_PROFILE] = ENGINE_2_CHARITABLE_DIRECT;
+        f.raw[OFF_RECEIPT_PROFILE] = receipt_profile;
+        let flags = FLAG_PL119_21_APPLIED | FLAG_CWA_170F8_VALID;
+        f.raw[OFF_STATUTORY_FLAGS..OFF_STATUTORY_FLAGS + 2].copy_from_slice(&flags.to_le_bytes());
+        f.raw[OFF_OID_ARC_TAIL..OFF_OID_ARC_TAIL + 16].fill(0x22);
+        f.raw[OFF_ORIGINATED_CENTS..OFF_ORIGINATED_CENTS + 16]
+            .copy_from_slice(&1_000_000u128.to_le_bytes());
+        f.raw[OFF_SETTLED_CENTS..OFF_SETTLED_CENTS + 16]
+            .copy_from_slice(&900_000u128.to_le_bytes());
+        f.raw[OFF_FLOOR_HAIRCUT_CENTS..OFF_FLOOR_HAIRCUT_CENTS + 8]
+            .copy_from_slice(&100_000u64.to_le_bytes());
+        f.raw[OFF_CWA_ISSUED_EPOCH..OFF_CWA_ISSUED_EPOCH + 8]
+            .copy_from_slice(&1_700_000_000i64.to_le_bytes());
+        f.raw[OFF_RETURN_CUTOFF_EPOCH..OFF_RETURN_CUTOFF_EPOCH + 8]
+            .copy_from_slice(&1_700_086_400i64.to_le_bytes());
+        f.raw[OFF_P28_SIL_LEASE_ID..OFF_P28_SIL_LEASE_ID + 16].fill(0x33);
+        f.raw[OFF_ODRL_POLICY_HASH..OFF_ODRL_POLICY_HASH + 32].fill(0x44);
+        seal_pccf_v2(&mut f);
+        f
+    }
 
     #[test]
     fn parse_exact_768() {
@@ -333,10 +435,7 @@ mod courts {
 
     #[test]
     fn seal_and_verify_768_rejects_1bit_flip() {
-        let mut f = Pccf::default();
-        f.raw[OFF_ENGINE_PROFILE] = ENGINE_2_CHARITABLE_DIRECT;
-        f.raw[OFF_RECEIPT_PROFILE] = RECEIPT_PROFILE_SHA512_PHASE0;
-        seal_pccf_v2(&mut f);
+        let f = sample_valid_pccf(RECEIPT_PROFILE_SHA512_PHASE0);
         assert!(verify_pccf_v2(&f.raw).is_ok());
         let mut flipped = f.raw;
         flipped[OFF_BOUNDS] ^= 0x01;
@@ -362,13 +461,95 @@ mod courts {
                 return_cutoff: 9,
             },
             PccfRefusal::BadRootDigest,
+            PccfRefusal::ConservationMismatch,
+            PccfRefusal::ZeroField,
         ];
         for err in variants {
             assert_eq!(err.registry_code(), "0xE607");
             assert_eq!(err.code(), "0xE112");
         }
+        assert_eq!(PccfRefusal::DisallowedNssProfile.registry_code(), "0xE820");
         const CODE: &str = PccfRefusal::BadRootDigest.registry_code();
         assert_eq!(CODE, "0xE607");
+    }
+
+    #[test]
+    fn all_zero_768_and_zero_required_fields_are_rejected() {
+        let zero_frame = [0u8; PCCF_LEN];
+        let err = verify_pccf_v2(&zero_frame).unwrap_err();
+        assert_eq!(err, PccfRefusal::BadMagic);
+        assert_eq!(err.registry_code(), "0xE607");
+        assert_eq!(verify_pccf_v2_nss(&zero_frame).unwrap_err(), err);
+
+        // Zeroed envelope_sha512_root with valid magic/version
+        let mut zero_root = sample_valid_pccf(RECEIPT_PROFILE_PQC2_CNSA2_NSS);
+        zero_root.raw[OFF_ROOT_SEAL..PCCF_LEN].fill(0);
+        let err = verify_pccf_v2(&zero_root.raw).unwrap_err();
+        assert_eq!(err, PccfRefusal::ZeroField);
+        assert_eq!(err.registry_code(), "0xE607");
+
+        // Zeroed ladder, oid_arc_tail, p28_sil_lease_id, odrl_policy_oid_hash
+        for (start, end) in [
+            (OFF_LADDER, OFF_LADDER + PCCF_LADDER_LEN),
+            (OFF_OID_ARC_TAIL, OFF_OID_ARC_TAIL + 16),
+            (OFF_P28_SIL_LEASE_ID, OFF_P28_SIL_LEASE_ID + 16),
+            (OFF_ODRL_POLICY_HASH, OFF_ODRL_POLICY_HASH + 32),
+        ] {
+            let mut f = sample_valid_pccf(RECEIPT_PROFILE_PQC2_CNSA2_NSS);
+            f.raw[start..end].fill(0);
+            seal_pccf_v2(&mut f);
+            let err = verify_pccf_v2(&f.raw).unwrap_err();
+            assert_eq!(err, PccfRefusal::ZeroField, "range {start:#x}..{end:#x}");
+            assert_eq!(err.registry_code(), "0xE607");
+        }
+    }
+
+    #[test]
+    fn line9_conservation_and_overflow_checks() {
+        // settled_cents > originated_cents -> 0xE607 ConservationMismatch
+        let mut over = sample_valid_pccf(RECEIPT_PROFILE_PQC2_CNSA2_NSS);
+        over.raw[OFF_SETTLED_CENTS..OFF_SETTLED_CENTS + 16]
+            .copy_from_slice(&1_000_001u128.to_le_bytes());
+        seal_pccf_v2(&mut over);
+        let err = verify_pccf_v2(&over.raw).unwrap_err();
+        assert_eq!(err, PccfRefusal::ConservationMismatch);
+        assert_eq!(err.registry_code(), "0xE607");
+
+        // originated_cents == 0 -> 0xE607 ConservationMismatch
+        let mut zero_orig = sample_valid_pccf(RECEIPT_PROFILE_PQC2_CNSA2_NSS);
+        zero_orig.raw[OFF_ORIGINATED_CENTS..OFF_ORIGINATED_CENTS + 16].fill(0);
+        zero_orig.raw[OFF_SETTLED_CENTS..OFF_SETTLED_CENTS + 16].fill(0);
+        zero_orig.raw[OFF_FLOOR_HAIRCUT_CENTS..OFF_FLOOR_HAIRCUT_CENTS + 8].fill(0);
+        seal_pccf_v2(&mut zero_orig);
+        let err = verify_pccf_v2(&zero_orig.raw).unwrap_err();
+        assert_eq!(err, PccfRefusal::ConservationMismatch);
+        assert_eq!(err.registry_code(), "0xE607");
+
+        // u128 overflow in component sum -> 0xE607 ConservationMismatch
+        let mut overflow = sample_valid_pccf(RECEIPT_PROFILE_PQC2_CNSA2_NSS);
+        overflow.raw[OFF_ORIGINATED_CENTS..OFF_ORIGINATED_CENTS + 16]
+            .copy_from_slice(&u128::MAX.to_le_bytes());
+        overflow.raw[OFF_SETTLED_CENTS..OFF_SETTLED_CENTS + 16]
+            .copy_from_slice(&u128::MAX.to_le_bytes());
+        overflow.raw[OFF_PLATFORM_FEE_CENTS..OFF_PLATFORM_FEE_CENTS + 8]
+            .copy_from_slice(&1u64.to_le_bytes());
+        seal_pccf_v2(&mut overflow);
+        let err = verify_pccf_v2(&overflow.raw).unwrap_err();
+        assert_eq!(err, PccfRefusal::ConservationMismatch);
+        assert_eq!(err.registry_code(), "0xE607");
+    }
+
+    #[test]
+    fn verify_pccf_v2_nss_enforces_profile_and_accepts_0x02() {
+        let phase0 = sample_valid_pccf(RECEIPT_PROFILE_SHA512_PHASE0);
+        assert!(verify_pccf_v2(&phase0.raw).is_ok());
+        let err = verify_pccf_v2_nss(&phase0.raw).unwrap_err();
+        assert_eq!(err, PccfRefusal::DisallowedNssProfile);
+        assert_eq!(err.registry_code(), "0xE820");
+
+        let nss_02 = sample_valid_pccf(RECEIPT_PROFILE_PQC2_CNSA2_NSS);
+        let verified = verify_pccf_v2_nss(&nss_02.raw).expect("valid NSS 0x02 frame must pass");
+        assert_eq!(verified, nss_02);
     }
 
     #[test]

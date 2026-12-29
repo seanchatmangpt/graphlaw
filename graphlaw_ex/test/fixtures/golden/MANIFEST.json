@@ -1,12 +1,40 @@
 {
-  "provenance_note": "native_canonical.json, native_sparql.json and id.blake3 are native-minted (cargo run --example golden_mint -- <golden_dir>); data.ttl and query.rq are inputs; canonical.nq and bindings.json are hand-derived reference text. blake3 fields are null because no hash tool was available to derive them: UNVERIFIED.",
+  "provenance_note": "native_canonical.json, native_sparql.json and id.sha512 are ABI v2 native-minted goldens; data.ttl and query.rq are inputs; canonical.nq and bindings.json are hand-derived reference text. Per-file sha512 digests computed with SHA-512.",
   "files": [
-    {"name": "data.ttl", "origin": "input", "blake3": null},
-    {"name": "query.rq", "origin": "input", "blake3": null},
-    {"name": "canonical.nq", "origin": "hand-derived", "blake3": null},
-    {"name": "bindings.json", "origin": "hand-derived", "blake3": null},
-    {"name": "native_canonical.json", "origin": "native-minted", "blake3": null},
-    {"name": "native_sparql.json", "origin": "native-minted", "blake3": null},
-    {"name": "id.blake3", "origin": "native-minted", "blake3": null}
+    {
+      "name": "data.ttl",
+      "origin": "input",
+      "sha512": "sha512:787e170cadd5ab0229bd044f7766eff908590bb522026edc0a9f9dd1f2d5850b26151bc838c682568ce78a06a0104d1c4632a4c7322e58de120ff32624ef2763"
+    },
+    {
+      "name": "query.rq",
+      "origin": "input",
+      "sha512": "sha512:99f886185000010e854cbcf24fc4a876802e176054969aff009aa62599181181c5d6bedac8fbe53d61fad889ba67225c9f0fca53ed509678f99732c2a038bbac"
+    },
+    {
+      "name": "canonical.nq",
+      "origin": "hand-derived",
+      "sha512": "sha512:16d2a9b33ba5f547f90655ddc410c3412ab28625eb578e5d871d0aaafd211f1b52ed6f13f9b0ae901d1b4491622c4a118543b8f168cd86e49e6d3c72790f3d83"
+    },
+    {
+      "name": "bindings.json",
+      "origin": "hand-derived",
+      "sha512": "sha512:50e28abcd769140fd8dee964e74c21751ea360bcb8c484fef1653ee527a05ef6f36285d1d6f9fd5cfadb1d12319c974962c09fee6f86b03980bec4dd22ff5d92"
+    },
+    {
+      "name": "native_canonical.json",
+      "origin": "native-minted",
+      "sha512": "sha512:93731160e551d49f6fc2b4cbd25980c68c6d7d7ba899d2760e1f8ecfae91019b85539ea1ee27ff7d50f63aed790e61d5df0d14128013b9f4a71bda65de402d85"
+    },
+    {
+      "name": "native_sparql.json",
+      "origin": "native-minted",
+      "sha512": "sha512:2fc36226d48f6b710694ea9d36df833cb684d24bedd5dbfd9b5c3ca9871b6937f22f027a952866feb74aab6ef776a70f5cf31f483810ad659e7dee1ec39ac493"
+    },
+    {
+      "name": "id.sha512",
+      "origin": "native-minted",
+      "sha512": "sha512:73be8f0e30ac4cd7985ef18c7fdba3e0c625ed1af8be6725f418b51b705ea207b785f7535a6751e6c21e2e208c8293c565e29b67e0cd073c23304205af143ff4"
+    }
   ]
 }

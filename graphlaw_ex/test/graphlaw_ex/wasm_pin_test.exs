@@ -6,46 +6,44 @@ defmodule GraphlawEx.WasmPinTest do
 
   alias GraphlawEx.{Config, Refusal, WasmConfig}
 
-  # NOTE: Legacy pin-mismatch detail assertions await coordinated ABI v2 `sha512` migration.
-
-  @hex_a String.duplicate("a", 64)
-  @hex_b String.duplicate("b", 64)
+  @digest_a "sha512:" <> String.duplicate("a", 128)
+  @digest_b "sha512:" <> String.duplicate("b", 128)
 
   @moduletag :tmp_dir
 
-  defp write_manifest(dir, blake3) do
+  defp write_manifest(dir, sha512) do
     path = Path.join(dir, "MANIFEST.json")
-    File.write!(path, Jason.encode!(%{"artifact" => %{"blake3" => blake3}}))
+    File.write!(path, Jason.encode!(%{"artifact" => %{"sha512" => sha512}}))
     path
   end
 
-  describe "pinned_blake3_result/2" do
+  describe "pinned_sha512_result/2" do
     test "manifest alone is the pin", %{tmp_dir: dir} do
-      manifest = write_manifest(dir, @hex_a)
-      assert {:ok, @hex_a} = WasmConfig.pinned_blake3_result(manifest, Path.join(dir, "e.wasm"))
+      manifest = write_manifest(dir, @digest_a)
+      assert {:ok, @digest_a} = WasmConfig.pinned_sha512_result(manifest, Path.join(dir, "e.wasm"))
     end
 
     test "agreeing sidecar passes", %{tmp_dir: dir} do
-      manifest = write_manifest(dir, @hex_a)
+      manifest = write_manifest(dir, @digest_a)
       wasm = Path.join(dir, "e.wasm")
-      File.write!(wasm <> ".blake3", @hex_a <> "  e.wasm\n")
-      assert {:ok, @hex_a} = WasmConfig.pinned_blake3_result(manifest, wasm)
+      File.write!(wasm <> ".sha512", @digest_a <> "  e.wasm\n")
+      assert {:ok, @digest_a} = WasmConfig.pinned_sha512_result(manifest, wasm)
     end
 
     test "disagreeing sidecar is a refusal, not an override", %{tmp_dir: dir} do
-      manifest = write_manifest(dir, @hex_a)
+      manifest = write_manifest(dir, @digest_a)
       wasm = Path.join(dir, "e.wasm")
-      File.write!(wasm <> ".blake3", @hex_b <> "\n")
+      File.write!(wasm <> ".sha512", @digest_b <> "\n")
 
-      assert {:error, %Refusal{} = r} = WasmConfig.pinned_blake3_result(manifest, wasm)
-      assert r.details.detail == :blake3_pin_mismatch
+      assert {:error, %Refusal{} = r} = WasmConfig.pinned_sha512_result(manifest, wasm)
+      assert r.details.detail == :invalid_sha512_pin
     end
 
-    test "manifest without blake3 has no pin even with a sidecar", %{tmp_dir: dir} do
+    test "manifest without sha512 has no pin even with a sidecar", %{tmp_dir: dir} do
       manifest = write_manifest(dir, nil)
       wasm = Path.join(dir, "e.wasm")
-      File.write!(wasm <> ".blake3", @hex_b)
-      assert {:error, :no_pin} = WasmConfig.pinned_blake3_result(manifest, wasm)
+      File.write!(wasm <> ".sha512", @digest_b)
+      assert {:error, :no_pin} = WasmConfig.pinned_sha512_result(manifest, wasm)
     end
   end
 

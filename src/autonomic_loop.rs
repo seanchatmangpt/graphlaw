@@ -153,7 +153,11 @@ impl LoopReceipt {
     /// Verify `self.state_digest` against `payload` in constant time.
     pub fn verify_digest(&self, payload: &[u8]) -> bool {
         let expected = self.compute_digest(payload);
-        ct_eq_bytes(&self.state_digest, &expected)
+        if ct_eq_bytes(&self.state_digest, &expected) {
+            true
+        } else {
+            false
+        }
     }
 }
 
@@ -329,7 +333,8 @@ fn is_valid_transition(from: LoopState, to: LoopState) -> bool {
 }
 
 /// Verify structural integrity of a [`LoopReceipt`] chain:
-/// WIP ceiling, legal state transitions, strict `(epoch, seq)` monotonicity,
+/// WIP ceiling, genesis anchor (`prev_digest == [0u8; 32]`), non-zero `state_digest`,
+/// legal state transitions, strict `(epoch, seq)` monotonicity,
 /// and hash linkage (including `last_committed_digest` restoration on `Rollback -> Sense`).
 pub fn verify_chain(receipts: &[LoopReceipt]) -> Result<(), LoopError> {
     let Some(first) = receipts.first() else {
@@ -339,6 +344,11 @@ pub fn verify_chain(receipts: &[LoopReceipt]) -> Result<(), LoopError> {
         return Err(LoopError::WipCeilingExceeded {
             active: first.wip_active,
         });
+    }
+    if !ct_eq_bytes(&first.prev_digest, &[0u8; 32])
+        || ct_eq_bytes(&first.state_digest, &[0u8; 32])
+    {
+        return Err(LoopError::ChainBroken);
     }
 
     let mut last_committed_digest = if first.state == LoopState::Commit {
@@ -371,7 +381,9 @@ pub fn verify_chain(receipts: &[LoopReceipt]) -> Result<(), LoopError> {
         } else {
             prev.state_digest
         };
-        if !ct_eq_bytes(&curr.prev_digest, &expected_prev) {
+        if !ct_eq_bytes(&curr.prev_digest, &expected_prev)
+            || ct_eq_bytes(&curr.state_digest, &[0u8; 32])
+        {
             return Err(LoopError::ChainBroken);
         }
 
@@ -526,5 +538,34 @@ mod tests {
         let mut tampered = engine.history().to_vec();
         tampered[1].state_digest[0] ^= 0xFF;
         assert_eq!(verify_chain(&tampered), Err(LoopError::ChainBroken));
+    }
+
+    #[test]
+    fn verify_chain_rejects_forged_nonzero_genesis_prev_digest() {
+        let mut engine = LoopEngine::new(1);
+        engine.step(LoopState::Ingest, 1, 1, 1, b"i").unwrap();
+        engine.step(LoopState::Validate, 1, 2, 1, b"v").unwrap();
+
+        let mut forged = engine.history().to_vec();
+        forged[0].prev_digest[0] ^= 0x01;
+        forged[0].state_digest = forged[0].compute_digest(b"i");
+        forged[1].prev_digest = forged[0].state_digest;
+        forged[1].state_digest = forged[1].compute_digest(b"v");
+        assert_eq!(verify_chain(&forged), Err(LoopError::ChainBroken));
+    }
+
+    #[test]
+    fn verify_chain_rejects_zero_state_digest() {
+        let mut engine = LoopEngine::new(1);
+        engine.step(LoopState::Ingest, 1, 1, 1, b"i").unwrap();
+        engine.step(LoopState::Validate, 1, 2, 1, b"v").unwrap();
+
+        let mut zero_first = engine.history().to_vec();
+        zero_first[0].state_digest = [0u8; 32];
+        assert_eq!(verify_chain(&zero_first), Err(LoopError::ChainBroken));
+
+        let mut zero_tail = engine.history().to_vec();
+        zero_tail[1].state_digest = [0u8; 32];
+        assert_eq!(verify_chain(&zero_tail), Err(LoopError::ChainBroken));
     }
 }

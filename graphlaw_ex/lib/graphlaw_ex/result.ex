@@ -11,10 +11,9 @@ defmodule GraphlawEx.Result do
     * `:bindings` - solution rows as maps `variable => GraphlawEx.Result.Term.t() | nil`
       (`nil` is an unbound cell). Empty for results without solutions.
     * `:quads` - N-Quads lines of the result graph (blank lines dropped).
-    * `:receipt_blake3` - legacy ABI v1 64-char lowercase hex digest field
+    * `:receipt_sha512` - ABI v2 128-char lowercase hex `sha512:` digest field
       for the result identity (canonical `id`, or the last receipt's
-      `plan_blake3`), or `nil` when the engine response carries none
-      (pending SHA-512 ABI v2 `receipt_sha512` / `plan_sha512` cutover).
+      `plan_sha512`), or `nil` when the engine response carries none.
     * `:stats` - `%{rows: n, quads: n, receipts: n}` counted from the decoded data.
 
   `from_decoded/1` accepts an already decoded `GraphlawEx.Result.Sparql`,
@@ -30,8 +29,8 @@ defmodule GraphlawEx.Result do
   alias GraphlawEx.Refusal
   alias GraphlawEx.Result.{Admitted, Canonical, Sparql, Term}
 
-  @enforce_keys [:bindings, :quads, :receipt_blake3, :stats]
-  defstruct [:bindings, :quads, :receipt_blake3, :stats]
+  @enforce_keys [:bindings, :quads, :receipt_sha512, :stats]
+  defstruct [:bindings, :quads, :receipt_sha512, :stats]
 
   @type binding :: %{optional(String.t()) => Term.t() | nil}
 
@@ -40,7 +39,7 @@ defmodule GraphlawEx.Result do
   @type t :: %__MODULE__{
           bindings: [binding()],
           quads: [String.t()],
-          receipt_blake3: String.t() | nil,
+          receipt_sha512: String.t() | nil,
           stats: stats()
         }
 
@@ -136,7 +135,7 @@ defmodule GraphlawEx.Result do
 
   def from_decoded(%Admitted{} = a) do
     receipts = a.receipts
-    last = receipts |> List.last() |> then(&(&1 && &1.plan_blake3))
+    last = receipts |> List.last() |> then(&(&1 && &1.plan_sha512))
 
     with {:ok, id} <- digest(last),
          do: build([], split_quads(a.nquads), id, length(receipts))
@@ -176,7 +175,7 @@ defmodule GraphlawEx.Result do
      %__MODULE__{
        bindings: bindings,
        quads: quads,
-       receipt_blake3: id,
+       receipt_sha512: id,
        stats: %{rows: length(bindings), quads: length(quads), receipts: receipts}
      }}
   end
@@ -230,13 +229,17 @@ defmodule GraphlawEx.Result do
 
   defp digest(nil), do: {:ok, nil}
 
-  defp digest(hex) when is_binary(hex) do
-    if hex =~ ~r/\A[0-9a-f]{64}\z/,
-      do: {:ok, hex},
-      else: invalid("receipt_blake3 is not 64 lowercase hex chars")
+  defp digest("sha512:" <> hex = value) do
+    if hex =~ ~r/\A[0-9a-f]{128}\z/ and hex != String.duplicate("0", 128),
+      do: {:ok, value},
+      else: invalid_digest()
   end
 
-  defp digest(_), do: invalid("receipt_blake3 is not a string")
+  defp digest(_), do: invalid_digest()
+
+  defp invalid_digest do
+    invalid("receipt_sha512 is not a valid non-zero 128-hex lowercase sha512: digest")
+  end
 
   defp invalid(reason), do: {:error, Refusal.malformed_response(reason, %{"reason" => reason})}
 end

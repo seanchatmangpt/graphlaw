@@ -2,7 +2,7 @@
 
 Standing: VERIFIED (local release cut; no `git push`, no `cargo publish`).
 Date: 2026-12-18
-Base commit before release commit: `d0b236172c5e42305bc1b1dcb4ece277b75ffe29` (13 commits on `main` in `a544220..d0b2361`; commit `930c03d` migrated `graphlaw` off the `blake3` crate onto `sha2::Sha512`)
+Base commit before release commit: `d0b236172c5e42305bc1b1dcb4ece277b75ffe29` (13 commits on `main` in `a544220..d0b2361`; commit `930c03d` migrated `graphlaw` off the banned `blake3` crate under `0xE820` onto `sha2::Sha512`)
 
 ## fmt
 
@@ -38,12 +38,12 @@ Base commit before release commit: `d0b236172c5e42305bc1b1dcb4ece277b75ffe29` (1
   - `ok capability-registry.json`
   - `ok capability-registry.ttl`
   - `ok mcp-manifest.json`
-  - `ok ARTIFACTS.blake3 registry`
-  - `ok ARTIFACTS.blake3 surface`
-  - `ok ARTIFACTS.blake3 receipt-surface`
-  - `ok ARTIFACTS.blake3 mcp-manifest`
+  - `ok ARTIFACTS.blake3 registry` (historical ABI v1; superseded by `ARTIFACTS.sha512` under `0xE820`)
+  - `ok ARTIFACTS.blake3 surface` (historical ABI v1; superseded by `ARTIFACTS.sha512` under `0xE820`)
+  - `ok ARTIFACTS.blake3 receipt-surface` (historical ABI v1; superseded by `ARTIFACTS.sha512` under `0xE820`)
+  - `ok ARTIFACTS.blake3 mcp-manifest` (historical ABI v1; superseded by `ARTIFACTS.sha512` under `0xE820`)
 - asset manifest: `env UPDATE_ASSET_MANIFEST=1 cargo test --test corpus_conformance asset_manifest_pins_every_byte -- --exact` -> exit `0` (`1 passed; 0 failed`)
-- receipt chain: `/opt/homebrew/bin/bash scripts/receipt_chain_sync.sh --check` -> exit `0` (`VERIFIED: 5649 receipts match CHAIN.blake3; head=f465523a85da5ca226e4db72fa2face04e9c7b4e18327a30a2e8e113bd7b920e`)
+- receipt chain: `/opt/homebrew/bin/bash scripts/receipt_chain_sync.sh --check` -> exit `0` (`VERIFIED: 5649 receipts match CHAIN.blake3` [historical ABI v1 path; cut over to `CHAIN.sha512` under `0xE820`]; `head=f465523a85da5ca226e4db72fa2face04e9c7b4e18327a30a2e8e113bd7b920e`)
 - standing: VERIFIED
 
 ## wasm
@@ -70,7 +70,7 @@ Base commit before release commit: `d0b236172c5e42305bc1b1dcb4ece277b75ffe29` (1
 - command: `cargo deny check`
 - exit: `0`
 - output: `advisories ok, bans ok, licenses ok, sources ok`
-- notes: updated `pin-project-lite`, `serde`, `serde_core`, `serde_derive`, `serde_json`, `url`, `form_urlencoded`; added time-boxed `ignore` entries (`EXPIRES 2027-01-31`) in `deny.toml` for upstream-pinned `chrono` (`RUSTSEC-2026-0543`), `curve25519-dalek` (`RUSTSEC-2026-0620`), and `wasmtime`/`cranelift` 48.0.10 advisories.
+- notes: updated `pin-project-lite`, `serde`, `serde_core`, `serde_derive`, `serde_json`, `url`, `form_urlencoded`; added time-boxed `ignore` entries (`EXPIRES 2027-01-31`) in `deny.toml` for upstream-pinned `chrono` (`RUSTSEC-2026-0543`), `curve25519-dalek` (`RUSTSEC-2026-0620`), and `wasmtime`/`cranelift` `48.0.x` advisories.
 - standing: VERIFIED
 
 ## doc

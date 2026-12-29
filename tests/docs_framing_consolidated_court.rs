@@ -31,14 +31,27 @@ mod readme_first_ten_minutes {
     #[test]
     fn quickstart_plan_matches_readme_hashes() {
         let out = run_example("quickstart_plan");
-        // Re-pinned to current SHA-512[..32] output (legacy `blake3:` prefix retained
-        // after the BLAKE3 -> SHA-512[..32] migration in commit `930c03d`).
-        assert!(out.contains("plan-action -> blake3:9ec41fe3"), "{out}");
-        assert!(out.contains("plan-action -> blake3:05bcdb09"), "{out}");
-        assert!(out.contains("plan-action -> blake3:ef135e7e"), "{out}");
         assert!(
             out.contains(
-                "final state: blake3:ef135e7efcab609a9d02038d4b01e931c11043f5076a0cda9d371be3d89b36e6"
+                "plan-action -> sha512:9ec41fe35c5aebf6f15b124ee6223998fb52dd8061ca332260f9c29eba0c83efeb131f8bb6769b1c4f1e4183331fce616f6fbf59d605b8fc3181d8f192f0ed00"
+            ),
+            "{out}"
+        );
+        assert!(
+            out.contains(
+                "plan-action -> sha512:05bcdb092d2a838abb3d47006158775b698cff5d2a51d62ef7b2ef627d6e68e0c133b303999fba8e08e026d40b4a4964cc373173ce41e742ac678e5d6907107b"
+            ),
+            "{out}"
+        );
+        assert!(
+            out.contains(
+                "plan-action -> sha512:ef135e7efcab609a9d02038d4b01e931c11043f5076a0cda9d371be3d89b36e63168539a28928fd5117d39cca95d00489076575a2de0942d485f070b42ed102b"
+            ),
+            "{out}"
+        );
+        assert!(
+            out.contains(
+                "final state: sha512:ef135e7efcab609a9d02038d4b01e931c11043f5076a0cda9d371be3d89b36e63168539a28928fd5117d39cca95d00489076575a2de0942d485f070b42ed102b"
             ),
             "{out}"
         );

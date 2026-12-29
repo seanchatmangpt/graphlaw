@@ -112,18 +112,65 @@ fn unsupported_or_incomplete_hooks_are_refused_not_skipped() {
     let no_action = hook_ttl(
         "ex:h a kh:Hook ; kh:kind \"sparql\" ; kh:query \"SELECT * WHERE {?s ?p ?o}\" ; kh:effect \"emit-delta\" .",
     );
-    assert!(
-        HookPack::load(&no_action)
-            .unwrap_err()
-            .message
-            .contains("declared")
-    );
+    let e_no_action = HookPack::load(&no_action).unwrap_err();
+    assert_eq!(e_no_action.kind, RefusalKind::Unsupported);
+    assert!(e_no_action.message.contains("declared"), "{e_no_action}");
 
     let bad_query = hook_ttl(
         "ex:h a kh:Hook ; kh:kind \"sparql\" ; kh:query \"SELEKT nope\" ; kh:effect \"emit-delta\" ; kh:action ex:a .\n\
          ex:a a kh:Action ; kh:handler <http://seanchatmangpt.github.io/graphlaw/handler#sparql-construct> ; kh:query \"CONSTRUCT {?s ?p ?o} WHERE {?s ?p ?o}\" .",
     );
-    assert!(HookPack::load(&bad_query).is_err());
+    let e_bad_query = HookPack::load(&bad_query).unwrap_err();
+    assert_eq!(e_bad_query.kind, RefusalKind::EngineRejected);
+}
+
+#[test]
+fn duplicate_row_count_masking_and_non_literal_priority_are_refused() {
+    let masked = hook_ttl(
+        "ex:h1 a kh:Hook ; kh:kind \"sparql\" ; kh:query \"SELECT ?x WHERE { ?x a <https://e/A> }\" ;\n\
+           kh:effect \"emit-delta\" ; kh:priority 1 ; kh:priority 2 ; kh:action ex:a1 .\n\
+         ex:a1 a kh:Action ; kh:handler <http://seanchatmangpt.github.io/graphlaw/handler#sparql-construct> ;\n\
+           kh:query \"CONSTRUCT { ?x a <https://e/B> } WHERE { ?x a <https://e/A> }\" .\n\
+         ex:h2 a kh:Hook ; kh:kind \"sparql\" ; kh:query \"SELECT ?x WHERE { ?x a <https://e/A> }\" ;\n\
+           kh:effect \"refuse\" .\n",
+    );
+    let e_masked = HookPack::load(&masked).unwrap_err();
+    assert_eq!(e_masked.kind, RefusalKind::Unsupported);
+    assert!(e_masked.message.contains("duplicate"), "{e_masked}");
+
+    let iri_prio = hook_ttl(
+        "ex:h1 a kh:Hook ; kh:kind \"sparql\" ; kh:query \"SELECT ?x WHERE { ?x a <https://e/A> }\" ;\n\
+           kh:effect \"emit-delta\" ; kh:priority <https://e/high> ; kh:action ex:a1 .\n\
+         ex:a1 a kh:Action ; kh:handler <http://seanchatmangpt.github.io/graphlaw/handler#sparql-construct> ;\n\
+           kh:query \"CONSTRUCT { ?x a <https://e/B> } WHERE { ?x a <https://e/A> }\" .\n",
+    );
+    let e_prio = HookPack::load(&iri_prio).unwrap_err();
+    assert_eq!(e_prio.kind, RefusalKind::Unsupported);
+    assert!(e_prio.message.contains("integer literal"), "{e_prio}");
+}
+
+#[test]
+fn canonical_term_and_firing_marker_enforce_full_sha512() {
+    use graphlaw::hooks::{canonical_term, firing_marker, try_canonical_term};
+    use purrdf::TermValue;
+
+    let iri = TermValue::Iri("https://e/x".to_string());
+    assert_eq!(canonical_term(&iri), try_canonical_term(&iri).unwrap());
+
+    let mut deep = iri.clone();
+    for _ in 0..130 {
+        deep = TermValue::Triple {
+            s: Box::new(deep).into(),
+            p: Box::new(iri.clone()).into(),
+            o: Box::new(iri.clone()).into(),
+        };
+    }
+    assert!(try_canonical_term(&deep).is_err());
+
+    let marker = firing_marker("https://e/h1", &[("x".to_string(), iri)]);
+    let hex_part = marker.strip_prefix("urn:graphlaw:hook-firing:").expect("prefix");
+    assert_eq!(hex_part.len(), 128);
+    assert!(hex_part.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f')));
 }
 
 #[test]

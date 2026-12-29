@@ -51,4 +51,25 @@ defmodule GraphlawExW353UnpinnedGuardTest do
 
     assert actual == true_sha
   end
+
+  test "Host.start_link refuses an invalid pin with :invalid_pin and 0xE820" do
+    Application.put_env(:graphlaw_ex, :allow_unpinned, true)
+
+    assert {:ok, pid} =
+             GraphlawEx.Host.start_link(
+               name: :w353_host_invalid_pin,
+               wasm_path: __ENV__.file,
+               expected_sha256: "00"
+             )
+
+    try do
+      assert {:error,
+              %GraphlawEx.Refusal{
+                code: :wasm_digest_mismatch,
+                details: %{reason: :invalid_pin, refusal_hex: "0xE820"}
+              }} = GraphlawEx.Host.info(pid)
+    after
+      GenServer.stop(pid)
+    end
+  end
 end

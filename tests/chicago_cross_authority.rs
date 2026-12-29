@@ -177,12 +177,12 @@ fn xa_reach_n3_vs_owlrl_rdfc() {
     case(
         "xa_reach_n3_vs_owlrl_rdfc",
         r####"[{"op":"n3","text":"@prefix : <https://chicago.graphlaw.dev/> .\n:a :edge :b .\n:b :edge :c .\n:c :edge :b .\n:c :edge :d .\n{ ?x :edge ?y } => { ?x :reachable ?y } .\n{ ?x :reachable ?y . ?y :edge ?z } => { ?x :reachable ?z } .\n"},{"op":"sparql","data":{"text":"$PREV:/derived","dialect":"turtle"},"query":"CONSTRUCT { ?x <https://chicago.graphlaw.dev/reachable> ?y } WHERE { ?x <https://chicago.graphlaw.dev/reachable> ?y }"},{"op":"canonical","data":{"text":"$PREV:/nquads","dialect":"nquads"}}]"####,
-        r####"[{"ptr":"/ok","eq":true},{"ptr":"/quads","eq":9},{"ptr":"/id","eq":"blake3:d1f88b4706018c0d49313004633515abd514842ff745013fe6376eaefbba6388"}]"####,
+        r####"[{"ptr":"/ok","eq":true},{"ptr":"/quads","eq":9},{"ptr":"/id","eq":"sha512:01f2d51de1a32210eb67c1b5234c3c909f5988532703260195d49c175349b9f4d68221630e97323791180184a4d14fa3308b67ce424b9ffd40af63720e62393b"}]"####,
         Some(
             r####"[{"op":"entail","data":{"text":"@prefix : <https://chicago.graphlaw.dev/> .\n:a :edge :b .\n:b :edge :c .\n:c :edge :b .\n:c :edge :d .\n@prefix owl: <http://www.w3.org/2002/07/owl#> .\n@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\n:edge rdfs:subPropertyOf :reachable .\n:reachable a owl:TransitiveProperty .\n","dialect":"turtle"},"regime":"owl-rl"},{"op":"sparql","data":{"text":"$PREV:/nquads","dialect":"nquads"},"query":"CONSTRUCT { ?x <https://chicago.graphlaw.dev/reachable> ?y } WHERE { ?x <https://chicago.graphlaw.dev/reachable> ?y }"},{"op":"canonical","data":{"text":"$PREV:/nquads","dialect":"nquads"}}]"####,
         ),
         Some(
-            r####"[{"ptr":"/ok","eq":true},{"ptr":"/quads","eq":9},{"ptr":"/id","eq":"blake3:d1f88b4706018c0d49313004633515abd514842ff745013fe6376eaefbba6388"}]"####,
+            r####"[{"ptr":"/ok","eq":true},{"ptr":"/quads","eq":9},{"ptr":"/id","eq":"sha512:01f2d51de1a32210eb67c1b5234c3c909f5988532703260195d49c175349b9f4d68221630e97323791180184a4d14fa3308b67ce424b9ffd40af63720e62393b"}]"####,
         ),
         Some(r####"[{"a":"/id","rel":"eq","b":"/id"}]"####),
         false,
@@ -197,12 +197,12 @@ fn xa_reach_n3_vs_sparql_path_rdfc() {
     case(
         "xa_reach_n3_vs_sparql_path_rdfc",
         r####"[{"op":"n3","text":"@prefix : <https://chicago.graphlaw.dev/> .\n:a :edge :b .\n:b :edge :c .\n:c :edge :b .\n:c :edge :d .\n{ ?x :edge ?y } => { ?x :reachable ?y } .\n{ ?x :reachable ?y . ?y :edge ?z } => { ?x :reachable ?z } .\n"},{"op":"sparql","data":{"text":"$PREV:/derived","dialect":"turtle"},"query":"CONSTRUCT { ?x <https://chicago.graphlaw.dev/reachable> ?y } WHERE { ?x <https://chicago.graphlaw.dev/reachable> ?y }"},{"op":"canonical","data":{"text":"$PREV:/nquads","dialect":"nquads"}}]"####,
-        r####"[{"ptr":"/ok","eq":true},{"ptr":"/quads","eq":9},{"ptr":"/id","eq":"blake3:d1f88b4706018c0d49313004633515abd514842ff745013fe6376eaefbba6388"}]"####,
+        r####"[{"ptr":"/ok","eq":true},{"ptr":"/quads","eq":9},{"ptr":"/id","eq":"sha512:01f2d51de1a32210eb67c1b5234c3c909f5988532703260195d49c175349b9f4d68221630e97323791180184a4d14fa3308b67ce424b9ffd40af63720e62393b"}]"####,
         Some(
             r####"[{"op":"sparql","data":{"text":"@prefix : <https://chicago.graphlaw.dev/> .\n:a :edge :b .\n:b :edge :c .\n:c :edge :b .\n:c :edge :d .\n","dialect":"turtle"},"query":"CONSTRUCT { ?x <https://chicago.graphlaw.dev/reachable> ?y } WHERE { ?x <https://chicago.graphlaw.dev/edge>+ ?y }"},{"op":"canonical","data":{"text":"$PREV:/nquads","dialect":"nquads"}}]"####,
         ),
         Some(
-            r####"[{"ptr":"/ok","eq":true},{"ptr":"/quads","eq":9},{"ptr":"/id","eq":"blake3:d1f88b4706018c0d49313004633515abd514842ff745013fe6376eaefbba6388"}]"####,
+            r####"[{"ptr":"/ok","eq":true},{"ptr":"/quads","eq":9},{"ptr":"/id","eq":"sha512:01f2d51de1a32210eb67c1b5234c3c909f5988532703260195d49c175349b9f4d68221630e97323791180184a4d14fa3308b67ce424b9ffd40af63720e62393b"}]"####,
         ),
         Some(r####"[{"a":"/id","rel":"eq","b":"/id"}]"####),
         false,
@@ -217,12 +217,12 @@ fn xa_reach_n3_vs_law_n3_rdfc() {
     case(
         "xa_reach_n3_vs_law_n3_rdfc",
         r####"[{"op":"n3","text":"@prefix : <https://chicago.graphlaw.dev/> .\n:a :edge :b .\n:b :edge :c .\n:c :edge :b .\n:c :edge :d .\n{ ?x :edge ?y } => { ?x :reachable ?y } .\n{ ?x :reachable ?y . ?y :edge ?z } => { ?x :reachable ?z } .\n"},{"op":"sparql","data":{"text":"$PREV:/derived","dialect":"turtle"},"query":"CONSTRUCT { ?x <https://chicago.graphlaw.dev/reachable> ?y } WHERE { ?x <https://chicago.graphlaw.dev/reachable> ?y }"},{"op":"canonical","data":{"text":"$PREV:/nquads","dialect":"nquads"}}]"####,
-        r####"[{"ptr":"/ok","eq":true},{"ptr":"/quads","eq":9},{"ptr":"/id","eq":"blake3:d1f88b4706018c0d49313004633515abd514842ff745013fe6376eaefbba6388"}]"####,
+        r####"[{"ptr":"/ok","eq":true},{"ptr":"/quads","eq":9},{"ptr":"/id","eq":"sha512:01f2d51de1a32210eb67c1b5234c3c909f5988532703260195d49c175349b9f4d68221630e97323791180184a4d14fa3308b67ce424b9ffd40af63720e62393b"}]"####,
         Some(
             r####"[{"op":"law","data":{"text":"@prefix : <https://chicago.graphlaw.dev/> .\n:a :edge :b .\n:b :edge :c .\n:c :edge :b .\n:c :edge :d .\n","dialect":"turtle"},"steps":[{"step":"n3","rules":"@prefix : <https://chicago.graphlaw.dev/> .\n{ ?x :edge ?y } => { ?x :reachable ?y } .\n{ ?x :reachable ?y . ?y :edge ?z } => { ?x :reachable ?z } .\n"}]},{"op":"sparql","data":{"text":"$PREV:/nquads","dialect":"nquads"},"query":"CONSTRUCT { ?x <https://chicago.graphlaw.dev/reachable> ?y } WHERE { ?x <https://chicago.graphlaw.dev/reachable> ?y }"},{"op":"canonical","data":{"text":"$PREV:/nquads","dialect":"nquads"}}]"####,
         ),
         Some(
-            r####"[{"ptr":"/ok","eq":true},{"ptr":"/quads","eq":9},{"ptr":"/id","eq":"blake3:d1f88b4706018c0d49313004633515abd514842ff745013fe6376eaefbba6388"}]"####,
+            r####"[{"ptr":"/ok","eq":true},{"ptr":"/quads","eq":9},{"ptr":"/id","eq":"sha512:01f2d51de1a32210eb67c1b5234c3c909f5988532703260195d49c175349b9f4d68221630e97323791180184a4d14fa3308b67ce424b9ffd40af63720e62393b"}]"####,
         ),
         Some(r####"[{"a":"/id","rel":"eq","b":"/id"}]"####),
         false,
@@ -237,12 +237,12 @@ fn xa_reach_owlrl_vs_law_owlrl_rdfc() {
     case(
         "xa_reach_owlrl_vs_law_owlrl_rdfc",
         r####"[{"op":"entail","data":{"text":"@prefix : <https://chicago.graphlaw.dev/> .\n:a :edge :b .\n:b :edge :c .\n:c :edge :b .\n:c :edge :d .\n@prefix owl: <http://www.w3.org/2002/07/owl#> .\n@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\n:edge rdfs:subPropertyOf :reachable .\n:reachable a owl:TransitiveProperty .\n","dialect":"turtle"},"regime":"owl-rl"},{"op":"sparql","data":{"text":"$PREV:/nquads","dialect":"nquads"},"query":"CONSTRUCT { ?x <https://chicago.graphlaw.dev/reachable> ?y } WHERE { ?x <https://chicago.graphlaw.dev/reachable> ?y }"},{"op":"canonical","data":{"text":"$PREV:/nquads","dialect":"nquads"}}]"####,
-        r####"[{"ptr":"/ok","eq":true},{"ptr":"/quads","eq":9},{"ptr":"/id","eq":"blake3:d1f88b4706018c0d49313004633515abd514842ff745013fe6376eaefbba6388"}]"####,
+        r####"[{"ptr":"/ok","eq":true},{"ptr":"/quads","eq":9},{"ptr":"/id","eq":"sha512:01f2d51de1a32210eb67c1b5234c3c909f5988532703260195d49c175349b9f4d68221630e97323791180184a4d14fa3308b67ce424b9ffd40af63720e62393b"}]"####,
         Some(
             r####"[{"op":"law","data":{"text":"@prefix : <https://chicago.graphlaw.dev/> .\n:a :edge :b .\n:b :edge :c .\n:c :edge :b .\n:c :edge :d .\n@prefix owl: <http://www.w3.org/2002/07/owl#> .\n@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\n:edge rdfs:subPropertyOf :reachable .\n:reachable a owl:TransitiveProperty .\n","dialect":"turtle"},"steps":[{"step":"owl-rl"}]},{"op":"sparql","data":{"text":"$PREV:/nquads","dialect":"nquads"},"query":"CONSTRUCT { ?x <https://chicago.graphlaw.dev/reachable> ?y } WHERE { ?x <https://chicago.graphlaw.dev/reachable> ?y }"},{"op":"canonical","data":{"text":"$PREV:/nquads","dialect":"nquads"}}]"####,
         ),
         Some(
-            r####"[{"ptr":"/ok","eq":true},{"ptr":"/quads","eq":9},{"ptr":"/id","eq":"blake3:d1f88b4706018c0d49313004633515abd514842ff745013fe6376eaefbba6388"}]"####,
+            r####"[{"ptr":"/ok","eq":true},{"ptr":"/quads","eq":9},{"ptr":"/id","eq":"sha512:01f2d51de1a32210eb67c1b5234c3c909f5988532703260195d49c175349b9f4d68221630e97323791180184a4d14fa3308b67ce424b9ffd40af63720e62393b"}]"####,
         ),
         Some(r####"[{"a":"/id","rel":"eq","b":"/id"}]"####),
         false,
@@ -323,12 +323,12 @@ fn xa_inv_n3_statement_order() {
     case(
         "xa_inv_n3_statement_order",
         r####"[{"op":"n3","text":"@prefix : <https://chicago.graphlaw.dev/> .\n:a :edge :b .\n:b :edge :c .\n:c :edge :b .\n:c :edge :d .\n{ ?x :edge ?y } => { ?x :reachable ?y } .\n{ ?x :reachable ?y . ?y :edge ?z } => { ?x :reachable ?z } .\n"},{"op":"sparql","data":{"text":"$PREV:/derived","dialect":"turtle"},"query":"CONSTRUCT { ?x <https://chicago.graphlaw.dev/reachable> ?y } WHERE { ?x <https://chicago.graphlaw.dev/reachable> ?y }"},{"op":"canonical","data":{"text":"$PREV:/nquads","dialect":"nquads"}}]"####,
-        r####"[{"ptr":"/ok","eq":true},{"ptr":"/quads","eq":9},{"ptr":"/id","eq":"blake3:d1f88b4706018c0d49313004633515abd514842ff745013fe6376eaefbba6388"}]"####,
+        r####"[{"ptr":"/ok","eq":true},{"ptr":"/quads","eq":9},{"ptr":"/id","eq":"sha512:01f2d51de1a32210eb67c1b5234c3c909f5988532703260195d49c175349b9f4d68221630e97323791180184a4d14fa3308b67ce424b9ffd40af63720e62393b"}]"####,
         Some(
             r####"[{"op":"n3","text":"@prefix : <https://chicago.graphlaw.dev/> .\n:c :edge :d .\n:c :edge :b .\n{ ?x :reachable ?y . ?y :edge ?z } => { ?x :reachable ?z } .\n{ ?x :edge ?y } => { ?x :reachable ?y } .\n:b :edge :c .\n:a :edge :b .\n"},{"op":"sparql","data":{"text":"$PREV:/derived","dialect":"turtle"},"query":"CONSTRUCT { ?x <https://chicago.graphlaw.dev/reachable> ?y } WHERE { ?x <https://chicago.graphlaw.dev/reachable> ?y }"},{"op":"canonical","data":{"text":"$PREV:/nquads","dialect":"nquads"}}]"####,
         ),
         Some(
-            r####"[{"ptr":"/ok","eq":true},{"ptr":"/quads","eq":9},{"ptr":"/id","eq":"blake3:d1f88b4706018c0d49313004633515abd514842ff745013fe6376eaefbba6388"}]"####,
+            r####"[{"ptr":"/ok","eq":true},{"ptr":"/quads","eq":9},{"ptr":"/id","eq":"sha512:01f2d51de1a32210eb67c1b5234c3c909f5988532703260195d49c175349b9f4d68221630e97323791180184a4d14fa3308b67ce424b9ffd40af63720e62393b"}]"####,
         ),
         Some(r####"[{"a":"/id","rel":"eq","b":"/id"}]"####),
         false,
@@ -363,12 +363,12 @@ fn xa_inv_owlrl_statement_order() {
     case(
         "xa_inv_owlrl_statement_order",
         r####"[{"op":"entail","data":{"text":"@prefix : <https://chicago.graphlaw.dev/> .\n:a :edge :b .\n:b :edge :c .\n:c :edge :b .\n:c :edge :d .\n@prefix owl: <http://www.w3.org/2002/07/owl#> .\n@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\n:edge rdfs:subPropertyOf :reachable .\n:reachable a owl:TransitiveProperty .\n","dialect":"turtle"},"regime":"owl-rl"},{"op":"sparql","data":{"text":"$PREV:/nquads","dialect":"nquads"},"query":"CONSTRUCT { ?x <https://chicago.graphlaw.dev/reachable> ?y } WHERE { ?x <https://chicago.graphlaw.dev/reachable> ?y }"},{"op":"canonical","data":{"text":"$PREV:/nquads","dialect":"nquads"}}]"####,
-        r####"[{"ptr":"/ok","eq":true},{"ptr":"/quads","eq":9},{"ptr":"/id","eq":"blake3:d1f88b4706018c0d49313004633515abd514842ff745013fe6376eaefbba6388"}]"####,
+        r####"[{"ptr":"/ok","eq":true},{"ptr":"/quads","eq":9},{"ptr":"/id","eq":"sha512:01f2d51de1a32210eb67c1b5234c3c909f5988532703260195d49c175349b9f4d68221630e97323791180184a4d14fa3308b67ce424b9ffd40af63720e62393b"}]"####,
         Some(
             r####"[{"op":"entail","data":{"text":"@prefix : <https://chicago.graphlaw.dev/> .\n@prefix owl: <http://www.w3.org/2002/07/owl#> .\n@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\n:edge rdfs:subPropertyOf :reachable .\n:reachable a owl:TransitiveProperty .\n:c :edge :d .\n:c :edge :b .\n:b :edge :c .\n:a :edge :b .\n","dialect":"turtle"},"regime":"owl-rl"},{"op":"sparql","data":{"text":"$PREV:/nquads","dialect":"nquads"},"query":"CONSTRUCT { ?x <https://chicago.graphlaw.dev/reachable> ?y } WHERE { ?x <https://chicago.graphlaw.dev/reachable> ?y }"},{"op":"canonical","data":{"text":"$PREV:/nquads","dialect":"nquads"}}]"####,
         ),
         Some(
-            r####"[{"ptr":"/ok","eq":true},{"ptr":"/quads","eq":9},{"ptr":"/id","eq":"blake3:d1f88b4706018c0d49313004633515abd514842ff745013fe6376eaefbba6388"}]"####,
+            r####"[{"ptr":"/ok","eq":true},{"ptr":"/quads","eq":9},{"ptr":"/id","eq":"sha512:01f2d51de1a32210eb67c1b5234c3c909f5988532703260195d49c175349b9f4d68221630e97323791180184a4d14fa3308b67ce424b9ffd40af63720e62393b"}]"####,
         ),
         Some(r####"[{"a":"/id","rel":"eq","b":"/id"}]"####),
         false,
@@ -383,7 +383,7 @@ fn xa_inv_canonical_bnode_labels() {
     case(
         "xa_inv_canonical_bnode_labels",
         r####"{"op":"canonical","data":{"text":"@prefix : <https://chicago.graphlaw.dev/> .\n_:x :edge :b . _:x :edge _:y .","dialect":"turtle"}}"####,
-        r####"[{"ptr":"/ok","eq":true},{"ptr":"/quads","eq":2},{"ptr":"/id","eq":"blake3:77d07e4692790ee21ddb700754568ab84be19dfb81564d81dd2e3a0ee8553725"}]"####,
+        r####"[{"ptr":"/ok","eq":true},{"ptr":"/quads","eq":2},{"ptr":"/id","eq":"sha512:0d9495759785830ace6b2f1c44a1a61a8b430441751fd95a35560d7803cb660b3bfb579574c4967d18e32295bcc12de33c3095acf93b404bc766b2e0c70bdafa"}]"####,
         Some(
             r####"{"op":"canonical","data":{"text":"@prefix : <https://chicago.graphlaw.dev/> .\n_:q :edge _:r . _:q :edge :b .","dialect":"turtle"}}"####,
         ),
@@ -401,7 +401,7 @@ fn xa_inv_canonical_serialization() {
     case(
         "xa_inv_canonical_serialization",
         r####"{"op":"canonical","data":{"text":"@prefix : <https://chicago.graphlaw.dev/> .\n:a :edge :b .","dialect":"turtle"}}"####,
-        r####"[{"ptr":"/ok","eq":true},{"ptr":"/id","eq":"blake3:b6073e48d445d382a140e8443de5ac0c7b756312fcad9932c3c4b26268548ab7"}]"####,
+        r####"[{"ptr":"/ok","eq":true},{"ptr":"/id","eq":"sha512:d7b9c4aebcaf03ca9f998eb2a3bf1ab2c0b425954315823096cbb1c015a4dabfb2155481ead39f25815c64713caa7d46123adfb3d8188736762794f3d8522ba5"}]"####,
         Some(
             r####"{"op":"canonical","data":{"text":"<https://chicago.graphlaw.dev/a> <https://chicago.graphlaw.dev/edge> <https://chicago.graphlaw.dev/b> .\n","dialect":"ntriples"}}"####,
         ),
@@ -551,7 +551,7 @@ fn xa_pos_convert_turtle_to_ntriples() {
     case(
         "xa_pos_convert_turtle_to_ntriples",
         r####"{"op":"convert","text":"@prefix : <https://chicago.graphlaw.dev/> .\n:a :edge :b .\n:b :edge :c .\n:c :edge :b .\n:c :edge :d .\n","dialect":"turtle","to":"ntriples"}"####,
-        r####"[{"ptr":"/ok","eq":true},{"ptr":"/id","eq":"blake3:c8031af4b2e1bd361b84fa3d0444214d545024937cb6abe91ca47af5263d19ad"},{"ptr":"/text","contains":"<https://chicago.graphlaw.dev/c> <https://chicago.graphlaw.dev/edge> <https://chicago.graphlaw.dev/d> ."}]"####,
+        r####"[{"ptr":"/ok","eq":true},{"ptr":"/id","eq":"sha512:fde2430348bc5bfa6d9539078159cc192b912e300945cb2e339a84c505a37656fd32d9c879724c519a6dc4776bee869ad8d88ef8754d14f67a09d75b821bfe3e"},{"ptr":"/text","contains":"<https://chicago.graphlaw.dev/c> <https://chicago.graphlaw.dev/edge> <https://chicago.graphlaw.dev/d> ."}]"####,
         None,
         None,
         None,
@@ -583,7 +583,7 @@ fn xa_pos_canonical_edges() {
     case(
         "xa_pos_canonical_edges",
         r####"{"op":"canonical","data":{"text":"@prefix : <https://chicago.graphlaw.dev/> .\n:a :edge :b .\n:b :edge :c .\n:c :edge :b .\n:c :edge :d .\n","dialect":"turtle"}}"####,
-        r####"[{"ptr":"/ok","eq":true},{"ptr":"/quads","eq":4},{"ptr":"/id","eq":"blake3:c8031af4b2e1bd361b84fa3d0444214d545024937cb6abe91ca47af5263d19ad"}]"####,
+        r####"[{"ptr":"/ok","eq":true},{"ptr":"/quads","eq":4},{"ptr":"/id","eq":"sha512:fde2430348bc5bfa6d9539078159cc192b912e300945cb2e339a84c505a37656fd32d9c879724c519a6dc4776bee869ad8d88ef8754d14f67a09d75b821bfe3e"}]"####,
         None,
         None,
         None,

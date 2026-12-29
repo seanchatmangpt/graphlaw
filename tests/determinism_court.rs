@@ -214,7 +214,7 @@ fn chain_record(
     instruction_id: u64,
     ts_ns: u64,
     object_ids: &[String],
-    prev: &[u8; 32],
+    prev: &[u8; 64],
 ) -> ReceiptRecord {
     let mut rec = ReceiptRecord {
         version: RECEIPT_RECORD_VERSION,
@@ -225,7 +225,7 @@ fn chain_record(
         ts_ns,
         duration_ms: None,
         origin: None,
-        payload_hash_hex: hex::encode(graphlaw::canon::sha512_32(
+        payload_hash_hex: hex::encode(graphlaw::canon::sha512_bytes(
             format!("P04-RECORD-{instruction_id}").as_bytes(),
         )),
         prev_chain_hash_hex: hex::encode(prev),
@@ -254,7 +254,7 @@ fn strs(items: &[&str]) -> Vec<String> {
 struct PureLibPayload {
     h_query: [u8; 32],
     v2_empty: [u8; 32],
-    chain_head: [u8; 32],
+    chain_head: [u8; 64],
     attest_payload: String,
     attest_att_json: String,
     composite: [u8; 32],
@@ -283,7 +283,7 @@ fn pure_lib_payload(param_tag: &str) -> PureLibPayload {
 
     // (c) 3-record chain carrying the 16 const object ids (6/5/5 split).
     let splits: [&[&str]; 3] = [&OBJ_IDS[0..6], &OBJ_IDS[6..11], &OBJ_IDS[11..16]];
-    let mut prev = [0u8; 32];
+    let mut prev = [0u8; 64];
     for (i, ids) in splits.iter().enumerate() {
         let rec = chain_record((i + 1) as u64, PROBE_CHAIN_TS[i], &strs(ids), &prev);
         prev = rec.chain_hash().expect("probe record chain hash");
@@ -558,8 +558,8 @@ fn p04_leg3_golden_pins_and_permutation_tripwires() {
     // Tripwire 2: object_ids order is chain-hash-relevant.
     let ids_a = strs(&["urn:p04:sw:a", "urn:p04:sw:b"]);
     let ids_b: Vec<String> = ids_a.iter().rev().cloned().collect();
-    let rec_ab = chain_record(1, 42, &ids_a, &[0u8; 32]);
-    let rec_ba = chain_record(1, 42, &ids_b, &[0u8; 32]);
+    let rec_ab = chain_record(1, 42, &ids_a, &[0u8; 64]);
+    let rec_ba = chain_record(1, 42, &ids_b, &[0u8; 64]);
     assert_ne!(
         rec_ab.chain_hash_hex, rec_ba.chain_hash_hex,
         "[a,b] vs [b,a] object_ids must chain to different hashes"
@@ -643,7 +643,7 @@ fn p04_leg4_cross_process_probe_identity() {
 
 /// Build the fixed 5-record ledger + its JSONL wire bytes for the given stamps.
 fn build_p04_ledger(stamps: [u64; 5]) -> (Vec<ReceiptRecord>, String) {
-    let mut prev = [0u8; 32];
+    let mut prev = [0u8; 64];
     let mut records = Vec::new();
     let mut jsonl = String::new();
     for (i, ts) in stamps.iter().enumerate() {

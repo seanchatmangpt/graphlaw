@@ -1,5 +1,5 @@
-# blake3  bytes  dialect  path   (regenerate: UPDATE_ASSET_MANIFEST=1)
-b514c76a35c361be5c144417e941a142566d323588422e5d73dd49db343ee05b  4388  -  innovation/README.md
+# sha512  bytes  dialect  path   (regenerate: UPDATE_ASSET_MANIFEST=1)
+8cd21c184affcc7aed3dc99a46fc3c70132f813ddcf350a7fd13f20cf5cb6b64  4388  -  innovation/README.md
 7bce59e5f547ea7fa2a314429b2ff638d8bff59a7863eca1a1a2dca4ce0ac80e  4965  N3  innovation/blue-ocean-triz.n3
 bdcd284cfa802cc3e734d134c614e12e4d045b0dc77f0105ca685ee796b04b43  1125  Turtle  innovation/candidate.shacl.ttl
 786abe38a0d22b518a82d46497f7779d3cd4e71aa51ccd626dacdf844f7318d4  1449  ShExJ  innovation/candidate.shex.json
@@ -7,6 +7,7 @@ dd875bf9650094b580691e361c8de2b0a45e73faa5148354802af7757f5de1b4  250  Sparql  i
 a0b3ed00dff348259648ef29fbc1f9270f2124dd775ba4b59752058451bfcd96  1447  Turtle  innovation/industry-fixture.n3
 92396377667e1f2860f6fc69d842daee9336ec164c9b50908969f1583c3644a9  3606  Turtle  innovation/ontology.ttl
 089472914af3aef166879ad7eb252fe423a5b586d31f096686ec29a3764b37e1  124  Sparql  innovation/opportunities.rq
+3b8440f780b39d4c0574d349232f33e01794e16df3795c5d7e2b60b14e604978  18726  Turtle  ontologies/arrow-blackboard.ttl
 2ba2fd8bfedb802aaeda00a6fcd1ad8ff8189265cfb1097aab2366f5d3c7120d  3906  Turtle  ontologies/autonomic_closure_bridge.ttl
 797fab50c94ec169a51f4d50f4b55cd38a7114d0ae2625999d6d6e4a54f0c65e  52789  Turtle  ontologies/bibliographic/bibo.ttl
 1225b87f71357d2e12d2f82c895de8857f60530c6ec705c008324337a0517b8f  91757  RdfXml  ontologies/bibliographic/mads.rdf
@@ -43,10 +44,11 @@ ccf83005946bf288ad742a9565cd824e5ca55474309c6b9220f7af217f942ea2  4802  Turtle  
 26923b660cb15e52067643c325960bcea33d96bc83be27ea91517b8cc2be1e47  134067  Turtle  ontologies/domain/qudt-ontology.ttl
 0c59b13e3d45939d9f594f3a784d63345e64ce5997364a48f2ee5e18c963066e  27326  Turtle  ontologies/domain/sosa.ttl
 756fdd06a6591e29bde668cf6ae93f7433906191612369de92a589b6f09337ae  5804  Turtle  ontologies/dublin-core-elements-1.1.ttl
+423cfc158e713b83056e7ba1a439634f83466df1b821512335575dd830393839  12927  Turtle  ontologies/elixir-ast.ttl
 c98b3df309ccd77bde2d9eef50b50c27d2977c657368af811df9a50db7db3123  22344  Turtle  ontologies/foaf.ttl
-5b45aee6908cb7232c8e0f34c112b947ed5f7937a22464d434bebcf8a13f246d  52100  Turtle  ontologies/graphlaw-elixir.ttl
-b76c8351ba847479ea646c78416b87d5e523c8d3ca0b8863ec5217a7bd9ab6e9  51063  Turtle  ontologies/graphlaw-governance.ttl
-c39612b055d55eb7c002d1de6e89cfa29ce850f382cdfc1be06819754b571f12  4377  Turtle  ontologies/graphlaw-wasm.ttl
+72a2fa2e6d79065c139770c6b48b0d6a4f938615f7e56a9496deafe2e65401f3  52173  Turtle  ontologies/graphlaw-elixir.ttl
+c017445c9612fbbb2cb246ec42bc921e90808b30373f36b074e3eb0152b54063  51063  Turtle  ontologies/graphlaw-governance.ttl
+6a8b5c18330be99db519181cfe849037ecfd463aba4c84de2d8cd0f0c5be5a1a  9611  Turtle  ontologies/graphlaw-wasm.ttl
 728fb273c8c8cc90e8efe0ab765568ac955d3c31081dee1b81366e387d464fab  186700  RdfXml  ontologies/industry/ecommerce/goodrelations-v1.owl
 26923b660cb15e52067643c325960bcea33d96bc83be27ea91517b8cc2be1e47  134067  Turtle  ontologies/industry/ecommerce/qudt-2.1-schema.ttl
 903e2d1c5bf821e4cfdc6a89f66bfd6dc237ae784a7bc05b947e39470b0ac88c  28966  RdfXml  ontologies/industry/ecommerce/skos-core-ontology.rdf
@@ -429,6 +431,7 @@ efaa79b20f937777c40a3e60de4f3b4851277f311174d7a06c075065acd89a4c  200345  Turtle
 f8b4fdf78862f37d66570ebfc0e63f1bfce96dc1469e4dd40d7443fd605416fd  1215616  RdfXml  ontologies/industry/research/ro-obo.owl
 903e2d1c5bf821e4cfdc6a89f66bfd6dc237ae784a7bc05b947e39470b0ac88c  28966  RdfXml  ontologies/industry/research/skos-core.rdf
 c0f9e3b738ef30f5ed92ba2d922c0c8ae660d7cd573f68a8a72a2957439a7fa8  2213239  RdfXml  ontologies/industry/research/stato.owl
+8f683250b149652effdbceb7fb0551c7f209e0b510241f02f2dc72c6d22ba5aa  22145  Turtle  ontologies/loop-0xauto-v26.12.19.ttl
 756fdd06a6591e29bde668cf6ae93f7433906191612369de92a589b6f09337ae  5804  Turtle  ontologies/metadata/dublin-core-elements-1.1.ttl
 7414d738fbb82dca5445e17ca58fec30bf649f428a352e3e2911b4de3c4bfa84  29085  Turtle  ontologies/metadata/dublin-core-terms.ttl
 b77874bfb070850a2e5d1cf48754087b8da17a98cff68c3e498cb19a7a8fac6b  8439  Turtle  ontologies/metadata/dublin-core-type-vocabulary.ttl
@@ -439,7 +442,7 @@ ab903538b638223c6773dec021fcb4bb3c752168f681b9c2eccee55da1fc800e  120104  RdfXml
 e8543c0906c195c027e27a42b92b77f3a5a93c82c96cccc23680b50920ab2a32  24488  Turtle  ontologies/project/decision-mining.ttl
 440027ca80d4e7a606ead6d2fab7a3d3ec59b2cea61cc52aab791a8e5f2ba21f  17655  Turtle  ontologies/project/dfg.ttl
 aebbfed358181dd06a349aaf7abfb93c46f800ad3ad6ab7766833029bf59fe76  5269  Turtle  ontologies/project/ggen-core.ttl
-abff134f165028cad806b82539bb18ee9f31b2e956bac7709973edc25a04cdc4  4003  Turtle  ontologies/project/ggen-pipeline.ttl
+896e9bf6dd55830596431b7563efa634732f354f0c861834799422db977e0094  4097  Turtle  ontologies/project/ggen-pipeline.ttl
 b6e6e73a632566aa0e843de542ea8bb82e4bf236e1edb4cf29607563e8d4ae31  16518  Turtle  ontologies/project/performance-spectrum.ttl
 40026569ff53d09cc67c597e0b7fa95a14f8baa057426a00b7c6d73d15299e9b  18506  Turtle  ontologies/project/petri-net.ttl
 39c7d02844deae1e317269007a7ae7e5be66b3368962d970973476f8727ed3cf  18172  Turtle  ontologies/project/process-tree.ttl
@@ -456,11 +459,14 @@ f29c300adaa38ac664e9fcab1c45f8c653396ca937a63c2c017d25c8e3133909  112777  Turtle
 a183544593e8dbc0543cdb9e8ec08073c1e872113d97ac67ea363e8ab281f732  2369438  NTriples  ontologies/schema-org/schema_all_https.nt
 b981a2cbeb9cc3051f1ef50142ff251a6d5a8b7f512338e45d5c0c016336bd29  1553866  RdfXml  ontologies/schema-org/schema_all_https.rdf
 2077a641fe87983d51fc4eb2a95688390f68e76e730ca0dc8d23d54fa0d0ca94  1111367  Turtle  ontologies/schema-org/schemaorg-all-https.ttl
+706a4c417d5c77876a959262e38895b517a5cd297275cd170daf91d8e9b06e7f  10260  Turtle  ontologies/shapes/arrow-blackboard.shapes.ttl
 12a464b8b8a0b97fc6beafe8c1deb4b5dc052c445d42cd47847b330e115bfe94  6089  Turtle  ontologies/shapes/ast_governance.ttl
 05551d0d71cd48cf43c9032b08f777b437b7938313ea80ef1bc7a942d1d780fe  7704  Turtle  ontologies/shapes/ddl.shacl.ttl
-5558d4fa5b2c97f9c8e7519d4d733e355a3143dd4f93e46a7de85c6543e53e90  5405  Turtle  ontologies/shapes/graphlaw-elixir.shapes.ttl
+cd9f601c121d815e2e32a6770bca8f502d512f904cf8daa5eb4df65bacdfafde  4692  Turtle  ontologies/shapes/elixir-ast.shapes.ttl
+3e41f10a3ff80fdf4305aca54e8c60b841b66cd613823bf644742db00a056e90  5406  Turtle  ontologies/shapes/graphlaw-elixir.shapes.ttl
 13da9269ef2d1958c31186eb15aaa230a5ef04f404428c35e7a7e3d2d710dead  15280  Turtle  ontologies/shapes/graphlaw-governance.shapes.ttl
-c981a21457e2c6dfe1bc9a303ab267d83295504a335a1debabe2f8f3f664741f  18901  Turtle  ontologies/shapes/process-conformance.shacl.ttl
+299d00e78e23704c21d61e0f22b438757cd08525754da2f441d4b6959bce0d6a  3710  Turtle  ontologies/shapes/loop-0xauto-v26.12.19.shapes.ttl
+4aa00807cb86eb6428bddf6b523c02aa752a09ef9e37958661e59a2b650db7c9  18981  Turtle  ontologies/shapes/process-conformance.shacl.ttl
 56d661f2e612ead9dfecb030d32bbc3cd73b95c81ecadd45593c332624ae23f6  588  Turtle  ontologies/shapes/sa2a-diataxis-shapes.ttl
 0672a4b1a1c16f9f7cd826daac08cf6761b3d65f06ae316a35a46dd55b848afa  12614  Turtle  ontologies/shapes/shacl-shacl.ttl
 d6711c18abe772d6621fd7150594b7e19e854ff7bf024e5d5f06da838ff1ae96  79745  RdfXml  ontologies/shapes/shacl.rdf
@@ -473,8 +479,8 @@ e2213ed5e021d78df4491a9f243cd8e9dfa8fba72995048fd47465fbfe0f131a  41670  RdfXml 
 903e2d1c5bf821e4cfdc6a89f66bfd6dc237ae784a7bc05b947e39470b0ac88c  28966  RdfXml  ontologies/social/skos.rdf
 f84f0de66f5342edc0ea0a2d4f7bc5fa242d5c99c66cdea3941b45bae5ec82dc  32183  Turtle  ontologies/social/vcard.ttl
 dabb716b6a7b0b24e3b588d76dd67206700b9a6fdcbfafe282ceae78d34e2636  44716  Turtle  ontologies/sql-ast.ttl
-8ca3930117adcb86489edf9334c4b46f11e4e64160a1a3be9372a6b726c1be0f  937897  Turtle  packs/self-monitoring-pack/fixtures/session-real-broad-topic.ttl
-09d761ce0cb53a41ebd27390f5db313d80fe3a46e4af17e93992386da6702444  937865  Turtle  packs/self-monitoring-pack/fixtures/session-real.ttl
+3dea751261dc497c354b3ec09e66b5b4972e0bbaa13305af7dd86742a613d3f1  937887  Turtle  packs/self-monitoring-pack/fixtures/session-real-broad-topic.ttl
+2bf71eae7b02b8c3c8e3303ca9bb4a169ac6fa776a99095d03b7f3d4c385c0aa  937855  Turtle  packs/self-monitoring-pack/fixtures/session-real.ttl
 4172ef602908a7b564b85fd1873b88f3c98b99a39f510117a67aa0e5e5ab7dde  10460  Turtle  packs/self-monitoring-pack/hook.ttl
 e246922099d2446f995bc4b8d44007112d88276532c5a57feac72171d67326ba  17449  Turtle  packs/self-monitoring-pack/ontology.ttl
 a951666b701c4de894c069fe338137b0a1f30796a9ecf46df994fb099ce21bcd  382  Sparql  queries/knowledge_hook/gates/fibo-payment.rq

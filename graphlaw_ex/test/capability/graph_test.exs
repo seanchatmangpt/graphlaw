@@ -26,11 +26,11 @@ defmodule GraphlawEx.Capability.GraphTest do
     :ok
   end
 
-  test "digest is blake3-prefixed and stable across statement order" do
+  test "digest is sha512-prefixed and stable across statement order" do
     assert {:ok, d1} = Graph.digest(@ab <> @cd)
     assert {:ok, d2} = Graph.digest(@cd <> @ab)
     assert d1 == d2
-    assert String.starts_with?(d1, "blake3:")
+    assert d1 =~ ~r/\Asha512:[0-9a-f]{128}\z/
   end
 
   test "equivalent?/2 true for reordered, false for different graphs" do

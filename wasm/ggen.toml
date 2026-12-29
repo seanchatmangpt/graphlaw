@@ -1,7 +1,7 @@
 # Committed sync pin (Lane L49 decision, 2026-10-22): renders wasm/src/ffi.rs
-# (side-table FFI contract) from ontologies/graphlaw-wasm.ttl through the
-# rust-wasi-wasmex-pack ffi rule. ffi rule only; abi_meta.rs is NOT generated
-# here. Regenerate: `cd wasm && ggen sync run` (ggen >= 26.10.11).
+# (side-table FFI contract) and wasm/src/abi_meta.rs from
+# ontologies/graphlaw-wasm.ttl through the rust-wasi-wasmex-pack ffi and meta
+# rules. Regenerate: `cd wasm && ggen sync run` (ggen >= 26.10.11).
 # Determinism receipt: two consecutive `ggen sync run` invocations (plus a
 # delete-and-regen) yield (raw projection, before rustfmt; 2026-11-25 pack_response
 # zero-budget reuse hunk) a projection whose rustfmt form is committed as src/ffi.rs
@@ -39,3 +39,10 @@ mode = "Overwrite"
 query = { file = "../../ggen-marketplace/packs/rust-wasi-wasmex-pack/queries/ffi.rq" }
 template = { file = "../../ggen-marketplace/packs/rust-wasi-wasmex-pack/templates/abi/ffi.rs.tmpl" }
 output_file = "ffi.rs"
+
+[[generation.rules]]
+name = "meta"
+mode = "Overwrite"
+query = { file = "../../ggen-marketplace/packs/rust-wasi-wasmex-pack/queries/meta.rq" }
+template = { file = "../../ggen-marketplace/packs/rust-wasi-wasmex-pack/templates/abi/abi_meta.rs.tmpl" }
+output_file = "abi_meta.rs"

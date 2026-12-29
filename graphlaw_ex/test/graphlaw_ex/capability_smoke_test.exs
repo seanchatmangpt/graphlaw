@@ -50,8 +50,10 @@ defmodule GraphlawEx.CapabilitySmokeTest do
         "issued_unix" => 0
       },
       "attestation" => %{
-        "key_id" => "0871f3aabc26e4582c508af5c03884e6a96f0989d1dd8cfb49cd17ed25792433",
-        "payload_blake3" => "33383ea00d21b84670233d4dbb3b03c442fe4475675e41f04b3b648daf087c9a",
+        "key_id" =>
+          "sha512:bdde639d58b423eed69b2244e6e93cbfac8940d8369712e3549da47567407dea79a142ad1a4cd95807c0482ca0af1171f76009798a0acefefaa80f978cc92d93",
+        "payload_sha512" =>
+          "sha512:7619f4e28451f10b01cc8eafb6577ec07309595340fb6716f0b47ea4ded7ad152bd8dd1fd44dcce62507db38795c59c47dc7a134e2aab2f2937b1b94c122e5ca",
         "signature" =>
           "0e5145971ddf69b02640f299e6a82000422f1eb608dd009b103d313e38cc9820a3aceaf2920e37373c891e3ec893eb900cd38c3a9544e3f9b86ab6a0e777230e"
       }
@@ -119,8 +121,8 @@ defmodule GraphlawEx.CapabilitySmokeTest do
     # authority set. Any drift on either side flips this court.
     assert Enum.sort(caps.ops) == Enum.sort(Registry.names())
 
-    assert caps.registry_blake3 == Registry.digest()
-    assert caps.surface_blake3 == Registry.surface_digest()
+    assert caps.registry_sha512 == Registry.digest()
+    assert caps.surface_sha512 == Registry.surface_digest()
 
     assert is_list(caps.rdf_dialects) and is_list(caps.other_dialects)
 

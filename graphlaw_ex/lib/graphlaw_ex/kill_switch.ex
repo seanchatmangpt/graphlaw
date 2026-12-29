@@ -48,12 +48,15 @@ defmodule GraphlawEx.KillSwitch do
   == "lease_revoked"`.
   """
 
+  require Logger
+
   alias GraphlawEx.Refusal
   # Minimal unblock (GL28-11 lane, compile-freeze SLA): the in-file Ed25519
   # module is defined below this line's uses, so an explicit alias is required.
   alias GraphlawEx.KillSwitch.Ed25519
 
   @pt_key {__MODULE__, :epoch}
+  @zero_sha512_hex String.duplicate("0", 128)
   # GL28-11 minimal unblock (compile-freeze SLA): @alg was set but never used;
   # re-add it together with its first use.
   # @alg "ed25519"
@@ -68,9 +71,10 @@ defmodule GraphlawEx.KillSwitch do
   Returns `{:ok, %{epoch, scope}}` (the reason and key id are never handed
   back to callers) or `{:error, %GraphlawEx.Refusal{code: :lease_revoked}}` — a
   malformed, untrusted, badly-signed or stale document is refused at
-  publication and the epoch term is left untouched. `scope` must be `"all"` or
-  a 64-hex wasm digest (normalized to lower case). Installs are serialized, so
-  the epoch never regresses under concurrent publication.
+  publication and the epoch term is left untouched. `scope` must be `"all"`, a
+  lowercase non-zero `sha512:` 128-hex digest (ABI v2), or a legacy 64-hex wasm
+  digest (normalized to lower case). Installs are serialized, so the epoch never
+  regresses under concurrent publication.
   """
   @spec install(map(), trusted_keys()) :: {:ok, map()} | {:error, Refusal.t()}
   def install(doc, trusted_keys) when is_map(doc) and is_map(trusted_keys) do
@@ -117,9 +121,13 @@ defmodule GraphlawEx.KillSwitch do
   defp safe_emit(kind, metadata) do
     GraphlawEx.Telemetry.emit([:graphlaw_ex, :kill_switch, kind], %{count: 1}, metadata)
   rescue
-    _ -> :ok
+    e ->
+      Logger.warning("kill_switch telemetry emit failed (kind=#{kind}): #{inspect(e.__struct__)}")
+      {:error, {:telemetry_failed, e.__struct__}}
   catch
-    _, _ -> :ok
+    catch_kind, _reason ->
+      Logger.warning("kill_switch telemetry emit caught (kind=#{kind}): #{inspect(catch_kind)}")
+      {:error, {:telemetry_caught, catch_kind}}
   end
 
   @doc """
@@ -173,27 +181,96 @@ defmodule GraphlawEx.KillSwitch do
   end
 
   defp normalize_scope("all"), do: "all"
+  defp normalize_scope("sha512:" <> _ = scope), do: scope
   defp normalize_scope(scope), do: String.downcase(scope)
 
   defp valid_scope?("all"), do: true
 
+  defp valid_scope?("sha512:" <> hex) when byte_size(hex) == 128,
+    do: hex != @zero_sha512_hex and Regex.match?(~r/\A[0-9a-f]{128}\z/, hex)
+
+  defp valid_scope?("sha512:" <> _), do: false
+
   defp valid_scope?(scope) when is_binary(scope),
     do: Regex.match?(~r/\A[0-9a-f]{64}\z/, String.downcase(scope))
 
-  @doc """
-  The per-call gate. `:ok` when no revocation is installed or the installed
-  scope does not cover `wasm_sha256`; otherwise
-  `{:error, %GraphlawEx.Refusal{code: :lease_revoked, class: :refused_identity,
-  broken_term: :R_missing_standing}}` with details
-  `%{epoch, scope, wasm_sha256}`. An exception while checking is treated as
-  tripped (fail closed).
-  """
-  @spec check(String.t() | nil) :: :ok | {:error, Refusal.t()}
-  def check(wasm_sha256) do
-    # Normalize like the installed scope (lower case) so a differently-cased
-    # digest cannot slip past a scoped revocation (fail open).
-    wasm_sha256 = if is_binary(wasm_sha256), do: String.downcase(wasm_sha256), else: wasm_sha256
+  defp valid_scope?(_), do: false
 
+  defp sha512_prefix?(<<p1, p2, p3, p4, p5, p6, ?:, _::binary>>)
+       when p1 in [?s, ?S] and p2 in [?h, ?H] and p3 in [?a, ?A] and
+              p4 == ?5 and p5 == ?1 and p6 == ?2,
+       do: true
+
+  defp sha512_prefix?(_), do: false
+
+  @doc """
+  The per-call gate. Accepts an ABI v2 digest (`"sha512:" <> 128` lowercase
+  non-zero hex), a map or keyword list carrying `:wasm_sha512` (checked first)
+  or legacy `:wasm_sha256`, or a legacy 64-hex `wasm_sha256` string. Returns
+  `:ok` when no revocation is installed and the digest is valid and not covered
+  by the installed scope; otherwise
+  `{:error, %GraphlawEx.Refusal{code: :lease_revoked, class: :refused_identity,
+  broken_term: :R_missing_standing}}` with details carrying `:epoch`, `:scope`,
+  and `:wasm_sha512` (or legacy `:wasm_sha256`). Malformed, uppercase, or
+  all-zero `sha512:` digests are refused fail-closed without downcasing. An
+  exception while checking is treated as tripped (fail closed).
+  """
+  @spec check(String.t() | map() | keyword() | nil) :: :ok | {:error, Refusal.t()}
+  def check(%{wasm_sha512: wasm_sha512}), do: check(wasm_sha512)
+  def check(%{wasm_sha256: wasm_sha256}), do: check(wasm_sha256)
+
+  def check(opts) when is_list(opts) do
+    cond do
+      Keyword.has_key?(opts, :wasm_sha512) -> check(Keyword.get(opts, :wasm_sha512))
+      Keyword.has_key?(opts, :wasm_sha256) -> check(Keyword.get(opts, :wasm_sha256))
+      true -> check(nil)
+    end
+  end
+
+  def check(digest) when is_binary(digest) do
+    if sha512_prefix?(digest) do
+      check_sha512(digest)
+    else
+      # Normalize legacy 64-hex digests like the installed scope (lower case)
+      # so a differently-cased legacy digest cannot slip past a scoped revocation.
+      check_legacy(String.downcase(digest))
+    end
+  rescue
+    _ -> {:error, revoked_refusal(%{epoch: nil, scope: nil}, digest)}
+  catch
+    _kind, _reason -> {:error, revoked_refusal(%{epoch: nil, scope: nil}, digest)}
+  end
+
+  def check(wasm_sha256) do
+    check_legacy(wasm_sha256)
+  rescue
+    _ -> {:error, revoked_refusal(%{epoch: nil, scope: nil}, wasm_sha256)}
+  catch
+    _kind, _reason -> {:error, revoked_refusal(%{epoch: nil, scope: nil}, wasm_sha256)}
+  end
+
+  defp check_sha512(digest) do
+    case :persistent_term.get(@pt_key, nil) do
+      nil ->
+        if valid_scope?(digest) do
+          :ok
+        else
+          {:error, revoked_refusal(%{epoch: nil, scope: nil}, digest)}
+        end
+
+      %{scope: "all"} = installed ->
+        {:error, revoked_refusal(installed, digest)}
+
+      %{scope: scope} = installed ->
+        if valid_scope?(digest) and scope != digest do
+          :ok
+        else
+          {:error, revoked_refusal(installed, digest)}
+        end
+    end
+  end
+
+  defp check_legacy(wasm_sha256) do
     case :persistent_term.get(@pt_key, nil) do
       nil ->
         :ok
@@ -207,10 +284,6 @@ defmodule GraphlawEx.KillSwitch do
       _scope_mismatch ->
         :ok
     end
-  rescue
-    _ -> {:error, revoked_refusal(%{epoch: nil, scope: nil}, wasm_sha256)}
-  catch
-    _kind, _reason -> {:error, revoked_refusal(%{epoch: nil, scope: nil}, wasm_sha256)}
   end
 
   @doc "The installed epoch, or `0` when nothing is installed."
@@ -257,9 +330,11 @@ defmodule GraphlawEx.KillSwitch do
           {:ok, rev}
         else
           {:error,
-           Refusal.new(:lease_revoked, "revocation scope must be \"all\" or a 64-hex digest", %{
-             reason: :bad_scope
-           })}
+           Refusal.new(
+             :lease_revoked,
+             "revocation scope must be \"all\", a lowercase non-zero sha512: 128-hex digest, or a legacy 64-hex digest",
+             %{reason: :bad_scope}
+           )}
         end
 
       _ ->
@@ -348,15 +423,18 @@ defmodule GraphlawEx.KillSwitch do
     end
   end
 
-  defp revoked_refusal(installed, wasm_sha256) do
+  defp revoked_refusal(installed, digest) do
+    details =
+      if is_binary(digest) and sha512_prefix?(digest) do
+        %{epoch: installed.epoch, scope: installed.scope, wasm_sha512: digest}
+      else
+        %{epoch: installed.epoch, scope: installed.scope, wasm_sha256: digest}
+      end
+
     Refusal.new(
       :lease_revoked,
       "operator revocation epoch #{installed.epoch} covers this engine",
-      %{
-        epoch: installed.epoch,
-        scope: installed.scope,
-        wasm_sha256: wasm_sha256
-      }
+      details
     )
   end
 
@@ -466,7 +544,8 @@ defmodule GraphlawEx.KillSwitch do
         rhs = point_add(r_point, scalar_mult(k, a_point))
         point_equal?(lhs, rhs)
       else
-        _ -> false
+        :error -> false
+        false -> false
       end
     end
 

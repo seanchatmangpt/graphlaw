@@ -57,9 +57,9 @@ pipe:operationId a owl:DatatypeProperty ;
     rdfs:domain pipe:Receipt ;
     rdfs:range xsd:string .
 
-pipe:blake3Hash a owl:DatatypeProperty ;
-    rdfs:label "blake3Hash" ;
-    rdfs:comment "Legacy ABI v1 content hash predicate retained pending 0xE820 ABI v2 cutover (ABI v2 uses full 128-hex lowercase sha512: SHA-512 digests)." ;
+pipe:sha512Hash a owl:DatatypeProperty ;
+    rdfs:label "sha512Hash" ;
+    rdfs:comment "ABI v2 cryptographic content hash predicate (full 128-hex lowercase SHA-512 digest, with or without sha512: prefix)." ;
     rdfs:range xsd:string .
 
 pipe:ed25519Signature a owl:DatatypeProperty ;

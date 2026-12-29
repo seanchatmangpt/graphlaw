@@ -8,9 +8,7 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 COURT_DIR="$ROOT/courts/code-partition"
 MANIFEST="$COURT_DIR/manifest.json"
-# ABI v1 holdover: courts/code-partition/axioms.sha512 exists on disk, but G2 remains
-# coupled to manifest.json ("blake3" keys) and scripts/partition_court_selfcheck_g2.py (b3sum).
-AXIOMS="$COURT_DIR/axioms.blake3"
+AXIOMS="$COURT_DIR/axioms.sha512"
 LEAKS="$COURT_DIR/admitted-leaks.json"
 
 FAIL=0
@@ -58,30 +56,26 @@ if ghost: die(f"G1: {len(ghost)} manifest entries with no file on disk: {ghost}"
 
 # ---------- G2 AXIOM-IMMUTABILITY ----------
 note("\n-- G2 AXIOM-IMMUTABILITY --")
-# ABI v1 holdover: G2 still uses b3sum / "blake3" because courts/code-partition/manifest.json
-# and scripts/partition_court_selfcheck_g2.py have not yet migrated to sha512 / shasum -a 512.
-def b3(path):
-    r = subprocess.run(["b3sum", path], capture_output=True, text=True)
-    if r.returncode != 0:
-        print(f"BLOCKED: b3sum failed on {path}: {r.stderr.strip()}"); sys.exit(2)
-    return r.stdout.split()[0]
+import hashlib
+def sha512_hex(path):
+    return hashlib.sha512(open(path, "rb").read()).hexdigest()
 pin = {}
-for line in open(os.path.join(cd, "axioms.blake3")):
+for line in open(os.path.join(cd, "axioms.sha512")):
     line = line.strip()
     if not line: continue
     h, p = line.split(None, 1)
     pin[p.strip()] = h
-axm = {e["path"]: e["blake3"] for e in manifest["files"] if e["partition"] == "AXIOMATIC-KERNEL"}
+axm = {e["path"]: e["sha512"] for e in manifest["files"] if e["partition"] == "AXIOMATIC-KERNEL"}
 if set(pin) != set(axm):
     die(f"G2: axiom file-set drift: pinned-only={sorted(set(pin)-set(axm))} manifest-only={sorted(set(axm)-set(pin))}")
 for p, h in sorted(axm.items()):
-    actual = b3(os.path.join(root, p))
+    actual = sha512_hex(os.path.join(root, p))
     if h != actual:
         die(f"G2: AXIOM DRIFT {p}: manifest={h[:16]}.. actual={actual[:16]}..")
     elif p in pin and pin[p] != actual:
         die(f"G2: PIN DRIFT {p}: pinned={pin[p][:16]}.. actual={actual[:16]}..")
 if not any(f.startswith("G2") for f in fails):
-    note(f"G2 PASS: {len(axm)} AXIOMATIC-KERNEL digests byte-identical to manifest and pins (b3sum)")
+    note(f"G2 PASS: {len(axm)} AXIOMATIC-KERNEL digests byte-identical to manifest and pins (sha512)")
 else:
     note("G2: drift recorded above")
 
@@ -162,7 +156,7 @@ try:
     copy_dir = os.path.join(tmp, "courts/code-partition")
     os.makedirs(copy_dir)
     json.dump(m2, open(os.path.join(copy_dir, "manifest.json"), "w"))
-    shutil.copy(os.path.join(cd, "axioms.blake3"), copy_dir)
+    shutil.copy(os.path.join(cd, "axioms.sha512"), copy_dir)
     leg1 = subprocess.run([sys.executable, os.path.join(root, "scripts/partition_court_selfcheck_g1.py"),
                            root, copy_dir], capture_output=True, text=True)
     if leg1.returncode == 0 or victim not in leg1.stdout:
@@ -174,8 +168,8 @@ try:
     # leg 2: edit an axiom digest in the pins copy -> G2 logic must fail
     a2 = dict(pin)
     some = next(iter(a2))
-    a2[some] = "0" * 64
-    copy2 = os.path.join(tmp, "axioms-corrupted.blake3")
+    a2[some] = "0" * 128
+    copy2 = os.path.join(tmp, "axioms-corrupted.sha512")
     with open(copy2, "w") as fh:
         for p, h in sorted(a2.items()): fh.write(f"{h}  {p}\n")
     leg2 = subprocess.run([sys.executable, os.path.join(root, "scripts/partition_court_selfcheck_g2.py"),
@@ -184,7 +178,7 @@ try:
         die(f"ANTI-VACUITY leg2 VACUOUS: G2 logic did not flip on corrupted digest for {some}: "
             f"rc={leg2.returncode} out={leg2.stdout[-200:]}")
     else:
-        note(f"ANTI-VACUITY leg2 FLIPPED: corrupted blake3 pin for '{some}' -> G2 refused it")
+        note(f"ANTI-VACUITY leg2 FLIPPED: corrupted sha512 pin for '{some}' -> G2 refused it")
 finally:
     shutil.rmtree(tmp, ignore_errors=True)
 

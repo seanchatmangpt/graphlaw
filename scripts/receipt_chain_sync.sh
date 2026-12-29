@@ -43,7 +43,7 @@ cd "$REPO_ROOT"
 FILES=()
 while IFS= read -r f; do
   FILES+=("$f")
-done < <(cd "$RECEIPTS_DIR" && find . -type f ! -name 'CHAIN.blake3' ! -name 'CHAIN.sha512' -print | sed 's|^\./||' | LC_ALL=C sort | sed 's|^|receipts/|')
+done < <(cd "$RECEIPTS_DIR" && find . -type f ! -name 'CHAIN.sha512' -print | sed 's|^\./||' | LC_ALL=C sort | sed 's|^|receipts/|')
 
 if [ "${#FILES[@]}" -eq 0 ]; then
   echo "TAMPER-CHECK-SKIP: no receipt files under $RECEIPTS_DIR" >&2
@@ -106,7 +106,7 @@ verify_against_chain() {
 
 if [ "$MODE" = "--check" ]; then
   if verify_against_chain; then
-    echo "VERIFIED: $(grep -cv '^chain_head' "$CHAIN" || true) receipts match CHAIN.blake3; head=$CURRENT_HEAD"
+    echo "VERIFIED: $(grep -cv '^chain_head' "$CHAIN" || true) receipts match CHAIN.sha512; head=$CURRENT_HEAD"
     exit 0
   fi
   exit 1
@@ -115,14 +115,14 @@ fi
 # sync mode: existing chain must verify before any write.
 if [ -f "$CHAIN" ]; then
   if ! verify_against_chain; then
-    echo "REFUSED: chain drift above; receipts are immutable — no CHAIN.blake3 write (exit 1)" >&2
+    echo "REFUSED: chain drift above; receipts are immutable — no CHAIN.sha512 write (exit 1)" >&2
     exit 1
   fi
 fi
 
 NEW_CHAIN="$(printf '%s\nchain_head %s\n' "$CURRENT" "$CURRENT_HEAD")"
 if [ -f "$CHAIN" ] && [ "$(cat "$CHAIN")" = "$NEW_CHAIN" ]; then
-  echo "NO-OP: CHAIN.blake3 already current; head=$CURRENT_HEAD"
+  echo "NO-OP: CHAIN.sha512 already current; head=$CURRENT_HEAD"
   exit 0
 fi
 

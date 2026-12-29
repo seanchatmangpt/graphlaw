@@ -337,7 +337,11 @@ defmodule GraphlawEx do
   # ---------------------------------------------------------------------
 
   defp require_regular(path) do
-    if File.regular?(path), do: :ok, else: {:error, {:wasm_load_failed, path, :enoent}}
+    case File.lstat(path) do
+      {:ok, %File.Stat{type: :regular}} -> :ok
+      {:ok, %File.Stat{}} -> {:error, {:wasm_load_failed, path, :symlink_or_non_regular}}
+      {:error, reason} -> {:error, {:wasm_load_failed, path, reason}}
+    end
   end
 
   # The pin is judged before spawn: hashing is cheap and a mismatched artifact

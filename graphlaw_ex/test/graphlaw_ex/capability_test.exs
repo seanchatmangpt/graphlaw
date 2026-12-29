@@ -50,10 +50,10 @@ defmodule GraphlawEx.CapabilityTest do
 
     test "digests match the canonical registry projection" do
       assert Registry.schema() == "graphlaw.capability-registry/1"
-      assert Registry.graphlaw_version() =~ ~r/^\d+\.\d+\.\d+$/
+      assert Registry.graphlaw_version() =~ ~r/\A\d+\.\d+\.\d+\z/
       assert Registry.abi_version() == 1
-      assert String.starts_with?(Registry.digest(), "blake3:")
-      assert String.starts_with?(Registry.surface_digest(), "blake3:")
+      assert Registry.digest() =~ ~r/\Asha512:[0-9a-f]{128}\z/
+      assert Registry.surface_digest() =~ ~r/\Asha512:[0-9a-f]{128}\z/
     end
 
     test "the unadvertised duckdb op stays out of the facade" do
@@ -202,6 +202,8 @@ defmodule GraphlawEx.CapabilityTest do
     end
 
     test "law decodes to %Result.Admitted{} with receipts, NOT a Result.Law" do
+      expected_plan_sha512 = "sha512:" <> String.duplicate("ab", 64)
+
       wire_map = %{
         "states" => ["s0", "s1"],
         "receipts" => [
@@ -213,7 +215,7 @@ defmodule GraphlawEx.CapabilityTest do
             "added" => 3,
             "authority" => "plan-authority",
             "revision" => "rev-1",
-            "plan_blake3" => "b3cafe",
+            "plan_sha512" => expected_plan_sha512,
             "lease_id" => "lease-1"
           }
         ],
@@ -235,17 +237,16 @@ defmodule GraphlawEx.CapabilityTest do
                  added: 3,
                  authority: "plan-authority",
                  revision: "rev-1",
-                 plan_blake3: "b3cafe",
+                 plan_sha512: ^expected_plan_sha512,
                  lease_id: "lease-1",
-                 subject_blake3: nil,
+                 subject_sha512: nil,
                  raw: raw_receipt
                }
              ] = admitted.receipts
 
-      # `subject_blake3` (legacy ABI v1 field for kernel `subject_sha512` at
-      # src/attest.rs:516, pending coordinated ABI v2 cutover) is not yet
-      # emitted on the wire; unknown keys land in `:raw` losslessly.
-      assert raw_receipt["plan_blake3"] == "b3cafe"
+      # `subject_sha512` (src/attest.rs:516) is not yet emitted on the wire;
+      # unknown keys land in `:raw` losslessly.
+      assert raw_receipt["plan_sha512"] == expected_plan_sha512
 
       future = %{wire_map | "receipts" => [Map.put(raw_receipt, "future_unknown_field", 1)]}
 

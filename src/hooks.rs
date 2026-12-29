@@ -231,13 +231,39 @@ impl HookPack {
             ),
             &[],
         )?;
+        let declared_iris: std::collections::BTreeSet<String> = declared
+            .iter()
+            .filter_map(|r| lexical(&r[0]))
+            .collect();
+        let mut resolved_iris = std::collections::BTreeSet::new();
         let mut hooks = Vec::new();
         for r in &rows {
             let iri = lexical(&r[0])
                 .ok_or_else(|| refuse(RefusalKind::Unsupported, "kh:Hook must be an IRI"))?;
-            let kind = lexical(&r[2]).unwrap_or_default();
-            let effect = lexical(&r[4]).unwrap_or_default();
-            let handler = lexical(&r[5]).unwrap_or_default();
+            if !resolved_iris.insert(iri.clone()) {
+                return Err(refuse(
+                    RefusalKind::Unsupported,
+                    format!("{iri}: duplicate kh:Hook definition or multi-valued hook property"),
+                ));
+            }
+            let kind = lexical(&r[2]).ok_or_else(|| {
+                refuse(
+                    RefusalKind::Unsupported,
+                    format!("{iri}: kh:kind must be a literal or IRI"),
+                )
+            })?;
+            let effect = lexical(&r[4]).ok_or_else(|| {
+                refuse(
+                    RefusalKind::Unsupported,
+                    format!("{iri}: kh:effect must be a literal or IRI"),
+                )
+            })?;
+            let handler = lexical(&r[5]).ok_or_else(|| {
+                refuse(
+                    RefusalKind::Unsupported,
+                    format!("{iri}: kh:handler must be a literal or IRI"),
+                )
+            })?;
             if kind != "sparql" {
                 return Err(refuse(
                     RefusalKind::Unsupported,
@@ -252,6 +278,7 @@ impl HookPack {
                 ));
             }
             let priority = match &r[7] {
+                None => 0,
                 Some(TermValue::Literal { lexical_form, .. }) => {
                     lexical_form.parse().map_err(|_| {
                         refuse(
@@ -260,7 +287,12 @@ impl HookPack {
                         )
                     })?
                 }
-                _ => 0,
+                Some(_) => {
+                    return Err(refuse(
+                        RefusalKind::Unsupported,
+                        format!("{iri}: kh:priority must be an integer literal"),
+                    ));
+                }
             };
             let trigger = match &r[3] {
                 Some(TermValue::Literal { lexical_form, .. }) => lexical_form.clone(),
@@ -290,13 +322,13 @@ impl HookPack {
                 reason: lexical(&r[8]),
             });
         }
-        if hooks.len() != declared.len() {
+        if resolved_iris != declared_iris {
             return Err(refuse(
                 RefusalKind::Unsupported,
                 format!(
                     "{} kh:Hook(s) declared but {} fully resolved (each needs kh:kind, kh:query, kh:effect and a kh:Action with kh:handler and kh:query)",
                     declared.len(),
-                    hooks.len()
+                    resolved_iris.len()
                 ),
             ));
         }
@@ -591,7 +623,7 @@ fn whole_term_digest(t: &TermValue) -> (usize, String) {
         hasher.update(piece.as_bytes());
     }
     let digest = hasher.finalize();
-    (len, hex::encode(&digest[..32]))
+    (len, hex::encode(digest))
 }
 
 fn encode_term_depth(out: &mut String, t: &TermValue, depth: usize) -> Result<(), ()> {
@@ -664,7 +696,7 @@ pub fn firing_marker(hook_iri: &str, bound: &[(String, TermValue)]) -> String {
     hasher.update([0u8]);
     hasher.update(buf.as_bytes());
     let digest = hasher.finalize();
-    format!("urn:graphlaw:hook-firing:{}", hex::encode(&digest[..32]))
+    format!("urn:graphlaw:hook-firing:{}", hex::encode(digest))
 }
 
 /// Run a trigger SELECT exactly once, returning its variables and rows together.

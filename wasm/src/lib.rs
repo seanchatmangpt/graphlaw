@@ -84,6 +84,7 @@ const _: () = {
 ///
 /// Runs from `.init_array` (wasm-ld honors it from `__wasm_call_ctors` /
 /// `_initialize`, which the packet-4 host calls before the first gl_call).
+#[cfg(feature = "duckdb")]
 mod duckdb_static_extensions {
     use core::ffi::c_void;
 
@@ -249,6 +250,7 @@ mod contract {
     /// feature-gated out): an unimplemented mode yields a duckdb-op mode
     /// error, never `unknown op \`duckdb\``. In-module proof under wasmtime
     /// lives in tests/wasm_duckdb_lifecycle_eh.rs.
+    #[cfg(feature = "duckdb")]
     #[test]
     fn duckdb_op_admits_inside_the_wasm_unit() {
         let response = graphlaw::abi::call(br#"{"op":"duckdb","mode":"__probe__"}"#);
@@ -262,5 +264,23 @@ mod contract {
             "expected a duckdb-op mode error, got: {body}"
         );
         assert!(!body.contains("unknown op"));
+    }
+
+    /// Without the `duckdb` feature (Ring 0 zero-DuckDB isolation), the
+    /// `duckdb` op is refused as unknown.
+    #[cfg(not(feature = "duckdb"))]
+    #[test]
+    fn duckdb_op_refused_without_duckdb_feature() {
+        let response = graphlaw::abi::call(br#"{"op":"duckdb","mode":"__probe__"}"#);
+        let body = String::from_utf8(response).expect("response is UTF-8");
+        assert!(
+            body.contains(r#""ok":false"#),
+            "expected a failing envelope, got: {body}"
+        );
+        assert!(
+            body.contains(r#""kind":"Unsupported""#)
+                && body.contains("duckdb op requires feature duckdb"),
+            "expected Unsupported duckdb-feature refusal, got: {body}"
+        );
     }
 }

@@ -97,7 +97,7 @@ defmodule GraphlawEx.Authority do
   @typedoc """
   Identity of the presented lease for receipts/logs.
 
-  `lease_digest` is the lowercase-hex SHA-256 of the canonical (sorted-key JSON) signed lease.
+  `lease_digest` is the `"sha512:"`-prefixed 128-character lowercase-hex SHA-512 of the canonical (sorted-key JSON) signed lease.
   `lease_id` and `key_id` are `nil` when the signed lease omits them.
   """
   @type identity :: %{
@@ -136,16 +136,23 @@ defmodule GraphlawEx.Authority do
         observe_claim()
 
       {:ok, signed} ->
-        with %{} = body <- get(signed, "lease"),
-             ceiling when is_map_key(@ceiling_rank, ceiling) <- ceiling_of(get(body, "ceiling")) do
-          %{
-            ceiling: ceiling,
-            signed_lease: signed,
-            scope: scope_of(get(body, "scope")),
-            expires_unix: expires_unix_of(get(body, "expires_unix"))
-          }
-        else
-          _ -> {:error, :malformed_lease}
+        case get(signed, "lease") do
+          %{} = body ->
+            case ceiling_of(get(body, "ceiling")) do
+              ceiling when is_map_key(@ceiling_rank, ceiling) ->
+                %{
+                  ceiling: ceiling,
+                  signed_lease: signed,
+                  scope: scope_of(get(body, "scope")),
+                  expires_unix: expires_unix_of(get(body, "expires_unix"))
+                }
+
+              _invalid_ceiling ->
+                {:error, :malformed_lease}
+            end
+
+          _missing_or_non_map ->
+            {:error, :malformed_lease}
         end
 
       :malformed ->
@@ -610,7 +617,7 @@ defmodule GraphlawEx.Authority do
 
   @doc """
   Identity of the presented lease for receipts/logs: ceiling, lease id, signer key id and
-  the SHA-256 of the canonical signed lease. `nil` when no signed lease was presented.
+  the `"sha512:"`-prefixed 128-character lowercase-hex SHA-512 of the canonical signed lease. `nil` when no signed lease was presented.
   """
   @spec identity(term()) :: identity() | nil
   def identity(lease) do
@@ -626,7 +633,7 @@ defmodule GraphlawEx.Authority do
           ceiling: ceiling,
           lease_id: signed |> get("lease") |> get("id"),
           key_id: signed |> get("attestation") |> get("key_id"),
-          lease_digest: signed |> normalize() |> canonical_json() |> sha256()
+          lease_digest: signed |> normalize() |> canonical_json() |> sha512()
         }
     end
   end
@@ -734,5 +741,5 @@ defmodule GraphlawEx.Authority do
 
   defp jsonable_fallback(term), do: %{"unencodable" => inspect(term)}
 
-  defp sha256(bytes), do: :sha256 |> :crypto.hash(bytes) |> Base.encode16(case: :lower)
+  defp sha512(bytes), do: "sha512:" <> (:sha512 |> :crypto.hash(bytes) |> Base.encode16(case: :lower))
 end

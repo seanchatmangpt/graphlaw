@@ -41,7 +41,7 @@ defmodule GraphlawEx.MixTasksTest do
 
   test "task is discoverable with a shortdoc" do
     assert Mix.Task.get("graphlaw_ex.verify") == Verify
-    assert Mix.Task.shortdoc(Verify) =~ "BLAKE3"
+    assert Mix.Task.shortdoc(Verify) =~ "SHA-512"
   end
 
   @tag :tmp_dir
@@ -75,7 +75,7 @@ defmodule GraphlawEx.MixTasksTest do
     assert path_msg =~ vendored
     assert path_msg =~ ~r/\(\d+ bytes\)/
     assert_received {:mix_shell, :info, [pin_msg]}
-    assert pin_msg =~ ~r/blake3 [0-9a-f]{64} OK/
+    assert pin_msg =~ ~r/sha512:[0-9a-f]{128} OK/
   end
 
   @tag :tmp_dir

@@ -11,7 +11,7 @@
 //!   "bump ABI_VERSION".
 //!
 //! Also runs native golden vectors (one per op, plus null/zero-len/oversize/
-//! depth-65 limit refusals) and the 99-byte `OcelCausalFrame::to_hash_bytes`
+//! depth-65 limit refusals) and the 131-byte `OcelCausalFrame::to_hash_bytes`
 //! golden frame.
 #![cfg(all(feature = "abi", not(target_arch = "wasm32")))]
 
@@ -36,7 +36,7 @@ fn write_manifest() {
 fn breaking_view(v: &Value) -> Value {
     let mut doc = v.clone();
     let o = doc.as_object_mut().expect("manifest object");
-    o.remove("manifest_blake3");
+    o.remove("manifest_sha512");
     o.remove("ops");
     doc
 }
@@ -87,10 +87,15 @@ fn manifest_is_byte_identical_or_classified_additive() {
 }
 
 #[test]
-fn manifest_blake3_matches_registry_style_digest() {
+fn manifest_sha512_matches_registry_style_digest() {
     let doc = graphlaw::abi_manifest::manifest_value();
-    let digest = doc["manifest_blake3"].as_str().expect("digest present");
-    assert!(digest.starts_with("blake3:"), "digest is blake3:<hex>");
+    let digest = doc["manifest_sha512"].as_str().expect("digest present");
+    assert!(digest.starts_with("sha512:"), "digest is sha512:<hex>");
+    assert_eq!(digest.len(), 7 + 128, "full 128 lowercase hex SHA-512");
+    assert!(
+        digest[7..].bytes().all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase()),
+        "SHA-512 hex must be lowercase"
+    );
 }
 
 // --------------------------------------------------------- native golden vectors
@@ -225,14 +230,14 @@ fn golden_frame() -> OcelCausalFrame {
         activity_idx: 0xBEEF,
         node_kind: 0x2A,
         pad: [0u8; 5],
-        prior_hash: [0xA5u8; 32],
+        prior_hash: [0xA5u8; 64],
     }
 }
 
-/// Independent little-endian writer over the documented 99-byte layout.
-fn expected_hash_bytes() -> [u8; 99] {
+/// Independent little-endian writer over the documented 131-byte layout.
+fn expected_hash_bytes() -> [u8; 131] {
     let f = golden_frame();
-    let mut buf = [0u8; 99];
+    let mut buf = [0u8; 131];
     let le = |out: &mut [u8], v: u64| {
         for (i, b) in out.iter_mut().enumerate() {
             *b = ((v >> (i * 8)) & 0xFF) as u8;
@@ -248,12 +253,15 @@ fn expected_hash_bytes() -> [u8; 99] {
     buf[64] = (f.activity_idx & 0xFF) as u8;
     buf[65] = (f.activity_idx >> 8) as u8;
     buf[66] = f.node_kind;
-    buf[67..99].copy_from_slice(&f.prior_hash);
+    buf[67..131].copy_from_slice(&f.prior_hash);
     buf
 }
 
-/// Pinned canonical hex encoding of the golden frame's `to_hash_bytes` (99-byte layout; ABI v2 uses SHA-512).
-const GOLDEN_FRAME_HASH_HEX: &str = "0807060504030201887766554433221100ff0000000000000100000002000000030000000400000005000000060000000700000008000000bebafecaefbeaddeefbe2aa5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5";
+/// Pinned canonical hex encoding of the golden frame's `to_hash_bytes` (131-byte layout; ABI v2 uses SHA-512).
+const GOLDEN_FRAME_HASH_HEX: &str = "0807060504030201887766554433221100ff0000000000000100000002000000030000000400000005000000060000000700000008000000bebafecaefbeaddeefbe2aa5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5";
+
+/// Pinned full 128-hex SHA-512 digest of the 131-byte golden frame `to_hash_bytes`.
+const GOLDEN_FRAME_SHA512_HEX: &str = "748836e37a12ab3e7a9cf4c7e63d1c6aafb51fe3ec45a93e904f2ab6465c2aec152d3f82146dedb685824da1ae7e77b1aa49d2dc8d889fb9fb289c98f85bad6a";
 
 #[test]
 fn frame_hash_bytes_match_the_pinned_golden() {
@@ -266,7 +274,12 @@ fn frame_hash_bytes_match_the_pinned_golden() {
     let hex: String = bytes.iter().map(|b| format!("{b:02x}")).collect();
     assert_eq!(
         hex, GOLDEN_FRAME_HASH_HEX,
-        "pinned golden digest of to_hash_bytes"
+        "pinned golden encoding of to_hash_bytes"
+    );
+    assert_eq!(
+        graphlaw::canon::sha512_hex(&bytes),
+        GOLDEN_FRAME_SHA512_HEX,
+        "pinned golden SHA-512 digest of to_hash_bytes"
     );
 }
 
@@ -277,7 +290,7 @@ fn manifest_frame_spec_matches_the_real_struct_and_layout() {
         frame["size_bytes"],
         json!(std::mem::size_of::<OcelCausalFrame>())
     );
-    assert_eq!(frame["hash_bytes_len"], json!(99));
+    assert_eq!(frame["hash_bytes_len"], json!(131));
     let fields = frame["fields"].as_array().expect("fields");
     let mut expected = 0;
     for f in fields {
@@ -286,7 +299,7 @@ fn manifest_frame_spec_matches_the_real_struct_and_layout() {
         assert_eq!(off, expected, "field {} contiguous", f["name"]);
         expected += len;
     }
-    assert_eq!(expected, 99, "field table covers exactly the hash bytes");
+    assert_eq!(expected, 131, "field table covers exactly the hash bytes");
 }
 
 fn doc_frame_spec() -> Value {

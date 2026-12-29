@@ -36,7 +36,7 @@ defmodule GraphlawEx.Refusal do
     * `:call_trapped` - class `:blocked_resource`, witnesses `:R_missing_consequence`. The WASM call trapped while executing; the instance is recycled.
     * `:call_exited` - class `:blocked_resource`, witnesses `:R_missing_consequence`. The WASM program exited during the call; the instance is recycled.
     * `:fuel_exhausted` - class `:blocked_resource`, witnesses `:R_missing_consequence`. The call used up its fuel budget before the engine returned; the instance is recycled.
-    * `:wasm_digest_mismatch` - class `:refused_identity`, witnesses `:R_missing_identity`. The sha256 of the WASM bytes differs from the pinned digest, so the module is not the admitted GraphLaw release.
+    * `:wasm_digest_mismatch` - class `:refused_identity`, witnesses `:R_missing_identity`. The sha512 of the WASM bytes differs from the pinned digest, so the module is not the admitted GraphLaw release.
     * `:wasm_import_surface_mismatch` - class `:refused_identity`, witnesses `:R_missing_identity`. The module imports something outside the manifest's closed WASI allowlist, so it is not the pinned GraphLaw shape.
     * `:malformed_response` - class `:refused_structure`, witnesses `:mu_on_O`. The engine response was valid JSON but lacked the expected envelope fields.
     * `:invalid_json` - class `:refused_structure`, witnesses `:mu_on_O`. A request could not be encoded as JSON, or an engine response was not valid JSON.
@@ -285,13 +285,13 @@ defmodule GraphlawEx.Refusal do
   end
 
   defp digest_tag(term) do
-    bin = :erlang.term_to_binary(term)
-    <<prefix::binary-size(8), _::binary>> = :crypto.hash(:sha256, bin)
+    bin = :erlang.term_to_binary(term, [:deterministic])
+    digest = Base.encode16(:crypto.hash(:sha512, bin), case: :lower)
 
     %{
       "type" => type_tag(term),
       "bytes" => byte_size(bin),
-      "sha256_prefix" => Base.encode16(prefix, case: :lower)
+      "sha512" => "sha512:" <> digest
     }
   end
 

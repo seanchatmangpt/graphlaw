@@ -79,10 +79,10 @@ defmodule GraphlawEx.RefusalTest do
         refusal = Refusal.from_engine(payload)
         assert refusal.code == :engine_unclassified
         # Payload bytes are never carried: type tag, size, digest prefix only.
-        assert %{"type" => type, "bytes" => bytes, "sha256_prefix" => prefix} =
-                 refusal.details["raw"]
+        assert %{"type" => type, "bytes" => bytes, "sha512" => digest} = refusal.details["raw"]
 
-        assert is_binary(type) and is_integer(bytes) and byte_size(prefix) == 16
+        assert is_binary(type) and is_integer(bytes) and
+                 Regex.match?(~r/\Asha512:[0-9a-f]{128}\z/, digest)
       end
     end
 

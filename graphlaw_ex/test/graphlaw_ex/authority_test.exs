@@ -234,7 +234,7 @@ defmodule GraphlawEx.AuthorityTest do
       assert Authority.identity(nil) == nil
     end
 
-    test "a signed lease yields ceiling, ids and a 64-hex digest" do
+    test "a signed lease yields ceiling, ids and a 128-hex sha512: digest" do
       lease = %{
         signed_lease: %{
           "lease" => %{"id" => "lease-1", "ceiling" => "construct"},
@@ -246,7 +246,9 @@ defmodule GraphlawEx.AuthorityTest do
       assert identity.ceiling == :construct
       assert identity.lease_id == "lease-1"
       assert identity.key_id == "ops-2026"
-      assert is_binary(identity.lease_digest) and byte_size(identity.lease_digest) == 64
+      assert is_binary(identity.lease_digest) and
+               byte_size(identity.lease_digest) == 135 and
+               Regex.match?(~r/\Asha512:[0-9a-f]{128}\z/, identity.lease_digest)
 
       # Deterministic: same input, same digest.
       assert Authority.identity(lease).lease_digest == identity.lease_digest

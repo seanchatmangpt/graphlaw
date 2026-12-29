@@ -21,3 +21,15 @@ export type {
   Term,
 } from './types.js';
 export type * from './generated/types.js';
+export {
+  toHex,
+  sha512Bytes,
+  sha512Hex,
+  sha512Tag,
+  assertSha512Tag,
+} from './sha512.js';
+export {
+  CNSA2_ALLOWED_ALGS,
+  isCnsa2Allowed,
+  assertCnsa2Allowed,
+} from './cnsa2_allowlist.js';

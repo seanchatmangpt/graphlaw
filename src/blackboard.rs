@@ -11,6 +11,7 @@
 use std::collections::{HashSet, VecDeque};
 use std::fmt;
 use std::fs;
+use std::io::Read;
 use std::path::{Path, PathBuf};
 
 use crate::egress::arrow::{ArrowEgressHeader, ArrowEgressHeaderError};
@@ -30,6 +31,70 @@ const SLAB_FILE_SUFFIX: &str = ".glawarrw";
 
 /// Maximum byte length allowed for a slab name or column name.
 const MAX_NAME_LEN: usize = 1024;
+
+/// Maximum persisted slab file size accepted by [`load_slab_from_path`] (64 MiB).
+const MAX_SLAB_FILE_BYTES: u64 = 64 * 1024 * 1024;
+
+/// Target-gated `O_NOFOLLOW` flag for `OpenOptionsExt::custom_flags` (no new deps).
+#[cfg(unix)]
+const O_NOFOLLOW: i32 = {
+    #[cfg(any(
+        target_os = "macos",
+        target_os = "ios",
+        target_os = "tvos",
+        target_os = "watchos",
+        target_os = "visionos",
+        target_os = "freebsd",
+        target_os = "openbsd",
+        target_os = "netbsd",
+        target_os = "dragonfly",
+    ))]
+    {
+        0x0100
+    }
+    #[cfg(all(
+        any(target_os = "linux", target_os = "android"),
+        any(
+            target_arch = "arm",
+            target_arch = "aarch64",
+            target_arch = "powerpc",
+            target_arch = "powerpc64",
+            target_arch = "m68k",
+        )
+    ))]
+    {
+        0o100000
+    }
+    #[cfg(all(
+        any(target_os = "linux", target_os = "android"),
+        not(any(
+            target_arch = "arm",
+            target_arch = "aarch64",
+            target_arch = "powerpc",
+            target_arch = "powerpc64",
+            target_arch = "m68k",
+        ))
+    ))]
+    {
+        0o400000
+    }
+    #[cfg(not(any(
+        target_os = "macos",
+        target_os = "ios",
+        target_os = "tvos",
+        target_os = "watchos",
+        target_os = "visionos",
+        target_os = "freebsd",
+        target_os = "openbsd",
+        target_os = "netbsd",
+        target_os = "dragonfly",
+        target_os = "linux",
+        target_os = "android",
+    )))]
+    {
+        0
+    }
+};
 
 /// Column encoding tag for [`ColumnData::U64`].
 const COL_TAG_U64: u8 = 1;
@@ -459,6 +524,11 @@ impl BlackboardSlab {
 
     /// Seals this slab inside a verified `GLAWARRW` v2 frame.
     pub fn seal_frame(&self, triples_digest: [u8; 32]) -> Result<Vec<u8>, BlackboardError> {
+        if triples_digest == [0u8; 32] {
+            return Err(BlackboardError::CorruptSlab(
+                "triples_digest must not be all-zero".to_string(),
+            ));
+        }
         self.validate()?;
         let payload = self.encode_payload();
         let columnar_digest = crate::canon::sha512_32(&payload);
@@ -489,6 +559,11 @@ impl BlackboardSlab {
     /// Unframes, verifies, and decodes a `GLAWARRW` v2 frame back into header and slab.
     pub fn open_frame(frame: &[u8]) -> Result<(ArrowEgressHeader, Self), BlackboardError> {
         let (header, payload) = ArrowEgressHeader::unframe_and_verify(frame)?;
+        if header.triples_digest == [0u8; 32] {
+            return Err(BlackboardError::CorruptSlab(
+                "triples_digest must not be all-zero".to_string(),
+            ));
+        }
         let slab = Self::decode_payload(payload)?;
         Ok((header, slab))
     }
@@ -576,10 +651,80 @@ pub fn publish_slab_to_dir(
 }
 
 /// Reads and verifies a persisted slab frame from `path`.
+///
+/// Rejects symlinks, non-regular files, and files exceeding [`MAX_SLAB_FILE_BYTES`].
 pub fn load_slab_from_path(
     path: &Path,
 ) -> Result<(ArrowEgressHeader, BlackboardSlab), BlackboardError> {
-    let bytes = fs::read(path)?;
+    load_slab_from_path_with_cap(path, MAX_SLAB_FILE_BYTES)
+}
+
+fn load_slab_from_path_with_cap(
+    path: &Path,
+    max_bytes: u64,
+) -> Result<(ArrowEgressHeader, BlackboardSlab), BlackboardError> {
+    let lstat_meta = fs::symlink_metadata(path)?;
+    if !lstat_meta.is_file() {
+        let kind = if lstat_meta.file_type().is_symlink() {
+            "symlink"
+        } else {
+            "non-regular file"
+        };
+        return Err(BlackboardError::Io(format!(
+            "slab path {} is a {kind}, expected regular file",
+            path.display()
+        )));
+    }
+    if lstat_meta.len() > max_bytes {
+        return Err(BlackboardError::Io(format!(
+            "slab file {} exceeds maximum size of {max_bytes} bytes",
+            path.display()
+        )));
+    }
+
+    let mut opts = fs::OpenOptions::new();
+    opts.read(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        opts.custom_flags(O_NOFOLLOW);
+    }
+    let file = opts.open(path)?;
+
+    let file_meta = file.metadata()?;
+    if !file_meta.is_file() {
+        return Err(BlackboardError::Io(format!(
+            "slab path {} is not a regular file",
+            path.display()
+        )));
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        if lstat_meta.dev() != file_meta.dev() || lstat_meta.ino() != file_meta.ino() {
+            return Err(BlackboardError::Io(format!(
+                "slab path {} changed between metadata check and open",
+                path.display()
+            )));
+        }
+    }
+    if file_meta.len() > max_bytes {
+        return Err(BlackboardError::Io(format!(
+            "slab file {} exceeds maximum size of {max_bytes} bytes",
+            path.display()
+        )));
+    }
+
+    let cap = usize::try_from(file_meta.len()).unwrap_or(0);
+    let mut bytes = Vec::with_capacity(cap);
+    file.take(max_bytes.saturating_add(1))
+        .read_to_end(&mut bytes)?;
+    if (bytes.len() as u64) > max_bytes {
+        return Err(BlackboardError::Io(format!(
+            "slab file {} exceeds maximum size of {max_bytes} bytes",
+            path.display()
+        )));
+    }
     BlackboardSlab::open_frame(&bytes)
 }
 
@@ -1059,6 +1204,86 @@ mod tests {
 
         let listed = list_slabs_in_dir(&dir).expect("list slabs");
         assert_eq!(listed, vec![valid]);
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn seal_and_open_frame_reject_all_zero_triples_digest() {
+        let slab = sample_slab(4, 1);
+        assert!(matches!(
+            slab.seal_frame([0u8; 32]),
+            Err(BlackboardError::CorruptSlab(_))
+        ));
+
+        let dir = unique_test_dir("zero-digest-publish");
+        assert!(matches!(
+            publish_slab_to_dir(&dir, &slab, [0u8; 32]),
+            Err(BlackboardError::CorruptSlab(_))
+        ));
+        let _ = fs::remove_dir_all(&dir);
+
+        // Craft an otherwise valid frame whose header carries an all-zero triples_digest.
+        let payload = slab.encode_payload();
+        let columnar_digest = crate::canon::sha512_32(&payload);
+        let payload_byte_len = payload.len() as u64;
+        let header = ArrowEgressHeader {
+            magic: ArrowEgressHeader::MAGIC,
+            schema_version: ArrowEgressHeader::SCHEMA_VERSION,
+            flags: ArrowEgressHeader::FLAG_HAS_NULLS,
+            batch_count: 1,
+            payload_offset: ArrowEgressHeader::PAYLOAD_OFFSET,
+            payload_byte_len,
+            total_byte_len: payload_byte_len + ArrowEgressHeader::SIZE as u64 + FRAME_TRAILING_PAD,
+            triples_digest: [0u8; 32],
+            columnar_digest,
+            reserved: [0u8; 24],
+        };
+        let zero_digest_frame = header.frame_bytes(&payload).expect("frame_bytes");
+        assert!(matches!(
+            BlackboardSlab::open_frame(&zero_digest_frame),
+            Err(BlackboardError::CorruptSlab(_))
+        ));
+    }
+
+    #[test]
+    fn load_slab_from_path_rejects_symlinks_non_regular_files_and_oversized_files() {
+        let dir = unique_test_dir("bounded-load");
+        let valid = publish_slab_to_dir(&dir, &sample_slab(1, 0), [0x21; 32]).expect("publish");
+
+        // Directory is not a regular file.
+        assert!(matches!(
+            load_slab_from_path(&dir),
+            Err(BlackboardError::Io(_))
+        ));
+
+        // Symlink pointing to a valid slab must be rejected.
+        #[cfg(unix)]
+        {
+            let link = dir.join("slab-symlink.glawarrw");
+            std::os::unix::fs::symlink(&valid, &link).expect("symlink");
+            assert!(matches!(
+                load_slab_from_path(&link),
+                Err(BlackboardError::Io(_))
+            ));
+        }
+
+        // File exceeding MAX_SLAB_FILE_BYTES (sparse) must be rejected.
+        let oversized = dir.join("slab-oversized.glawarrw");
+        {
+            let f = fs::File::create(&oversized).expect("create oversized");
+            f.set_len(MAX_SLAB_FILE_BYTES + 1).expect("set_len");
+        }
+        assert!(matches!(
+            load_slab_from_path(&oversized),
+            Err(BlackboardError::Io(_))
+        ));
+
+        // Bounded read helper must also reject files above the configured cap.
+        assert!(matches!(
+            load_slab_from_path_with_cap(&valid, 64),
+            Err(BlackboardError::Io(_))
+        ));
 
         let _ = fs::remove_dir_all(&dir);
     }

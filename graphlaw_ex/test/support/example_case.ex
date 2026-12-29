@@ -226,7 +226,10 @@ defmodule GraphlawEx.ExampleCase do
         )
 
       {:string_data_coerced, {:ok, canonical}} ->
-        ExUnit.Assertions.assert(String.starts_with?(canonical.id, "blake3:"), id)
+        ExUnit.Assertions.assert(
+          Regex.match?(~r/\Asha512:[0-9a-f]{128}\z/, canonical.id),
+          id
+        )
 
       {pin, other} ->
         ExUnit.Assertions.flunk("#{id}: divergence #{pin} expected ok, got #{inspect(other)}")

@@ -23,7 +23,7 @@ defmodule GraphlawEx.Application do
   revocations and refuses to start on failure. Without the key no server runs,
   and a one-time notice is logged only when `auto_start: true`.
 
-    1. `:engine_boot` - sha256 pin + import-surface admission (existing
+    1. `:engine_boot` - sha512 pin + import-surface admission (existing
        MANIFEST path), compiles the `Wasmex.Module` once and publishes it in
        `:persistent_term` (`GraphlawEx.EngineLoad.boot/2`). Runs
        synchronously inside the supervisor's start sequence and returns
@@ -40,7 +40,7 @@ defmodule GraphlawEx.Application do
   If the engine file is unreadable, `start/2` itself returns
   `{:error, {:wasm_unreadable, %{path: path, reason: posix}}}` before any
   supervisor exists (only the artifact path and the POSIX reason appear in the
-  report; no bytes, hashes or environment). If admission refuses (sha256 pin or
+  report; no bytes, hashes or environment). If admission refuses (sha512 pin or
   import surface), the `:engine_boot` child start returns `{:error, reason}`,
   the supervisor refuses to start, and the application exits with a reason of
   the form `{:shutdown, {:failed_to_start_child, :engine_boot, reason}}`. If
@@ -48,7 +48,7 @@ defmodule GraphlawEx.Application do
   restarts (`:engine_boot` is `:ignore`d, never restarted; the module lives in
   `:persistent_term`).
 
-  There is deliberately no BLAKE3 check at boot: that is `mix
+  There is deliberately no separate publish-time digest check at boot: that is `mix
   graphlaw_ex.verify`, run at publish/CI time, never in a consumer's boot.
   """
   use Application

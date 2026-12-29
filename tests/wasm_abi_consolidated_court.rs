@@ -461,10 +461,10 @@ mod copies_identical {
     #[derive(Debug, PartialEq, Eq)]
     struct Fingerprint {
         len: u64,
-        sha512_hex32: String,
+        sha512_hex: String,
     }
 
-    /// Streaming length + SHA-512[..32] hex of one file (the wasm is ~60 MB; never hold two at once).
+    /// Streaming length + full 128-hex SHA-512 of one file (the wasm is ~60 MB; never hold two at once).
     fn fingerprint(path: &Path) -> Result<Fingerprint, String> {
         let mut f =
             File::open(path).map_err(|e| format!("{}: open failed: {e}", path.display()))?;
@@ -482,11 +482,8 @@ mod copies_identical {
             len += n as u64;
         }
         let digest = hasher.finalize();
-        let hex32: String = digest[..32].iter().map(|b| format!("{b:02x}")).collect();
-        Ok(Fingerprint {
-            len,
-            sha512_hex32: hex32,
-        })
+        let sha512_hex: String = digest.iter().map(|b| format!("{b:02x}")).collect();
+        Ok(Fingerprint { len, sha512_hex })
     }
 
     /// Describe every copy that is missing, unreadable, or not byte-identical to `canonical`.
@@ -497,12 +494,12 @@ mod copies_identical {
             match fingerprint(c) {
                 Ok(got) if got == want => {}
                 Ok(got) => out.push(format!(
-                    "{}: len {} sha512[..32] {} (canonical len {} sha512[..32] {})",
+                    "{}: len {} sha512 {} (canonical len {} sha512 {})",
                     c.display(),
                     got.len,
-                    got.sha512_hex32,
+                    got.sha512_hex,
                     want.len,
-                    want.sha512_hex32
+                    want.sha512_hex
                 )),
                 Err(e) => out.push(format!("{}: unreadable: {e}", c.display())),
             }
@@ -556,20 +553,19 @@ mod copies_identical {
     // GAP-043: copies identical to the pinned canonical
     // ---------------------------------------------------------------------------
 
-    // ABI v1 holdover blocker: test name and fp.sha512_hex32 (64-hex SHA-512[..32])
-    // remain until migrated to full 128-hex SHA-512 ABI v2 (priv/graphlaw.wasm.sha512).
     #[test]
-    fn canonical_wasm_matches_its_blake3_pin() {
+    fn canonical_wasm_matches_its_sha512_pin() {
         let r = root();
         let pin_text = fs::read_to_string(r.join(PIN_REL)).expect("pin file readable");
         let pinned = pin_text
             .split_whitespace()
             .next()
             .expect("pin file carries a hash on its first line");
+        assert_eq!(pinned.len(), 128, "priv/graphlaw.wasm.sha512 must be 128-hex");
         let fp = fingerprint(&r.join(CANONICAL_REL)).expect("canonical wasm fingerprintable");
         assert_eq!(
-            fp.sha512_hex32, pinned,
-            "priv/graphlaw.wasm SHA-512[..32] does not match priv/graphlaw.wasm.sha512 (SHA-512 ABI v2 pin; ABI v1 sha512_hex32 holdover)"
+            fp.sha512_hex, pinned,
+            "priv/graphlaw.wasm SHA-512 does not match priv/graphlaw.wasm.sha512"
         );
     }
 
@@ -1267,12 +1263,8 @@ mod frame_bound {
         assert_reply(&out.stdout, "EH at-cap frame");
     }
 
-    /// EH twin of the 0xFFFFFFFF leg, in the repo's pending-pin shape: when the
-    /// bound is landed the leg asserts the full contract (exit 92 + length + cap
-    /// + no reply); while `src/bin/graphlaw_run_eh.rs` still allocates before the
-    ///   check, the leg pins the observed pending state (exit 90 after stdin close)
-    ///   LOUDLY — a pin is not a pass of the spec, it is the ledger entry that
-    ///   flips green the moment the EH mirror lands.
+    /// EH twin of the 0xFFFFFFFF leg: asserts the strict frame-bound contract
+    /// (exit 92 before body allocation + length/cap on stderr + empty stdout).
     #[test]
     fn eh_oversize_0xffffffff_exit92_before_body() {
         let bin = ensure_bin("graphlaw-run-eh", "runner-eh");
@@ -1288,40 +1280,25 @@ mod frame_bound {
             },
             STUB_DEADLINE,
         );
-        if out.code == 92 {
-            assert!(
-                out.stderr.contains("frame length 4294967295")
-                    && out.stderr.contains("exceeds cap 16777216"),
-                "stderr must name length and cap: {}",
-                out.stderr
-            );
-            assert!(
-                out.stdout.is_empty(),
-                "no reply frame may precede the oversize abort"
-            );
-            return;
-        }
-        // Pending pin: the EH host at HEAD allocates the 4 GiB body, blocks on
-        // the pipe, and reaches EOF-mid-frame (90) only once stdin closes.
         assert_eq!(
-            out.code, 90,
-            "expected the landed contract (92) or the pinned pending state (90); \
-             stderr: {} — if this is another code the EH frame layer changed shape",
+            out.code, 92,
+            "expected exit 92 for oversize 0xFFFFFFFF frame; stderr: {}",
             out.stderr
         );
         assert!(
-            out.stderr.contains("EOF mid-frame"),
-            "pending pin must observe the pre-mirror mechanism: {}",
+            out.stderr.contains("frame length 4294967295")
+                && out.stderr.contains("exceeds cap 16777216"),
+            "stderr must name length and cap: {}",
             out.stderr
         );
-        eprintln!(
-            "EH FRAME-BOUND PENDING PIN: graphlaw_run_eh.rs answered 90 (EOF mid-frame) — \
-             the R3 mirror (exit 92, refuse-before-allocate) is not landed on the EH host; \
-             this leg flips to the strict 92 asserts when it lands"
+        assert!(
+            out.stdout.is_empty(),
+            "no reply frame may precede the oversize abort"
         );
     }
 
-    /// EH twin of the cap+1 boundary leg, same pending-pin shape.
+    /// EH twin of the cap+1 boundary leg: asserts exit 92, length/cap on stderr,
+    /// and empty stdout.
     #[test]
     fn eh_over_cap_by_one_exit92() {
         let bin = ensure_bin("graphlaw-run-eh", "runner-eh");
@@ -1337,20 +1314,20 @@ mod frame_bound {
             },
             STUB_DEADLINE,
         );
-        if out.code == 92 {
-            assert!(
-                out.stderr.contains("frame length 16777217")
-                    && out.stderr.contains("exceeds cap 16777216"),
-                "stderr must name length and cap: {}",
-                out.stderr
-            );
-            return;
-        }
         assert_eq!(
-            out.code, 90,
-            "expected 92 (landed) or 90 (pinned pending); stderr: {}",
+            out.code, 92,
+            "expected exit 92 for cap+1 frame; stderr: {}",
             out.stderr
         );
-        eprintln!("EH FRAME-BOUND PENDING PIN: cap+1 answered 90 — EH mirror not landed");
+        assert!(
+            out.stderr.contains("frame length 16777217")
+                && out.stderr.contains("exceeds cap 16777216"),
+            "stderr must name length and cap: {}",
+            out.stderr
+        );
+        assert!(
+            out.stdout.is_empty(),
+            "no reply frame may precede the oversize abort"
+        );
     }
 }

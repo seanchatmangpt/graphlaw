@@ -11,7 +11,7 @@ defmodule GraphlawEx.Capability do
   (`graphlaw.capability-registry/1`). The engine version, ABI version and registry digest are read
   from `GraphlawEx.Capability.Registry.graphlaw_version/0`,
   `GraphlawEx.Capability.Registry.abi_version/0` and
-  `GraphlawEx.Capability.Registry.digest/0` (the registry BLAKE3 digest). Each
+  `GraphlawEx.Capability.Registry.digest/0` (the registry SHA-512 digest). Each
   capability module `GraphlawEx.Capability.<Op>` builds the request map for one
   wire operation, decodes the engine response into a result struct and runs the
   pair on the real engine. Building requests never needs the engine; running

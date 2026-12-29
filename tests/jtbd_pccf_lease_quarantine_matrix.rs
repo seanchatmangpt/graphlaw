@@ -17,9 +17,11 @@ use graphlaw::dialect::Dialect;
 use graphlaw::pccf::{
     ENGINE_1_COMMERCIAL, ENGINE_2_CHARITABLE_DIRECT, FLAG_CWA_170F8_VALID, FLAG_NON_DAF_VERIFIED,
     FLAG_PL119_21_APPLIED, FLAG_ZERO_CUSTODY, OFF_BOUNDS, OFF_CWA_ISSUED_EPOCH, OFF_ENGINE_PROFILE,
-    OFF_MAGIC, OFF_RECEIPT_PROFILE, OFF_RETURN_CUTOFF_EPOCH, OFF_ROOT_SEAL, OFF_STATUTORY_FLAGS,
-    OFF_VERSION, PCCF_LEN, Pccf, PccfRefusal, RECEIPT_PROFILE_SHA512_PHASE0, RETIRED_PCCF_V1_LEN,
-    parse_pccf, seal_pccf_v2, verify_pccf_v2,
+    OFF_FLOOR_HAIRCUT_CENTS, OFF_LADDER, OFF_MAGIC, OFF_ODRL_POLICY_HASH, OFF_OID_ARC_TAIL,
+    OFF_ORIGINATED_CENTS, OFF_P28_SIL_LEASE_ID, OFF_RECEIPT_PROFILE, OFF_RETURN_CUTOFF_EPOCH,
+    OFF_ROOT_SEAL, OFF_SETTLED_CENTS, OFF_STATUTORY_FLAGS, OFF_VERSION, PCCF_LADDER_LEN, PCCF_LEN,
+    Pccf, PccfRefusal, RECEIPT_PROFILE_SHA512_PHASE0, RETIRED_PCCF_V1_LEN, parse_pccf,
+    seal_pccf_v2, verify_pccf_v2,
 };
 use graphlaw::proof_lease::{ProofLeaseError, lease_digest_source, verify_leased_proof};
 use graphlaw::quarantine::{RefusedKind, ShapesDialect, Verdict, admit};
@@ -125,15 +127,25 @@ impl QuarantineCase {
 
 fn build_valid_pccf() -> Pccf {
     let mut frame = Pccf::default();
+    frame.raw[OFF_LADDER..OFF_LADDER + PCCF_LADDER_LEN].fill(0x11);
     frame.raw[OFF_ENGINE_PROFILE] = ENGINE_2_CHARITABLE_DIRECT;
     frame.raw[OFF_RECEIPT_PROFILE] = RECEIPT_PROFILE_SHA512_PHASE0;
     let flags =
         FLAG_PL119_21_APPLIED | FLAG_CWA_170F8_VALID | FLAG_NON_DAF_VERIFIED | FLAG_ZERO_CUSTODY;
     frame.raw[OFF_STATUTORY_FLAGS..OFF_STATUTORY_FLAGS + 2].copy_from_slice(&flags.to_le_bytes());
+    frame.raw[OFF_OID_ARC_TAIL..OFF_OID_ARC_TAIL + 16].fill(0x22);
+    frame.raw[OFF_ORIGINATED_CENTS..OFF_ORIGINATED_CENTS + 16]
+        .copy_from_slice(&1_000_000_u128.to_le_bytes());
+    frame.raw[OFF_SETTLED_CENTS..OFF_SETTLED_CENTS + 16]
+        .copy_from_slice(&900_000_u128.to_le_bytes());
+    frame.raw[OFF_FLOOR_HAIRCUT_CENTS..OFF_FLOOR_HAIRCUT_CENTS + 8]
+        .copy_from_slice(&100_000_u64.to_le_bytes());
     frame.raw[OFF_CWA_ISSUED_EPOCH..OFF_CWA_ISSUED_EPOCH + 8]
         .copy_from_slice(&1_700_000_000_i64.to_le_bytes());
     frame.raw[OFF_RETURN_CUTOFF_EPOCH..OFF_RETURN_CUTOFF_EPOCH + 8]
         .copy_from_slice(&1_700_086_400_i64.to_le_bytes());
+    frame.raw[OFF_P28_SIL_LEASE_ID..OFF_P28_SIL_LEASE_ID + 16].fill(0x33);
+    frame.raw[OFF_ODRL_POLICY_HASH..OFF_ODRL_POLICY_HASH + 32].fill(0x44);
     seal_pccf_v2(&mut frame);
     frame
 }

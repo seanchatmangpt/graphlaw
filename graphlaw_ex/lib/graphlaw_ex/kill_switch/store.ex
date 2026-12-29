@@ -66,6 +66,28 @@ defmodule GraphlawEx.KillSwitch.Store do
   @doc "Loads documents from `path`. A missing file is `{:ok, []}`."
   @spec load(Path.t()) :: {:ok, [doc()]} | {:error, error()}
   def load(path) do
+    case File.lstat(path) do
+      {:error, :enoent} ->
+        {:ok, []}
+
+      {:error, reason} ->
+        {:error, {:read_failed, reason}}
+
+      {:ok, %File.Stat{type: :regular}} ->
+        read_regular(path)
+
+      {:ok, %File.Stat{type: :symlink}} ->
+        {:error, {:read_failed, :eloop}}
+
+      {:ok, %File.Stat{type: :directory}} ->
+        {:error, {:read_failed, :eisdir}}
+
+      {:ok, %File.Stat{}} ->
+        {:error, {:read_failed, :einval}}
+    end
+  end
+
+  defp read_regular(path) do
     case File.read(path) do
       {:error, :enoent} -> {:ok, []}
       {:error, reason} -> {:error, {:read_failed, reason}}
@@ -135,7 +157,7 @@ defmodule GraphlawEx.KillSwitch.Store do
   end
 
   defp write_synced(tmp, body) do
-    case File.open(tmp, [:write, :raw, :binary]) do
+    case File.open(tmp, [:write, :exclusive, :raw, :binary]) do
       {:ok, fd} ->
         result =
           with :ok <- :file.write(fd, body), do: :file.sync(fd)

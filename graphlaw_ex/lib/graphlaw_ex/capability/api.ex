@@ -7,7 +7,7 @@ defmodule GraphlawEx.Capability.API do
   @moduledoc ~S"""
   The complete typed GraphLaw capability API.
 
-  One function per registry operation (`14` in registry `blake3:5a0ca3cd5f8dba59392eac9f2feed93622e99bd74bc7f97216fcfdc22fda5acc`), each
+  One function per registry operation (`14` in registry `sha512:0dbb057943056236933cab7cb5c89446b8f4adcf910c6701c0305642f4fd87cf5f0a8e41ba3942d8fd8c3f056c0cb4761f6e52fbc2523d54fe5ba80aba741155`), each
   `(args, opts \\ [])`:
 
   - `op(args, opts)` returns `{:ok, result}` or `{:error, %GraphlawEx.Capability.Refusal{}}`.

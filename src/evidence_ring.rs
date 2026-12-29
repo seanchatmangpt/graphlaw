@@ -661,7 +661,9 @@ fn drain_loop(mut consumer: Consumer<EvidenceSlot>, ctx: DrainCtx<'_>) {
     let path = dir.join("evidence.ndjson");
     // RUST-4: an unopenable ledger is a typed failure, not a silent no-op
     // drainer — in-memory counters alone would launder the loss.
-    let file = match OpenOptions::new().create(true).append(true).open(&path) {
+    let mut opts = OpenOptions::new();
+    opts.create(true).append(true);
+    let file = match open_ledger_nofollow(&path, opts, true) {
         Ok(f) => f,
         Err(e) => {
             record_write_error(
@@ -1086,11 +1088,120 @@ struct Recovered {
     covered_seq: u64,
 }
 
+/// Target-gated `O_NOFOLLOW` flag for `OpenOptionsExt::custom_flags` (no new deps).
+#[cfg(unix)]
+const O_NOFOLLOW: i32 = {
+    #[cfg(any(
+        target_os = "macos",
+        target_os = "ios",
+        target_os = "tvos",
+        target_os = "watchos",
+        target_os = "visionos",
+        target_os = "freebsd",
+        target_os = "openbsd",
+        target_os = "netbsd",
+        target_os = "dragonfly",
+    ))]
+    {
+        0x0100
+    }
+    #[cfg(all(
+        any(target_os = "linux", target_os = "android"),
+        any(
+            target_arch = "arm",
+            target_arch = "aarch64",
+            target_arch = "powerpc",
+            target_arch = "powerpc64",
+            target_arch = "m68k",
+        )
+    ))]
+    {
+        0o100000
+    }
+    #[cfg(all(
+        any(target_os = "linux", target_os = "android"),
+        not(any(
+            target_arch = "arm",
+            target_arch = "aarch64",
+            target_arch = "powerpc",
+            target_arch = "powerpc64",
+            target_arch = "m68k",
+        ))
+    ))]
+    {
+        0o400000
+    }
+    #[cfg(not(any(
+        target_os = "macos",
+        target_os = "ios",
+        target_os = "tvos",
+        target_os = "watchos",
+        target_os = "visionos",
+        target_os = "freebsd",
+        target_os = "openbsd",
+        target_os = "netbsd",
+        target_os = "dragonfly",
+        target_os = "linux",
+        target_os = "android",
+    )))]
+    {
+        0
+    }
+};
+
+fn non_regular_file_error(path: &Path, meta: &std::fs::Metadata) -> RingError {
+    let kind = if meta.file_type().is_symlink() {
+        "symlink"
+    } else {
+        "non-regular file"
+    };
+    RingError::Io(format!(
+        "evidence ledger at {} is a {kind}, expected regular file",
+        path.display()
+    ))
+}
+
+/// Checks via `symlink_metadata` (`lstat`) that `path` is a regular file,
+/// rejecting symlinks (live or dangling) and non-regular files. Only
+/// `allow_not_found` (used for `drain_loop` creation) permits `NotFound`.
+fn check_ledger_regular_file(path: &Path, allow_not_found: bool) -> Result<(), RingError> {
+    match std::fs::symlink_metadata(path) {
+        Err(e) if allow_not_found && e.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        Err(e) => Err(RingError::Io(e.to_string())),
+        Ok(m) if m.is_file() => Ok(()),
+        Ok(m) => Err(non_regular_file_error(path, &m)),
+    }
+}
+
+/// Opens `path` without following symlinks (`symlink_metadata` pre-check,
+/// `#[cfg(unix)] O_NOFOLLOW`, and post-open `fstat` regular-file verification).
+fn open_ledger_nofollow(
+    path: &Path,
+    #[cfg_attr(not(unix), allow(unused_mut))] mut opts: OpenOptions,
+    allow_not_found: bool,
+) -> Result<std::fs::File, RingError> {
+    check_ledger_regular_file(path, allow_not_found)?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        opts.custom_flags(O_NOFOLLOW);
+    }
+    let file = opts.open(path)?;
+    // Re-check opened fd metadata (`fstat`) to close any non-symlink TOCTOU window.
+    let meta = file.metadata()?;
+    if !meta.is_file() {
+        return Err(non_regular_file_error(path, &meta));
+    }
+    Ok(file)
+}
+
 /// Streams the ledger line by line. Returns the fold and the byte length of
 /// the valid newline-terminated prefix; an unterminated tail is reported via
 /// `torn_tail` (never folded).
 fn scan_ledger(path: &Path) -> Result<(ChainState, u64, bool), RingError> {
-    let mut rd = BufReader::new(std::fs::File::open(path)?);
+    let mut opts = OpenOptions::new();
+    opts.read(true);
+    let mut rd = BufReader::new(open_ledger_nofollow(path, opts, false)?);
     let mut state = ChainState::genesis();
     let mut good_len = 0u64;
     let mut line_no = 0usize;
@@ -1118,16 +1229,23 @@ fn scan_ledger(path: &Path) -> Result<(ChainState, u64, bool), RingError> {
 /// forked/corrupt tails are never repaired); trailing bytes without a
 /// terminating newline are a torn append and are truncated away.
 fn recover_ledger(path: &Path) -> Result<Recovered, RingError> {
-    if !path.exists() {
-        let g = ChainState::genesis();
-        return Ok(Recovered {
-            parent: g.parent,
-            covered_seq: 0,
-        });
+    match std::fs::symlink_metadata(path) {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+            let g = ChainState::genesis();
+            return Ok(Recovered {
+                parent: g.parent,
+                covered_seq: 0,
+            });
+        }
+        Err(e) => return Err(RingError::Io(e.to_string())),
+        Ok(m) if m.is_file() => {}
+        Ok(m) => return Err(non_regular_file_error(path, &m)),
     }
     let (state, good_len, torn) = scan_ledger(path)?;
     if torn {
-        let f = OpenOptions::new().write(true).open(path)?;
+        let mut opts = OpenOptions::new();
+        opts.write(true);
+        let f = open_ledger_nofollow(path, opts, false)?;
         f.set_len(good_len)?;
         f.sync_data()?;
     }
@@ -1144,6 +1262,7 @@ fn recover_ledger(path: &Path) -> Result<Recovered, RingError> {
 /// `(evidence_lines, dropped_lines, dropped_total)`.
 pub fn verify(dir: impl AsRef<Path>) -> Result<(usize, usize, u64), RingError> {
     let path = dir.as_ref().join("evidence.ndjson");
+    check_ledger_regular_file(&path, false)?;
     let (state, _good_len, torn) = scan_ledger(&path)?;
     if torn {
         // line number of the unterminated record = terminated lines + 1
@@ -1163,5 +1282,78 @@ mod hex_table_tests {
         let reference: String = bytes.iter().map(|b| format!("{b:02x}")).collect();
         assert_eq!(hex::encode(&bytes), reference);
         assert_eq!(hex::encode([]), "");
+    }
+}
+
+#[cfg(all(test, unix))]
+mod symlink_hardening_tests {
+    use super::*;
+    use std::os::unix::fs::{OpenOptionsExt, symlink};
+
+    fn test_dir(tag: &str) -> PathBuf {
+        let d = std::env::temp_dir().join(format!(
+            "graphlaw-ring-symlink-{tag}-{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).expect("create test dir");
+        d
+    }
+
+    #[test]
+    fn rejects_live_and_dangling_symlinks_across_all_ledger_paths() {
+        let dir = test_dir("all");
+        let target_dir = test_dir("target");
+        let real_ledger = target_dir.join("real.ndjson");
+        std::fs::write(&real_ledger, b"").expect("seed target");
+
+        let link_path = dir.join("evidence.ndjson");
+        symlink(&real_ledger, &link_path).expect("create live symlink");
+
+        // Kernel O_NOFOLLOW flag itself must fail on symlink.
+        let mut raw_opts = OpenOptions::new();
+        raw_opts.read(true).custom_flags(O_NOFOLLOW);
+        assert!(raw_opts.open(&link_path).is_err());
+
+        // verify, scan_ledger, recover_ledger (init), and open_ledger_nofollow (drain_loop create)
+        assert!(matches!(verify(&dir), Err(RingError::Io(_))));
+        assert!(matches!(scan_ledger(&link_path), Err(RingError::Io(_))));
+        assert!(matches!(EvidenceRing::init(&dir), Err(RingError::Io(_))));
+
+        let mut create_opts = OpenOptions::new();
+        create_opts.create(true).append(true);
+        assert!(matches!(
+            open_ledger_nofollow(&link_path, create_opts, true),
+            Err(RingError::Io(_))
+        ));
+
+        // Dangling symlink must also be refused and never create the target.
+        let _ = std::fs::remove_file(&link_path);
+        let dangling_target = target_dir.join("never_created.ndjson");
+        symlink(&dangling_target, &link_path).expect("create dangling symlink");
+
+        assert!(matches!(verify(&dir), Err(RingError::Io(_))));
+        assert!(matches!(scan_ledger(&link_path), Err(RingError::Io(_))));
+        assert!(matches!(EvidenceRing::init(&dir), Err(RingError::Io(_))));
+
+        let mut create_opts2 = OpenOptions::new();
+        create_opts2.create(true).append(true);
+        assert!(matches!(
+            open_ledger_nofollow(&link_path, create_opts2, true),
+            Err(RingError::Io(_))
+        ));
+        assert!(
+            !dangling_target.exists(),
+            "dangling symlink target must never be created"
+        );
+
+        // Benign twin: regular file via EvidenceRing::init + verify succeeds.
+        let _ = std::fs::remove_file(&link_path);
+        let ring = EvidenceRing::init(&dir).expect("regular ledger init");
+        ring.close();
+        assert_eq!(verify(&dir).expect("regular ledger verifies"), (0, 0, 0));
+
+        let _ = std::fs::remove_dir_all(&dir);
+        let _ = std::fs::remove_dir_all(&target_dir);
     }
 }

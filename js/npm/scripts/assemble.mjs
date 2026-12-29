@@ -13,8 +13,7 @@
 // resolved from the already-copied tsc-out files in the target dir) and copies
 // the result in.
 import { cpSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
-import { dirname } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -28,10 +27,30 @@ if (!existsSync(join(tscOut, 'index.js'))) {
   process.exit(1);
 }
 
+/**
+ * Cleans an existing `dist-*` target directory after verifying it is a direct
+ * child of `pkgRoot` starting with `dist-`, then recreates it empty so stale
+ * artifacts from prior builds never persist.
+ */
+function prepareDistDir(destDir) {
+  const resolvedRoot = resolve(pkgRoot);
+  const resolvedDest = resolve(destDir);
+  const dirName = basename(resolvedDest);
+  if (
+    dirname(resolvedDest) !== resolvedRoot
+    || !dirName.startsWith('dist-')
+    || dirName.length <= 'dist-'.length
+  ) {
+    throw new Error(`assemble: refusing to clean unsafe target directory: ${resolvedDest}`);
+  }
+  rmSync(resolvedDest, { recursive: true, force: true });
+  mkdirSync(resolvedDest, { recursive: true });
+}
+
 // --- dist-nodejs (byte-identical to the previous single-target output) -----
 
 const dist = join(pkgRoot, 'dist-nodejs');
-mkdirSync(dist, { recursive: true });
+prepareDistDir(dist);
 cpSync(tscOut, dist, { recursive: true });
 
 // graphlaw/raw subpath re-export (raw.ts is a sibling module of index.ts).
@@ -96,7 +115,7 @@ function ensureWebRuntime(target) {
 
 for (const name of ['dist-web', 'dist-bundler']) {
   const target = join(pkgRoot, name);
-  mkdirSync(target, { recursive: true });
+  prepareDistDir(target);
   cpSync(tscOut, target, { recursive: true });
 
   ensureWebRuntime(target);

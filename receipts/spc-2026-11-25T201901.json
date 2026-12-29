@@ -41,6 +41,6 @@
     },
     "assignable_cause_detected": true
   },
-  "verdict": "PASS",
-  "reasons": null
+  "verdict": "UNVERIFIED_ASSIGNABLE_CAUSE_DETECTED",
+  "reasons": "rule1_beyond_3sigma flagged (count=10); assignable_cause_detected=true; no sha512 seal"
 }

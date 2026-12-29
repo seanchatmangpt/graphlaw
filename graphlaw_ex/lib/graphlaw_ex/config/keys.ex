@@ -56,6 +56,7 @@ defmodule GraphlawEx.Config.Keys do
     :trusted_keys,
     :kill_switch_path,
     :allow_caller_keys,
+    :allow_unpinned,
     :kill_switch_test_mode,
     :kill_switch_propagate,
     :lease_policy

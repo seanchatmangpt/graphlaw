@@ -34,10 +34,10 @@ defmodule GraphlawEx.Result.Receipt do
     :added,
     :authority,
     :revision,
-    :plan_blake3,
+    :plan_sha512,
     :lease_id,
     :index,
-    :subject_blake3,
+    :subject_sha512,
     :raw
   ]
 
@@ -48,12 +48,11 @@ defmodule GraphlawEx.Result.Receipt do
           added: term(),
           authority: term(),
           revision: term(),
-          plan_blake3: term(),
+          plan_sha512: term(),
           lease_id: term(),
           # plan receipts only
           index: term(),
-          # legacy ABI v1 field for kernel `subject_sha512` (src/attest.rs:516), not yet emitted on the wire
-          subject_blake3: term(),
+          subject_sha512: term(),
           raw: term()
         }
 
@@ -112,11 +111,10 @@ defmodule GraphlawEx.Result.Receipt do
       added: Map.get(map, "added"),
       authority: Map.get(map, "authority"),
       revision: Map.get(map, "revision"),
-      plan_blake3: Map.get(map, "plan_blake3"),
+      plan_sha512: Map.get(map, "plan_sha512"),
       lease_id: Map.get(map, "lease_id"),
       index: Map.get(map, "index"),
-      # legacy ABI v1 field for kernel `subject_sha512` (src/attest.rs:516), not yet emitted on the wire
-      subject_blake3: Map.get(map, "subject_blake3"),
+      subject_sha512: Map.get(map, "subject_sha512"),
       raw: map
     }
   end

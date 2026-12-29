@@ -48,18 +48,16 @@ defmodule GraphlawEx.RegistryDriftTest do
            "GraphlawEx.Capability.Registry.#{name}/#{arity} is not exported. #{@hint}"
   end
 
-  # ABI v1 legacy digest key assertions remain unchanged until coordinated `ggen` regeneration
-  # cuts `Registry` and `MANIFEST.json` over to SHA-512 ABI v2 (`registry_sha512` / `surface_sha512`).
-  test "registry digest equals legacy ABI v1 JSON digest key (pending ABI v2 registry_sha512 cutover)",
+  test "registry digest equals JSON digest key",
        %{json: json} do
     require_fun!(:digest, 0)
-    assert_same("registry digest", json["registry_blake3"], Registry.digest())
+    assert_same("registry digest", json["registry_sha512"], Registry.digest())
   end
 
-  test "surface digest equals legacy ABI v1 JSON digest key (pending ABI v2 surface_sha512 cutover)",
+  test "surface digest equals JSON digest key",
        %{json: json} do
     require_fun!(:surface_digest, 0)
-    assert_same("surface digest", json["surface_blake3"], Registry.surface_digest())
+    assert_same("surface digest", json["surface_sha512"], Registry.surface_digest())
   end
 
   test "schema equals JSON schema", %{json: json} do

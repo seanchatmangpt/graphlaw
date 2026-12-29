@@ -176,7 +176,12 @@ fn court_sql_in_rdf_parquet_eval_seal_and_envelope() {
     "#;
 
     let dir = TempDir::new("chicago-sql-rdf-parquet");
-    let _ = write_purrdf_parquet(ttl_data, dir.path());
+    let dataset = write_purrdf_parquet(ttl_data, dir.path());
+    assert_eq!(
+        dataset.quad_count(),
+        6,
+        "write_purrdf_parquet must parse and project all 6 contract quads"
+    );
 
     let db = GraphLawDuckDB::open_in_memory().expect("open DuckDB");
     db.register_purrdf_parquet_views(dir.path())

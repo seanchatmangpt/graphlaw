@@ -146,10 +146,15 @@ fn compile_inner(v: &Value, want_class_expressions: bool) -> Res<Compiled> {
         ontology.quad_count(),
         MAX_SHAPES_SCHEMA_ONTOLOGY_QUADS,
     )?;
+    let base = opt_str_strict(v, "base")?;
+    if let Err(over) = crate::shacl_guard::check_shape_limits_with_base(shapes_text, base)
+        .or_else(|e| if e.is_parse_failure() { Ok(()) } else { Err(e) })
+    {
+        return Err(limit(over.limit_name(), over.observed(), over.cap()));
+    }
     // The SHACL-JS refusal and every parse failure stay typed.
-    let shapes =
-        crate::law::parse_shapes_selecting_recursion(shapes_text, opt_str_strict(v, "base")?)
-            .map_err(|e| refuse(CODE_SHAPES, format!("{e:?}")))?;
+    let shapes = crate::law::parse_shapes_selecting_recursion(shapes_text, base)
+        .map_err(|e| refuse(CODE_SHAPES, format!("{e:?}")))?;
     let request = SchemaCompileRequest::new(&shapes, &ns, ontology.dataset().as_ref(), mode);
     let mut control =
         purrdf::CanonicalizationControl::new(purrdf::rdfc12::RDFC_V2_CORPUS_POLICY, None);

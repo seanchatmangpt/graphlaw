@@ -4,7 +4,7 @@ name: Release
 # declares if that version is not released yet:
 #   1. build and test the WASI module and the whole workspace,
 #   2. tag vX.Y.Z and create the GitHub release with graphlaw.wasm, the capability
-#      registry (capability-registry.json/.ttl) and op-examples.json, each with a .blake3,
+#      registry (capability-registry.json/.ttl) and op-examples.json, each with a .sha512,
 #   3. publish: crates.io publication is permitted (purrdf comes from crates.io
 #      5.1.0) once `cargo publish --dry-run` is green; distribution is also the
 #      repository and these release assets.
@@ -33,7 +33,7 @@ jobs:
   # CLAUDE.md ladder). A green run with work=no is normal (nothing to release),
   # not a skipped gate.
   release:
-    name: release if unreleased (tag + GitHub release with blake3 sidecars)
+    name: release if unreleased (tag + GitHub release with SHA-512 sidecars)
     runs-on: ubuntu-latest
     timeout-minutes: 120
     env:
@@ -74,10 +74,6 @@ jobs:
       - name: Stage WASI SDK + duckdb wasm archives
         if: steps.plan.outputs.work == 'yes'
         uses: ./.github/actions/wasi-duckdb
-      # Release assets carry .blake3 sidecars (b3sum format). The runner has
-      # rust, so the canonical tool is `cargo install b3sum --locked`.
-      - name: Install b3sum (cargo install b3sum --locked)
-        run: cargo install b3sum --locked
 
       - name: Compile wrap shim (staged SDK clang)
         if: steps.plan.outputs.work == 'yes'
@@ -107,12 +103,12 @@ jobs:
           for f in capability-registry.json capability-registry.ttl op-examples.json; do
             cp "registry/$f" "dist/$f"
           done
-          (cd dist && for f in graphlaw.wasm capability-registry.json capability-registry.ttl op-examples.json; do b3sum "$f" > "$f.blake3"; done)
+          (cd dist && for f in graphlaw.wasm capability-registry.json capability-registry.ttl op-examples.json; do sha512sum "$f" > "$f.sha512"; done)
           gh release create "$v" \
-            dist/graphlaw.wasm dist/graphlaw.wasm.blake3 \
-            dist/capability-registry.json dist/capability-registry.json.blake3 \
-            dist/capability-registry.ttl dist/capability-registry.ttl.blake3 \
-            dist/op-examples.json dist/op-examples.json.blake3 \
+            dist/graphlaw.wasm dist/graphlaw.wasm.sha512 \
+            dist/capability-registry.json dist/capability-registry.json.sha512 \
+            dist/capability-registry.ttl dist/capability-registry.ttl.sha512 \
+            dist/op-examples.json dist/op-examples.json.sha512 \
             --target "$(git rev-parse HEAD)" --generate-notes --title "graphlaw $v"
 
       # A tag created with GITHUB_TOKEN does not fire publish-npm.yml's on:push:tags

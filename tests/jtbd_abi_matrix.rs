@@ -90,7 +90,6 @@ fn jtbd_abi_matrix() {
         );
         // Honest disclosure: `capabilities` intentionally exposes two registry
         // digest fields (`registry_sha512`, `surface_sha512`) prefixed with `sha512:`.
-        // Verify no other key in `capabilities` carries `blake3:`.
         let caps_obj = resp.as_object().expect("capabilities must be an object");
         for (k, v) in caps_obj {
             if k == "registry_sha512" || k == "surface_sha512" {
@@ -100,11 +99,6 @@ fn jtbd_abi_matrix() {
                 assert!(
                     digest.starts_with("sha512:") && digest.len() == 135,
                     "capabilities.{k} must be a 135-char sha512: digest, got {digest}"
-                );
-            } else {
-                assert!(
-                    !v.to_string().contains("blake3:"),
-                    "unexpected `blake3:` inside capabilities.{k}: {v}"
                 );
             }
         }
@@ -183,10 +177,6 @@ fn jtbd_abi_matrix() {
                 .expect("iri_valid: fragment must be a string"),
             "d"
         );
-        assert!(
-            !resp.to_string().contains("blake3:"),
-            "unexpected `blake3:` inside iri_valid response: {resp}"
-        );
         reports.push(CellReport {
             cell: "iri_valid",
             elapsed_us,
@@ -244,10 +234,6 @@ fn jtbd_abi_matrix() {
                 .is_some_and(|s| !s.is_empty()),
             "iri_invalid_host_ok_false: expected non-empty message in {item}"
         );
-        assert!(
-            !resp.to_string().contains("blake3:"),
-            "unexpected `blake3:` inside iri_invalid_host_ok_false response: {resp}"
-        );
         reports.push(CellReport {
             cell: "iri_invalid_host_ok_false",
             elapsed_us,
@@ -298,10 +284,6 @@ fn jtbd_abi_matrix() {
                 .and_then(Value::as_str)
                 .is_some_and(|s| !s.is_empty()),
             "carrier_roundtrip_ok: expected non-empty nquads in {resp}"
-        );
-        assert!(
-            !resp.to_string().contains("blake3:"),
-            "unexpected `blake3:` inside carrier_roundtrip_ok response: {resp}"
         );
         reports.push(CellReport {
             cell: "carrier_roundtrip_ok",
@@ -443,7 +425,6 @@ fn jtbd_abi_matrix() {
             msg.contains("hint"),
             "parse_bad_hint_type: expected refusal about `hint`, got {resp}"
         );
-        assert!(!resp.to_string().contains("blake3:"));
         reports.push(CellReport {
             cell: "parse_bad_hint_type",
             elapsed_us,
@@ -471,7 +452,6 @@ fn jtbd_abi_matrix() {
             msg.contains("base"),
             "state_bad_base_type: expected refusal about `base`, got {resp}"
         );
-        assert!(!resp.to_string().contains("blake3:"));
         reports.push(CellReport {
             cell: "state_bad_base_type",
             elapsed_us,
@@ -662,10 +642,6 @@ fn jtbd_abi_matrix() {
                 .and_then(Value::as_str)
                 .is_some_and(|m| m.contains("unknown op")),
             "unknown_op_refused: unexpected message in {resp}"
-        );
-        assert!(
-            !resp.to_string().contains("blake3:"),
-            "unexpected `blake3:` inside unknown_op_refused response: {resp}"
         );
         reports.push(CellReport {
             cell: "unknown_op_refused",

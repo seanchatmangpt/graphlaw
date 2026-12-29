@@ -278,11 +278,11 @@ gle:art-graphlaw-wasm a gle:Artifact ;
     gle:artifactName "graphlaw_wasm.wasm" ;
     gle:version "26.11.25" ;
     gle:sizeBytes 62909469 ;
-    gle:blake3 "66369e37ad71d8c19817951565aad669379aa9b97ef5dacf7dda403f304cb117" ;
+    gle:sha512 "1bdd60d7caba985b977ddad5def188e13f8b083cd340beb58b414aea57f18dd8be93e049c29e832a4b02d4ee58fa84b6ff0cf059e8ac2b38cdd28c271f947419" ;
     gle:sha256 "9aebf9f3c99207af9cb3294aa211d68a26d95fd9f0c569a257bec80f147037b3" ;
     gle:releaseRepo "seanchatmangpt/graphlaw" ;
     gle:assetName "graphlaw_wasm.wasm" ;
-    rdfs:comment "size from registry/ARTIFACTS.sha512 wasm row (which pins SHA-512 matching graphlaw_ex/priv/graphlaw/graphlaw.wasm.sha512); legacy ABI v1 digests from MANIFEST.json (gle:blake3 retained until 0xE820 ABI v2 cutover). Version bumped to 26.11.25; pins the 26.11.25 relink (wasi-sdk 34, EH feature, cache sysroot libunwind)." .
+    rdfs:comment "size and sha512 from registry/ARTIFACTS.sha512 wasm row (matching graphlaw_ex/priv/graphlaw/graphlaw.wasm.sha512 and MANIFEST.json ABI v2). Version bumped to 26.11.25; pins the 26.11.25 relink (wasi-sdk 34, EH feature, cache sysroot libunwind)." .
 
 # --- CI ---
 

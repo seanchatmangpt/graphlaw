@@ -200,20 +200,22 @@ fn judge(stem: &str, text: &str) -> Result<(&'static str, String), (&'static str
 
 fn main() -> ExitCode {
     let dir = corpus_dir();
-    let mut files: Vec<PathBuf> = match fs::read_dir(&dir) {
-        Ok(rd) => rd
-            .filter_map(Result::ok)
-            .map(|e| e.path())
-            .filter(|p| p.extension().and_then(|x| x.to_str()) == Some("ttl"))
-            .collect(),
-        Err(e) => {
-            println!(
-                "{}",
-                json!({"ok":false,"failures":[{"file":dir.display().to_string(),"code":"IO","detail":e.to_string()}]})
-            );
-            return ExitCode::from(2);
-        }
-    };
+    let mut files: Vec<PathBuf> =
+        match fs::read_dir(&dir).and_then(|rd| rd.collect::<Result<Vec<_>, _>>()) {
+            Ok(entries) => entries
+                .into_iter()
+                .map(|e| e.path())
+                .filter(|p| p.extension().and_then(|x| x.to_str()) == Some("ttl"))
+                .collect(),
+            Err(e) => {
+                eprintln!("IO error reading {}: {e}", dir.display());
+                println!(
+                    "{}",
+                    json!({"ok":false,"failures":[{"file":dir.display().to_string(),"code":"IO","detail":e.to_string()}]})
+                );
+                return ExitCode::from(2);
+            }
+        };
     files.sort();
     let (mut admit, mut refuse, mut v1n, mut v2n) = (0usize, 0usize, 0usize, 0usize);
     let (mut fixtures, mut failures) = (vec![], vec![]);

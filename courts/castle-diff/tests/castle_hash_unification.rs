@@ -8,13 +8,13 @@
 //! 162e466d8f07d0a75a468b4441b4bc8b1aad369b — the exact rev castle pins).
 //!
 //! Side B (graphlaw): `op=canonical` (`src/abi.rs` `dispatch "canonical"`)
-//! yields `LawState::id` = `blake3:` over purrdf RDFC-1.0 canonical N-Quads
+//! yields `LawState::id` = `sha512:` over purrdf RDFC-1.0 canonical N-Quads
 //! WITH trailing ` .` (`src/law.rs` `from_dataset`).
 //!
 //! OBSERVED VERDICT (2026-10-13): byte-identity does NOT hold — 0/3 corpus
 //! inputs match. The divergence is decomposed and pinned below:
 //!
-//! 1. Digest algorithm: castle = BLAKE3, graphlaw = BLAKE3. Not a config
+//! 1. Digest algorithm: castle = 256-bit state_hash, graphlaw = SHA-512. Not a config
 //!    delta; closed only by an algorithm change on one side.
 //! 2. Serialization framing: even on identical canonical orderings, graphlaw
 //!    hashes lines ending ` .` while castle hashes lines without it, so the
@@ -107,23 +107,26 @@ fn court_digests_remain_divergent_until_unification_is_admitted() {
     for (name, ttl) in corpus() {
         let (gl_id, _) = graphlaw_canonical(ttl);
         let (castle_hex, _) = castle_canonical(ttl);
-        let gl_hex = gl_id.trim_start_matches("blake3:");
+        let gl_hex = gl_id.trim_start_matches("sha512:");
         assert_ne!(
             gl_hex, castle_hex,
             "{name}: digests now match — the hash-unification seam has moved; \
              re-run the identity probe and re-decide this court"
         );
         // Digest namespaces stay disjoint by algorithm prefix on the wire.
-        assert!(gl_id.starts_with("blake3:"), "{name}: graphlaw id lost blake3: prefix");
+        assert!(gl_id.starts_with("sha512:"), "{name}: graphlaw id lost sha512: prefix");
+        assert_eq!(gl_hex.len(), 128, "{name}: graphlaw id no longer 128 hex");
         assert_eq!(castle_hex.len(), 64, "{name}: castle state_hash no longer 32 bytes");
     }
 }
 
 /// Layer 1+2 receipts: even where the canonical ORDER agrees exactly, the
 /// hashed byte streams differ (` .` framing) and the algorithms differ
-/// (BLAKE3 vs BLAKE3).
+/// (SHA-512 vs castle state_hash).
 #[test]
 fn divergence_layer_framing_and_algorithm() {
+    use sha2::{Digest, Sha512};
+
     for (name, ttl) in corpus() {
         let (gl_id, gl_nq) = graphlaw_canonical(ttl);
         let (castle_hex, castle_quads) = castle_canonical(ttl);
@@ -142,21 +145,20 @@ fn divergence_layer_framing_and_algorithm() {
             );
         }
 
-        // Algorithm: BLAKE3 of graphlaw's own canonical form equals
+        // Algorithm: SHA-512 of graphlaw's own canonical form equals
         // graphlaw's id (self-consistent), and never equals castle's digest.
-        let sha_of_gl: String = blake3::hash(gl_nq.as_bytes())
-            .as_bytes()
+        let sha_of_gl: String = Sha512::digest(gl_nq.as_bytes())
             .iter()
             .map(|b| format!("{b:02x}"))
             .collect();
         assert_eq!(
             sha_of_gl,
-            gl_id.trim_start_matches("blake3:"),
-            "{name}: graphlaw id is not blake3 over its canonical form"
+            gl_id.trim_start_matches("sha512:"),
+            "{name}: graphlaw id is not sha512 over its canonical form"
         );
         assert_ne!(
             sha_of_gl, castle_hex,
-            "{name}: castle hash now equals blake3 over graphlaw's canonical form"
+            "{name}: castle hash now equals sha512 over graphlaw's canonical form"
         );
     }
 }
@@ -232,7 +234,7 @@ fn datatype_and_bnode_labeling_deltas() {
                     .find(|t| t.starts_with("_:c14n"))
                     .map(str::to_string)
             })
-            .unwrap_or_default()
+            .expect("cites object lost c14n labeling")
     };
     let gl_cites = cites_object(&gl_nq_a.lines().map(str::to_string).collect::<Vec<_>>());
     let c_cites = cites_object(&castle_quads_a);

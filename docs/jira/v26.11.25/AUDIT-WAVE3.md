@@ -73,7 +73,7 @@ re-read against code by this lane; owner lanes verify before fixing and mark ALR
 | V2-2 | MED | graphlaw_ex/lib/graphlaw_ex/application.ex:~83 | wasm binary read once and embedded in child specs; stale on restart | ex-config | OPEN |
 | V2-3 | MED | graphlaw_ex/lib/graphlaw_ex/config.ex:~54 | trusted_keys unvalidated at boot | ex-config | OPEN |
 | V2-4 | LOW | graphlaw_ex/lib/graphlaw_ex/wasm_config.ex:~385 | app_path rescue bakes in compile-time dir | ex-config | FIXED (E9: fallback removed, typed refusal; not run) |
-| V2-5 | LOW | graphlaw_ex/lib/graphlaw_ex/wasm_config.ex:~210 | blake3 sidecar not cross-checked against artifact.blake3 | ex-config | ALREADY-FIXED (E9) |
+| V2-5 | LOW | graphlaw_ex/lib/graphlaw_ex/wasm_config.ex:~210 | blake3 sidecar not cross-checked against artifact.blake3 (historical ABI v1; banned under 0xE820) | ex-config | ALREADY-FIXED (E9) |
 | V2-6 | LOW | graphlaw_ex/lib/graphlaw_ex/application.ex:~72 | no fail-closed option when kill_switch_path absent | ex-config | OPEN |
 | V2-7 | LOW | graphlaw_ex/config/test.exs, config.ex | kill_switch_test_mode accepted in any env, no prod refusal | ex-config | OPEN |
 | V3-1 | MED | graphlaw_ex/lib/graphlaw_ex/error/class.ex:81-91 | kind table contradicts code table and moduledoc; doctest locks it in | ex-error | FIXED (E4: Class.of/1 reworked, doctests updated; not run) |
@@ -115,7 +115,7 @@ re-read against code by this lane; owner lanes verify before fixing and mark ALR
 | A1-4 | MED | graphlaw_ex/lib/graphlaw_ex/application.ex:94,154 | KillSwitch.Server restart restarts engine and Pool (rest_for_one) | ex-pool | FIXED (E8: :one_for_one; not run) |
 | A1-5 | LOW | graphlaw_ex/lib/graphlaw_ex/pool.ex:116-122,138-145 | retry_once may run call twice; 2x deadline | ex-pool | FIXED (E8: retries only to a different live pid; not run) |
 | A1-6 | LOW | graphlaw_ex/lib/graphlaw_ex/pool/leases.ex:36,83-90 | stale gate after :kill of Leases | ex-pool | DEFERRED (see DEF-4) |
-| A3-1 | HIGH | graphlaw_ex/lib/graphlaw_ex/wasm_config.ex:263-268 | blake3 sidecar overrides manifest pin unchecked | ex-config | ALREADY-FIXED (E9 sidecar cross-check) |
+| A3-1 | HIGH | graphlaw_ex/lib/graphlaw_ex/wasm_config.ex:263-268 | blake3 sidecar overrides manifest pin unchecked (historical ABI v1; banned under 0xE820) | ex-config | ALREADY-FIXED (E9 sidecar cross-check) |
 | A3-2 | MED | graphlaw_ex/lib/mix/tasks/graphlaw_ex.fetch.ex:141-146 | fixed .part name, no lock; raw rename error | ex-fetch | OPEN |
 | A3-3 | MED | graphlaw_ex/lib/mix/tasks/graphlaw_ex.fetch.ex:97-129 | http_get unbounded buffer; unrestricted redirects | ex-fetch | OPEN |
 | A3-4 | MED | graphlaw_ex/lib/graphlaw_ex/engine_load.ex:66-70,169 | admit/2 no single-flight on cache miss | ex-engine-load | FIXED (E7: wired + wiring test; not run) |

@@ -55,7 +55,7 @@ defmodule GraphlawEx.TelemetryTest do
 
   describe "admit span" do
     test "start + stop: {:ok, _} is outcome :ok with a nil refusal code and a duration" do
-      collector = Collector.attach(:"admit-ok-#{System.unique_integer()}", Telemetry.events())
+      collector = Collector.attach({:admit_ok, System.unique_integer()}, Telemetry.events())
 
       assert {:ok, :ran} =
                Telemetry.admit("admit", [server: :court], fn -> {:ok, :ran} end)
@@ -77,7 +77,7 @@ defmodule GraphlawEx.TelemetryTest do
 
     test "stop: a typed refusal is outcome :refused carrying its code" do
       collector =
-        Collector.attach(:"admit-refused-#{System.unique_integer()}", Telemetry.events())
+        Collector.attach({:admit_refused, System.unique_integer()}, Telemetry.events())
 
       refusal = Refusal.new(:call_trapped, "court refusal", %{"step" => :court})
 
@@ -88,7 +88,7 @@ defmodule GraphlawEx.TelemetryTest do
     end
 
     test "stop: an untyped {:error, _} is :refused with a nil code" do
-      collector = Collector.attach(:"admit-plain-#{System.unique_integer()}", Telemetry.events())
+      collector = Collector.attach({:admit_plain, System.unique_integer()}, Telemetry.events())
 
       assert {:error, :boom} = Telemetry.admit("admit", [], fn -> {:error, :boom} end)
 
@@ -97,7 +97,7 @@ defmodule GraphlawEx.TelemetryTest do
     end
 
     test "exception: the event carries kind/reason/stacktrace, then the raise propagates" do
-      collector = Collector.attach(:"admit-raise-#{System.unique_integer()}", Telemetry.events())
+      collector = Collector.attach({:admit_raise, System.unique_integer()}, Telemetry.events())
 
       assert_raise RuntimeError, "court boom", fn ->
         Telemetry.admit("admit", [], fn -> raise "court boom" end)
@@ -117,14 +117,15 @@ defmodule GraphlawEx.TelemetryTest do
     end
 
     test "source_digest opt is carried on start and stop; absent is nil" do
-      collector = Collector.attach(:"admit-digest-#{System.unique_integer()}", Telemetry.events())
+      collector = Collector.attach({:admit_digest, System.unique_integer()}, Telemetry.events())
 
-      Telemetry.admit("admit", [source_digest: "blake3:abc"], fn -> {:ok, 1} end)
+      digest = "sha512:" <> String.duplicate("ab", 64)
+      Telemetry.admit("admit", [source_digest: digest], fn -> {:ok, 1} end)
 
-      assert {_, _, %{source_digest: "blake3:abc"}} =
+      assert {_, _, %{source_digest: ^digest}} =
                hd(Collector.take(collector, [:graphlaw_ex, :admit, :start]))
 
-      assert {_, _, %{source_digest: "blake3:abc"}} =
+      assert {_, _, %{source_digest: ^digest}} =
                hd(Collector.take(collector, [:graphlaw_ex, :admit, :stop]))
     end
 
@@ -150,7 +151,7 @@ defmodule GraphlawEx.TelemetryTest do
       # test_helper.exs unless GRAPHLAW_REQUIRE_ENGINE=1.
       path = GraphlawEx.TestEngine.engine_path!()
 
-      collector = Collector.attach(:"admit-real-#{System.unique_integer()}", Telemetry.events())
+      collector = Collector.attach({:admit_real, System.unique_integer()}, Telemetry.events())
 
       start_supervised!({GraphlawEx, wasm_path: path, expected_sha256: :unpinned})
       assert GraphlawEx.Host.available?(GraphlawEx)

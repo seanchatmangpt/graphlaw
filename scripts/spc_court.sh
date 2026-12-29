@@ -122,7 +122,12 @@ rules_flagged = rule1 or rule2
 # spc-red-remediation-design §3/A1. p99 <= USL is dropped as redundant — it
 # is strictly implied by tail_fraction <= 1e-4 (A1.4).
 cpk = (usl - mean) / (3 * sd) if sd > 0 else float("-inf")
-passed = cpk >= cpk_min and tail_fraction <= tail_frac_max and max_sample <= tail_max_budget_ns
+passed = (
+    cpk >= cpk_min
+    and tail_fraction <= tail_frac_max
+    and max_sample <= tail_max_budget_ns
+    and not rules_flagged
+)
 out = {
     "receipt": "spc",
     "date": datetime.date.today().isoformat(),
@@ -168,6 +173,10 @@ out = {
         (f"cpk_batch {cpk:.4f} < {cpk_min}", cpk < cpk_min),
         (f"tail_fraction {tail_fraction:.6f} > {tail_frac_max}", tail_fraction > tail_frac_max),
         (f"max_sample {max_sample}ns > tail budget {tail_max_budget_ns}ns", max_sample > tail_max_budget_ns),
+        (
+            f"shewhart assignable_cause_detected (rule1={rule1} count={r1_count}, rule2={rule2} longest_run={longest_run})",
+            rules_flagged,
+        ),
     ] if bad] or None,
 }
 print(json.dumps(out, indent=2))

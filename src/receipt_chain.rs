@@ -10,15 +10,16 @@
 //! - `graphlaw-core::receipt_epoch` — the `epoch` submodule.
 //! - the `CoreError` variants the family uses.
 //!
-//! The 99-byte `OcelCausalFrame::to_hash_bytes` layout, the `DenialPolarity`
+//! The 131-byte `OcelCausalFrame::to_hash_bytes` layout, the `DenialPolarity`
 //! lane constants/scatter, and the `chain_hash(t+1) =
-//! SHA-512[..32](chain_hash(t) || frame_bytes(t+1))` chain rule are ported verbatim
-//! into the [`frame`] submodule from `bcinr-powl-receipt` 26.7.28. The
+//! SHA-512(chain_hash(t) || frame_bytes(t+1))` chain rule are implemented
+//! in the [`frame`] submodule (ABI v2 64-byte extension of `bcinr-powl-receipt`
+//! 26.7.28; read-only legacy 99-byte / 32-byte `SHA-512[..32]` verification
+//! remains inside [`ReceiptRecord::verify_chain`] for historical ledgers). The
 //! crates.io dependency itself was attempted first but is **infeasible**: its
 //! transitive dependency `bcinr-powl` → `wasm4pm-compat` uses
 //! `#![feature(...)]` (nightly-only), which fails to compile under graphlaw's
-//! pinned stable `1.96.0` toolchain (E0554). The port is proven byte-exact by
-//! the FM-CHAIN-009 golden test against ggen's committed TCPS fixture.
+//! pinned stable `1.96.0` toolchain (E0554).
 //!
 //! # Doctest coverage note
 //!
@@ -317,7 +318,7 @@ pub mod epoch {
                 .iter()
                 .map(|item| item.decision.level())
                 .min()
-                .unwrap_or(AndonLevel::Green),
+                .unwrap_or(AndonLevel::Yellow),
         }
     }
 
@@ -885,9 +886,14 @@ pub mod validator {
                 Self::check_chain_linkage(records),
                 Self::check_monotonic(records, clock),
             ];
-            let ok = stages
+            let ok = if stages
                 .iter()
-                .all(|s| s.outcome.is_pass() || matches!(s.outcome, CheckOutcome::Skip(_)));
+                .all(|s| s.outcome.is_pass() || matches!(s.outcome, CheckOutcome::Skip(_)))
+            {
+                true
+            } else {
+                false
+            };
             Verdict {
                 ok,
                 stages,
@@ -906,7 +912,7 @@ pub mod validator {
                         )),
                     );
                 }
-                if let Err(e) = record.payload_hash() {
+                if let Err(e) = record.decode_payload_hash() {
                     return StageResult::new(
                         "schema",
                         CheckOutcome::Fail(format!("record {i}: {e}")),

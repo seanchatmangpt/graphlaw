@@ -317,15 +317,22 @@ defmodule GraphlawEx.Host do
   # Caller-side shedding: a fast, best-effort mailbox check against the caller's
   # own bound. The host re-checks behind its own bound when it dequeues.
   defp shed(server, max_queue) do
-    with pid when is_pid(pid) <- GenServer.whereis(server),
-         {:message_queue_len, len} when len >= max_queue <- Process.info(pid, :message_queue_len) do
-      {:error,
-       Refusal.new(:saturated, "host mailbox holds #{len} messages", %{
-         queue: len,
-         max_queue: max_queue
-       })}
-    else
-      _ -> {:ok, server}
+    case GenServer.whereis(server) do
+      pid when is_pid(pid) ->
+        case Process.info(pid, :message_queue_len) do
+          {:message_queue_len, len} when len >= max_queue ->
+            {:error,
+             Refusal.new(:saturated, "host mailbox holds #{len} messages", %{
+               queue: len,
+               max_queue: max_queue
+             })}
+
+          _below_limit_or_dead ->
+            {:ok, server}
+        end
+
+      nil ->
+        {:ok, server}
     end
   end
 
@@ -725,7 +732,68 @@ defmodule GraphlawEx.Host do
       {:error,
        Refusal.new(:wasm_digest_mismatch, "no engine pin is available (MANIFEST.json unusable)")}
 
-  defp require_pin(_expected), do: :ok
+  # `:unpinned` is fail-closed unless `config :graphlaw_ex, allow_unpinned: true`
+  # is explicitly set (mirrors `GraphlawEx.require_digest/2` W353 guard).
+  defp require_pin(:unpinned) do
+    if Application.get_env(:graphlaw_ex, :allow_unpinned, false) == true do
+      :ok
+    else
+      {:error,
+       Refusal.new(
+         :wasm_digest_mismatch,
+         "unpinned engine loading is refused (config :graphlaw_ex, allow_unpinned: true required)",
+         %{reason: :unpinned_refused}
+       )}
+    end
+  end
+
+  defp require_pin(expected) when is_binary(expected) do
+    cond do
+      expected == "" ->
+        invalid_pin("invalid engine pin (empty string)")
+
+      String.trim(expected) != expected or String.match?(expected, ~r/\s/) ->
+        invalid_pin("invalid engine pin (contains whitespace)")
+
+      expected == "sha512:" <> String.duplicate("0", 128) ->
+        invalid_pin("invalid engine pin (all-zero sha512 digest refused)")
+
+      String.starts_with?(expected, "SHA512:") ->
+        invalid_pin("invalid engine pin (prefix must be lowercase sha512:)")
+
+      String.starts_with?(String.downcase(expected), "sha256:") ->
+        invalid_pin("invalid engine pin (legacy digest prefix refused; expected sha512:)")
+
+      Regex.match?(~r/\Asha512:[0-9a-f]{64}\z/, expected) ->
+        invalid_pin("invalid engine pin (truncated 64-hex sha512 digest refused)")
+
+      Regex.match?(~r/\Asha512:[0-9a-f]{128}\z/, expected) ->
+        :ok
+
+      # Temporary compatibility: existing tests (e.g. test/graphlaw_ex_test.exs:86,
+      # test/differential_test.exs:34) and EngineLoad.admit/2 still pass bare
+      # 64-hex lowercase `expected_sha256` pending coordinated ABI v2 cutover.
+      Regex.match?(~r/\A[0-9a-f]{64}\z/, expected) ->
+        :ok
+
+      # Fail-closed allowlist: rejects all other legacy prefixes (incl. any
+      # non-sha512 algorithm prefix), truncated hex, and uppercase hex digests.
+      true ->
+        invalid_pin("invalid engine pin (expected sha512:<128 lowercase hex>)")
+    end
+  end
+
+  defp require_pin(_expected) do
+    invalid_pin("invalid engine pin (expected sha512:<128 lowercase hex>)")
+  end
+
+  defp invalid_pin(message) do
+    {:error,
+     Refusal.new(:wasm_digest_mismatch, message, %{
+       reason: :invalid_pin,
+       refusal_hex: "0xE820"
+     })}
+  end
 
   defp read_bytes(path, opts) do
     case Keyword.fetch(opts, :bytes) do

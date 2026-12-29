@@ -246,8 +246,9 @@ impl Step<'_> {
 /// assert_eq!(receipt.parent, s.id());
 /// assert_eq!(receipt.child, child.id());
 /// assert_eq!(receipt.step, "derive:rdfs");
-/// let bound = receipt.with_subject("sha512:abc");
-/// assert_eq!(bound.subject_sha512.as_deref(), Some("sha512:abc"));
+/// let digest = format!("sha512:{}", "ab".repeat(64));
+/// let bound = receipt.with_subject(digest.as_str());
+/// assert_eq!(bound.subject_sha512.as_deref(), Some(digest.as_str()));
 /// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
 #[derive(Debug, Clone, PartialEq, Eq)]

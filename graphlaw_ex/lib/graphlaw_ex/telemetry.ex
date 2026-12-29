@@ -31,7 +31,7 @@ defmodule GraphlawEx.Telemetry do
   wasm digest (`wasm_sha256`) — the load receipt.
 
   `source_digest` is the caller-supplied identity of the law CONTENT the span
-  executes: the engine-minted `blake3:` of the RDFC-1.0 canonical N-Quads
+  executes: the engine-minted `sha512:` of the RDFC-1.0 canonical N-Quads
   (`LawState.id`, GL28-1 leg b / Art. 12). It is read from the admit opts and
   is `nil` when the caller omits it. Telemetry only OBSERVES: a nil never
   blocks emission here — enforcing the digest's presence is the consumer's
@@ -110,7 +110,7 @@ defmodule GraphlawEx.Telemetry do
   Redacts event metadata so it carries only sizes, digests, op names and codes.
 
   Sensitive keys (request text, lease secrets) and any binary longer than 128
-  bytes become `%{bytes: n, sha256: hex}`; exception reasons collapse to a type
+  bytes become `%{bytes: n, sha512: "sha512:" <> hex}`; exception reasons collapse to a type
   descriptor; stacktrace frames lose their argument lists; non-scalar values
   collapse to `:redacted`. Default-deny: a key the catalog does not declare
   non-sensitive redacts even a scalar value. Never raises.
@@ -156,12 +156,15 @@ defmodule GraphlawEx.Telemetry do
   defp redact_value(:digest, _k, v), do: summarize(v)
 
   # Idempotent: an already-summarized value is not re-collapsed.
-  defp summarize(%{bytes: b, sha256: h} = v)
+  defp summarize(%{bytes: b, sha512: h} = v)
        when is_integer(b) and is_binary(h) and map_size(v) == 2,
        do: v
 
   defp summarize(v) when is_binary(v),
-    do: %{bytes: byte_size(v), sha256: Base.encode16(:crypto.hash(:sha256, v), case: :lower)}
+    do: %{
+      bytes: byte_size(v),
+      sha512: "sha512:" <> Base.encode16(:crypto.hash(:sha512, v), case: :lower)
+    }
 
   defp summarize(nil), do: nil
   defp summarize(_), do: :redacted
@@ -301,7 +304,7 @@ defmodule GraphlawEx.Telemetry do
     server = Keyword.get(opts, :server, GraphlawEx)
 
     # GL28-1 leg (b): the caller may pin the identity of the law content this
-    # span executes (engine-minted `blake3:` LawState.id). Absent opt -> nil;
+    # span executes (engine-minted `sha512:` LawState.id). Absent opt -> nil;
     # the metadata shape never changes, and a nil here is an observation, not
     # an enforcement point.
     base = %{

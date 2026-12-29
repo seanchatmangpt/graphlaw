@@ -251,12 +251,12 @@ defmodule GraphlawEx.ErrorTest do
                evidence: %{
                  "term_type" => "tuple",
                  "term_bytes" => bytes,
-                 "term_sha256_prefix" => prefix
+                 "term_sha512" => digest
                }
              } = error
 
       assert is_integer(bytes) and bytes > 0
-      assert byte_size(prefix) == 16
+      assert Regex.match?(~r/\Asha512:[0-9a-f]{128}\z/, digest)
       refute inspect(error.evidence) =~ "boom"
     end
 
@@ -292,7 +292,7 @@ defmodule GraphlawEx.ErrorTest do
     end
 
     test "inspect hides evidence" do
-      refute inspect(Error.wrap(:x)) =~ "term_sha256_prefix"
+      refute inspect(Error.wrap(:x)) =~ "term_sha512"
     end
   end
 

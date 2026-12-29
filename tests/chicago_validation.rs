@@ -380,7 +380,7 @@ fn section7_merge_upserts_regional_sales_on_real_tables() {
 }
 
 #[test]
-fn merge_receipt_is_blake3_of_canonical_graph_and_params_not_sql_text() {
+fn merge_receipt_is_sha512_of_canonical_graph_and_params_not_sql_text() {
     // Replay: same graph + same buffer → same receipt.
     let (receipt, _) = run_section7_merge("SETTLED", true);
     let (replayed, _) = run_section7_merge("SETTLED", true);
@@ -534,8 +534,8 @@ fn statement_object(kind: &str) -> (DenialPolarity, String) {
     }
 }
 
-fn sealed_trace(drop_hostile: bool, rewrite_first_activity: bool) -> [u8; 32] {
-    let mut receipt = OcelCausalReceipt::genesis([0u8; 32]);
+fn sealed_trace(drop_hostile: bool, rewrite_first_activity: bool) -> [u8; 64] {
+    let mut receipt = OcelCausalReceipt::genesis([0u8; 64]);
     for (i, (kind, _)) in SQL_STATEMENTS.iter().enumerate() {
         let (denial, object) = statement_object(kind);
         let activity = if rewrite_first_activity && i == 0 {
@@ -570,7 +570,7 @@ fn ocel_trace_seals_every_statement_and_the_hostile_refusal() {
     assert_eq!(sealed, replay);
     assert_ne!(sealed, dropped);
     assert_ne!(sealed, rewritten);
-    assert_ne!(sealed, [0u8; 32]);
+    assert_ne!(sealed, [0u8; 64]);
 
     let db = GraphLawDuckDB::open_in_memory().unwrap();
     seed(&db);

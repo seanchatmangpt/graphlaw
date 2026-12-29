@@ -71,7 +71,7 @@
       "lines": 791,
       "mixed": {},
       "reason": "Ed25519 signing + SHA-512 ABI v2 receipt identity: encoding ground truth over the receipt wire.",
-      "blake3": "cb2b164d0a84a973eb08fea193f694a77bf38507d45b5528596c483945740454"
+      "sha512": "d8bc909443c8102be12c19f8dee2cb92008674bbee93ac6d2c26bdeb1c610a08432b8bddd46fe41d4d70e51b3af810e50c8a46d601d53bd2e46c638504719b69"
     },
     {
       "path": "src/bin/dl_dualroute.rs",
@@ -176,7 +176,7 @@
         "COMPILED-PROJECTION": 30
       },
       "reason": "execution-receipt fold semantics over real frozen-duckdb: ground-truth eval law; minority projection share is statement plumbing.",
-      "blake3": "f117d60466c52148ee2f4f215ac41391d52d61b23632e026963f7ed5d719fbdf"
+      "sha512": "f8161b6677acb246c52135a205645178072b137ee442662e468fb89afe4e8a80f782a0961f3ce2d5d1e7048a58c74a03a046282a605edb07874c49ea937d65ab"
     },
     {
       "path": "src/duckdb_op.rs",
@@ -231,7 +231,7 @@
       "lines": 1113,
       "mixed": {},
       "reason": "the one admission law: parse -> shape-validate -> entail -> step transitions; algebraic relations, provable by exhaustive court.",
-      "blake3": "953695856445f4ffe2bf25fec6483ddb4602f168f63860fc73e2ed79204a089f"
+      "sha512": "a25f8950044a5fb8fb4320c6d52f49bd3ef2efc989379c5270b94312315a507a4df878092defc4b45c01a88f17ce723eb6c1091d597ac342a1f9f5bb4cd0680a"
     },
     {
       "path": "src/lib.rs",
@@ -248,7 +248,7 @@
       "lines": 643,
       "mixed": {},
       "reason": "plan replay admission: precondition/effect algebra over content-addressed states.",
-      "blake3": "eb0ea83a128ef9a4014365e49fe6af3bf1e39d25817d8a64e1f9a5aca1babb49"
+      "sha512": "7f0011f8fdf039712460a4af98cfb9920acf7e05f3b5d4a6d8174bb00438ec8dddf3d1f96bfc7359bdcb00f764838066457d599b35f709c30b6ed05efb08531d"
     },
     {
       "path": "src/policy.rs",
@@ -256,7 +256,7 @@
       "lines": 474,
       "mixed": {},
       "reason": "STRONG-CYCLIC policy re-verification from the problem alone: provable graph algebra.",
-      "blake3": "d209d10bd75f1b09e365e522adf7481ced42572cad37d7f7e328e9589d82c6d2"
+      "sha512": "f8ac5bac3463367f98f326984699cc5d7bf3466fb95ca25ab1392db767adfde1f310663f486c4e7e4fbebba62602fb332648c8c8435ae62fc4e6d9af650fcb3a"
     },
     {
       "path": "src/qualification.rs",
@@ -301,7 +301,7 @@
       "lines": 256,
       "mixed": {},
       "reason": "receipt identity and digest folding: SHA-512 ABI v2 (Canon(G_AST)||P_params) ground truth.",
-      "blake3": "d34cd2edc803ef037c26d96217f51ee073d62a663562937a36f100915238c939"
+      "sha512": "c72d024e28c5c3d14c25c47708c73e93432b7d0a99b3c9fff2db4fc770ea6762c4a33f69bc551746900e0f3d10c46fdb5e7ea586adadb461156d716710047ea2"
     },
     {
       "path": "src/receipt_chain.rs",
@@ -318,7 +318,7 @@
       "lines": 373,
       "mixed": {},
       "reason": "packed object-ref wire frame: the receipt wire layout ground truth.",
-      "blake3": "b11fd01f431b03d08086a4fef199b864f1788d4e2a302e8ead552ad53e3287be"
+      "sha512": "2c159aa9806b93189f07d242ca8c4e730500ea59895fd94fccdfb0092f1d2b7a9db9b4dd9565b4cec842af202753b92b981eb90855f3988c86f23de4b063a031"
     },
     {
       "path": "src/receipt_chain/record.rs",
@@ -425,7 +425,7 @@
         "COMPILED-PROJECTION": 40
       },
       "reason": "SQL AST union tags: primitive type ground truth for the projection target.",
-      "blake3": "3029dcda307c8de5182e34fa22c429e995412f77fdd875cf4a328265b89882a3"
+      "sha512": "550a38f5d8ae7b139d2bc4990267f9e20ffaf4f2179924328caaf2567a8e8790ad35e1500798162d99a1d7a57ccab6dcb071a2c93921ad6f9f69fd6a04b0f132"
     },
     {
       "path": "src/sql_ast/refusals.rs",

@@ -31,7 +31,6 @@ defmodule GraphlawEx.EngineLoad do
   `wasm_sha256`; `[:graphlaw_ex, :engine, :compile]` once per actual compile.
   """
 
-  alias GraphlawEx.EngineLoad.Blake3
   alias GraphlawEx.EngineLoad.SingleFlight
   alias GraphlawEx.Refusal
   alias GraphlawEx.WasmConfig
@@ -68,12 +67,11 @@ defmodule GraphlawEx.EngineLoad do
   def admit(bytes, opts) when is_binary(bytes) and is_list(opts) do
     digest = :crypto.hash(:sha256, bytes) |> Base.encode16(case: :lower)
     fuel? = Keyword.get(opts, :fuel?, true)
-    expected = expected(opts)
 
     # The pin is judged per caller BEFORE the flight, so a coalesced waiter
     # with a different pin never inherits the leader's admission.
     result =
-      with :ok <- check_digest(digest, expected) do
+      with :ok <- verify_pin(bytes, digest, opts) do
         SingleFlight.fetch_or_compile(cache_key(digest, fuel?), fn ->
           compile_and_surface(digest, bytes, fuel?)
         end)
@@ -90,14 +88,14 @@ defmodule GraphlawEx.EngineLoad do
   end
 
   @doc """
-  Verifies `bytes` against the pinned BLAKE3 (`GraphlawEx.WasmConfig.expected_blake3/1`).
+  Verifies `bytes` against the pinned SHA-512 (`GraphlawEx.WasmConfig.expected_sha512/1`).
   Any mismatch, including a 1-byte mutation, or a missing pin is
   `{:error, {:REFUSED_ARTIFACT_INTEGRITY, details}}`.
   """
   @spec verify_artifact(binary(), keyword()) ::
           :ok | {:error, {:REFUSED_ARTIFACT_INTEGRITY, map()}}
   def verify_artifact(bytes, opts \\ []) when is_binary(bytes) do
-    case WasmConfig.expected_blake3(opts) do
+    case WasmConfig.expected_sha512(opts) do
       :unpinned ->
         :ok
 
@@ -105,26 +103,30 @@ defmodule GraphlawEx.EngineLoad do
         {:error, {:REFUSED_ARTIFACT_INTEGRITY, %{expected: nil, actual: nil, reason: :no_pin}}}
 
       expected ->
-        case Blake3.hash_hex(bytes) do
-          ^expected -> :ok
-          actual -> {:error, {:REFUSED_ARTIFACT_INTEGRITY, %{expected: expected, actual: actual}}}
+        actual = "sha512:" <> (:crypto.hash(:sha512, bytes) |> Base.encode16(case: :lower))
+
+        if is_binary(expected) and byte_size(actual) == byte_size(expected) and
+             :crypto.hash_equals(actual, expected) do
+          :ok
+        else
+          {:error, {:REFUSED_ARTIFACT_INTEGRITY, %{expected: expected, actual: actual}}}
         end
     end
   end
 
   @doc """
-  Boot sequence: sha256 pin + surface admission (compiles the `Wasmex.Module`
+  Boot sequence: sha512 pin + surface admission (compiles the `Wasmex.Module`
   once, cached by `admit/2`). Returns the admitted engine. The former boot-time
   `:atomics` gate and `boot_module/0` were dead (no reader) and are removed.
 
-  The BLAKE3 artifact check (`verify_artifact/2`) is deliberately NOT part of
-  boot: it is a publish/CI-time gate (`mix graphlaw_ex.verify`), so downstream
-  consumers never pay for it at startup. Runtime integrity is the sha256 pin.
+  `verify_artifact/2` is deliberately NOT part of boot: it is a publish/CI-time
+  gate (`mix graphlaw_ex.verify`), so downstream consumers never pay for it at
+  startup.
   """
   @spec boot(binary(), keyword()) ::
           {:ok, admitted()} | {:error, {:REFUSED_ARTIFACT_INTEGRITY, map()} | Refusal.t()}
   def boot(bytes, opts \\ []) when is_binary(bytes) do
-    admit(bytes, Keyword.take(opts, [:expected_sha256, :fuel?]))
+    admit(bytes, Keyword.take(opts, [:expected_sha512, :expected_sha256, :fuel?]))
   end
 
   @doc "Drops every cached compiled module."
@@ -138,10 +140,38 @@ defmodule GraphlawEx.EngineLoad do
 
   defp cache_key(digest, fuel?), do: {:engine, digest, fuel?}
 
-  defp expected(opts) do
-    case Keyword.fetch(opts, :expected_sha256) do
-      {:ok, value} -> value
-      :error -> WasmConfig.expected_sha256()
+  defp verify_pin(bytes, sha256_digest, opts) do
+    if Keyword.has_key?(opts, :expected_sha256) do
+      check_digest(sha256_digest, Keyword.fetch!(opts, :expected_sha256))
+    else
+      check_sha512(bytes, WasmConfig.expected_sha512(opts))
+    end
+  end
+
+  defp check_sha512(_bytes, :unpinned), do: :ok
+
+  defp check_sha512(bytes, nil) do
+    actual = "sha512:" <> (:crypto.hash(:sha512, bytes) |> Base.encode16(case: :lower))
+
+    {:error,
+     Refusal.new(
+       :wasm_digest_mismatch,
+       "no sha512 pin is configured; pass expected_sha512 or expected_sha512: :unpinned",
+       %{reason: :no_pin, actual: actual}
+     )}
+  end
+
+  defp check_sha512(bytes, expected) when is_binary(expected) do
+    actual = "sha512:" <> (:crypto.hash(:sha512, bytes) |> Base.encode16(case: :lower))
+
+    if byte_size(actual) == byte_size(expected) and :crypto.hash_equals(actual, expected) do
+      :ok
+    else
+      {:error,
+       Refusal.new(:wasm_digest_mismatch, "engine sha512 does not match the pin", %{
+         expected: expected,
+         actual: actual
+       })}
     end
   end
 

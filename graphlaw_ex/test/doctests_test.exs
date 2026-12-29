@@ -9,9 +9,7 @@ defmodule GraphlawEx.DoctestsTest do
 
   doctest GraphlawEx.ABI
   doctest GraphlawEx.Authority
-  doctest GraphlawEx.Blake3
   doctest GraphlawEx.Config
-  doctest GraphlawEx.EngineLoad.Blake3
   doctest GraphlawEx.Error
   doctest GraphlawEx.Error.Class
   doctest GraphlawEx.Introspection

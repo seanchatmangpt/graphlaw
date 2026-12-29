@@ -22,17 +22,17 @@ defmodule GraphlawEx.IntegrityTest do
 
   test "small bytes: matching pin ok, 1-byte mutation refused, no pin refused" do
     bytes = :binary.copy(<<7>>, 3000)
-    pin = GraphlawEx.EngineLoad.Blake3.hash_hex(bytes)
+    pin = "sha512:" <> (:crypto.hash(:sha512, bytes) |> Base.encode16(case: :lower))
 
-    assert :ok = EngineLoad.verify_artifact(bytes, expected_blake3: pin)
+    assert :ok = EngineLoad.verify_artifact(bytes, expected_sha512: pin)
 
     assert {:error, {:REFUSED_ARTIFACT_INTEGRITY, %{expected: ^pin, actual: actual}}} =
-             EngineLoad.verify_artifact(flip(bytes, 1500), expected_blake3: pin)
+             EngineLoad.verify_artifact(flip(bytes, 1500), expected_sha512: pin)
 
     assert actual != pin
 
     assert {:error, {:REFUSED_ARTIFACT_INTEGRITY, %{reason: :no_pin}}} =
-             EngineLoad.verify_artifact(bytes, expected_blake3: nil)
+             EngineLoad.verify_artifact(bytes, expected_sha512: nil)
   end
 
   # Absent artifact + GRAPHLAW_REQUIRE_ENGINE unset -> ExUnit skip (reported
@@ -46,7 +46,7 @@ defmodule GraphlawEx.IntegrityTest do
   @tag skip: @real_artifact_skip
   test "real artifact: valid bytes ok; 1-byte mutation of a temp copy refused", %{dir: dir} do
     with_artifact(fn bytes, pin ->
-      assert :ok = EngineLoad.verify_artifact(bytes, expected_blake3: pin)
+      assert :ok = EngineLoad.verify_artifact(bytes, expected_sha512: pin)
 
       copy = Path.join(dir, "graphlaw.wasm")
       File.write!(copy, flip(bytes, div(byte_size(bytes), 2)))
@@ -56,7 +56,7 @@ defmodule GraphlawEx.IntegrityTest do
       assert byte_size(mutated) == byte_size(bytes)
 
       assert {:error, {:REFUSED_ARTIFACT_INTEGRITY, %{expected: ^pin, actual: actual}}} =
-               EngineLoad.verify_artifact(mutated, expected_blake3: pin)
+               EngineLoad.verify_artifact(mutated, expected_sha512: pin)
 
       assert actual != pin
 
@@ -67,19 +67,19 @@ defmodule GraphlawEx.IntegrityTest do
 
   test "pin equality: MANIFEST == sidecars == ARTIFACTS wasm row (== staged size when present)" do
     priv = Path.expand("../priv/graphlaw", __DIR__)
-    artifacts = Path.expand("../../registry/ARTIFACTS.blake3", __DIR__)
+    artifacts = Path.expand("../../registry/ARTIFACTS.sha512", __DIR__)
 
     manifest = priv |> Path.join("MANIFEST.json") |> File.read!() |> Jason.decode!()
-    m_blake3 = manifest["artifact"]["blake3"]
+    m_sha512 = manifest["artifact"]["sha512"]
     m_sha256 = manifest["artifact"]["sha256"]
 
-    assert is_binary(m_blake3) and byte_size(m_blake3) == 64
+    assert is_binary(m_sha512) and Regex.match?(~r/\Asha512:[0-9a-f]{128}\z/, m_sha512)
     assert is_binary(m_sha256) and byte_size(m_sha256) == 64
 
-    b3_sidecar = Path.join(priv, "graphlaw.wasm.sha512")
+    sha512_sidecar = Path.join(priv, "graphlaw.wasm.sha512")
     sha_sidecar = Path.join(priv, "graphlaw.wasm.sha256")
 
-    for {path, expected} <- [{b3_sidecar, m_blake3}, {sha_sidecar, m_sha256}] do
+    for {path, expected} <- [{sha512_sidecar, m_sha512}, {sha_sidecar, m_sha256}] do
       if File.regular?(path) do
         assert sidecar_pin(path) == expected
       else
@@ -95,8 +95,8 @@ defmodule GraphlawEx.IntegrityTest do
       |> Enum.map(&String.split/1)
       |> Enum.filter(&match?(["wasm", _, _, "graphlaw_wasm.wasm"], &1))
 
-    assert [["wasm", row_blake3, row_size, "graphlaw_wasm.wasm"]] = rows
-    assert String.downcase(row_blake3) == m_blake3
+    assert [["wasm", row_sha512, row_size, "graphlaw_wasm.wasm"]] = rows
+    assert "sha512:" <> String.downcase(row_sha512) == m_sha512
 
     staged = Path.join(priv, "graphlaw.wasm")
 
@@ -119,7 +119,7 @@ defmodule GraphlawEx.IntegrityTest do
 
   defp with_artifact(fun) do
     path = wasm_path()
-    sidecar = path <> ".blake3"
+    sidecar = path <> ".sha512"
 
     cond do
       not File.regular?(path) ->

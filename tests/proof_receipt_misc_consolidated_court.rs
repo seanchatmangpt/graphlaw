@@ -131,8 +131,10 @@ mod receipt_chain_golden {
     use graphlaw::receipt_chain::epoch::{
         AndonLevel, CeilingLevel, ComponentLevels, ReceiptEpochV2Builder, SCHEMA_V1, SCHEMA_V2,
     };
+    use graphlaw::receipt_chain::store::GENESIS_CHAIN_HASH;
     use graphlaw::receipt_chain::{
-        ChainRule, ChainStanding, ChainVerification, RECEIPT_RECORD_VERSION, ReceiptRecord,
+        ChainRule, ChainStanding, ChainVerification, CoreError, RECEIPT_RECORD_VERSION,
+        ReceiptRecord,
     };
 
     /// The committed fixture's `record` object, verbatim JSON. Canonical copy:
@@ -229,6 +231,35 @@ mod receipt_chain_golden {
         );
     }
 
+    /// Legacy read-compat check on the verbatim `fm_chain_009.json` fixture:
+    /// `verify_chain()` accepts the 64-hex pair via the read-only legacy32 path
+    /// without returning `HexDecodeFailed`, while `recompute_chain_hash()`
+    /// strictly requires 128-hex `prev_chain_hash_hex`.
+    #[test]
+    fn fm_chain_009_runs_verify_chain_under_legacy_read_compat() {
+        let record: ReceiptRecord =
+            serde_json::from_str(&fixture_json()).expect("fixture record deserializes");
+        assert_eq!(record.prev_chain_hash_hex.len(), 64);
+        assert_eq!(record.chain_hash_hex.len(), 64);
+        // Legacy read compat: `verify_chain()` handles the 64-hex pair without hex-width error.
+        let verdict = record
+            .verify_chain()
+            .expect("verify_chain handles 64-hex legacy pair");
+        assert!(
+            matches!(
+                verdict,
+                ChainVerification::Verified(ChainStanding::LegacyV2Unbound)
+                    | ChainVerification::Mismatch { .. }
+            ),
+            "unexpected verdict: {verdict:?}"
+        );
+        // Emission path (`recompute_chain_hash`) strictly refuses 64-hex `prev_chain_hash_hex`.
+        assert!(matches!(
+            record.recompute_chain_hash(),
+            Err(CoreError::HexDecodeFailed(_))
+        ));
+    }
+
     /// FM-CHAIN-014 shape: a v2 record's chain hash must survive a real
     /// serialize/deserialize round trip (the JSONL persist/reload boundary).
     #[test]
@@ -242,6 +273,9 @@ mod receipt_chain_golden {
 
         let mut record: ReceiptRecord =
             serde_json::from_str(&fixture_json()).expect("fixture record deserializes");
+        record.payload_hash_hex =
+            hex::encode(graphlaw::canon::sha512_bytes(record.payload_hash_hex.as_bytes()));
+        record.prev_chain_hash_hex = hex::encode(GENESIS_CHAIN_HASH);
         record.schema = SCHEMA_V2.to_string();
         record.v2 = Some(epoch);
         let chain = record
@@ -268,6 +302,9 @@ mod receipt_chain_golden {
     fn v1_record_folds_to_the_base_hash() {
         let mut record: ReceiptRecord =
             serde_json::from_str(&fixture_json()).expect("fixture record deserializes");
+        record.payload_hash_hex =
+            hex::encode(graphlaw::canon::sha512_bytes(record.payload_hash_hex.as_bytes()));
+        record.prev_chain_hash_hex = hex::encode(GENESIS_CHAIN_HASH);
         record.schema = SCHEMA_V1.to_string();
         record.v2 = None;
         record.chain_rule = None;

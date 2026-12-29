@@ -68,8 +68,6 @@ for p in ("README.md","CLAUDE.md"):
 
 # ---------- Rule 2: 64-hex digests in docs/ must be registered or historical ----------
 reg = ""
-if os.path.exists("registry/ARTIFACTS.blake3"):
-    reg = open("registry/ARTIFACTS.blake3", encoding="utf-8").read()
 if os.path.exists("registry/ARTIFACTS.sha512"):
     reg += open("registry/ARTIFACTS.sha512", encoding="utf-8").read()
 # (L157 §c-2/§c-3) admitted digest sets: Cargo.lock package checksums and the
@@ -91,18 +89,18 @@ for root, dirs, files in os.walk("docs"):
                 prev = lines[i-2] if i >= 2 else ""
                 if re.search(r"historical", line + " " + prev, re.I): continue
                 # On-disk-backed receipt: a digest is admitted if the line cites
-                # a file that exists and hashes to it (b3sum for blake3 receipts,
+                # a file that exists and hashes to it (shasum -a 512 for sha512 receipts,
                 # shasum -a 256 for corpus receipts). Never admit unbacked hex.
                 import subprocess as _sp
                 ok = False
-                m = re.search(r"([A-Za-z0-9_./-]+\.(?:ttl|trig|nq|json|wasm|md|blake3))", line)
+                m = re.search(r"([A-Za-z0-9_./-]+\.(?:ttl|trig|nq|json|wasm|md|sha512))", line)
                 cands = []
                 if m:
                     for base in (os.path.dirname(p), "."):
                         cands.append(os.path.join(base, m.group(1)))
                 for path in cands:
                     if not os.path.exists(path): continue
-                    for cmd in (["b3sum", path], ["shasum", "-a", "256", path]):
+                    for cmd in (["shasum", "-a", "512", path], ["shasum", "-a", "256", path]):
                         try:
                             out = _sp.run(cmd, capture_output=True, text=True, timeout=30).stdout
                             if out.lower().startswith(d.lower()):
@@ -110,7 +108,7 @@ for root, dirs, files in os.walk("docs"):
                         except Exception: pass
                     if ok: break
                 if ok: continue
-                fail("R2", f"{p}:{i}", f"digest {d[:12]}… not in registry/ARTIFACTS.blake3, not on-disk-backed, and not marked historical")
+                fail("R2", f"{p}:{i}", f"digest {d[:12]}… not in registry/ARTIFACTS.sha512, not on-disk-backed, and not marked historical")
 
 # ---------- Rule 3: banned stale strings with dated allowlist ----------
 BANNED = ["native-only", "capability_intake", "graphlaw_duckdb.wasm"]

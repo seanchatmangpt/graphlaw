@@ -128,7 +128,7 @@ defmodule GraphlawEx.Context do
 
       iex> {:ok, c} = GraphlawEx.Context.new(actor_id: "secret")
       iex> t = GraphlawEx.Context.to_telemetry(c)
-      iex> String.starts_with?(t.actor_id, "sha256:") and t.metadata_keys == 0
+      iex> String.starts_with?(t.actor_id, "sha512:") and byte_size(t.actor_id) == 135 and t.metadata_keys == 0
       true
   """
   @spec to_telemetry(t()) :: map()
@@ -149,9 +149,8 @@ defmodule GraphlawEx.Context do
         value
 
       _ ->
-        # Slice the raw digest to 8 bytes before encoding: 16 hex chars, no 64-char intermediate.
-        <<head::binary-size(8), _::binary>> = :crypto.hash(:sha256, value)
-        "sha256:" <> Base.encode16(head, case: :lower)
+        # Full 64-byte ABI v2 SHA-512 digest (128 lowercase hex chars, zero truncation).
+        "sha512:" <> Base.encode16(:crypto.hash(:sha512, value), case: :lower)
     end
   end
 end
