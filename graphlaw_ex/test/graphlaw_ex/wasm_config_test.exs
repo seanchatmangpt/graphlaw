@@ -66,10 +66,10 @@ defmodule GraphlawEx.WasmConfigTest do
   end
 
   describe "the pin" do
-    test "pinned_sha256/0 reads the vendored manifest" do
+    test "pinned_sha512/0 reads the vendored manifest" do
       assert {:ok, manifest} = WasmConfig.manifest()
-      assert manifest["artifact"]["sha256"] == WasmConfig.pinned_sha256()
-      assert WasmConfig.pinned_sha256() =~ ~r/\A[0-9a-f]{64}\z/
+      assert manifest["artifact"]["sha512"] == WasmConfig.pinned_sha512()
+      assert WasmConfig.pinned_sha512() =~ ~r/\Asha512:[0-9a-f]{128}\z/
     end
 
     @tag :tmp_dir
@@ -78,22 +78,22 @@ defmodule GraphlawEx.WasmConfigTest do
       File.write!(foreign, "not really wasm")
 
       System.put_env(@env, foreign)
-      assert WasmConfig.expected_sha256() == WasmConfig.pinned_sha256()
+      assert WasmConfig.expected_sha512() == WasmConfig.pinned_sha512()
 
       Application.put_env(:graphlaw_ex, :wasm_path, foreign)
-      assert WasmConfig.expected_sha256() == WasmConfig.pinned_sha256()
+      assert WasmConfig.expected_sha512() == WasmConfig.pinned_sha512()
 
       System.delete_env(@env)
       Application.delete_env(:graphlaw_ex, :wasm_path)
-      assert WasmConfig.expected_sha256(wasm_path: foreign) == :unpinned
+      assert WasmConfig.expected_sha512(wasm_path: foreign) == :unpinned
       # The vendored path itself, named explicitly, is still pinned.
-      assert WasmConfig.expected_sha256(wasm_path: @vendored) == WasmConfig.pinned_sha256()
-      # opts[:expected_sha256] wins when given.
-      assert WasmConfig.expected_sha256(wasm_path: foreign, expected_sha256: :unpinned) ==
+      assert WasmConfig.expected_sha512(wasm_path: @vendored) == WasmConfig.pinned_sha512()
+      # opts[:expected_sha512] wins when given.
+      assert WasmConfig.expected_sha512(wasm_path: foreign, expected_sha512: :unpinned) ==
                :unpinned
 
-      assert WasmConfig.expected_sha256(expected_sha256: "ab" |> String.duplicate(32)) ==
-               String.duplicate("ab", 32)
+      pin = "sha512:" <> String.duplicate("ab", 64)
+      assert WasmConfig.expected_sha512(expected_sha512: pin) == pin
     end
   end
 

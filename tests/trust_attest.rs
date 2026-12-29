@@ -1,4 +1,4 @@
-//! Signed receipts and leases: real Ed25519 keys, real states, real transitions.
+//! Signed receipts and leases: real `HMAC-SHA-512` keys, real states, real transitions.
 //! No test doubles; `FixedClock` is a real `Clock` implementation with a pinned instant.
 
 use graphlaw::attest::{

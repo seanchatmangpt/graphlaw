@@ -7,7 +7,7 @@ defmodule GraphlawEx.Capability.API do
   @moduledoc ~S"""
   The complete typed GraphLaw capability API.
 
-  One function per registry operation (`14` in registry `sha512:0dbb057943056236933cab7cb5c89446b8f4adcf910c6701c0305642f4fd87cf5f0a8e41ba3942d8fd8c3f056c0cb4761f6e52fbc2523d54fe5ba80aba741155`), each
+  One function per registry operation (`39` in registry `sha512:c31e2bc13ef7d1e5e04e6481e2f459915091f879206e8c1199418d4f42172a860fcb45d3c6851052611c7d4ca4d706e6f153fa9664ae38fadce1408cc34e6e7a`), each
   `(args, opts \\ [])`:
 
   - `op(args, opts)` returns `{:ok, result}` or `{:error, %GraphlawEx.Capability.Refusal{}}`.
@@ -26,18 +26,43 @@ defmodule GraphlawEx.Capability.API do
 
   alias GraphlawEx.Capability.Canonical
   alias GraphlawEx.Capability.Capabilities
+  alias GraphlawEx.Capability.CarrierDecode
+  alias GraphlawEx.Capability.CarrierProject
+  alias GraphlawEx.Capability.ColumnarProject
+  alias GraphlawEx.Capability.ColumnarRead
   alias GraphlawEx.Capability.Convert
   alias GraphlawEx.Capability.Datalog
+  alias GraphlawEx.Capability.DatalogCheck
+  alias GraphlawEx.Capability.DatalogEvidence
+  alias GraphlawEx.Capability.DatalogStrata
+  alias GraphlawEx.Capability.DatasetStatistics
+  alias GraphlawEx.Capability.Describe
   alias GraphlawEx.Capability.Entail
+  alias GraphlawEx.Capability.EntailExplain
+  alias GraphlawEx.Capability.EntailReport
   alias GraphlawEx.Capability.Hooks
+  alias GraphlawEx.Capability.ImportsClosure
+  alias GraphlawEx.Capability.Iri
   alias GraphlawEx.Capability.Law
   alias GraphlawEx.Capability.N3
+  alias GraphlawEx.Capability.N3Check
+  alias GraphlawEx.Capability.N3Prove
   alias GraphlawEx.Capability.Parse
   alias GraphlawEx.Capability.Policy
+  alias GraphlawEx.Capability.ReasonCheck
   alias GraphlawEx.Capability.Shacl
+  alias GraphlawEx.Capability.ShapesCompile
+  alias GraphlawEx.Capability.ShapesEmit
+  alias GraphlawEx.Capability.ShapesImport
+  alias GraphlawEx.Capability.ShapesLint
+  alias GraphlawEx.Capability.ShapesProfile
+  alias GraphlawEx.Capability.ShapesRules
   alias GraphlawEx.Capability.Shex
   alias GraphlawEx.Capability.Sniff
   alias GraphlawEx.Capability.Sparql
+  alias GraphlawEx.Capability.SparqlUpdate
+  alias GraphlawEx.Capability.SssomParse
+  alias GraphlawEx.Capability.SssomSerialize
 
   @typedoc "Request arguments: a keyword list or a map with atom or string snake_case keys."
   @type args :: GraphlawEx.Capability.args()
@@ -312,6 +337,482 @@ defmodule GraphlawEx.Capability.API do
   @spec policy!(args(), keyword()) :: Policy.t()
   def policy!(args, opts \\ []) do
     case policy(args, opts) do
+      {:ok, result} -> result
+      {:error, %Refusal{} = refusal} -> raise Error.wrap(refusal)
+    end
+  end
+
+  @doc ~S"""
+  Runs the typed `carrier_project` capability: Project YAML/JSON/TOML/Markdown source into a lossless RDF byte cover and prove the round trip.
+
+  Returns `{:ok, result}` (see `GraphlawEx.Capability.CarrierProject`) or `{:error, refusal}`.
+  """
+  @spec carrier_project(args(), keyword()) :: {:ok, CarrierProject.t()} | {:error, Refusal.t()}
+  def carrier_project(args, opts \\ []), do: run("carrier_project", args, opts)
+
+  @doc ~S"""
+  Like `carrier_project/2` but returns the result and raises `GraphlawEx.Error` on a refusal.
+  """
+  @spec carrier_project!(args(), keyword()) :: CarrierProject.t()
+  def carrier_project!(args, opts \\ []) do
+    case carrier_project(args, opts) do
+      {:ok, result} -> result
+      {:error, %Refusal{} = refusal} -> raise Error.wrap(refusal)
+    end
+  end
+
+  @doc ~S"""
+  Runs the typed `carrier_decode` capability: Reconstruct source bytes from a carrier cover.
+
+  Returns `{:ok, result}` (see `GraphlawEx.Capability.CarrierDecode`) or `{:error, refusal}`.
+  """
+  @spec carrier_decode(args(), keyword()) :: {:ok, CarrierDecode.t()} | {:error, Refusal.t()}
+  def carrier_decode(args, opts \\ []), do: run("carrier_decode", args, opts)
+
+  @doc ~S"""
+  Like `carrier_decode/2` but returns the result and raises `GraphlawEx.Error` on a refusal.
+  """
+  @spec carrier_decode!(args(), keyword()) :: CarrierDecode.t()
+  def carrier_decode!(args, opts \\ []) do
+    case carrier_decode(args, opts) do
+      {:ok, result} -> result
+      {:error, %Refusal{} = refusal} -> raise Error.wrap(refusal)
+    end
+  end
+
+  @doc ~S"""
+  Runs the typed `columnar_project` capability: Write a dataset as five in-memory Parquet tables plus a source manifest.
+
+  Returns `{:ok, result}` (see `GraphlawEx.Capability.ColumnarProject`) or `{:error, refusal}`.
+  """
+  @spec columnar_project(args(), keyword()) :: {:ok, ColumnarProject.t()} | {:error, Refusal.t()}
+  def columnar_project(args, opts \\ []), do: run("columnar_project", args, opts)
+
+  @doc ~S"""
+  Like `columnar_project/2` but returns the result and raises `GraphlawEx.Error` on a refusal.
+  """
+  @spec columnar_project!(args(), keyword()) :: ColumnarProject.t()
+  def columnar_project!(args, opts \\ []) do
+    case columnar_project(args, opts) do
+      {:ok, result} -> result
+      {:error, %Refusal{} = refusal} -> raise Error.wrap(refusal)
+    end
+  end
+
+  @doc ~S"""
+  Runs the typed `columnar_read` capability: Read five base64 Parquet tables back to N-Quads.
+
+  Returns `{:ok, result}` (see `GraphlawEx.Capability.ColumnarRead`) or `{:error, refusal}`.
+  """
+  @spec columnar_read(args(), keyword()) :: {:ok, ColumnarRead.t()} | {:error, Refusal.t()}
+  def columnar_read(args, opts \\ []), do: run("columnar_read", args, opts)
+
+  @doc ~S"""
+  Like `columnar_read/2` but returns the result and raises `GraphlawEx.Error` on a refusal.
+  """
+  @spec columnar_read!(args(), keyword()) :: ColumnarRead.t()
+  def columnar_read!(args, opts \\ []) do
+    case columnar_read(args, opts) do
+      {:ok, result} -> result
+      {:error, %Refusal{} = refusal} -> raise Error.wrap(refusal)
+    end
+  end
+
+  @doc ~S"""
+  Runs the typed `describe` capability: Symmetric concise bounded description of a subject.
+
+  Returns `{:ok, result}` (see `GraphlawEx.Capability.Describe`) or `{:error, refusal}`.
+  """
+  @spec describe(args(), keyword()) :: {:ok, Describe.t()} | {:error, Refusal.t()}
+  def describe(args, opts \\ []), do: run("describe", args, opts)
+
+  @doc ~S"""
+  Like `describe/2` but returns the result and raises `GraphlawEx.Error` on a refusal.
+  """
+  @spec describe!(args(), keyword()) :: Describe.t()
+  def describe!(args, opts \\ []) do
+    case describe(args, opts) do
+      {:ok, result} -> result
+      {:error, %Refusal{} = refusal} -> raise Error.wrap(refusal)
+    end
+  end
+
+  @doc ~S"""
+  Runs the typed `dataset_statistics` capability: Term, subject, predicate, object and graph statistics of a dataset.
+
+  Returns `{:ok, result}` (see `GraphlawEx.Capability.DatasetStatistics`) or `{:error, refusal}`.
+  """
+  @spec dataset_statistics(args(), keyword()) ::
+          {:ok, DatasetStatistics.t()} | {:error, Refusal.t()}
+  def dataset_statistics(args, opts \\ []), do: run("dataset_statistics", args, opts)
+
+  @doc ~S"""
+  Like `dataset_statistics/2` but returns the result and raises `GraphlawEx.Error` on a refusal.
+  """
+  @spec dataset_statistics!(args(), keyword()) :: DatasetStatistics.t()
+  def dataset_statistics!(args, opts \\ []) do
+    case dataset_statistics(args, opts) do
+      {:ok, result} -> result
+      {:error, %Refusal{} = refusal} -> raise Error.wrap(refusal)
+    end
+  end
+
+  @doc ~S"""
+  Runs the typed `sssom_parse` capability: Parse SSSOM TSV into a mapping set with validation diagnostics.
+
+  Returns `{:ok, result}` (see `GraphlawEx.Capability.SssomParse`) or `{:error, refusal}`.
+  """
+  @spec sssom_parse(args(), keyword()) :: {:ok, SssomParse.t()} | {:error, Refusal.t()}
+  def sssom_parse(args, opts \\ []), do: run("sssom_parse", args, opts)
+
+  @doc ~S"""
+  Like `sssom_parse/2` but returns the result and raises `GraphlawEx.Error` on a refusal.
+  """
+  @spec sssom_parse!(args(), keyword()) :: SssomParse.t()
+  def sssom_parse!(args, opts \\ []) do
+    case sssom_parse(args, opts) do
+      {:ok, result} -> result
+      {:error, %Refusal{} = refusal} -> raise Error.wrap(refusal)
+    end
+  end
+
+  @doc ~S"""
+  Runs the typed `sssom_serialize` capability: Serialize a mapping set to SSSOM TSV.
+
+  Returns `{:ok, result}` (see `GraphlawEx.Capability.SssomSerialize`) or `{:error, refusal}`.
+  """
+  @spec sssom_serialize(args(), keyword()) :: {:ok, SssomSerialize.t()} | {:error, Refusal.t()}
+  def sssom_serialize(args, opts \\ []), do: run("sssom_serialize", args, opts)
+
+  @doc ~S"""
+  Like `sssom_serialize/2` but returns the result and raises `GraphlawEx.Error` on a refusal.
+  """
+  @spec sssom_serialize!(args(), keyword()) :: SssomSerialize.t()
+  def sssom_serialize!(args, opts \\ []) do
+    case sssom_serialize(args, opts) do
+      {:ok, result} -> result
+      {:error, %Refusal{} = refusal} -> raise Error.wrap(refusal)
+    end
+  end
+
+  @doc ~S"""
+  Runs the typed `imports_closure` capability: Compute the owl:imports closure over caller-supplied documents (offline only).
+
+  Returns `{:ok, result}` (see `GraphlawEx.Capability.ImportsClosure`) or `{:error, refusal}`.
+  """
+  @spec imports_closure(args(), keyword()) :: {:ok, ImportsClosure.t()} | {:error, Refusal.t()}
+  def imports_closure(args, opts \\ []), do: run("imports_closure", args, opts)
+
+  @doc ~S"""
+  Like `imports_closure/2` but returns the result and raises `GraphlawEx.Error` on a refusal.
+  """
+  @spec imports_closure!(args(), keyword()) :: ImportsClosure.t()
+  def imports_closure!(args, opts \\ []) do
+    case imports_closure(args, opts) do
+      {:ok, result} -> result
+      {:error, %Refusal{} = refusal} -> raise Error.wrap(refusal)
+    end
+  end
+
+  @doc ~S"""
+  Runs the typed `iri` capability: RFC 3986/3987 parse, normalize, resolve, CURIE expand/compact, host and BCP 47 langtag batch actions.
+
+  Returns `{:ok, result}` (see `GraphlawEx.Capability.Iri`) or `{:error, refusal}`.
+  """
+  @spec iri(args(), keyword()) :: {:ok, Iri.t()} | {:error, Refusal.t()}
+  def iri(args, opts \\ []), do: run("iri", args, opts)
+
+  @doc ~S"""
+  Like `iri/2` but returns the result and raises `GraphlawEx.Error` on a refusal.
+  """
+  @spec iri!(args(), keyword()) :: Iri.t()
+  def iri!(args, opts \\ []) do
+    case iri(args, opts) do
+      {:ok, result} -> result
+      {:error, %Refusal{} = refusal} -> raise Error.wrap(refusal)
+    end
+  end
+
+  @doc ~S"""
+  Runs the typed `datalog_evidence` capability: Semi-naive Datalog with per-row search-completeness evidence.
+
+  Returns `{:ok, result}` (see `GraphlawEx.Capability.DatalogEvidence`) or `{:error, refusal}`.
+  """
+  @spec datalog_evidence(args(), keyword()) :: {:ok, DatalogEvidence.t()} | {:error, Refusal.t()}
+  def datalog_evidence(args, opts \\ []), do: run("datalog_evidence", args, opts)
+
+  @doc ~S"""
+  Like `datalog_evidence/2` but returns the result and raises `GraphlawEx.Error` on a refusal.
+  """
+  @spec datalog_evidence!(args(), keyword()) :: DatalogEvidence.t()
+  def datalog_evidence!(args, opts \\ []) do
+    case datalog_evidence(args, opts) do
+      {:ok, result} -> result
+      {:error, %Refusal{} = refusal} -> raise Error.wrap(refusal)
+    end
+  end
+
+  @doc ~S"""
+  Runs the typed `datalog_check` capability: SLG-tabled backward resolution of a goal; every answer proof is re-checked.
+
+  Returns `{:ok, result}` (see `GraphlawEx.Capability.DatalogCheck`) or `{:error, refusal}`.
+  """
+  @spec datalog_check(args(), keyword()) :: {:ok, DatalogCheck.t()} | {:error, Refusal.t()}
+  def datalog_check(args, opts \\ []), do: run("datalog_check", args, opts)
+
+  @doc ~S"""
+  Like `datalog_check/2` but returns the result and raises `GraphlawEx.Error` on a refusal.
+  """
+  @spec datalog_check!(args(), keyword()) :: DatalogCheck.t()
+  def datalog_check!(args, opts \\ []) do
+    case datalog_check(args, opts) do
+      {:ok, result} -> result
+      {:error, %Refusal{} = refusal} -> raise Error.wrap(refusal)
+    end
+  end
+
+  @doc ~S"""
+  Runs the typed `datalog_strata` capability: Predicate stratification of a Datalog rule program.
+
+  Returns `{:ok, result}` (see `GraphlawEx.Capability.DatalogStrata`) or `{:error, refusal}`.
+  """
+  @spec datalog_strata(args(), keyword()) :: {:ok, DatalogStrata.t()} | {:error, Refusal.t()}
+  def datalog_strata(args, opts \\ []), do: run("datalog_strata", args, opts)
+
+  @doc ~S"""
+  Like `datalog_strata/2` but returns the result and raises `GraphlawEx.Error` on a refusal.
+  """
+  @spec datalog_strata!(args(), keyword()) :: DatalogStrata.t()
+  def datalog_strata!(args, opts \\ []) do
+    case datalog_strata(args, opts) do
+      {:ok, result} -> result
+      {:error, %Refusal{} = refusal} -> raise Error.wrap(refusal)
+    end
+  end
+
+  @doc ~S"""
+  Runs the typed `n3_prove` capability: Run bounded N3 reasoning and return the proof as N3 text in the pe: vocabulary.
+
+  Returns `{:ok, result}` (see `GraphlawEx.Capability.N3Prove`) or `{:error, refusal}`.
+  """
+  @spec n3_prove(args(), keyword()) :: {:ok, N3Prove.t()} | {:error, Refusal.t()}
+  def n3_prove(args, opts \\ []), do: run("n3_prove", args, opts)
+
+  @doc ~S"""
+  Like `n3_prove/2` but returns the result and raises `GraphlawEx.Error` on a refusal.
+  """
+  @spec n3_prove!(args(), keyword()) :: N3Prove.t()
+  def n3_prove!(args, opts \\ []) do
+    case n3_prove(args, opts) do
+      {:ok, result} -> result
+      {:error, %Refusal{} = refusal} -> raise Error.wrap(refusal)
+    end
+  end
+
+  @doc ~S"""
+  Runs the typed `n3_check` capability: Re-perform every step of an N3 proof against its source under the hardened CheckPolicy.
+
+  Returns `{:ok, result}` (see `GraphlawEx.Capability.N3Check`) or `{:error, refusal}`.
+  """
+  @spec n3_check(args(), keyword()) :: {:ok, N3Check.t()} | {:error, Refusal.t()}
+  def n3_check(args, opts \\ []), do: run("n3_check", args, opts)
+
+  @doc ~S"""
+  Like `n3_check/2` but returns the result and raises `GraphlawEx.Error` on a refusal.
+  """
+  @spec n3_check!(args(), keyword()) :: N3Check.t()
+  def n3_check!(args, opts \\ []) do
+    case n3_check(args, opts) do
+      {:ok, result} -> result
+      {:error, %Refusal{} = refusal} -> raise Error.wrap(refusal)
+    end
+  end
+
+  @doc ~S"""
+  Runs the typed `entail_report` capability: Materialize an entailment regime and return the full ReasoningReport.
+
+  Returns `{:ok, result}` (see `GraphlawEx.Capability.EntailReport`) or `{:error, refusal}`.
+  """
+  @spec entail_report(args(), keyword()) :: {:ok, EntailReport.t()} | {:error, Refusal.t()}
+  def entail_report(args, opts \\ []), do: run("entail_report", args, opts)
+
+  @doc ~S"""
+  Like `entail_report/2` but returns the result and raises `GraphlawEx.Error` on a refusal.
+  """
+  @spec entail_report!(args(), keyword()) :: EntailReport.t()
+  def entail_report!(args, opts \\ []) do
+    case entail_report(args, opts) do
+      {:ok, result} -> result
+      {:error, %Refusal{} = refusal} -> raise Error.wrap(refusal)
+    end
+  end
+
+  @doc ~S"""
+  Runs the typed `reason_check` capability: Description-Logic reasoner services, each with its DlCertificate.
+
+  Returns `{:ok, result}` (see `GraphlawEx.Capability.ReasonCheck`) or `{:error, refusal}`.
+  """
+  @spec reason_check(args(), keyword()) :: {:ok, ReasonCheck.t()} | {:error, Refusal.t()}
+  def reason_check(args, opts \\ []), do: run("reason_check", args, opts)
+
+  @doc ~S"""
+  Like `reason_check/2` but returns the result and raises `GraphlawEx.Error` on a refusal.
+  """
+  @spec reason_check!(args(), keyword()) :: ReasonCheck.t()
+  def reason_check!(args, opts \\ []) do
+    case reason_check(args, opts) do
+      {:ok, result} -> result
+      {:error, %Refusal{} = refusal} -> raise Error.wrap(refusal)
+    end
+  end
+
+  @doc ~S"""
+  Runs the typed `entail_explain` capability: A re-checked ChaseProof for one conclusion triple.
+
+  Returns `{:ok, result}` (see `GraphlawEx.Capability.EntailExplain`) or `{:error, refusal}`.
+  """
+  @spec entail_explain(args(), keyword()) :: {:ok, EntailExplain.t()} | {:error, Refusal.t()}
+  def entail_explain(args, opts \\ []), do: run("entail_explain", args, opts)
+
+  @doc ~S"""
+  Like `entail_explain/2` but returns the result and raises `GraphlawEx.Error` on a refusal.
+  """
+  @spec entail_explain!(args(), keyword()) :: EntailExplain.t()
+  def entail_explain!(args, opts \\ []) do
+    case entail_explain(args, opts) do
+      {:ok, result} -> result
+      {:error, %Refusal{} = refusal} -> raise Error.wrap(refusal)
+    end
+  end
+
+  @doc ~S"""
+  Runs the typed `shapes_lint` capability: Cold certify report for a SHACL shapes graph.
+
+  Returns `{:ok, result}` (see `GraphlawEx.Capability.ShapesLint`) or `{:error, refusal}`.
+  """
+  @spec shapes_lint(args(), keyword()) :: {:ok, ShapesLint.t()} | {:error, Refusal.t()}
+  def shapes_lint(args, opts \\ []), do: run("shapes_lint", args, opts)
+
+  @doc ~S"""
+  Like `shapes_lint/2` but returns the result and raises `GraphlawEx.Error` on a refusal.
+  """
+  @spec shapes_lint!(args(), keyword()) :: ShapesLint.t()
+  def shapes_lint!(args, opts \\ []) do
+    case shapes_lint(args, opts) do
+      {:ok, result} -> result
+      {:error, %Refusal{} = refusal} -> raise Error.wrap(refusal)
+    end
+  end
+
+  @doc ~S"""
+  Runs the typed `shapes_profile` capability: Dated SHACL law identities and optional SPARQL query admission under a law.
+
+  Returns `{:ok, result}` (see `GraphlawEx.Capability.ShapesProfile`) or `{:error, refusal}`.
+  """
+  @spec shapes_profile(args(), keyword()) :: {:ok, ShapesProfile.t()} | {:error, Refusal.t()}
+  def shapes_profile(args, opts \\ []), do: run("shapes_profile", args, opts)
+
+  @doc ~S"""
+  Like `shapes_profile/2` but returns the result and raises `GraphlawEx.Error` on a refusal.
+  """
+  @spec shapes_profile!(args(), keyword()) :: ShapesProfile.t()
+  def shapes_profile!(args, opts \\ []) do
+    case shapes_profile(args, opts) do
+      {:ok, result} -> result
+      {:error, %Refusal{} = refusal} -> raise Error.wrap(refusal)
+    end
+  end
+
+  @doc ~S"""
+  Runs the typed `shapes_rules` capability: Run the SHACL-AF rule processor under explicit resource limits.
+
+  Returns `{:ok, result}` (see `GraphlawEx.Capability.ShapesRules`) or `{:error, refusal}`.
+  """
+  @spec shapes_rules(args(), keyword()) :: {:ok, ShapesRules.t()} | {:error, Refusal.t()}
+  def shapes_rules(args, opts \\ []), do: run("shapes_rules", args, opts)
+
+  @doc ~S"""
+  Like `shapes_rules/2` but returns the result and raises `GraphlawEx.Error` on a refusal.
+  """
+  @spec shapes_rules!(args(), keyword()) :: ShapesRules.t()
+  def shapes_rules!(args, opts \\ []) do
+    case shapes_rules(args, opts) do
+      {:ok, result} -> result
+      {:error, %Refusal{} = refusal} -> raise Error.wrap(refusal)
+    end
+  end
+
+  @doc ~S"""
+  Runs the typed `shapes_compile` capability: Ontology-aware SHACL to JSON Schema/OpenAPI compilation with coverage manifest.
+
+  Returns `{:ok, result}` (see `GraphlawEx.Capability.ShapesCompile`) or `{:error, refusal}`.
+  """
+  @spec shapes_compile(args(), keyword()) :: {:ok, ShapesCompile.t()} | {:error, Refusal.t()}
+  def shapes_compile(args, opts \\ []), do: run("shapes_compile", args, opts)
+
+  @doc ~S"""
+  Like `shapes_compile/2` but returns the result and raises `GraphlawEx.Error` on a refusal.
+  """
+  @spec shapes_compile!(args(), keyword()) :: ShapesCompile.t()
+  def shapes_compile!(args, opts \\ []) do
+    case shapes_compile(args, opts) do
+      {:ok, result} -> result
+      {:error, %Refusal{} = refusal} -> raise Error.wrap(refusal)
+    end
+  end
+
+  @doc ~S"""
+  Runs the typed `shapes_emit` capability: Compile shapes then project to LinkML, TypeScript, GraphQL or Pydantic.
+
+  Returns `{:ok, result}` (see `GraphlawEx.Capability.ShapesEmit`) or `{:error, refusal}`.
+  """
+  @spec shapes_emit(args(), keyword()) :: {:ok, ShapesEmit.t()} | {:error, Refusal.t()}
+  def shapes_emit(args, opts \\ []), do: run("shapes_emit", args, opts)
+
+  @doc ~S"""
+  Like `shapes_emit/2` but returns the result and raises `GraphlawEx.Error` on a refusal.
+  """
+  @spec shapes_emit!(args(), keyword()) :: ShapesEmit.t()
+  def shapes_emit!(args, opts \\ []) do
+    case shapes_emit(args, opts) do
+      {:ok, result} -> result
+      {:error, %Refusal{} = refusal} -> raise Error.wrap(refusal)
+    end
+  end
+
+  @doc ~S"""
+  Runs the typed `shapes_import` capability: Import JSON Schema or LinkML back to SHACL shapes.
+
+  Returns `{:ok, result}` (see `GraphlawEx.Capability.ShapesImport`) or `{:error, refusal}`.
+  """
+  @spec shapes_import(args(), keyword()) :: {:ok, ShapesImport.t()} | {:error, Refusal.t()}
+  def shapes_import(args, opts \\ []), do: run("shapes_import", args, opts)
+
+  @doc ~S"""
+  Like `shapes_import/2` but returns the result and raises `GraphlawEx.Error` on a refusal.
+  """
+  @spec shapes_import!(args(), keyword()) :: ShapesImport.t()
+  def shapes_import!(args, opts \\ []) do
+    case shapes_import(args, opts) do
+      {:ok, result} -> result
+      {:error, %Refusal{} = refusal} -> raise Error.wrap(refusal)
+    end
+  end
+
+  @doc ~S"""
+  Runs the typed `sparql_update` capability: Atomic SPARQL 1.1 Update over the in-memory dataset; LOAD and SERVICE are refused.
+
+  Returns `{:ok, result}` (see `GraphlawEx.Capability.SparqlUpdate`) or `{:error, refusal}`.
+  """
+  @spec sparql_update(args(), keyword()) :: {:ok, SparqlUpdate.t()} | {:error, Refusal.t()}
+  def sparql_update(args, opts \\ []), do: run("sparql_update", args, opts)
+
+  @doc ~S"""
+  Like `sparql_update/2` but returns the result and raises `GraphlawEx.Error` on a refusal.
+  """
+  @spec sparql_update!(args(), keyword()) :: SparqlUpdate.t()
+  def sparql_update!(args, opts \\ []) do
+    case sparql_update(args, opts) do
       {:ok, result} -> result
       {:error, %Refusal{} = refusal} -> raise Error.wrap(refusal)
     end

@@ -17,7 +17,7 @@ defmodule GraphlawEx.Safety.SparqlLimitsTest do
 
   setup_all do
     path = GraphlawEx.TestEngine.engine_path!()
-    start_supervised!({GraphlawEx, wasm_path: path, expected_sha256: :unpinned})
+    start_supervised!({GraphlawEx, wasm_path: path, expected_sha512: :unpinned})
     :ok
   end
 

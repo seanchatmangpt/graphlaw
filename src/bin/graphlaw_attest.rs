@@ -13,7 +13,10 @@
 use std::path::PathBuf;
 use std::process::ExitCode;
 
-use graphlaw::attest::{Attestation, SigningKey, TrustedKeys, sign_bytes, verify_bytes};
+use graphlaw::attest::{
+    AttestError, Attestation, SigningKey, TrustedKeys, check_attest_algorithm, sign_bytes,
+    verify_bytes,
+};
 
 struct Args {
     mode: Mode,
@@ -22,6 +25,7 @@ struct Args {
     out: Option<PathBuf>,
     attestation_path: Option<PathBuf>,
     keys: Vec<String>,
+    alg: Option<String>,
 }
 
 enum Mode {
@@ -31,26 +35,27 @@ enum Mode {
 }
 
 const HELP: &str = "\
-graphlaw-attest — sign or verify an arbitrary file with Ed25519 attestations.
+graphlaw-attest — sign or verify an arbitrary file with SHA-512 attestations.
 
 Usage:
-  graphlaw-attest sign   --key-seed-hex <hex> --in <file> [--out <attestation.json>]
-  graphlaw-attest verify --in <file> --attestation <json> --trusted-key <hex> [...]
+  graphlaw-attest sign   --key-seed-hex <hex> --in <file> [--out <attestation.json>] [--alg <alg>]
+  graphlaw-attest verify --in <file> --attestation <json> --trusted-key <hex> [...] [--alg <alg>]
   graphlaw-attest pubkey --key-seed-hex <hex>
 
 Commands:
   sign    Sign the file; writes (or prints) the canonical attestation JSON
   verify  Re-read the file and attestation; prints `VERIFIED` or `REFUSED: <error>`
-  pubkey  Print the Ed25519 public key derived from the 32-byte seed
+  pubkey  Print the SHA-512 verifying key derived from the 32-byte seed
 
 Flags:
   --key-seed-hex <hex>  Signing seed, 64 hex chars (32 bytes)
   --in <file>           Payload file to sign or verify
   --out <file>          Where `sign` writes the attestation (default: stdout)
   --attestation <file>  Attestation JSON for `verify`
-  --trusted-key <hex>   Ed25519 public key, 64 hex chars (32 bytes); repeatable
+  --trusted-key <hex>   SHA-512 verifying key, 64 hex chars (32 bytes); repeatable
+  --alg <alg>           Optional profile algorithm check (classical Ed25519 refuses 0xE401)
 
-Exit codes: 0 ok, 1 refused (signature/verification failure), 2 usage or I/O error.";
+Exit codes: 0 ok, 1 refused (signature/verification/profile failure), 2 usage or I/O error.";
 
 fn usage(msg: &str) -> ExitCode {
     eprintln!("graphlaw-attest: {msg}");
@@ -72,7 +77,8 @@ fn parse_args() -> Result<Args, String> {
         Some("--help" | "-h") => return Err(HELP.to_string()),
         _ => return Err("first argument must be `sign`, `verify` or `pubkey` (try --help)".into()),
     };
-    let (mut seed_hex, mut input, mut out, mut attestation_path) = (None, None, None, None);
+    let (mut seed_hex, mut input, mut out, mut attestation_path, mut alg) =
+        (None, None, None, None, None);
     let mut keys = Vec::new();
     while let Some(flag) = it.next() {
         let mut val = || it.next().ok_or_else(|| format!("`{flag}` needs a value"));
@@ -82,6 +88,7 @@ fn parse_args() -> Result<Args, String> {
             "--out" => out = Some(PathBuf::from(val()?)),
             "--attestation" => attestation_path = Some(PathBuf::from(val()?)),
             "--trusted-key" => keys.push(val()?),
+            "--alg" => alg = Some(val()?),
             other => return Err(format!("unknown argument `{other}` (try --help)")),
         }
     }
@@ -94,6 +101,7 @@ fn parse_args() -> Result<Args, String> {
             out,
             attestation_path,
             keys,
+            alg,
         }),
         _ => {
             let input = input.ok_or("missing --in")?;
@@ -106,6 +114,7 @@ fn parse_args() -> Result<Args, String> {
                     out,
                     attestation_path,
                     keys,
+                    alg,
                 }),
                 Mode::Verify if keys.is_empty() => {
                     Err("verify needs at least one --trusted-key".into())
@@ -117,6 +126,7 @@ fn parse_args() -> Result<Args, String> {
                     out,
                     attestation_path,
                     keys,
+                    alg,
                 }),
                 Mode::Pubkey => unreachable!("handled in outer match above"),
             }
@@ -129,6 +139,12 @@ fn read(p: &std::path::Path) -> Result<Vec<u8>, String> {
 }
 
 fn run(a: Args) -> Result<ExitCode, String> {
+    if let Some(alg) = a.alg.as_deref()
+        && let Err(e) = check_attest_algorithm(alg)
+    {
+        println!("REFUSED: 0xE401: {e}");
+        return Ok(ExitCode::from(1));
+    }
     if let Mode::Pubkey = a.mode {
         let seed_hex = a.seed_hex.as_deref().ok_or("pubkey needs --key-seed-hex")?;
         let key =
@@ -160,12 +176,22 @@ fn run(a: Args) -> Result<ExitCode, String> {
             let ap = a.attestation_path.ok_or("verify needs --attestation")?;
             let text = read(&ap)?;
             let text = String::from_utf8(text).map_err(|_| "attestation file is not UTF-8")?;
-            let att =
-                Attestation::from_json(text.trim()).map_err(|e| format!("attestation: {e}"))?;
+            let att = match Attestation::from_json(text.trim()) {
+                Ok(att) => att,
+                Err(AttestError::ProfileRefused0xE401(msg)) => {
+                    println!("REFUSED: 0xE401: {msg}");
+                    return Ok(ExitCode::from(1));
+                }
+                Err(e) => return Err(format!("attestation: {e}")),
+            };
             let trusted =
                 TrustedKeys::from_hex(&a.keys).map_err(|e| format!("--trusted-key: {e}"))?;
             if let Err(e) = verify_bytes(&payload, &att, &trusted) {
-                println!("REFUSED: {e}");
+                if let AttestError::ProfileRefused0xE401(_) = e {
+                    println!("REFUSED: 0xE401: {e}");
+                } else {
+                    println!("REFUSED: {e}");
+                }
                 return Ok(ExitCode::from(1));
             }
             println!("VERIFIED");

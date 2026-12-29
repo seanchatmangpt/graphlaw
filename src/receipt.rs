@@ -7,7 +7,7 @@
 //! for the named step whose subject is keyed by that receipt's own `child` id.
 //!
 //! **[`require`] proves presence only**: anyone who can write triples can write
-//! a receipt. [`record_signed`] additionally records an Ed25519
+//! a receipt. [`record_signed`] additionally records an `HMAC-SHA-512`
 //! [`Attestation`] and [`require_signed`] refuses unless the receipt for the
 //! step carries a valid attestation by a trusted key over its recorded fields.
 

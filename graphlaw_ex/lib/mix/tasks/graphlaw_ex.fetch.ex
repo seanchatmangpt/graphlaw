@@ -38,7 +38,9 @@ defmodule Mix.Tasks.GraphlawEx.Fetch do
 
   @impl Mix.Task
   def run(args) do
-    {opts, _rest} = OptionParser.parse!(args, strict: [path: :string, allow_host: [:string, :keep]])
+    {opts, _rest} =
+      OptionParser.parse!(args, strict: [path: :string, allow_host: [:string, :keep]])
+
     Mix.Task.run("app.config")
 
     # Stage where WasmConfig actually reads: the pinned user-cache path.

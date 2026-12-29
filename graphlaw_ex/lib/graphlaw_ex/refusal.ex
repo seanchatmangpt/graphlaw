@@ -98,6 +98,23 @@ defmodule GraphlawEx.Refusal do
           | :shacl_js_refused
           | :duckdb_failure
           | :batch_member_failed
+          | :carrier_refused
+          | :carrier_unsupported_codec
+          | :n3_proof_invalid
+          | :entail_inconsistent
+          | :reasoner_unsatisfiable
+          | :reasoner_undecided
+          | :explain_not_derived
+          | :explain_existential
+          | :explain_backward_disagreement
+          | :explain_unchecked
+          | :sparql_update_load_refused
+          | :sparql_update_service_refused
+          | :shapes_schema_compile_refused
+          | :shapes_schema_namespace_refused
+          | :shapes_schema_shapes_refused
+          | :shapes_schema_emit_refused
+          | :shapes_schema_import_refused
 
   @typedoc "Closed union of refusal classes."
   @type class :: :blocked_resource | :refused_structure | :refused_identity | :unsupported

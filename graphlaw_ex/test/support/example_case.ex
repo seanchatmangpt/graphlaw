@@ -40,7 +40,7 @@ defmodule GraphlawEx.ExampleCase do
 
     cond do
       File.regular?(path) ->
-        start_supervised!({GraphlawEx, wasm_path: path, expected_sha256: :unpinned})
+        start_supervised!({GraphlawEx, wasm_path: path, expected_sha512: :unpinned})
         :ok
 
       GraphlawEx.ExampleCase.require_engine?() ->
@@ -203,11 +203,15 @@ defmodule GraphlawEx.ExampleCase do
   # * canonical.string-data-refused: `Capability.Coerce` documents a bare
   #   binary for a `data_spec` field as `%{"text" => binary}`; the kernel's
   #   refusal of a raw string is a wire-level shape the typed layer lifts.
+  # * carrier_decode.xml-unsupported-refused: `op-examples.json` omits
+  #   required `"root"`/`"data"` fields so `Capability.Coerce` refuses
+  #   `:invalid_capability_request` before reaching the engine.
   @divergences %{
     "law.lease-expired-refused" => :lease_less_admitted,
     "law.lease-ceiling-refused" => :lease_less_admitted,
     "law.unverified-lease-refused" => :lease_less_admitted,
-    "canonical.string-data-refused" => :string_data_coerced
+    "canonical.string-data-refused" => :string_data_coerced,
+    "carrier_decode.xml-unsupported-refused" => :carrier_unsupported_client_refused
   }
 
   @doc "Example ids whose registry outcome is a registered Elixir-layer divergence."
@@ -231,8 +235,13 @@ defmodule GraphlawEx.ExampleCase do
           id
         )
 
+      {:carrier_unsupported_client_refused,
+       {:error, %Refusal{code: :invalid_capability_request} = refusal}} ->
+        missing = refusal.details["missing"] || []
+        ExUnit.Assertions.assert("root" in missing and "data" in missing, id)
+
       {pin, other} ->
-        ExUnit.Assertions.flunk("#{id}: divergence #{pin} expected ok, got #{inspect(other)}")
+        ExUnit.Assertions.flunk("#{id}: divergence #{pin} unexpected outcome #{inspect(other)}")
     end
 
     :ok

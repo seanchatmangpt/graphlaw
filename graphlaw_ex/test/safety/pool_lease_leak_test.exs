@@ -103,7 +103,7 @@ defmodule GraphlawEx.Safety.PoolLeaseLeakTest do
         fun.()
 
       true ->
-        start_supervised!({Pool, size: 2, wasm_path: @wasm_path, expected_sha256: :unpinned})
+        start_supervised!({Pool, size: 2, wasm_path: @wasm_path, expected_sha512: :unpinned})
         fun.()
     end
   end

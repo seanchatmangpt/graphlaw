@@ -7,7 +7,7 @@
 //!
 //! Replays `Plan::admit` from the start state, checks the receipt store equals
 //! the replayed chain (parent/child ids, step, authority, plan digest), and
-//! verifies every receipt's Ed25519 attestation against the trusted keys. No
+//! verifies every receipt's `HMAC-SHA-512` attestation against the trusted keys. No
 //! network. Prints `ADMITTED` or `REFUSED: <code>: <detail>`.
 //! Exit codes: 0 admitted, 1 refused, 2 usage or I/O error.
 
@@ -41,7 +41,7 @@ Flags:
   --receipts <dir>      Receipt store root; defaults subject discovery to its only
                         subdirectory unless --subject is given
   --subject <key>       Subject key within the receipt store
-  --trusted-key <hex>   Ed25519 public key, 64 hex chars (32 bytes); repeatable
+  --trusted-key <hex>   SHA-512 verifying key, 64 hex chars (32 bytes); repeatable
 
 Output: `ADMITTED` or `REFUSED: <code>: <detail>` on stdout.
 Exit codes: 0 admitted, 1 refused, 2 usage or I/O error.";
@@ -159,6 +159,7 @@ fn run(a: Args) -> Result<ExitCode, String> {
                     AttestError::BadSignature => "BadSignature",
                     AttestError::UnknownKey => "UntrustedKey",
                     AttestError::Malformed(_) => "MalformedAttestation",
+                    AttestError::ProfileRefused0xE401(_) => "0xE401",
                     // Non-exhaustive: an attestation error added later still refuses.
                     _ => "BadSignature",
                 },

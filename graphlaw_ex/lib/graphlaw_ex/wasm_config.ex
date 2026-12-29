@@ -74,13 +74,13 @@ defmodule GraphlawEx.WasmConfig do
   ## Usage
 
       GraphlawEx.WasmConfig.wasm_path()
-      GraphlawEx.WasmConfig.expected_sha256(wasm_path: "/tmp/other.wasm")
+      GraphlawEx.WasmConfig.expected_sha512(wasm_path: "/tmp/other.wasm")
       #=> :unpinned
 
   ## Failure modes
 
   `manifest/0` returns `:wasm_unreadable` when `MANIFEST.json` cannot be read
-  and `:invalid_json` when it is not a JSON object. `pinned_sha256/0` collapses
+  and `:invalid_json` when it is not a JSON object. `pinned_sha512/0` collapses
   every manifest defect to `nil`; `import_allowlist/0` collapses them to
   `:unavailable`. Both are fail-closed for `GraphlawEx.EngineLoad`.
   """
@@ -113,7 +113,6 @@ defmodule GraphlawEx.WasmConfig do
   @typedoc "Options accepted by the resolvers in this module (all optional)."
   @type opts :: [
           wasm_path: String.t(),
-          expected_sha256: String.t() | :unpinned,
           expected_sha512: String.t() | :unpinned,
           fuel: pos_integer(),
           timeout_ms: pos_integer(),
@@ -287,24 +286,6 @@ defmodule GraphlawEx.WasmConfig do
     :ok
   end
 
-  @doc "The pinned engine SHA-256 (`artifact.sha256`), or `nil` when the manifest is unusable."
-  @spec pinned_sha256() :: String.t() | nil
-  def pinned_sha256 do
-    case manifest() do
-      {:ok, manifest} ->
-        case get_in(manifest, ["artifact", "sha256"]) do
-          sha when is_binary(sha) ->
-            if sha256_hex?(sha), do: String.downcase(sha), else: nil
-
-          _ ->
-            nil
-        end
-
-      {:error, _} ->
-        nil
-    end
-  end
-
   defp resolve_manifest_path(nil), do: app_path_result(@manifest_rel)
   defp resolve_manifest_path(path), do: {:ok, path}
 
@@ -452,18 +433,6 @@ defmodule GraphlawEx.WasmConfig do
   end
 
   @doc """
-  The digest a load must match: a hex string, `:unpinned`, or `nil` when the
-  pin is unavailable (fail closed).
-  """
-  @spec expected_sha256(opts()) :: String.t() | :unpinned | nil
-  def expected_sha256(opts \\ []) do
-    case Keyword.fetch(opts, :expected_sha256) do
-      {:ok, value} -> value
-      :error -> default_expected(opts)
-    end
-  end
-
-  @doc """
   Resource limits: `opts` over `config :graphlaw_ex` over the defaults. `fuel` is
   `opts[:fuel]` (or config) when given, else `timeout_ms * fuel_per_ms`.
   """
@@ -521,16 +490,6 @@ defmodule GraphlawEx.WasmConfig do
   defp type_atom("f64"), do: :f64
   defp type_atom("v128"), do: :v128
   defp type_atom(other), do: {:unknown_type, other}
-
-  defp default_expected(opts) do
-    case Keyword.get(opts, :wasm_path) do
-      path when is_binary(path) and path != "" ->
-        if Path.expand(path) == Path.expand(vendored_path()), do: pinned_sha256(), else: :unpinned
-
-      _ ->
-        pinned_sha256()
-    end
-  end
 
   # Runtime opts are strict (invalid raises); the app-env value is validated by
   # GraphlawEx.Config at boot and keeps the lenient fallback.
@@ -602,8 +561,6 @@ defmodule GraphlawEx.WasmConfig do
 
   defp present(value) when is_binary(value) and value != "", do: value
   defp present(_value), do: nil
-
-  defp sha256_hex?(sha), do: byte_size(sha) == 64 and String.match?(sha, ~r/\A[0-9a-fA-F]{64}\z/)
 
   defp sha512_digest?("sha512:" <> hex) when byte_size(hex) == 128 do
     String.match?(hex, ~r/\A[0-9a-f]{128}\z/) and hex != String.duplicate("0", 128)

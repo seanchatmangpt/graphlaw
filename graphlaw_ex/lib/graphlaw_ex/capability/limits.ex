@@ -70,6 +70,46 @@ defmodule GraphlawEx.Capability.Limits do
       refusal_name: nil
     },
     %{
+      name: :duckdb_max_cursors,
+      value: 64,
+      scope: "duckdb",
+      unit: "count",
+      source: "src/duckdb_op.rs",
+      refusal_name: "duckdb_cursors"
+    },
+    %{
+      name: :duckdb_max_exec_rows,
+      value: 100_000,
+      scope: "duckdb",
+      unit: "count",
+      source: "src/duckdb_op.rs",
+      refusal_name: "duckdb_exec_max_rows"
+    },
+    %{
+      name: :duckdb_max_retained_rows,
+      value: 1_000_000,
+      scope: "duckdb",
+      unit: "count",
+      source: "src/duckdb_op.rs",
+      refusal_name: "duckdb_retained_rows"
+    },
+    %{
+      name: :duckdb_max_sessions,
+      value: 16,
+      scope: "duckdb",
+      unit: "count",
+      source: "src/duckdb_op.rs",
+      refusal_name: "duckdb_sessions"
+    },
+    %{
+      name: :duckdb_max_views,
+      value: 64,
+      scope: "duckdb",
+      unit: "count",
+      source: "src/duckdb_op.rs",
+      refusal_name: "duckdb_views"
+    },
+    %{
       name: :duckdb_memory_limit_bytes,
       value: 33_554_432,
       scope: "duckdb",
@@ -207,7 +247,7 @@ defmodule GraphlawEx.Capability.Limits do
     },
     %{
       name: :n3_max_iterations,
-      value: 4_000_000,
+      value: 4000,
       scope: "n3",
       unit: "count",
       source: "src/law.rs",
@@ -284,6 +324,14 @@ defmodule GraphlawEx.Capability.Limits do
       unit: "count",
       source: "src/shacl_guard.rs",
       refusal_name: nil
+    },
+    %{
+      name: :sql_ast_max_depth,
+      value: 64,
+      scope: "duckdb",
+      unit: "count",
+      source: "src/sql_ast/ast.rs",
+      refusal_name: nil
     }
   ]
 
@@ -327,6 +375,26 @@ defmodule GraphlawEx.Capability.Limits do
   @doc "Limit `duckdb_max_chunk_rows` (count), scope `duckdb`."
   @spec duckdb_max_chunk_rows() :: non_neg_integer()
   def duckdb_max_chunk_rows, do: 10000
+
+  @doc "Limit `duckdb_max_cursors` (count), scope `duckdb`."
+  @spec duckdb_max_cursors() :: non_neg_integer()
+  def duckdb_max_cursors, do: 64
+
+  @doc "Limit `duckdb_max_exec_rows` (count), scope `duckdb`."
+  @spec duckdb_max_exec_rows() :: non_neg_integer()
+  def duckdb_max_exec_rows, do: 100_000
+
+  @doc "Limit `duckdb_max_retained_rows` (count), scope `duckdb`."
+  @spec duckdb_max_retained_rows() :: non_neg_integer()
+  def duckdb_max_retained_rows, do: 1_000_000
+
+  @doc "Limit `duckdb_max_sessions` (count), scope `duckdb`."
+  @spec duckdb_max_sessions() :: non_neg_integer()
+  def duckdb_max_sessions, do: 16
+
+  @doc "Limit `duckdb_max_views` (count), scope `duckdb`."
+  @spec duckdb_max_views() :: non_neg_integer()
+  def duckdb_max_views, do: 64
 
   @doc "Limit `duckdb_memory_limit_bytes` (bytes), scope `duckdb`."
   @spec duckdb_memory_limit_bytes() :: non_neg_integer()
@@ -398,7 +466,7 @@ defmodule GraphlawEx.Capability.Limits do
 
   @doc "Limit `n3_max_iterations` (count), scope `n3`."
   @spec n3_max_iterations() :: non_neg_integer()
-  def n3_max_iterations, do: 4_000_000
+  def n3_max_iterations, do: 4000
 
   @doc "Limit `n3_max_match_steps` (steps), scope `n3`."
   @spec n3_max_match_steps() :: non_neg_integer()
@@ -435,4 +503,8 @@ defmodule GraphlawEx.Capability.Limits do
   @doc "Limit `shacl_validation_depth` (count), scope `shacl`."
   @spec shacl_validation_depth() :: non_neg_integer()
   def shacl_validation_depth, do: 16
+
+  @doc "Limit `sql_ast_max_depth` (count), scope `duckdb`."
+  @spec sql_ast_max_depth() :: non_neg_integer()
+  def sql_ast_max_depth, do: 64
 end

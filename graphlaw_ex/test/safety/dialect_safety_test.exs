@@ -60,7 +60,7 @@ defmodule GraphlawEx.Safety.DialectSafetyTest do
   describe "engine-backed" do
     setup do
       if File.regular?(@wasm_path) do
-        start_supervised!({GraphlawEx, wasm_path: @wasm_path, expected_sha256: :unpinned})
+        start_supervised!({GraphlawEx, wasm_path: @wasm_path, expected_sha512: :unpinned})
         :ok
       else
         flunk("dialect safety court: wasm artifact not found at #{@wasm_path}")

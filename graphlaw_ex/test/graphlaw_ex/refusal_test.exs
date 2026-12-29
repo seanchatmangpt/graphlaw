@@ -158,7 +158,9 @@ defmodule GraphlawEx.RefusalTest do
 
     test "SHACL-JS-REFUSED classifies mu_on_O" do
       refusal = Refusal.from_engine(%{"code" => "SHACL-JS-REFUSED", "message" => "sh:js"})
-      assert %{code: :shacl_js_refused, class: :refused_structure, broken_term: :mu_on_O} = refusal
+
+      assert %{code: :shacl_js_refused, class: :refused_structure, broken_term: :mu_on_O} =
+               refusal
     end
 
     test "DuckDb lifts message and classifies blocked_resource" do
@@ -178,7 +180,7 @@ defmodule GraphlawEx.RefusalTest do
         "code" => "BatchMemberFailed",
         "message" => "member 2 failed",
         "member" => 2,
-        "partial_receipt" => "b3:abc",
+        "partial_receipt" => "sha512:" <> String.duplicate("ab", 64),
         "limit" => 3,
         "observed" => 2,
         "max" => 3

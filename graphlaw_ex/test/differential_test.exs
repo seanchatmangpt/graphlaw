@@ -20,7 +20,7 @@ defmodule GraphlawEx.DifferentialTest do
   @pin Path.expand("../priv/graphlaw/MANIFEST.json", __DIR__)
        |> File.read!()
        |> Jason.decode!()
-       |> get_in(["artifact", "sha256"])
+       |> get_in(["artifact", "sha512"])
   @engine? File.regular?(@wasm_path)
   @require_engine System.get_env("GRAPHLAW_REQUIRE_ENGINE") == "1"
 
@@ -31,7 +31,7 @@ defmodule GraphlawEx.DifferentialTest do
 
   setup_all do
     if @engine? do
-      start_supervised!({GraphlawEx, wasm_path: @wasm_path, expected_sha256: @pin})
+      start_supervised!({GraphlawEx, wasm_path: @wasm_path, expected_sha512: @pin})
       :ok
     else
       flunk(
@@ -57,12 +57,12 @@ defmodule GraphlawEx.DifferentialTest do
     assert result.id == String.trim(golden("id.sha512"))
   end
 
-  test "canonical id from the engine loaded under the real manifest sha256 pin equals id.sha512" do
+  test "canonical id from the engine loaded under the real manifest sha512 pin equals id.sha512" do
     manifest =
       Path.expand("../priv/graphlaw/MANIFEST.json", __DIR__) |> File.read!() |> Jason.decode!()
 
-    pin = manifest["artifact"]["sha256"]
-    assert is_binary(pin) and byte_size(pin) == 64
+    pin = manifest["artifact"]["sha512"]
+    assert is_binary(pin) and Regex.match?(~r/\Asha512:[0-9a-f]{128}\z/, pin)
     assert pin == @pin
 
     # The engine started in setup_all was admitted under this pin (not

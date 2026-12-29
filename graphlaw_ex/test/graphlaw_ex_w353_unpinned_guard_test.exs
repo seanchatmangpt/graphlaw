@@ -23,7 +23,7 @@ defmodule GraphlawExW353UnpinnedGuardTest do
                GraphlawEx.start_link(
                  name: :w353_unpinned,
                  wasm_path: __ENV__.file,
-                 expected_sha256: :unpinned
+                 expected_sha512: :unpinned
                )
 
       assert path == __ENV__.file
@@ -40,13 +40,17 @@ defmodule GraphlawExW353UnpinnedGuardTest do
   test "a wrong hex pin is still a digest mismatch with actual bytes digest" do
     Application.put_env(:graphlaw_ex, :allow_unpinned, true)
 
-    true_sha = :crypto.hash(:sha256, File.read!(__ENV__.file)) |> Base.encode16(case: :lower)
+    true_sha =
+      "sha512:" <>
+        (:crypto.hash(:sha512, File.read!(__ENV__.file)) |> Base.encode16(case: :lower))
 
-    assert {:error, {:wasm_digest_mismatch, %{expected: "00", actual: actual}}} =
+    wrong_pin = "sha512:" <> String.duplicate("ab", 64)
+
+    assert {:error, {:wasm_digest_mismatch, %{expected: ^wrong_pin, actual: actual}}} =
              GraphlawEx.start_link(
                name: :w353_wrong,
                wasm_path: __ENV__.file,
-               expected_sha256: "00"
+               expected_sha512: wrong_pin
              )
 
     assert actual == true_sha
@@ -59,7 +63,7 @@ defmodule GraphlawExW353UnpinnedGuardTest do
              GraphlawEx.Host.start_link(
                name: :w353_host_invalid_pin,
                wasm_path: __ENV__.file,
-               expected_sha256: "00"
+               expected_sha512: "00"
              )
 
     try do
@@ -71,5 +75,16 @@ defmodule GraphlawExW353UnpinnedGuardTest do
     after
       GenServer.stop(pid)
     end
+  end
+
+  test "Red Witness: legacy expected_sha256 opt fails closed with 0xE820" do
+    Application.put_env(:graphlaw_ex, :allow_unpinned, true)
+
+    assert {:error, {:wasm_digest_mismatch, %{reason: :invalid_pin, refusal_hex: "0xE820"}}} =
+             GraphlawEx.start_link(
+               name: :w353_legacy_opt,
+               wasm_path: __ENV__.file,
+               expected_sha256: String.duplicate("00", 32)
+             )
   end
 end

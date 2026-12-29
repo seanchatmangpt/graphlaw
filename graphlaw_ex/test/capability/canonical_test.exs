@@ -20,7 +20,7 @@ defmodule GraphlawEx.Capability.CanonicalTest do
 
   setup_all do
     if File.regular?(@wasm_path) do
-      start_supervised!({GraphlawEx, wasm_path: @wasm_path, expected_sha256: :unpinned})
+      start_supervised!({GraphlawEx, wasm_path: @wasm_path, expected_sha512: :unpinned})
       :ok
     else
       if @require_engine do

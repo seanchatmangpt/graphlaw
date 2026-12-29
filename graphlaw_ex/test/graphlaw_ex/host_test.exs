@@ -68,7 +68,7 @@ defmodule GraphlawEx.HostTest do
 
       {:ok, info} = GraphlawEx.Host.info(host)
       assert info.recycles >= 1
-      assert is_binary(info.wasm_sha256) and byte_size(info.wasm_sha256) == 64
+      assert info.wasm_sha512 =~ ~r/\Asha512:[0-9a-f]{128}\z/
       # Host.info/2 reports the artifact basename, never the filesystem path.
       assert info.path == Path.basename(path)
 
@@ -84,7 +84,7 @@ defmodule GraphlawEx.HostTest do
     missing =
       Path.join(System.tmp_dir!(), "graphlaw-host-court-missing-#{System.unique_integer()}.wasm")
 
-    start_link_supervised!({GraphlawEx.Host, wasm_path: missing, expected_sha256: :unpinned})
+    start_link_supervised!({GraphlawEx.Host, wasm_path: missing, expected_sha512: :unpinned})
 
     assert {:error, %GraphlawEx.Refusal{code: :resource_limit}} =
              GraphlawEx.Host.request(GraphlawEx.Host, %{"op" => "capabilities"})
@@ -96,7 +96,7 @@ defmodule GraphlawEx.HostTest do
 
   defp start_host!(path, extra) do
     start_link_supervised!(
-      {GraphlawEx.Host, Keyword.merge([wasm_path: path, expected_sha256: :unpinned], extra)}
+      {GraphlawEx.Host, Keyword.merge([wasm_path: path, expected_sha512: :unpinned], extra)}
     )
   end
 

@@ -741,5 +741,6 @@ defmodule GraphlawEx.Authority do
 
   defp jsonable_fallback(term), do: %{"unencodable" => inspect(term)}
 
-  defp sha512(bytes), do: "sha512:" <> (:sha512 |> :crypto.hash(bytes) |> Base.encode16(case: :lower))
+  defp sha512(bytes),
+    do: "sha512:" <> (:sha512 |> :crypto.hash(bytes) |> Base.encode16(case: :lower))
 end

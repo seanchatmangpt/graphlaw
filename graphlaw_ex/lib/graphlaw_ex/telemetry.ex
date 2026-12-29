@@ -28,7 +28,7 @@ defmodule GraphlawEx.Telemetry do
 
   `events/0` also lists the load-time receipt event
   `[:graphlaw_ex, :engine, :admit]`, emitted by `GraphlawEx.EngineLoad` with the
-  wasm digest (`wasm_sha256`) — the load receipt.
+  wasm digest (`wasm_sha512`) — the load receipt.
 
   `source_digest` is the caller-supplied identity of the law CONTENT the span
   executes: the engine-minted `sha512:` of the RDFC-1.0 canonical N-Quads
@@ -53,7 +53,7 @@ defmodule GraphlawEx.Telemetry do
   metadata keys). `attach_default_logger/0` logs them through `Logger` while
   developing; `detach_default_logger/0` removes it. Host events:
   `[:graphlaw_ex, :host, :call, :stop]` (`%{duration}`; `%{op:, outcome:, code:}`)
-  and `[:graphlaw_ex, :host, :recycle]` (`%{count}`; `%{reason:, wasm_sha256:}`).
+  and `[:graphlaw_ex, :host, :recycle]` (`%{count}`; `%{reason:, wasm_sha512:}`).
 
   A telemetry observation is never authority; it records what happened.
   """

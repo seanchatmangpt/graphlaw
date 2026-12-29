@@ -99,7 +99,7 @@ defmodule GraphlawEx.Application do
 
     case read(path) do
       {:ok, bytes} ->
-        expected = WasmConfig.expected_sha256()
+        expected = WasmConfig.expected_sha512()
         Supervisor.start_link(kill_switch ++ children(bytes, expected), supervisor_opts())
 
       {:error, reason} = error ->
@@ -140,7 +140,7 @@ defmodule GraphlawEx.Application do
         restart: :transient,
         type: :worker
       },
-      {GraphlawEx.Pool, [bytes: bytes, expected_sha256: expected]}
+      {GraphlawEx.Pool, [bytes: bytes, expected_sha512: expected]}
     ]
   end
 
@@ -150,7 +150,7 @@ defmodule GraphlawEx.Application do
   # so the supervisor fails loudly with the typed reason.
   @spec engine_boot(binary(), String.t() | nil) :: :ignore | {:error, term()}
   def engine_boot(bytes, expected) do
-    case EngineLoad.boot(bytes, expected_sha256: expected) do
+    case EngineLoad.boot(bytes, expected_sha512: expected) do
       {:ok, _admitted} ->
         :ignore
 

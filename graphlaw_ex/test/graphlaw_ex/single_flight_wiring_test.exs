@@ -14,7 +14,7 @@ defmodule GraphlawEx.EngineLoad.SingleFlightWiringTest do
   setup do
     EngineLoad.purge_cache()
     bytes = File.read!(@wasm)
-    digest = :crypto.hash(:sha256, bytes) |> Base.encode16(case: :lower)
+    digest = "sha512:" <> (:crypto.hash(:sha512, bytes) |> Base.encode16(case: :lower))
     {:ok, bytes: bytes, digest: digest}
   end
 
@@ -28,7 +28,7 @@ defmodule GraphlawEx.EngineLoad.SingleFlightWiringTest do
     :telemetry.attach(
       id,
       [:graphlaw_ex, :engine, :compile],
-      fn _e, _m, meta, _c -> send(test, {:compiled, meta.wasm_sha256}) end,
+      fn _e, _m, meta, _c -> send(test, {:compiled, meta.wasm_sha512}) end,
       nil
     )
 
@@ -37,11 +37,11 @@ defmodule GraphlawEx.EngineLoad.SingleFlightWiringTest do
     results =
       1..@n
       |> Enum.map(fn _ ->
-        Task.async(fn -> EngineLoad.admit(bytes, expected_sha256: :unpinned, fuel?: true) end)
+        Task.async(fn -> EngineLoad.admit(bytes, expected_sha512: :unpinned, fuel?: true) end)
       end)
       |> Enum.map(&Task.await(&1, 30_000))
 
-    assert Enum.all?(results, &match?({:ok, %{wasm_sha256: ^digest}}, &1))
+    assert Enum.all?(results, &match?({:ok, %{wasm_sha512: ^digest}}, &1))
     assert_receive {:compiled, ^digest}
     refute_receive {:compiled, _}, 0
     assert EngineLoad.cached?(digest, true)
@@ -51,16 +51,16 @@ defmodule GraphlawEx.EngineLoad.SingleFlightWiringTest do
     bytes: bytes,
     digest: digest
   } do
-    assert {:ok, _} = EngineLoad.admit(bytes, expected_sha256: :unpinned)
+    assert {:ok, _} = EngineLoad.admit(bytes, expected_sha512: :unpinned)
 
     assert {:error, %GraphlawEx.Refusal{code: :wasm_digest_mismatch}} =
-             EngineLoad.admit(bytes, expected_sha256: String.duplicate("0", 64))
+             EngineLoad.admit(bytes, expected_sha512: "sha512:" <> String.duplicate("01", 64))
 
     assert EngineLoad.cached?(digest, true)
   end
 
   test "purge_cache/0 drops the unified cache key", %{bytes: bytes, digest: digest} do
-    assert {:ok, _} = EngineLoad.admit(bytes, expected_sha256: :unpinned)
+    assert {:ok, _} = EngineLoad.admit(bytes, expected_sha512: :unpinned)
     assert EngineLoad.cached?(digest, true)
     assert EngineLoad.purge_cache() == :ok
     refute EngineLoad.cached?(digest, true)

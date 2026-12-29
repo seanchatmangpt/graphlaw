@@ -70,7 +70,7 @@ defmodule GraphlawEx do
 
   @doc """
   Starts the default host under the name `GraphlawEx`. Options are the
-  `GraphlawEx.Host` options (`:wasm_path`, `:expected_sha256`, `:fuel`,
+  `GraphlawEx.Host` options (`:wasm_path`, `:expected_sha512`, `:fuel`,
   `:max_queue`, ...).
 
   Fail-closed preconditions run BEFORE the spawn, so a missing artifact is
@@ -101,27 +101,27 @@ defmodule GraphlawEx do
   end
 
   @doc """
-  The pinned engine artifact digest (`artifact.sha256` in the vendored
+  The pinned engine artifact digest (`artifact.sha512` in the vendored
   `MANIFEST.json`), or `nil` when the manifest is unusable.
   """
-  @spec artifact_sha256() :: String.t() | nil
-  def artifact_sha256, do: WasmConfig.pinned_sha256()
+  @spec artifact_sha512() :: String.t() | nil
+  def artifact_sha512, do: WasmConfig.pinned_sha512()
 
   @doc """
-  Version and artifact metadata: `%{version, abi_version, artifact_sha256,
+  Version and artifact metadata: `%{version, abi_version, artifact_sha512,
   wasm_path}`. Observation only; never authority.
   """
   @spec metadata() :: %{
           version: String.t(),
           abi_version: pos_integer(),
-          artifact_sha256: String.t() | nil,
+          artifact_sha512: String.t() | nil,
           wasm_path: String.t()
         }
   def metadata do
     %{
       version: version(),
       abi_version: ABI.version(),
-      artifact_sha256: artifact_sha256(),
+      artifact_sha512: artifact_sha512(),
       wasm_path: WasmConfig.vendored_path()
     }
   end
@@ -353,33 +353,51 @@ defmodule GraphlawEx do
   # collapsed into a `:bytes` hand-off here because Host's `:bytes` path semantics
   # were not re-verified in this lane.
   defp require_digest(path, opts) do
-    case WasmConfig.expected_sha256(opts) do
-      :unpinned ->
-        if Application.get_env(:graphlaw_ex, :allow_unpinned, false) == true do
-          :ok
-        else
-          {:error,
-           {:wasm_digest_mismatch,
-            %{expected: nil, actual: nil, path: path, reason: :unpinned_refused}}}
-        end
+    legacy_pin_key =
+      Enum.find(Keyword.keys(opts), fn key ->
+        key != :expected_sha512 and String.starts_with?(Atom.to_string(key), "expected_sha")
+      end)
 
-      expected when is_binary(expected) ->
-        case File.read(path) do
-          {:ok, bytes} ->
-            actual = :crypto.hash(:sha256, bytes) |> Base.encode16(case: :lower)
+    if legacy_pin_key do
+      {:error,
+       {:wasm_digest_mismatch,
+        %{
+          expected: nil,
+          actual: nil,
+          path: path,
+          reason: :invalid_pin,
+          refusal_hex: "0xE820"
+        }}}
+    else
+      case WasmConfig.expected_sha512(opts) do
+        :unpinned ->
+          if Application.get_env(:graphlaw_ex, :allow_unpinned, false) == true do
+            :ok
+          else
+            {:error,
+             {:wasm_digest_mismatch,
+              %{expected: nil, actual: nil, path: path, reason: :unpinned_refused}}}
+          end
 
-            if actual == expected,
-              do: :ok,
-              else:
-                {:error,
-                 {:wasm_digest_mismatch, %{expected: expected, actual: actual, path: path}}}
+        expected when is_binary(expected) ->
+          case File.read(path) do
+            {:ok, bytes} ->
+              actual = "sha512:" <> (:crypto.hash(:sha512, bytes) |> Base.encode16(case: :lower))
 
-          {:error, reason} ->
-            {:error, {:wasm_unreadable, %{path: path, reason: reason}}}
-        end
+              if byte_size(actual) == byte_size(expected) and
+                   :crypto.hash_equals(actual, expected),
+                 do: :ok,
+                 else:
+                   {:error,
+                    {:wasm_digest_mismatch, %{expected: expected, actual: actual, path: path}}}
 
-      nil ->
-        {:error, {:wasm_digest_mismatch, %{expected: nil, actual: nil, path: path}}}
+            {:error, reason} ->
+              {:error, {:wasm_unreadable, %{path: path, reason: reason}}}
+          end
+
+        nil ->
+          {:error, {:wasm_digest_mismatch, %{expected: nil, actual: nil, path: path}}}
+      end
     end
   end
 end

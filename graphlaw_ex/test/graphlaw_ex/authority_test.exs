@@ -246,6 +246,7 @@ defmodule GraphlawEx.AuthorityTest do
       assert identity.ceiling == :construct
       assert identity.lease_id == "lease-1"
       assert identity.key_id == "ops-2026"
+
       assert is_binary(identity.lease_digest) and
                byte_size(identity.lease_digest) == 135 and
                Regex.match?(~r/\Asha512:[0-9a-f]{128}\z/, identity.lease_digest)

@@ -407,7 +407,7 @@ impl Clock for FixedClock {
 /// Default tolerated issuer clock lead, in seconds.
 pub const DEFAULT_MAX_SKEW_SECS: u64 = 60;
 
-/// A [`Lease`] plus an Ed25519 attestation by the issuing authority key.
+/// A [`Lease`] plus an `HMAC-SHA-512` (`SHA-512-CHAIN-PHASE0`) attestation by the issuing authority key.
 ///
 /// ```
 /// use graphlaw::attest::{sign_lease, SigningKey, TrustedKeys};

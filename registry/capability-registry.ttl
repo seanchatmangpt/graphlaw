@@ -6342,10 +6342,10 @@
     a gac:Registry ;
     gac:abiVersion 1 ;
     gac:dialectCount 14 ;
-    gac:graphlawVersion "26.12.18" ;
+    gac:graphlawVersion "26.12.29" ;
     gac:opCount 39 ;
     gac:receiptSurfaceSha512 "sha512:1a70a99752d1066ac7bcc6800410b8afd5d64fe599d76360bcd7521c9b756efb63ac0c1d55dc383cb1195024dba204520d69f82b624bc299db75fa5b2920196f" ;
-    gac:registrySha512 "sha512:0dbb057943056236933cab7cb5c89446b8f4adcf910c6701c0305642f4fd87cf5f0a8e41ba3942d8fd8c3f056c0cb4761f6e52fbc2523d54fe5ba80aba741155" ;
+    gac:registrySha512 "sha512:c31e2bc13ef7d1e5e04e6481e2f459915091f879206e8c1199418d4f42172a860fcb45d3c6851052611c7d4ca4d706e6f153fa9664ae38fadce1408cc34e6e7a" ;
     gac:schemaId "graphlaw.capability-registry/1" ;
     gac:surfaceSha512 "sha512:cf9cdf23f14bf1fff7b090a8d365e8742f435b088e6f1f1ddc13cbab104760a470bc1d97e13584ce85a246d2c61c02b3cd693a02f9d397b5a0ff3a62bee83914" .
 

@@ -60,7 +60,7 @@ defmodule GraphlawEx.HostSafetyTest do
 
   defp start_host!(path, extra) do
     start_link_supervised!(
-      {GraphlawEx.Host, Keyword.merge([wasm_path: path, expected_sha256: :unpinned], extra)}
+      {GraphlawEx.Host, Keyword.merge([wasm_path: path, expected_sha512: :unpinned], extra)}
     )
   end
 

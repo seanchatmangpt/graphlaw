@@ -1,10 +1,10 @@
 [package]
 name = "graphlaw-wasm"
-# Digest pin minted with version 26.12.18 (see registry/ARTIFACTS.sha512 for the live digest and size).
+# Digest pin minted with version 26.12.29 (see registry/ARTIFACTS.sha512 for the live digest and size).
 # Re-pin registry/ARTIFACTS.sha512 and priv/graphlaw.wasm.sha512 from a real
 # `cargo build --locked -p graphlaw-wasm --target wasm32-wasip1 --profile wasm`
 # in the same commit as any further version bump. Do not fabricate a digest.
-version = "26.12.18"
+version = "26.12.29"
 edition = "2024"
 rust-version = "1.98"
 license = "MIT AND LicenseRef-P28-SIL-2.1.0"

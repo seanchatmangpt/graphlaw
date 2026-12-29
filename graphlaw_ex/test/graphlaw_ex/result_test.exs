@@ -117,12 +117,18 @@ defmodule GraphlawEx.ResultTest do
             String.duplicate("g", 64),
             @hex <> "\n"
           ] do
-        assert_malformed(Result.from_decoded(%Canonical{id: bad}), "128-hex lowercase sha512: digest")
+        assert_malformed(
+          Result.from_decoded(%Canonical{id: bad}),
+          "128-hex lowercase sha512: digest"
+        )
       end
     end
 
     test "non-string id" do
-      assert_malformed(Result.from_decoded(%Canonical{id: 123}), "128-hex lowercase sha512: digest")
+      assert_malformed(
+        Result.from_decoded(%Canonical{id: 123}),
+        "128-hex lowercase sha512: digest"
+      )
     end
 
     test "quad count mismatch" do

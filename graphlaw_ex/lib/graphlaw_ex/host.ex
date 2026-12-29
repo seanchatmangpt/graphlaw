@@ -56,7 +56,7 @@ defmodule GraphlawEx.Host do
 
     * `[:graphlaw_ex, :host, :call, :stop]` `%{duration}`, metadata
       `%{op, outcome, code}`
-    * `[:graphlaw_ex, :host, :recycle]` `%{count}`, metadata `%{reason, wasm_sha256}`
+    * `[:graphlaw_ex, :host, :recycle]` `%{count}`, metadata `%{reason, wasm_sha512}`
   """
 
   use GenServer
@@ -93,7 +93,7 @@ defmodule GraphlawEx.Host do
           name: GenServer.name() | nil,
           wasm_path: String.t(),
           bytes: binary(),
-          expected_sha256: String.t() | :unpinned,
+          expected_sha512: String.t() | :unpinned,
           fuel: pos_integer(),
           memory_limit_bytes: pos_integer(),
           recycle_bytes: pos_integer(),
@@ -114,7 +114,7 @@ defmodule GraphlawEx.Host do
 
   @doc """
   Starts a host. Options: `:name` (default this module; `nil` for an unnamed
-  pool member), `:wasm_path`, `:bytes`, `:expected_sha256` (`:unpinned` opts
+  pool member), `:wasm_path`, `:bytes`, `:expected_sha512` (`:unpinned` opts
   out of the pin), `:fuel`, `:memory_limit_bytes`, `:recycle_bytes`,
   `:max_queue`, `:timeout_ms`, `:max_response_bytes`, `:registry` (a
   duplicate-key `Registry` the host joins under `:members` while available and
@@ -261,9 +261,9 @@ defmodule GraphlawEx.Host do
     _kind, _reason -> false
   end
 
-  @doc "`%{wasm_sha256, path, recycles}` for a loaded host (`path` is the basename), or the typed refusal."
+  @doc "`%{wasm_sha512, path, recycles}` for a loaded host (`path` is the basename), or the typed refusal."
   @spec info(server(), timeout()) ::
-          {:ok, %{wasm_sha256: String.t(), path: String.t(), recycles: non_neg_integer()}}
+          {:ok, %{wasm_sha512: String.t(), path: String.t(), recycles: non_neg_integer()}}
           | {:error, Refusal.t()}
   def info(server \\ __MODULE__, timeout \\ 5_000), do: call_simple(server, :info, timeout)
 
@@ -408,7 +408,7 @@ defmodule GraphlawEx.Host do
 
     %{
       status: tag,
-      wasm_sha256: Map.get(state, :wasm_sha256),
+      wasm_sha512: Map.get(state, :wasm_sha512),
       recycles: Map.get(state, :recycles),
       path: Map.get(state, :path)
     }
@@ -448,7 +448,7 @@ defmodule GraphlawEx.Host do
 
   def handle_call(:info, _from, state) do
     info =
-      state |> Map.take([:wasm_sha256, :path, :recycles]) |> Map.update!(:path, &Path.basename/1)
+      state |> Map.take([:wasm_sha512, :path, :recycles]) |> Map.update!(:path, &Path.basename/1)
 
     {:reply, {:ok, info}, state}
   end
@@ -509,7 +509,7 @@ defmodule GraphlawEx.Host do
          :ok <- check_saturated(state),
          # Art.14 pre-envelope check (GL28-6): after shedding, before the
          # transaction.
-         :ok <- GraphlawEx.KillSwitch.check(state.wasm_sha256),
+         :ok <- GraphlawEx.KillSwitch.check(state.wasm_sha512),
          :ok <- check_request_size(body, state) do
       run_transaction(body, timeout, fuel, state)
     else
@@ -704,25 +704,39 @@ defmodule GraphlawEx.Host do
   end
 
   defp load(opts, sup) do
-    path = WasmConfig.wasm_path(opts)
-    expected = WasmConfig.expected_sha256(opts)
+    legacy_pin_key =
+      Enum.find(Keyword.keys(opts), fn key ->
+        key != :expected_sha512 and String.starts_with?(Atom.to_string(key), "expected_sha")
+      end)
 
-    with {:ok, bytes} <- read_bytes(path, opts),
-         :ok <- require_pin(expected),
-         {:ok, admitted} <- EngineLoad.admit(bytes, expected_sha256: expected, fuel?: true) do
-      state = %{
-        status: :loaded,
-        path: path,
-        wasm_sha256: admitted.wasm_sha256,
-        engine: admitted.engine,
-        module: admitted.module,
-        initialize?: Map.has_key?(admitted.exports, "_initialize"),
-        limits: WasmConfig.limits(opts),
-        recycles: 0,
-        sup: sup
-      }
+    if legacy_pin_key do
+      invalid_pin("0xE820: legacy #{legacy_pin_key} option refused; use expected_sha512")
+    else
+      path = WasmConfig.wasm_path(opts)
 
-      instantiate(state)
+      expected =
+        case Keyword.fetch(opts, :expected_sha512) do
+          {:ok, explicit} -> explicit
+          :error -> WasmConfig.expected_sha512(opts)
+        end
+
+      with {:ok, bytes} <- read_bytes(path, opts),
+           :ok <- require_pin(expected),
+           {:ok, admitted} <- EngineLoad.admit(bytes, expected_sha512: expected, fuel?: true) do
+        state = %{
+          status: :loaded,
+          path: path,
+          wasm_sha512: admitted.wasm_sha512,
+          engine: admitted.engine,
+          module: admitted.module,
+          initialize?: Map.has_key?(admitted.exports, "_initialize"),
+          limits: WasmConfig.limits(opts),
+          recycles: 0,
+          sup: sup
+        }
+
+        instantiate(state)
+      end
     end
   end
 
@@ -759,27 +773,18 @@ defmodule GraphlawEx.Host do
         invalid_pin("invalid engine pin (all-zero sha512 digest refused)")
 
       String.starts_with?(expected, "SHA512:") ->
-        invalid_pin("invalid engine pin (prefix must be lowercase sha512:)")
-
-      String.starts_with?(String.downcase(expected), "sha256:") ->
-        invalid_pin("invalid engine pin (legacy digest prefix refused; expected sha512:)")
+        invalid_pin("0xE820: invalid engine pin (prefix must be lowercase sha512:)")
 
       Regex.match?(~r/\Asha512:[0-9a-f]{64}\z/, expected) ->
-        invalid_pin("invalid engine pin (truncated 64-hex sha512 digest refused)")
+        invalid_pin("0xE820: invalid engine pin (truncated 64-hex sha512 digest refused)")
 
       Regex.match?(~r/\Asha512:[0-9a-f]{128}\z/, expected) ->
         :ok
 
-      # Temporary compatibility: existing tests (e.g. test/graphlaw_ex_test.exs:86,
-      # test/differential_test.exs:34) and EngineLoad.admit/2 still pass bare
-      # 64-hex lowercase `expected_sha256` pending coordinated ABI v2 cutover.
-      Regex.match?(~r/\A[0-9a-f]{64}\z/, expected) ->
-        :ok
-
-      # Fail-closed allowlist: rejects all other legacy prefixes (incl. any
-      # non-sha512 algorithm prefix), truncated hex, and uppercase hex digests.
+      # Fail-closed allowlist: rejects all legacy/disallowed prefixes,
+      # bare 64-hex digests, truncated hex, and uppercase hex digests.
       true ->
-        invalid_pin("invalid engine pin (expected sha512:<128 lowercase hex>)")
+        invalid_pin("0xE820: invalid engine pin (expected sha512:<128 lowercase hex>)")
     end
   end
 
@@ -929,7 +934,7 @@ defmodule GraphlawEx.Host do
 
     Telemetry.emit([:graphlaw_ex, :host, :recycle], %{count: count}, %{
       reason: reason,
-      wasm_sha256: state.wasm_sha256
+      wasm_sha512: state.wasm_sha512
     })
 
     # Bounded wait for the old instance to die before replacing it, so zombies

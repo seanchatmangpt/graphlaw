@@ -132,7 +132,10 @@ fn compare(name: &str, index: usize, req: &Value) {
     }
     let first_diff = native.iter().zip(wasm.iter()).position(|(a, b)| a != b);
     Divergence {
-        op: req["op"].as_str().unwrap_or("?").to_string(),
+        op: req["op"]
+            .as_str()
+            .expect("differential request missing string `op`")
+            .to_string(),
         index,
         native_len: native.len(),
         wasm_len: wasm.len(),
@@ -508,7 +511,7 @@ fn cases() -> Vec<Case> {
     v
 }
 
-// ---- deterministic Ed25519 keys and signed leases (attest::from_seed) ------
+// ---- deterministic SHA-512 keys and signed leases (attest::from_seed) ------
 
 fn issuer_key() -> graphlaw::attest::SigningKey {
     graphlaw::attest::SigningKey::from_seed([3; 32])
@@ -583,7 +586,10 @@ const UNWITNESSED: &[(&str, &str)] = &[
 ];
 
 fn op_of(req: &Value) -> String {
-    req["op"].as_str().unwrap_or("?").to_string()
+    req["op"]
+        .as_str()
+        .expect("differential request missing string `op`")
+        .to_string()
 }
 
 #[test]

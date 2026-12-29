@@ -47,7 +47,24 @@ defmodule GraphlawEx.Refusal.Table do
     :fuse,
     :shacl_js_refused,
     :duckdb_failure,
-    :batch_member_failed
+    :batch_member_failed,
+    :carrier_refused,
+    :carrier_unsupported_codec,
+    :n3_proof_invalid,
+    :entail_inconsistent,
+    :reasoner_unsatisfiable,
+    :reasoner_undecided,
+    :explain_not_derived,
+    :explain_existential,
+    :explain_backward_disagreement,
+    :explain_unchecked,
+    :sparql_update_load_refused,
+    :sparql_update_service_refused,
+    :shapes_schema_compile_refused,
+    :shapes_schema_namespace_refused,
+    :shapes_schema_shapes_refused,
+    :shapes_schema_emit_refused,
+    :shapes_schema_import_refused
   ]
 
   @classes [:blocked_resource, :refused_structure, :refused_identity, :unsupported]
@@ -135,6 +152,49 @@ defmodule GraphlawEx.Refusal.Table do
     batch_member_failed:
       {:blocked_resource, :R_missing_consequence,
        "One batch member failed; the batch's partial receipt and observed/max counts are carried in details."},
+    carrier_refused:
+      {:refused_structure, :mu_on_O,
+       "The engine refused the carrier projection or decoding request."},
+    carrier_unsupported_codec:
+      {:refused_structure, :mu_on_O, "The requested carrier codec is unsupported by the engine."},
+    n3_proof_invalid:
+      {:refused_structure, :mu_on_O, "The Notation3 proof failed independent proof checking."},
+    entail_inconsistent:
+      {:refused_structure, :mu_on_O,
+       "The dataset is inconsistent under the requested entailment regime."},
+    reasoner_unsatisfiable:
+      {:refused_structure, :mu_on_O, "A class expression is unsatisfiable under the DL reasoner."},
+    reasoner_undecided:
+      {:refused_structure, :mu_on_O,
+       "The DL reasoner could not decide the requested service within its bounded envelope."},
+    explain_not_derived:
+      {:refused_structure, :mu_on_O,
+       "The target triple was not derived under the entailment closure."},
+    explain_existential:
+      {:refused_structure, :mu_on_O,
+       "The derivation relies on an existential step outside the direct explanation fragment."},
+    explain_backward_disagreement:
+      {:refused_structure, :mu_on_O, "Forward derivation and backward explanation disagreed."},
+    explain_unchecked:
+      {:refused_structure, :mu_on_O, "The generated explanation could not be re-checked."},
+    sparql_update_load_refused:
+      {:refused_structure, :mu_on_O, "SPARQL Update LOAD is refused in offline WASM execution."},
+    sparql_update_service_refused:
+      {:refused_structure, :mu_on_O,
+       "SPARQL Update SERVICE is refused in offline WASM execution."},
+    shapes_schema_compile_refused:
+      {:refused_structure, :mu_on_O, "Compiling the SHACL shapes schema was refused."},
+    shapes_schema_namespace_refused:
+      {:refused_structure, :mu_on_O,
+       "The SHACL shapes schema prefix or namespace is invalid or refused."},
+    shapes_schema_shapes_refused:
+      {:refused_structure, :mu_on_O, "The SHACL shapes input graph failed schema compilation."},
+    shapes_schema_emit_refused:
+      {:refused_structure, :mu_on_O,
+       "Emitting the target schema artifact from compiled SHACL shapes was refused."},
+    shapes_schema_import_refused:
+      {:refused_structure, :mu_on_O,
+       "Importing an external schema into SHACL shapes was refused."},
     # client-only (GL28-7 authority pre-gate); not in @codes
     ceiling_unmet:
       {:refused_structure, :R_missing_standing,
@@ -154,7 +214,24 @@ defmodule GraphlawEx.Refusal.Table do
     "Fuse" => :fuse,
     "SHACL-JS-REFUSED" => :shacl_js_refused,
     "DuckDb" => :duckdb_failure,
-    "BatchMemberFailed" => :batch_member_failed
+    "BatchMemberFailed" => :batch_member_failed,
+    "CarrierRefused" => :carrier_refused,
+    "CarrierUnsupportedCodec" => :carrier_unsupported_codec,
+    "N3-PROOF-INVALID" => :n3_proof_invalid,
+    "ENTAIL-INCONSISTENT" => :entail_inconsistent,
+    "REASONER-UNSATISFIABLE" => :reasoner_unsatisfiable,
+    "REASONER-UNDECIDED" => :reasoner_undecided,
+    "EXPLAIN-NOT-DERIVED" => :explain_not_derived,
+    "EXPLAIN-EXISTENTIAL" => :explain_existential,
+    "EXPLAIN-BACKWARD-DISAGREEMENT" => :explain_backward_disagreement,
+    "EXPLAIN-UNCHECKED" => :explain_unchecked,
+    "SparqlUpdateLoadRefused" => :sparql_update_load_refused,
+    "SparqlUpdateServiceRefused" => :sparql_update_service_refused,
+    "SHAPES-SCHEMA-COMPILE-REFUSED" => :shapes_schema_compile_refused,
+    "SHAPES-SCHEMA-NAMESPACE-REFUSED" => :shapes_schema_namespace_refused,
+    "SHAPES-SCHEMA-SHAPES-REFUSED" => :shapes_schema_shapes_refused,
+    "SHAPES-SCHEMA-EMIT-REFUSED" => :shapes_schema_emit_refused,
+    "SHAPES-SCHEMA-IMPORT-REFUSED" => :shapes_schema_import_refused
   }
 
   # Rust `RefusalKind` variant names (the `error.kind` wire string is the Debug

@@ -86,6 +86,8 @@ pub mod autonomic_loop;
 /// 64-byte aligned Arrow Blackboard (`GLAWARRW` v2) slab, arena, and atomic directory exchange.
 pub mod blackboard;
 pub mod canon;
+/// Compile and admission cryptographic profile enforcement (`0x0014` `CNSA2-NSS` / `0x0015` `EU-NATO-HYBRID`).
+pub mod crypto_profile;
 pub mod dialect;
 /// CanonArrow dual-witness columnar egress (ADR-CANONARROW).
 pub mod egress;

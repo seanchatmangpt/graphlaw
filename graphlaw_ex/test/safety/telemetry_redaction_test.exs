@@ -97,7 +97,7 @@ defmodule GraphlawEx.Safety.TelemetryRedactionTest do
     Telemetry.attach_default_logger()
     on_exit(&Telemetry.detach_default_logger/0)
 
-    start_supervised!({GraphlawEx, wasm_path: path, expected_sha256: :unpinned})
+    start_supervised!({GraphlawEx, wasm_path: path, expected_sha512: :unpinned})
 
     log =
       capture_log([level: :debug], fn ->

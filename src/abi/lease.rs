@@ -104,6 +104,22 @@ impl LeaseContext {
                 let a = sl
                     .get("attestation")
                     .ok_or_else(|| bad("`signed_lease` needs an `attestation`"))?;
+                match a.get("alg") {
+                    None | Some(Value::Null) => {}
+                    Some(Value::String(alg)) => {
+                        if let Err(e) = crate::attest::check_attest_algorithm(alg) {
+                            return Err(Fail {
+                                refusal: bad_refusal(e.to_string()),
+                                details: Some(json!({
+                                    "code": crate::attest::ERR_CRYPTO_DOWNGRADE_0XE401,
+                                    "reason": "ERR_CRYPTO_DOWNGRADE_0xE401",
+                                    "alg": alg,
+                                })),
+                            });
+                        }
+                    }
+                    Some(_) => return Err(bad("`attestation.alg` must be a string")),
+                }
                 let attestation = Attestation::from_json(
                     &json!({
                         "key_id": str_field(a, "key_id")?,
@@ -112,7 +128,16 @@ impl LeaseContext {
                     })
                     .to_string(),
                 )
-                .map_err(|e| bad(format!("`attestation`: {e}")))?;
+                .map_err(|e| match e {
+                    crate::attest::AttestError::ProfileRefused0xE401(msg) => Fail {
+                        refusal: bad_refusal(format!("ERR_CRYPTO_DOWNGRADE_0xE401: {msg}")),
+                        details: Some(json!({
+                            "code": crate::attest::ERR_CRYPTO_DOWNGRADE_0XE401,
+                            "reason": "ERR_CRYPTO_DOWNGRADE_0xE401",
+                        })),
+                    },
+                    other => bad(format!("`attestation`: {other}")),
+                })?;
                 let max_skew_secs = match v.get("max_skew_secs") {
                     None | Some(Value::Null) => DEFAULT_MAX_SKEW_SECS,
                     Some(n) => n

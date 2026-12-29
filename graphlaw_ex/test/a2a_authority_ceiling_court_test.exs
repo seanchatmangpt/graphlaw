@@ -50,7 +50,7 @@ defmodule A2AAuthorityCeilingCourtTest do
 
     if context[:wasm] do
       path = GraphlawEx.TestEngine.engine_path!()
-      start_supervised!({GraphlawEx, wasm_path: path, expected_sha256: :unpinned})
+      start_supervised!({GraphlawEx, wasm_path: path, expected_sha512: :unpinned})
       assert GraphlawEx.Host.available?(GraphlawEx)
     end
 

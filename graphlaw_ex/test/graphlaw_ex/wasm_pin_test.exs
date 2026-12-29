@@ -20,7 +20,9 @@ defmodule GraphlawEx.WasmPinTest do
   describe "pinned_sha512_result/2" do
     test "manifest alone is the pin", %{tmp_dir: dir} do
       manifest = write_manifest(dir, @digest_a)
-      assert {:ok, @digest_a} = WasmConfig.pinned_sha512_result(manifest, Path.join(dir, "e.wasm"))
+
+      assert {:ok, @digest_a} =
+               WasmConfig.pinned_sha512_result(manifest, Path.join(dir, "e.wasm"))
     end
 
     test "agreeing sidecar passes", %{tmp_dir: dir} do

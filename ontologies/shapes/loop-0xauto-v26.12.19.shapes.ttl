@@ -84,13 +84,13 @@ loopsh:LoopReceipt-prevDigest a sh:PropertyShape ;
     sh:minCount 1 ;
     sh:maxCount 1 ;
     sh:datatype xsd:string ;
-    sh:pattern "^[0-9a-f]{64}$" ;
-    sh:message "[LOOP-07] LoopReceipt loop:prevDigest must be a 64-character lowercase hex string." .
+    sh:pattern "^([0-9a-f]{128}|sha512:[0-9a-f]{128}|ni:///sha-512;[A-Za-z0-9_-]{86})$" ;
+    sh:message "[LOOP-07] LoopReceipt loop:prevDigest must be a full 64-byte SHA-512 digest (128 lowercase hex, sha512:<128hex>, or ni:///sha-512;<86b64u>)." .
 
 loopsh:LoopReceipt-stateDigest a sh:PropertyShape ;
     sh:path loop:stateDigest ;
     sh:minCount 1 ;
     sh:maxCount 1 ;
     sh:datatype xsd:string ;
-    sh:pattern "^[0-9a-f]{64}$" ;
-    sh:message "[LOOP-08] LoopReceipt loop:stateDigest must be a 64-character lowercase hex string." .
+    sh:pattern "^([0-9a-f]{128}|sha512:[0-9a-f]{128}|ni:///sha-512;[A-Za-z0-9_-]{86})$" ;
+    sh:message "[LOOP-08] LoopReceipt loop:stateDigest must be a full 64-byte SHA-512 digest (128 lowercase hex, sha512:<128hex>, or ni:///sha-512;<86b64u>)." .

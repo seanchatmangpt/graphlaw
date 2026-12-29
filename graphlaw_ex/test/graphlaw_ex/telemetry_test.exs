@@ -153,7 +153,7 @@ defmodule GraphlawEx.TelemetryTest do
 
       collector = Collector.attach({:admit_real, System.unique_integer()}, Telemetry.events())
 
-      start_supervised!({GraphlawEx, wasm_path: path, expected_sha256: :unpinned})
+      start_supervised!({GraphlawEx, wasm_path: path, expected_sha512: :unpinned})
       assert GraphlawEx.Host.available?(GraphlawEx)
 
       assert {:ok, %{"ok" => true} = response} =

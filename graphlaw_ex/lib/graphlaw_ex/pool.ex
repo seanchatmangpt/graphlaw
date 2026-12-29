@@ -50,7 +50,7 @@ defmodule GraphlawEx.Pool do
           | {:size, pos_integer()}
           | {:wasm_path, String.t()}
           | {:bytes, binary()}
-          | {:expected_sha256, String.t() | :unpinned}
+          | {:expected_sha512, String.t() | :unpinned}
           | {atom(), term()}
         ]
 
@@ -281,7 +281,7 @@ defmodule GraphlawEx.Pool do
 
   @doc """
   Engine identity of the pool: `GraphlawEx.Host.info/2` of the first live member
-  (`{:ok, %{wasm_sha256: _, ...}}`), or a typed refusal when no member is live.
+  (`{:ok, %{wasm_sha512: _, ...}}`), or a typed refusal when no member is live.
   """
   @spec info(atom()) :: {:ok, map()} | {:error, Refusal.t()}
   def info(registry \\ @registry) do

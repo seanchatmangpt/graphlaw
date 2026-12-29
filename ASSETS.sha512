@@ -431,7 +431,7 @@ efaa79b20f937777c40a3e60de4f3b4851277f311174d7a06c075065acd89a4c  200345  Turtle
 f8b4fdf78862f37d66570ebfc0e63f1bfce96dc1469e4dd40d7443fd605416fd  1215616  RdfXml  ontologies/industry/research/ro-obo.owl
 903e2d1c5bf821e4cfdc6a89f66bfd6dc237ae784a7bc05b947e39470b0ac88c  28966  RdfXml  ontologies/industry/research/skos-core.rdf
 c0f9e3b738ef30f5ed92ba2d922c0c8ae660d7cd573f68a8a72a2957439a7fa8  2213239  RdfXml  ontologies/industry/research/stato.owl
-8f683250b149652effdbceb7fb0551c7f209e0b510241f02f2dc72c6d22ba5aa  22145  Turtle  ontologies/loop-0xauto-v26.12.19.ttl
+78522613a2756851ef0924d97c3776053b53e3b9727bfc8a9a4d2866feee9c12  26398  Turtle  ontologies/loop-0xauto-v26.12.19.ttl
 756fdd06a6591e29bde668cf6ae93f7433906191612369de92a589b6f09337ae  5804  Turtle  ontologies/metadata/dublin-core-elements-1.1.ttl
 7414d738fbb82dca5445e17ca58fec30bf649f428a352e3e2911b4de3c4bfa84  29085  Turtle  ontologies/metadata/dublin-core-terms.ttl
 b77874bfb070850a2e5d1cf48754087b8da17a98cff68c3e498cb19a7a8fac6b  8439  Turtle  ontologies/metadata/dublin-core-type-vocabulary.ttl
@@ -465,7 +465,7 @@ b981a2cbeb9cc3051f1ef50142ff251a6d5a8b7f512338e45d5c0c016336bd29  1553866  RdfXm
 cd9f601c121d815e2e32a6770bca8f502d512f904cf8daa5eb4df65bacdfafde  4692  Turtle  ontologies/shapes/elixir-ast.shapes.ttl
 3e41f10a3ff80fdf4305aca54e8c60b841b66cd613823bf644742db00a056e90  5406  Turtle  ontologies/shapes/graphlaw-elixir.shapes.ttl
 13da9269ef2d1958c31186eb15aaa230a5ef04f404428c35e7a7e3d2d710dead  15280  Turtle  ontologies/shapes/graphlaw-governance.shapes.ttl
-299d00e78e23704c21d61e0f22b438757cd08525754da2f441d4b6959bce0d6a  3710  Turtle  ontologies/shapes/loop-0xauto-v26.12.19.shapes.ttl
+e6dcb7fe65261ec1fa9301eeee0900a538eb17f0873353b6ebc1b6bd0e3682d1  3938  Turtle  ontologies/shapes/loop-0xauto-v26.12.19.shapes.ttl
 4aa00807cb86eb6428bddf6b523c02aa752a09ef9e37958661e59a2b650db7c9  18981  Turtle  ontologies/shapes/process-conformance.shacl.ttl
 56d661f2e612ead9dfecb030d32bbc3cd73b95c81ecadd45593c332624ae23f6  588  Turtle  ontologies/shapes/sa2a-diataxis-shapes.ttl
 0672a4b1a1c16f9f7cd826daac08cf6761b3d65f06ae316a35a46dd55b848afa  12614  Turtle  ontologies/shapes/shacl-shacl.ttl

@@ -42,7 +42,7 @@ loop:WipCeiling
 loop:ReplanBudget
     a owl:Class ;
     rdfs:label "ReplanBudget"@en ;
-    rdfs:comment "Finite retry/replan allowance limiting how many Verify-to-Sense or Rollback-to-Sense replanning cycles a LoopEngine may execute before refusing."@en .
+    rdfs:comment "Finite retry/replan allowance limiting how many Verify -> Mutate replanning cycles a LoopEngine may execute before refusing."@en .
 
 loop:RedWitness
     a owl:Class ;
@@ -326,14 +326,14 @@ loop:replanExhaustedRefusalCode
 loop:receiptDigest
     a owl:DatatypeProperty ;
     rdfs:label "receiptDigest"@en ;
-    rdfs:comment "Hex-encoded SHA-256 or BLAKE3 digest sealing the LoopReceipt payload."@en ;
+    rdfs:comment "Full 64-byte SHA-512 digest (128 lowercase hex characters, sha512: prefix, or ni:///sha-512; URI) sealing the LoopReceipt payload."@en ;
     rdfs:domain loop:LoopReceipt ;
     rdfs:range xsd:string .
 
 loop:receiptPreviousDigest
     a owl:DatatypeProperty ;
     rdfs:label "receiptPreviousDigest"@en ;
-    rdfs:comment "Digest of the immediately preceding LoopReceipt in the engine's hash chain."@en ;
+    rdfs:comment "Full 64-byte SHA-512 digest (128 lowercase hex characters, sha512: prefix, or ni:///sha-512; URI) of the immediately preceding LoopReceipt in the engine's hash chain (or last_committed_digest on Rollback -> Sense)."@en ;
     rdfs:domain loop:LoopReceipt ;
     rdfs:range xsd:string .
 
@@ -416,6 +416,18 @@ loop:T_SenseToIngest
     loop:requiresRedWitness "false"^^xsd:boolean ;
     loop:consumesReplanBudget "false"^^xsd:boolean .
 
+loop:T_SenseToRefused
+    a loop:Transition , owl:NamedIndividual ;
+    rdfs:label "Sense -> Refused"@en ;
+    rdfs:comment "Fail closed when sensed work or lease preconditions fail before ingestion."@en ;
+    loop:transitionCode "T_SENSE_REFUSED" ;
+    loop:fromState loop:Sense ;
+    loop:toState loop:Refused ;
+    loop:transitionGuard "sense_refused" ;
+    loop:requiresReceipt "true"^^xsd:boolean ;
+    loop:requiresRedWitness "false"^^xsd:boolean ;
+    loop:consumesReplanBudget "false"^^xsd:boolean .
+
 loop:T_IngestToValidate
     a loop:Transition , owl:NamedIndividual ;
     rdfs:label "Ingest -> Validate"@en ;
@@ -424,6 +436,18 @@ loop:T_IngestToValidate
     loop:fromState loop:Ingest ;
     loop:toState loop:Validate ;
     loop:transitionGuard "payload_normalized" ;
+    loop:requiresReceipt "true"^^xsd:boolean ;
+    loop:requiresRedWitness "false"^^xsd:boolean ;
+    loop:consumesReplanBudget "false"^^xsd:boolean .
+
+loop:T_IngestToRollback
+    a loop:Transition , owl:NamedIndividual ;
+    rdfs:label "Ingest -> Rollback"@en ;
+    rdfs:comment "Trigger compensating rollback from Ingest on abort or partial input failure."@en ;
+    loop:transitionCode "T_INGEST_ROLLBACK" ;
+    loop:fromState loop:Ingest ;
+    loop:toState loop:Rollback ;
+    loop:transitionGuard "ingest_aborted" ;
     loop:requiresReceipt "true"^^xsd:boolean ;
     loop:requiresRedWitness "false"^^xsd:boolean ;
     loop:consumesReplanBudget "false"^^xsd:boolean .
@@ -448,6 +472,18 @@ loop:T_ValidateToMutate
     loop:fromState loop:Validate ;
     loop:toState loop:Mutate ;
     loop:transitionGuard "preconditions_satisfied_and_wip_available" ;
+    loop:requiresReceipt "true"^^xsd:boolean ;
+    loop:requiresRedWitness "false"^^xsd:boolean ;
+    loop:consumesReplanBudget "false"^^xsd:boolean .
+
+loop:T_ValidateToRollback
+    a loop:Transition , owl:NamedIndividual ;
+    rdfs:label "Validate -> Rollback"@en ;
+    rdfs:comment "Trigger compensating rollback when validation requires state restoration."@en ;
+    loop:transitionCode "T_VALIDATE_ROLLBACK" ;
+    loop:fromState loop:Validate ;
+    loop:toState loop:Rollback ;
+    loop:transitionGuard "validation_rollback" ;
     loop:requiresReceipt "true"^^xsd:boolean ;
     loop:requiresRedWitness "false"^^xsd:boolean ;
     loop:consumesReplanBudget "false"^^xsd:boolean .
@@ -488,6 +524,18 @@ loop:T_MutateToRollback
     loop:requiresRedWitness "false"^^xsd:boolean ;
     loop:consumesReplanBudget "false"^^xsd:boolean .
 
+loop:T_MutateToRefused
+    a loop:Transition , owl:NamedIndividual ;
+    rdfs:label "Mutate -> Refused"@en ;
+    rdfs:comment "Fail closed when a mutation violates an invariant or guard."@en ;
+    loop:transitionCode "T_MUTATE_REFUSED" ;
+    loop:fromState loop:Mutate ;
+    loop:toState loop:Refused ;
+    loop:transitionGuard "mutation_refused" ;
+    loop:requiresReceipt "true"^^xsd:boolean ;
+    loop:requiresRedWitness "false"^^xsd:boolean ;
+    loop:consumesReplanBudget "false"^^xsd:boolean .
+
 loop:T_VerifyToCommit
     a loop:Transition , owl:NamedIndividual ;
     rdfs:label "Verify -> Commit"@en ;
@@ -512,17 +560,65 @@ loop:T_VerifyToRollback
     loop:requiresRedWitness "false"^^xsd:boolean ;
     loop:consumesReplanBudget "false"^^xsd:boolean .
 
-loop:T_RollbackToSense
+loop:T_VerifyToMutate
     a loop:Transition , owl:NamedIndividual ;
-    rdfs:label "Rollback -> Sense"@en ;
-    rdfs:comment "Replan from Sense after rollback succeeds and ReplanBudget remains positive."@en ;
-    loop:transitionCode "T_ROLLBACK_SENSE" ;
-    loop:fromState loop:Rollback ;
-    loop:toState loop:Sense ;
-    loop:transitionGuard "rollback_complete_and_replan_budget_positive" ;
+    rdfs:label "Verify -> Mutate"@en ;
+    rdfs:comment "Replan directly from Verify to Mutate while ReplanBudget remains positive."@en ;
+    loop:transitionCode "T_VERIFY_MUTATE" ;
+    loop:fromState loop:Verify ;
+    loop:toState loop:Mutate ;
+    loop:transitionGuard "replan_budget_positive" ;
     loop:requiresReceipt "true"^^xsd:boolean ;
     loop:requiresRedWitness "false"^^xsd:boolean ;
     loop:consumesReplanBudget "true"^^xsd:boolean .
+
+loop:T_VerifyToRefused
+    a loop:Transition , owl:NamedIndividual ;
+    rdfs:label "Verify -> Refused"@en ;
+    rdfs:comment "Fail closed when verification fails or ReplanBudget is exhausted."@en ;
+    loop:transitionCode "T_VERIFY_REFUSED" ;
+    loop:fromState loop:Verify ;
+    loop:toState loop:Refused ;
+    loop:transitionGuard "verification_refused" ;
+    loop:requiresReceipt "true"^^xsd:boolean ;
+    loop:requiresRedWitness "false"^^xsd:boolean ;
+    loop:consumesReplanBudget "false"^^xsd:boolean .
+
+loop:T_CommitToSense
+    a loop:Transition , owl:NamedIndividual ;
+    rdfs:label "Commit -> Sense"@en ;
+    rdfs:comment "Begin next cycle from Sense after Commit, resetting replan_depth to 0."@en ;
+    loop:transitionCode "T_COMMIT_SENSE" ;
+    loop:fromState loop:Commit ;
+    loop:toState loop:Sense ;
+    loop:transitionGuard "cycle_reset" ;
+    loop:requiresReceipt "true"^^xsd:boolean ;
+    loop:requiresRedWitness "false"^^xsd:boolean ;
+    loop:consumesReplanBudget "false"^^xsd:boolean .
+
+loop:T_RollbackToSense
+    a loop:Transition , owl:NamedIndividual ;
+    rdfs:label "Rollback -> Sense"@en ;
+    rdfs:comment "Return to Sense after rollback, restoring last_committed_digest and resetting replan_depth to 0."@en ;
+    loop:transitionCode "T_ROLLBACK_SENSE" ;
+    loop:fromState loop:Rollback ;
+    loop:toState loop:Sense ;
+    loop:transitionGuard "rollback_complete" ;
+    loop:requiresReceipt "true"^^xsd:boolean ;
+    loop:requiresRedWitness "false"^^xsd:boolean ;
+    loop:consumesReplanBudget "false"^^xsd:boolean .
+
+loop:T_RefusedToSense
+    a loop:Transition , owl:NamedIndividual ;
+    rdfs:label "Refused -> Sense"@en ;
+    rdfs:comment "Return to Sense after Refused, resetting replan_depth to 0."@en ;
+    loop:transitionCode "T_REFUSED_SENSE" ;
+    loop:fromState loop:Refused ;
+    loop:toState loop:Sense ;
+    loop:transitionGuard "cycle_reset" ;
+    loop:requiresReceipt "true"^^xsd:boolean ;
+    loop:requiresRedWitness "false"^^xsd:boolean ;
+    loop:consumesReplanBudget "false"^^xsd:boolean .
 
 loop:T_RollbackToRefused
     a loop:Transition , owl:NamedIndividual ;

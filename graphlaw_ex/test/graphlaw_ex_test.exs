@@ -35,11 +35,11 @@ defmodule GraphlawExTest do
     test "loads the artifact, admits an honest order and surfaces engine refusals", %{
       wasm_path: wasm_path
     } do
-      start_supervised!({GraphlawEx, wasm_path: wasm_path, expected_sha256: :unpinned})
+      start_supervised!({GraphlawEx, wasm_path: wasm_path, expected_sha512: :unpinned})
       assert GraphlawEx.Host.available?(GraphlawEx)
 
       {:ok, info} = GraphlawEx.Host.info(GraphlawEx)
-      assert byte_size(info.wasm_sha256) == 64
+      assert info.wasm_sha512 =~ ~r/\Asha512:[0-9a-f]{128}\z/
 
       assert {:ok, %{"ok" => true} = response} =
                GraphlawEx.admit(Jason.encode!(@honest_request))
@@ -61,7 +61,7 @@ defmodule GraphlawExTest do
     test "a payload that is not valid UTF-8 is refused before the engine", %{
       wasm_path: wasm_path
     } do
-      start_supervised!({GraphlawEx, wasm_path: wasm_path, expected_sha256: :unpinned})
+      start_supervised!({GraphlawEx, wasm_path: wasm_path, expected_sha512: :unpinned})
 
       assert {:error, %{code: :invalid_encoding}} = GraphlawEx.admit(<<0xFF, 0xFE, "op">>)
     end
@@ -75,20 +75,22 @@ defmodule GraphlawExTest do
       assert {:error, {:wasm_load_failed, _path, :enoent}} =
                GraphlawEx.start_link(
                  wasm_path: "/nonexistent/graphlaw.wasm",
-                 expected_sha256: :unpinned,
+                 expected_sha512: :unpinned,
                  name: GraphlawEx
                )
 
       # The fail-closed digest precondition runs before the spawn.
+      wrong_pin = "sha512:" <> String.duplicate("ab", 64)
+
       assert {:error, {:wasm_digest_mismatch, %{expected: expected, actual: actual}}} =
                GraphlawEx.start_link(
                  wasm_path: wasm_path,
-                 expected_sha256: String.duplicate("ab", 32),
+                 expected_sha512: wrong_pin,
                  name: GraphlawEx
                )
 
-      assert expected == String.duplicate("ab", 32)
-      assert actual =~ ~r/\A[0-9a-f]{64}\z/
+      assert expected == wrong_pin
+      assert actual =~ ~r/\Asha512:[0-9a-f]{128}\z/
     end
 
     @tag :wasm
@@ -98,7 +100,7 @@ defmodule GraphlawExTest do
       # The unit property is courted in GraphlawEx.ABITest; here the real
       # engine must answer repeatedly through the same path (the old positive
       # guard hung on it).
-      start_supervised!({GraphlawEx, wasm_path: wasm_path, expected_sha256: :unpinned})
+      start_supervised!({GraphlawEx, wasm_path: wasm_path, expected_sha512: :unpinned})
 
       for _ <- 1..5 do
         assert {:ok, %{"ok" => true}} = GraphlawEx.admit(Jason.encode!(@honest_request))
@@ -113,14 +115,14 @@ defmodule GraphlawExTest do
       GraphlawEx.EngineLoad.purge_cache()
 
       # No wasm_path opt: WasmConfig falls through env/app-config to the
-      # vendored artifact, whose sha256 must match the MANIFEST pin.
+      # vendored artifact, whose sha512 must match the MANIFEST pin.
       refute System.get_env("GRAPHLAW_WASM_PATH")
 
       start_supervised!(GraphlawEx)
       assert GraphlawEx.Host.available?(GraphlawEx)
 
       {:ok, info} = GraphlawEx.Host.info(GraphlawEx)
-      assert info.wasm_sha256 == GraphlawEx.WasmConfig.pinned_sha256()
+      assert info.wasm_sha512 == GraphlawEx.WasmConfig.pinned_sha512()
     end
   end
 
@@ -128,7 +130,7 @@ defmodule GraphlawExTest do
     @tag :wasm
     test "routes to the shortest mailbox over the real engine", %{wasm_path: wasm_path} do
       start_supervised!(
-        {GraphlawEx.Pool, size: 1, wasm_path: wasm_path, expected_sha256: :unpinned}
+        {GraphlawEx.Pool, size: 1, wasm_path: wasm_path, expected_sha512: :unpinned}
       )
 
       assert GraphlawEx.Pool.members() |> length() == 1
@@ -136,8 +138,8 @@ defmodule GraphlawExTest do
 
       assert {:ok, %{"ok" => true}} = GraphlawEx.Pool.request(@honest_request)
 
-      assert {:ok, %{wasm_sha256: sha}} = GraphlawEx.Pool.info()
-      assert byte_size(sha) == 64
+      assert {:ok, %{wasm_sha512: sha}} = GraphlawEx.Pool.info()
+      assert sha =~ ~r/\Asha512:[0-9a-f]{128}\z/
     end
 
     test "with no member started, request is a typed refusal" do

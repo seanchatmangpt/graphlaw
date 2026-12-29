@@ -24,7 +24,7 @@ defmodule GraphlawEx.Safety.GraphSafetyTest do
 
   setup_all do
     if @engine? do
-      start_supervised!({GraphlawEx, wasm_path: @wasm_path, expected_sha256: :unpinned})
+      start_supervised!({GraphlawEx, wasm_path: @wasm_path, expected_sha512: :unpinned})
       :ok
     else
       flunk("graph safety court: wasm artifact not found at #{@wasm_path}")

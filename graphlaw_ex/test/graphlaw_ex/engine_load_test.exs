@@ -56,7 +56,9 @@ defmodule GraphlawEx.EngineLoadTest do
       # Garbage bytes that could never compile, with a pin that does not match
       # them: the refusal must be the PIN refusal, not the compile failure.
       assert {:error, %Refusal{code: :wasm_digest_mismatch} = refusal} =
-               EngineLoad.admit(<<1, 2, 3>>, expected_sha256: String.duplicate("ab", 32))
+               EngineLoad.admit(<<1, 2, 3>>,
+                 expected_sha512: "sha512:" <> String.duplicate("ab", 64)
+               )
 
       assert refusal.details.actual != refusal.details.expected
       refute Map.has_key?(refusal.details, :reason)
@@ -67,19 +69,19 @@ defmodule GraphlawEx.EngineLoadTest do
       # pin check passes and compilation is reached, whose failure is a
       # different, typed code.
       bytes = <<1, 2, 3>>
-      digest = :crypto.hash(:sha256, bytes) |> Base.encode16(case: :lower)
+      digest = "sha512:" <> (:crypto.hash(:sha512, bytes) |> Base.encode16(case: :lower))
 
       assert {:error, %Refusal{code: :invalid_json}} =
-               EngineLoad.admit(bytes, expected_sha256: digest)
+               EngineLoad.admit(bytes, expected_sha512: digest)
 
       # And a wrong pin on the same bytes is still the pin refusal, not compile.
       assert {:error, %Refusal{code: :wasm_digest_mismatch}} =
-               EngineLoad.admit(bytes, expected_sha256: String.duplicate("cd", 32))
+               EngineLoad.admit(bytes, expected_sha512: "sha512:" <> String.duplicate("cd", 64))
     end
 
     test "the import allowlist is judged before exports: a foreign import surfaces the import refusal" do
       assert {:error, %Refusal{code: :wasm_import_surface_mismatch} = refusal} =
-               EngineLoad.admit(@foreign_import, expected_sha256: :unpinned)
+               EngineLoad.admit(@foreign_import, expected_sha512: :unpinned)
 
       # Module "x" is not the closed wasi module, so the MODULE check refuses
       # it first; the per-function list stays empty for a foreign module.
@@ -90,7 +92,7 @@ defmodule GraphlawEx.EngineLoadTest do
 
     test "required exports are judged: an import-clean module without gl_alloc/gl_call/gl_free/memory refuses" do
       assert {:error, %Refusal{code: :wasm_import_surface_mismatch} = refusal} =
-               EngineLoad.admit(@no_exports, expected_sha256: :unpinned)
+               EngineLoad.admit(@no_exports, expected_sha512: :unpinned)
 
       assert refusal.details.missing == ["gl_alloc", "gl_call", "gl_free", "memory"]
       assert refusal.details.required == ["gl_alloc", "gl_call", "gl_free", "memory"]
@@ -128,20 +130,20 @@ defmodule GraphlawEx.EngineLoadCacheTest do
     test "only an admitted module is cached, and the real artifact round-trips the cache" do
       path = GraphlawEx.TestEngine.engine_path!()
       bytes = File.read!(path)
-      digest = :crypto.hash(:sha256, bytes) |> Base.encode16(case: :lower)
+      digest = "sha512:" <> (:crypto.hash(:sha512, bytes) |> Base.encode16(case: :lower))
 
       EngineLoad.purge_cache()
       refute EngineLoad.cached?(digest, false)
 
-      assert {:ok, admitted} = EngineLoad.admit(bytes, expected_sha256: :unpinned, fuel?: false)
-      assert admitted.wasm_sha256 == digest
+      assert {:ok, admitted} = EngineLoad.admit(bytes, expected_sha512: :unpinned, fuel?: false)
+      assert admitted.wasm_sha512 == digest
 
       assert EngineLoad.cached?(digest, false)
       assert EngineLoad.purge_cache() == :ok
       refute EngineLoad.cached?(digest, false)
 
       # And a pinned admit of the REAL bytes admits too (the pin matches).
-      assert {:ok, _} = EngineLoad.admit(bytes, expected_sha256: digest)
+      assert {:ok, _} = EngineLoad.admit(bytes, expected_sha512: digest)
     end
   end
 end

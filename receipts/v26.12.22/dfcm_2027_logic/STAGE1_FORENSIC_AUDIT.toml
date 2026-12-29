@@ -1,0 +1,37 @@
+[receipt_meta]
+wave = "STAGE1"
+release_tag = "v26.12.22"
+wire_calver = "0x2612_2100"
+seal_type = "SHA-512-CHAIN-PHASE0"
+verdict = "WAVE_SEALED_PASS"
+ga_eligible = false
+pushed = false
+next_wave_started = false
+pre_head_sha = "d9263098cb71104e94e6916ff4ea474bbd423611"
+post_head_sha = "d9263098cb71104e94e6916ff4ea474bbd423611"
+registry_entry_count = 210
+pos_passed = "10/10"
+rw_passed = "1/1"
+anti_cheat_scan = "PASS"
+manifest_seal_check = "SKIPPED"
+sha512_digest = "28f9a71885d8d3f2392d7257eb092988173729dd0972bba5770646646eb4b2642c5da334d181be67933cc6e293dd40b024d5c8505dcfb15fc8ceb76762104629"
+
+[stage1_repos]
+ash_a2a = { status = "[VERIFIED ON DISK]", head = "0156e0defedb", dirty = 461, beams = 18556, so = 7 }
+ash_graphlaw = { status = "[VERIFIED ON DISK]", head = "68bbd88107cb", dirty = 74, beams = 2439, so = 1 }
+ash_pplan = { status = "[VERIFIED ON DISK]", head = "6ef66d8edf43", dirty = 50, beams = 13086, so = 8 }
+graphlaw = { status = "[PARTIAL / IN PROGRESS]", head = "d9263098cb71", dirty = 107, rel_bins = 0 }
+planlaw = { status = "[PRESENT - NOT EXECUTED]", head = "8369f589ae17", dirty = 56, rel_bins = 0 }
+ggen = { status = "[CONFLICTING / DRIFTED]", head = "863c312e22a8", dirty = 338, rel_bins = 0, broken_workspace_edge = "ggen/Cargo.toml -> crates/ggen-yawl" }
+sjira = { status = "[VERIFIED ON DISK]", head = "7d109d7e422b", dirty = 46, refusal_registry_valid_hex = 210 }
+tai = { status = "[VERIFIED ON DISK]", head = "34ed71f213ec", dirty = 2, beams = 2167, so = 0 }
+affidavit = { status = "[PRESENT - NOT EXECUTED]", head = "ea6a77212c35", dirty = 60, rel_bins = 0 }
+smalt = { status = "[VERIFIED ON DISK]", head = "c0951ca8e668", dirty = 400, beams = 5311, so = 6 }
+
+[ggen_audit]
+cargo_bin_ggen = { path = "/Users/sac/.cargo/bin/ggen", executable = true }
+local_bin_ggen = { path = "/Users/sac/.local/bin/ggen", executable = true }
+homebrew_bin_ggen = { path = "/opt/homebrew/bin/ggen", executable = true }
+repo_release_ggen = { path = "/Users/sac/ggen/target/release/ggen", executable = false }
+yawl_workspace_edge_broken = true
+w0_hygiene_required = true

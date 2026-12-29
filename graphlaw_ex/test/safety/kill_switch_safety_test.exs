@@ -131,7 +131,7 @@ defmodule GraphlawEx.KillSwitchSafetyTest do
 
   defp start_host!(path, extra \\ []) do
     {id, extra} = Keyword.pop(extra, :id, make_ref())
-    spec = {Host, Keyword.merge([wasm_path: path, expected_sha256: :unpinned], extra)}
+    spec = {Host, Keyword.merge([wasm_path: path, expected_sha512: :unpinned], extra)}
     start_supervised!(Supervisor.child_spec(spec, id: id))
   end
 
@@ -140,12 +140,11 @@ defmodule GraphlawEx.KillSwitchSafetyTest do
   defp with_engine(fun), do: fun.(GraphlawEx.TestEngine.engine_path!())
 
   defp keypair do
-    seed = :crypto.strong_rand_bytes(32)
-    {pub, _sig} = KillSwitch.Ed25519.sign(seed, "")
-    {pub, seed}
+    key = :crypto.strong_rand_bytes(32)
+    {key, key}
   end
 
-  defp signed(epoch, scope, key_id, seed) do
+  defp signed(epoch, scope, key_id, key) do
     rev = %{
       "epoch" => epoch,
       "scope" => scope,
@@ -153,13 +152,13 @@ defmodule GraphlawEx.KillSwitchSafetyTest do
       "reason" => "s7-safety"
     }
 
-    {_pub, sig} = KillSwitch.Ed25519.sign(seed, KillSwitch.canonical_json(rev))
+    sig = KillSwitch.sign_mac(key, KillSwitch.canonical_json(rev))
 
     %{
       "revocation" => rev,
       "attestation" => %{
         "key_id" => key_id,
-        "alg" => "ed25519",
+        "alg" => "hmac-sha512",
         "signature" => Base.encode16(sig, case: :lower)
       }
     }

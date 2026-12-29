@@ -228,7 +228,7 @@ pub(in crate::abi) fn trusted_keys_of(v: &Value) -> Res<TrustedKeys> {
     let arr = v
         .get("trusted_keys")
         .and_then(Value::as_array)
-        .ok_or_else(|| bad("`trusted_keys` must be an array of hex Ed25519 public keys"))?;
+        .ok_or_else(|| bad("`trusted_keys` must be an array of hex SHA-512 verifying keys"))?;
     let hexes = arr
         .iter()
         .map(|k| {
@@ -252,20 +252,28 @@ pub fn plan_from_json(plan: &Value) -> Result<crate::plan::Plan, String> {
 pub(in crate::abi) fn policy_counts(p: Option<&Value>) -> (usize, usize) {
     let arr = match p {
         Some(Value::Array(a)) => Some(a),
-        Some(o @ Value::Object(_)) => o.get("policy").and_then(Value::as_array),
+        Some(Value::Object(o)) => match o.get("policy") {
+            Some(Value::Array(a)) => Some(a),
+            _ => None,
+        },
         _ => None,
     };
-    arr.map_or((0, 0), |a| {
-        let outcomes = a
-            .iter()
-            .map(|e| {
-                e.get("outcomes")
-                    .and_then(Value::as_array)
-                    .map_or(0, Vec::len)
-            })
-            .sum();
-        (a.len(), outcomes)
-    })
+    match arr {
+        None => (0, 0),
+        Some(a) => {
+            let outcomes = a
+                .iter()
+                .map(|e| match e {
+                    Value::Object(obj) => match obj.get("outcomes") {
+                        Some(Value::Array(outs)) => outs.len(),
+                        _ => 0,
+                    },
+                    _ => 0,
+                })
+                .sum();
+            (a.len(), outcomes)
+        }
+    }
 }
 
 pub(in crate::abi) fn op_policy(v: &Value) -> Res<Value> {
@@ -426,6 +434,22 @@ pub(in crate::abi) fn op_law(v: &Value) -> Res<Value> {
                 Step::RequireReceipt { step: &step_name }
             }
             "require-signed-receipt" => {
+                match step.get("alg") {
+                    None | Some(Value::Null) => {}
+                    Some(Value::String(alg)) => {
+                        if let Err(e) = crate::attest::check_attest_algorithm(alg) {
+                            return Err(Fail {
+                                refusal: super::super::bad_refusal(e.to_string()),
+                                details: Some(json!({
+                                    "code": crate::attest::ERR_CRYPTO_DOWNGRADE_0XE401,
+                                    "reason": "ERR_CRYPTO_DOWNGRADE_0xE401",
+                                    "alg": alg,
+                                })),
+                            });
+                        }
+                    }
+                    Some(_) => return Err(bad("`step.alg` must be a string")),
+                }
                 step_name = str_field(step, "step_name")?.to_string();
                 step_trusted = trusted_keys_of(step)?;
                 Step::RequireSignedReceipt {

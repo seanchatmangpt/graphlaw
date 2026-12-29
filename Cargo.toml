@@ -1,7 +1,7 @@
 [package]
 autoexamples = false
 name = "graphlaw"
-version = "26.12.18"
+version = "26.12.29"
 edition = "2024"
 rust-version = "1.98"
 authors = ["Sean Chatman"]
@@ -44,30 +44,24 @@ name = "graphlaw"
 path = "src/lib.rs"
 
 [dependencies]
-# The purrdf family comes from crates.io (5.1.0). The Notation3 engine is vendored
+# The purrdf family comes from local workspace ../purrdf/crates/* (5.1.5). The Notation3 engine is vendored
 # at src/n3_engine (origin: purrdf crates/n3 @2223f89, incl. the P01 proof-checker
 # hardening) because purrdf 5.x no longer ships purrdf::n3; the direct deps below
 # (purrdf-lex, purrdf-hash, hashbrown, num-bigint, num-traits, regex) are what it needs.
-purrdf = "5.1.0"
-purrdf-columnar = "5.1.0"
-purrdf-core = "5.1.0"
-purrdf-lex = "5.1.0"
-purrdf-hash = "5.1.0"
+purrdf = { path = "../purrdf/crates/purrdf" }
+purrdf-columnar = { path = "../purrdf/crates/columnar" }
+purrdf-core = { path = "../purrdf/crates/rdf-core" }
+purrdf-lex = { path = "../purrdf/crates/lex" }
+purrdf-hash = { path = "../purrdf/crates/hash" }
 hashbrown = { version = "0.17", default-features = false }
 num-bigint = "0.4"
 num-traits = "0.2"
 # SECURITY (supply-chain note): sha2 0.10.9 remains in the tree via
-# wasmtime-environ/cranelift-codegen (dev-dep family) and ed25519-dalek 2.2.0
-# (sha2 = "0.10", exact-pinned per GOALS.md invariant 3); the purrdf family
-# (crates.io 5.1.0) hashes with first-party purrdf-hash and signs with first-party
-# purrdf-ed25519; it depends on neither sha2 nor ed25519-dalek.
-# graphlaw hashes directly with `sha2 = "0.10"` (`Sha512`); the transitive
-# sha2 pins also come in via wasmtime/ed25519-dalek.
-# Revisit if wasmtime or ed25519-dalek publishes sha2-0.11-compatible releases.
+# wasmtime-environ/cranelift-codegen (dev-dep family); graphlaw hashes
+# directly with `sha2 = "0.10"` (`Sha512`) for PccfV2 768 B seals and
+# HMAC-SHA-512 attestation integrity (`ed25519-dalek` removed; classical
+# Ed25519 fails closed with `0xE401`).
 # Verified via: cargo tree -i sha2@0.10.9
-# Ed25519 receipt/lease attestations (BSD-3-Clause). Exact pin per GOALS.md invariant 3;
-# already resolved in Cargo.lock via purrdf. No RNG: keys come from caller-supplied seeds.
-ed25519-dalek = { version = "=2.2.0", default-features = false, features = ["std"] }
 # Receipt-chain family (src/receipt_chain.rs): SHA-512[..32] frame/chain hashing,
 # hex hash fields, serde wire shapes. The OcelCausalFrame primitives
 # (99-byte to_hash_bytes packing + SHA-512[..32] chain rule) are ported verbatim

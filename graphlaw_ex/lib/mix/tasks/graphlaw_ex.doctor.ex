@@ -16,7 +16,7 @@ defmodule Mix.Tasks.GraphlawEx.Doctor do
     * library version
     * `config :graphlaw_ex` validity (`GraphlawEx.Config.validate/0`)
     * resolved engine artifact path (exists, size)
-    * sha256 pin present in `MANIFEST.json`, and the artifact matches it
+    * sha512 pin present in `MANIFEST.json`, and the artifact matches it
     * sha512 pin present (ABI v2), and the artifact matches it
     * the engine boots (pin, import surface, required exports)
     * a canonical round trip (`GraphlawEx.Capability.Graph.canonicalize/1`)
@@ -83,27 +83,13 @@ defmodule Mix.Tasks.GraphlawEx.Doctor do
   defp pins_and_engine(path) do
     case File.read(path) do
       {:ok, bytes} ->
-        [sha256_check(bytes), sha512_check(bytes, path), engine_check(bytes)]
+        [sha512_check(bytes, path), engine_check(bytes)]
 
       {:error, _} ->
         [
-          line(:fail, "sha256 pin", "skipped: artifact unreadable; run mix graphlaw_ex.fetch"),
           line(:fail, "sha512 pin", "skipped: artifact unreadable; run mix graphlaw_ex.fetch"),
           line(:fail, "engine load", "skipped: artifact unreadable; run mix graphlaw_ex.fetch")
         ]
-    end
-  end
-
-  defp sha256_check(bytes) do
-    case WasmConfig.pinned_sha256() do
-      nil ->
-        line(:fail, "sha256 pin", "missing or invalid artifact.sha256 in MANIFEST.json")
-
-      pin ->
-        case :crypto.hash(:sha256, bytes) |> Base.encode16(case: :lower) do
-          ^pin -> line(:ok, "sha256 pin", pin)
-          actual -> line(:fail, "sha256 pin", "mismatch: expected #{pin}, actual #{actual}")
-        end
     end
   end
 
@@ -129,7 +115,7 @@ defmodule Mix.Tasks.GraphlawEx.Doctor do
   defp engine_check(bytes) do
     case EngineLoad.admit(bytes) do
       {:ok, admitted} ->
-        line(:ok, "engine load", "admitted sha256 #{admitted.wasm_sha256}")
+        line(:ok, "engine load", "admitted sha512 #{admitted.wasm_sha512}")
 
       {:error, refusal} ->
         line(:fail, "engine load", "#{inspect(refusal.code)}: #{refusal.message}")
@@ -166,7 +152,7 @@ defmodule Mix.Tasks.GraphlawEx.Doctor do
     case GraphlawEx.Host.start_link(
            name: nil,
            wasm_path: path,
-           expected_sha256: WasmConfig.expected_sha256()
+           expected_sha512: WasmConfig.expected_sha512()
          ) do
       {:ok, host} ->
         try do

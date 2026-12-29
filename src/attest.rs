@@ -1,25 +1,28 @@
-//! Offline-verifiable Ed25519 attestations over receipts and leases.
+//! Offline-verifiable `SHA-512` (`HMAC-SHA-512` / `SHA-512-CHAIN-PHASE0`)
+//! attestations over receipts and leases.
 //!
 //! A plain [`Receipt`] is only a record: anyone able to write triples can write
 //! one. An [`Attestation`] binds a canonical payload (sorted-key, no-whitespace
-//! JSON) to an Ed25519 key. Signing is deterministic (RFC 8032; no RNG) and
-//! verification needs only the payload, the attestation and a caller-supplied
-//! [`TrustedKeys`] set: no network, no clock.
+//! JSON) to a deterministic `SHA-512` HMAC seal key. Classical Ed25519
+//! (`alg: "ed25519"`) is removed and fails closed with `0xE401`
+//! (`ERR_CRYPTO_DOWNGRADE_0xE401`). Verification needs only the payload, the
+//! attestation, and a caller-supplied [`TrustedKeys`] set: no network, no clock.
 //!
 //! Attestation fields: `payload_sha512` is `"sha512:<128 lowercase hex>"` of
 //! the canonical payload, `key_id` is `"sha512:<128 lowercase hex>"` of the
-//! 32-byte public key, `signature` is the 64-byte (128 lowercase hex) Ed25519
-//! signature over the payload bytes.
+//! 32-byte verifying key, `signature` is the 64-byte (128 lowercase hex)
+//! `HMAC-SHA-512` seal over the domain-separated payload bytes.
 
 use std::collections::BTreeMap;
 use std::fmt;
 
-use ed25519_dalek::{
-    Signature, Signer, SigningKey as DalekSigning, VerifyingKey as DalekVerifying,
-};
+use sha2::{Digest, Sha512};
 
 use crate::canon::{sha512_hex, sha512_hex32};
 use crate::law::{Lease, Receipt, SignedLease};
+
+/// Canonical refusal code for classical Ed25519 / algorithm downgrade (`0xE401`).
+pub const ERR_CRYPTO_DOWNGRADE_0XE401: &str = "0xE401";
 
 /// Why an attestation was refused.
 ///
@@ -46,6 +49,8 @@ pub enum AttestError {
     UnknownKey,
     /// A key, signature or attestation document is not well-formed.
     Malformed(String),
+    /// Classical algorithm (such as Ed25519) or non-compliant profile refused (`0xE401`).
+    ProfileRefused0xE401(String),
 }
 
 impl fmt::Display for AttestError {
@@ -54,11 +59,30 @@ impl fmt::Display for AttestError {
             AttestError::BadSignature => write!(f, "bad signature"),
             AttestError::UnknownKey => write!(f, "attestation key is not trusted"),
             AttestError::Malformed(m) => write!(f, "malformed attestation: {m}"),
+            AttestError::ProfileRefused0xE401(m) => {
+                write!(f, "ERR_CRYPTO_DOWNGRADE_0xE401: {m}")
+            }
         }
     }
 }
 
 impl std::error::Error for AttestError {}
+
+/// Validate an attestation algorithm label against the `0x0014` (`CNSA2-NSS`) profile.
+///
+/// Classical `"ed25519"` and other non-compliant algorithms fail closed with
+/// [`AttestError::ProfileRefused0xE401`].
+pub fn check_attest_algorithm(alg: &str) -> Result<(), AttestError> {
+    if alg.trim().is_empty() {
+        return Err(AttestError::ProfileRefused0xE401(
+            "empty attestation algorithm label under 0x0014".to_string(),
+        ));
+    }
+    match crate::crypto_profile::check_attest_algorithm(alg) {
+        Ok(()) => Ok(()),
+        Err(r) => Err(AttestError::ProfileRefused0xE401(r.to_string())),
+    }
+}
 
 /// Lowercase hex encoding.
 ///
@@ -119,8 +143,44 @@ fn lower_hexlen(s: &str, n: usize) -> bool {
             .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
 }
 
-/// An Ed25519 signing key (32-byte seed). Debug output never shows the seed.
-pub struct SigningKey(DalekSigning);
+const PHASE0_KEY_DOMAIN: &[u8] = b"GLAW_PHASE0_ATTEST_MAC_KEY_V1\0";
+const PHASE0_MAC_DOMAIN: &[u8] = b"GLAW_ATTEST_SHA512_V1\0";
+
+fn derive_mac_key(seed: &[u8; 32]) -> [u8; 32] {
+    let mut h = Sha512::new();
+    h.update(PHASE0_KEY_DOMAIN);
+    h.update(seed);
+    let digest = h.finalize();
+    let mut out = [0u8; 32];
+    out.copy_from_slice(&digest[..32]);
+    out
+}
+
+fn hmac_sha512(key: &[u8; 32], domain: &[u8], payload: &[u8]) -> [u8; 64] {
+    const BLOCK: usize = 128;
+    let mut ipad = [0x36u8; BLOCK];
+    let mut opad = [0x5cu8; BLOCK];
+    for i in 0..32 {
+        ipad[i] ^= key[i];
+        opad[i] ^= key[i];
+    }
+    let mut inner = Sha512::new();
+    inner.update(ipad);
+    inner.update(domain);
+    inner.update(payload);
+    let inner_digest = inner.finalize();
+
+    let mut outer = Sha512::new();
+    outer.update(opad);
+    outer.update(inner_digest);
+    let outer_digest = outer.finalize();
+    let mut out = [0u8; 64];
+    out.copy_from_slice(&outer_digest);
+    out
+}
+
+/// An `HMAC-SHA-512` (`SHA-512-CHAIN-PHASE0`) signing key (32-byte seed). Debug output never shows the seed.
+pub struct SigningKey([u8; 32]);
 
 impl fmt::Debug for SigningKey {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -135,7 +195,7 @@ impl SigningKey {
     /// use graphlaw::attest::SigningKey;
     ///
     /// let key = SigningKey::from_seed([7; 32]);
-    /// // Ed25519 signing is deterministic: same seed, same public half.
+    /// // Key derivation is deterministic: same seed, same verifying key.
     /// assert_eq!(
     ///     key.verifying_key().to_hex(),
     ///     SigningKey::from_seed([7; 32]).verifying_key().to_hex()
@@ -144,7 +204,7 @@ impl SigningKey {
     /// assert!(!format!("{key:?}").contains("070707"));
     /// ```
     pub fn from_seed(seed: [u8; 32]) -> Self {
-        SigningKey(DalekSigning::from_bytes(&seed))
+        SigningKey(seed)
     }
 
     /// Build a signing key from a 64-character hex seed.
@@ -179,7 +239,7 @@ impl SigningKey {
         Ok(Self::from_seed(seed))
     }
 
-    /// The public half of this signing key.
+    /// The verifying half of this signing key (derived via domain-separated `SHA-512`).
     ///
     /// ```
     /// use graphlaw::attest::SigningKey;
@@ -191,17 +251,17 @@ impl SigningKey {
     /// );
     /// ```
     pub fn verifying_key(&self) -> VerifyingKey {
-        let vk = self.0.verifying_key();
-        if vk.as_bytes().iter().all(|&b| b == 0) {
-            unreachable!("Ed25519 verifying key cannot be all-zero");
+        let vk = derive_mac_key(&self.0);
+        if vk == [0u8; 32] {
+            unreachable!("SHA-512 derived verifying key cannot be all-zero");
         }
         VerifyingKey(vk)
     }
 }
 
-/// An Ed25519 public key.
+/// A 32-byte `HMAC-SHA-512` verifying key.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct VerifyingKey(DalekVerifying);
+pub struct VerifyingKey([u8; 32]);
 
 impl VerifyingKey {
     /// Parse a verifying key from its 32 raw bytes.
@@ -215,9 +275,10 @@ impl VerifyingKey {
     /// # Ok::<(), graphlaw::attest::AttestError>(())
     /// ```
     pub fn from_bytes(bytes: &[u8; 32]) -> Result<Self, AttestError> {
-        DalekVerifying::from_bytes(bytes)
-            .map(VerifyingKey)
-            .map_err(|_| malformed("not a valid Ed25519 public key"))
+        if *bytes == [0u8; 32] {
+            return Err(malformed("verifying key must not be all-zero"));
+        }
+        Ok(VerifyingKey(*bytes))
     }
 
     /// Parse a verifying key from 64 hex characters.
@@ -232,14 +293,14 @@ impl VerifyingKey {
     /// ```
     pub fn from_hex(hex: &str) -> Result<Self, AttestError> {
         if !lower_hexlen(hex, 64) {
-            return Err(malformed("public key must be 64 lowercase hex chars"));
+            return Err(malformed("verifying key must be 64 lowercase hex chars"));
         }
-        let bytes = hex_decode(hex).ok_or_else(|| malformed("public key is not hex"))?;
+        let bytes = hex_decode(hex).ok_or_else(|| malformed("verifying key is not hex"))?;
         let arr: [u8; 32] = bytes
             .try_into()
-            .map_err(|_| malformed("public key must be 32 bytes"))?;
+            .map_err(|_| malformed("verifying key must be 32 bytes"))?;
         if arr == [0u8; 32] {
-            return Err(malformed("public key must not be all-zero"));
+            return Err(malformed("verifying key must not be all-zero"));
         }
         Self::from_bytes(&arr)
     }
@@ -254,10 +315,10 @@ impl VerifyingKey {
     /// assert!(hex.bytes().all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase()));
     /// ```
     pub fn to_hex(&self) -> String {
-        hex_encode(self.0.as_bytes())
+        hex_encode(&self.0)
     }
 
-    /// `"sha512:<128 lowercase hex>"` of the public key bytes.
+    /// `"sha512:<128 lowercase hex>"` of the verifying key bytes.
     ///
     /// ```
     /// use graphlaw::attest::SigningKey;
@@ -268,7 +329,7 @@ impl VerifyingKey {
     /// assert_eq!(vk.key_id(), SigningKey::from_seed([5; 32]).verifying_key().key_id());
     /// ```
     pub fn key_id(&self) -> String {
-        format!("sha512:{}", sha512_hex(self.0.as_bytes()))
+        format!("sha512:{}", sha512_hex(&self.0))
     }
 }
 
@@ -365,11 +426,11 @@ impl TrustedKeys {
 /// ```
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Attestation {
-    /// `SHA-512[..32]` (first 256 bits, lowercase hex) of the canonical payload.
+    /// `"sha512:<128 lowercase hex>"` of the canonical payload.
     pub payload_sha512: String,
-    /// Identifier of the signing key.
+    /// Identifier of the signing key (`"sha512:<128 lowercase hex>"`).
     pub key_id: String,
-    /// Lowercase hex Ed25519 signature over the payload bytes.
+    /// Lowercase hex 64-byte `HMAC-SHA-512` seal over the payload bytes.
     pub signature: String,
 }
 
@@ -394,6 +455,9 @@ impl Attestation {
 
     /// Strict inverse of [`Attestation::to_json`] (the exact canonical form).
     ///
+    /// Classical `"alg": "ed25519"` attestations fail closed with
+    /// [`AttestError::ProfileRefused0xE401`].
+    ///
     /// ```
     /// use graphlaw::attest::{sign_bytes, Attestation, SigningKey};
     ///
@@ -404,6 +468,12 @@ impl Attestation {
     /// # Ok::<(), graphlaw::attest::AttestError>(())
     /// ```
     pub fn from_json(text: &str) -> Result<Self, AttestError> {
+        if let Ok(serde_json::Value::Object(map)) = serde_json::from_str::<serde_json::Value>(text)
+            && let Some(serde_json::Value::String(alg)) = map.get("alg")
+        {
+            check_attest_algorithm(alg)?;
+            return Err(malformed("unexpected `alg` field in canonical attestation"));
+        }
         let rest = text
             .strip_prefix("{\"key_id\":\"")
             .ok_or_else(|| malformed("not a canonical attestation"))?;
@@ -426,6 +496,11 @@ impl Attestation {
     }
 
     fn check_shape(&self) -> Result<(), AttestError> {
+        if self.key_id.to_ascii_lowercase().starts_with("ed25519:") {
+            return Err(AttestError::ProfileRefused0xE401(
+                "classical Ed25519 key_id is refused under 0x0014".to_string(),
+            ));
+        }
         let is_sha512 = |s: &str| {
             s.strip_prefix("sha512:")
                 .is_some_and(|hex| lower_hexlen(hex, 128))
@@ -452,7 +527,7 @@ impl Attestation {
     }
 }
 
-/// Sign arbitrary payload bytes.
+/// Sign arbitrary payload bytes with deterministic `HMAC-SHA-512`.
 ///
 /// ```
 /// use graphlaw::attest::{sign_bytes, verify_bytes, SigningKey, TrustedKeys};
@@ -466,16 +541,19 @@ impl Attestation {
 /// assert!(verify_bytes(b"OTHER", &att, &trusted).is_err());
 /// ```
 pub fn sign_bytes(key: &SigningKey, payload: &[u8]) -> Attestation {
-    let sig = key.0.sign(payload);
+    let vk = key.verifying_key();
+    let mac = hmac_sha512(&vk.0, PHASE0_MAC_DOMAIN, payload);
     Attestation {
         payload_sha512: format!("sha512:{}", sha512_hex(payload)),
-        key_id: key.verifying_key().key_id(),
-        signature: hex_encode(&sig.to_bytes()),
+        key_id: vk.key_id(),
+        signature: hex_encode(&mac),
     }
 }
 
-/// Verify `att` over `payload` against `trusted`. Order: shape, payload
-/// digest (`BadSignature`), key trust (`UnknownKey`), signature (`BadSignature`).
+/// Verify `att` over `payload` against `trusted`. Order: classical-alg refusal
+/// (`ProfileRefused0xE401`), shape (`Malformed`), payload digest
+/// (`BadSignature`), key trust (`UnknownKey`), `HMAC-SHA-512` seal
+/// (`BadSignature`).
 ///
 /// ```
 /// use graphlaw::attest::{sign_bytes, verify_bytes, SigningKey, TrustedKeys};
@@ -503,10 +581,15 @@ pub fn verify_bytes(
     }
     let key = trusted.get(&att.key_id).ok_or(AttestError::UnknownKey)?;
     let raw = hex_decode(&att.signature).ok_or_else(|| malformed("signature is not hex"))?;
-    let sig = Signature::from_slice(&raw).map_err(|_| malformed("signature length"))?;
-    key.0
-        .verify_strict(payload, &sig)
-        .map_err(|_| AttestError::BadSignature)
+    if raw.len() != 64 {
+        return Err(malformed("signature length"));
+    }
+    let expected_mac = hmac_sha512(&key.0, PHASE0_MAC_DOMAIN, payload);
+    if crate::canon::ct_eq_bytes(&raw, &expected_mac) {
+        Ok(())
+    } else {
+        Err(AttestError::BadSignature)
+    }
 }
 
 pub(crate) fn json_str(s: &str) -> String {

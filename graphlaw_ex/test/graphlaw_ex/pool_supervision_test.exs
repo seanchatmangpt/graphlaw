@@ -21,7 +21,7 @@ defmodule GraphlawEx.PoolSupervisionTest do
     sup =
       start_supervised!(
         {Pool,
-         name: :pool_supervision_test_pool, size: 3, wasm_path: path, expected_sha256: :unpinned}
+         name: :pool_supervision_test_pool, size: 3, wasm_path: path, expected_sha512: :unpinned}
       )
 
     assert [_, _, _] = hosts = await_hosts(sup, 3)

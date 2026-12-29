@@ -3,8 +3,8 @@
 //!
 //! Writes a real admitted-plan receipt store exactly like
 //! `tests/verify_cli.rs::fixture` — real `Plan::admit`, real `ReceiptStore`
-//! with Ed25519-signed receipts — into a directory pytest chooses, and prints
-//! the trusted public key hex as the last stdout line.
+//! with SHA-512 attested receipts — into a directory pytest chooses, and prints
+//! the trusted verifying key hex as the last stdout line.
 //!
 //! Run: cargo run --example blackbox_fixture -- <outdir>
 //! Exit 0 on success, 1 on any fixture fault (never a partial fixture with

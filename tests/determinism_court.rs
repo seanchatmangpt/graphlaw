@@ -36,7 +36,7 @@
 //!    child computes a PURE-LIBRARY payload (no engine, no ambient state):
 //!    `admitted_statement_hash` + `receipt_v2` with empty arms + a 3-record
 //!    chain carrying 16 const `object_ids` + an attest `receipt_payload`
-//!    rider (deterministic Ed25519). All 3 children must print byte-identical
+//!    rider (deterministic `HMAC-SHA-512`). All 3 children must print byte-identical
 //!    payloads AND equal the in-process recomputation.
 //! 5. **Chain clock duality** — a 5-record ledger stamped by `FixedClock(42)`
 //!    built twice yields byte-identical JSONL and validates ok; the
@@ -290,7 +290,7 @@ fn pure_lib_payload(param_tag: &str) -> PureLibPayload {
     }
     let chain_head = prev;
 
-    // (d) attest rider: canonical payload + deterministic Ed25519 signature.
+    // (d) attest rider: canonical payload + deterministic HMAC-SHA-512 seal.
     let fields = ReceiptFields {
         parent: "urn:p04:parent",
         child: "urn:p04:child",

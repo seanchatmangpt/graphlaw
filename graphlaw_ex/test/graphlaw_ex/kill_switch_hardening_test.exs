@@ -22,7 +22,7 @@ defmodule GraphlawEx.KillSwitchHardeningTest do
     File.mkdir_p!(dir)
     path = Path.join(dir, "kill_switch.json")
     seed = :crypto.strong_rand_bytes(32)
-    {pub, _} = KillSwitch.Ed25519.sign(seed, "")
+    pub = seed
 
     keys = [:kill_switch_path, :trusted_keys, :kill_switch_propagate]
     prev = for k <- keys, do: {k, Application.fetch_env(:graphlaw_ex, k)}
@@ -128,7 +128,7 @@ defmodule GraphlawEx.KillSwitchHardeningTest do
     assert_receive {:propagated, ^d}, 1_000
   end
 
-  defp pub_of(seed), do: elem(KillSwitch.Ed25519.sign(seed, ""), 0)
+  defp pub_of(seed), do: seed
 
   defp doc(epoch, scope, seed) do
     rev = %{
@@ -138,13 +138,13 @@ defmodule GraphlawEx.KillSwitchHardeningTest do
       "reason" => "art14-order-2026-10-28"
     }
 
-    {_pub, sig} = KillSwitch.Ed25519.sign(seed, KillSwitch.canonical_json(rev))
+    sig = KillSwitch.sign_mac(seed, KillSwitch.canonical_json(rev))
 
     %{
       "revocation" => rev,
       "attestation" => %{
         "key_id" => @key_id,
-        "alg" => "ed25519",
+        "alg" => "hmac-sha512",
         "signature" => Base.encode16(sig, case: :lower)
       }
     }

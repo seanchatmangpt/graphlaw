@@ -26,7 +26,7 @@
 //! This court witnesses DETERMINISM and REPLAY agreement between two
 //! verifier instances in one process. It does NOT witness non-repudiation
 //! against an adversarial party: there are no signatures, no network, no
-//! adversary. The Σ_PQC / Ed25519 signature layers (`sign_bytes` /
+//! adversary. The `HMAC-SHA-512` / `PccfV2` integrity layers (`sign_bytes` /
 //! `sign_receipt` over the receipt payload, `src/attest.rs`) are SQLRDF-13
 //! follow-ups and are deliberately out of scope here. The negative twin
 //! proves the two-node hash is a real function of `P_params` (a mutated

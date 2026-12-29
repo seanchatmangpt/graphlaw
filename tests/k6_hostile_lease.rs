@@ -3,7 +3,7 @@
 //! (concede) or demonstrates a bypass (file:line cited in the lane report).
 //!
 //! Real frozen surface: `graphlaw::abi::call_json` on the host ABI, real
-//! Ed25519 keys, real state transitions. No mocks. Read-only vs src/.
+//! `HMAC-SHA-512` keys, real state transitions. No mocks. Read-only vs src/.
 
 use serde_json::{Value, json};
 
@@ -13,16 +13,16 @@ fn call(v: Value) -> Value {
 
 fn refusal_of(r: &Value) -> (String, String) {
     assert_eq!(r["ok"], false, "{r}");
-    (
-        r["error"]["details"]["code"]
-            .as_str()
-            .unwrap_or("")
-            .to_string(),
-        r["error"]["details"]["reason"]
-            .as_str()
-            .unwrap_or("")
-            .to_string(),
-    )
+    let code = match &r["error"]["details"]["code"] {
+        Value::String(s) => s.clone(),
+        other => panic!("unexpected non-string refusal field `code`: {other} in {r}"),
+    };
+    let reason = match &r["error"]["details"]["reason"] {
+        Value::String(s) => s.clone(),
+        Value::Null => String::new(),
+        other => panic!("unexpected non-string refusal field `reason`: {other} in {r}"),
+    };
+    (code, reason)
 }
 
 fn data() -> Value {
@@ -304,7 +304,12 @@ fn a4_step_scoped_to_other_step_is_out_of_scope() {
     );
     // And the first step's work must NOT have leaked into a receipt stream
     // that reports success: the whole request errors.
-    let _ = r2["error"]["message"].as_str().unwrap_or("");
+    assert!(
+        r2["error"]["message"]
+            .as_str()
+            .is_some_and(|m| !m.is_empty()),
+        "expected non-empty error.message in {r2}"
+    );
 }
 
 // ---------------------------------------------------------------------------

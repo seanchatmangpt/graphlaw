@@ -25,7 +25,7 @@ defmodule GraphlawEx.Safety.WasiLockdownTest do
     if File.regular?(@wasm_path) do
       host =
         start_link_supervised!(
-          {Host, wasm_path: @wasm_path, expected_sha256: :unpinned, name: nil}
+          {Host, wasm_path: @wasm_path, expected_sha512: :unpinned, name: nil}
         )
 
       sentinel =
@@ -58,9 +58,13 @@ defmodule GraphlawEx.Safety.WasiLockdownTest do
             {:error, %GraphlawEx.Error{} = refusal} -> refusal
           end
 
-        # Typed, and the refusal carries the allowlist reason, not an OS error.
+        # Typed, and the refusal carries the allowlist or feature-isolation reason, not an OS error.
         text = inspect(error, limit: :infinity, printable_limit: :infinity)
-        assert text =~ "GRAPHLAW_ATTACH_ROOTS" or text =~ "REFUSED"
+
+        assert text =~ "GRAPHLAW_ATTACH_ROOTS" or
+                 text =~ "REFUSED" or
+                 text =~ "duckdb op requires feature duckdb"
+
         refute text =~ "enoent"
         refute text =~ "No such file"
       end

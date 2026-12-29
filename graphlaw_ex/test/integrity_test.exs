@@ -71,20 +71,16 @@ defmodule GraphlawEx.IntegrityTest do
 
     manifest = priv |> Path.join("MANIFEST.json") |> File.read!() |> Jason.decode!()
     m_sha512 = manifest["artifact"]["sha512"]
-    m_sha256 = manifest["artifact"]["sha256"]
 
     assert is_binary(m_sha512) and Regex.match?(~r/\Asha512:[0-9a-f]{128}\z/, m_sha512)
-    assert is_binary(m_sha256) and byte_size(m_sha256) == 64
+    refute Map.has_key?(manifest["artifact"], "sha256")
 
     sha512_sidecar = Path.join(priv, "graphlaw.wasm.sha512")
-    sha_sidecar = Path.join(priv, "graphlaw.wasm.sha256")
 
-    for {path, expected} <- [{sha512_sidecar, m_sha512}, {sha_sidecar, m_sha256}] do
-      if File.regular?(path) do
-        assert sidecar_pin(path) == expected
-      else
-        missing("no integrity sidecar at #{path}")
-      end
+    if File.regular?(sha512_sidecar) do
+      assert sidecar_pin(sha512_sidecar) == m_sha512
+    else
+      missing("no integrity sidecar at #{sha512_sidecar}")
     end
 
     rows =
@@ -142,7 +138,10 @@ defmodule GraphlawEx.IntegrityTest do
     if System.get_env("GRAPHLAW_REQUIRE_ENGINE") == "1" do
       flunk("[MISSING-ARTIFACT] integrity court: #{reason}. A missing artifact is not a pass.")
     else
-      IO.puts("[SKIP] integrity court: #{reason} (GRAPHLAW_REQUIRE_ENGINE=1 makes this a failure)")
+      IO.puts(
+        "[SKIP] integrity court: #{reason} (GRAPHLAW_REQUIRE_ENGINE=1 makes this a failure)"
+      )
+
       :skipped
     end
   end

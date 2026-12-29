@@ -85,7 +85,7 @@ defmodule GraphlawEx.CapabilitySmokeTest do
     end)
 
     if @wasm_present do
-      start_supervised!({GraphlawEx, wasm_path: @wasm_path, expected_sha256: :unpinned})
+      start_supervised!({GraphlawEx, wasm_path: @wasm_path, expected_sha512: :unpinned})
       assert GraphlawEx.Host.available?(GraphlawEx)
       :ok
     else
@@ -139,6 +139,7 @@ defmodule GraphlawEx.CapabilitySmokeTest do
     assert Enum.uniq(Enum.sort(authorities)) == [
              "frozen-duckdb",
              "purrdf",
+             "purrdf-columnar",
              "purrdf::datalog",
              "purrdf::entail",
              "purrdf::n3",

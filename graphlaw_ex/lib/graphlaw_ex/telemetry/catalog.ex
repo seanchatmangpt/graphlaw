@@ -13,10 +13,10 @@ defmodule GraphlawEx.Telemetry.Catalog do
   ## Per-key `redactAs`
 
     * `:plain` - declared non-sensitive; only atoms, numbers and short strings
-      pass (long binaries become `%{bytes:, sha256:}`; pids, refs and
+      pass (long binaries become `%{bytes:, sha512:}`; pids, refs and
       containers become `:redacted`).
     * `:span_context` - the span reference; refs pass, anything else is `:redacted`.
-    * `:digest` - sensitive; the value collapses to `%{bytes:, sha256:}` (binary),
+    * `:digest` - sensitive; the value collapses to `%{bytes:, sha512:}` (binary),
       `nil`, or `:redacted`.
     * `:server` - atoms and pids pass; everything else is `:redacted`.
     * `:reason`, `:stacktrace` - structural keys with dedicated handling.
@@ -68,7 +68,7 @@ defmodule GraphlawEx.Telemetry.Catalog do
     code: :plain,
     kind: :plain,
     source_digest: :plain,
-    wasm_sha256: :plain,
+    wasm_sha512: :plain,
     duration: :plain,
     system_time: :plain,
     monotonic_time: :plain,
@@ -121,7 +121,7 @@ defmodule GraphlawEx.Telemetry.Catalog do
       event: [:graphlaw_ex, :engine, :admit],
       description: "The wasm engine load receipt.",
       measurements: [],
-      metadata: [:outcome, :code, :wasm_sha256],
+      metadata: [:outcome, :code, :wasm_sha512],
       level: :debug
     },
     %{
@@ -149,7 +149,7 @@ defmodule GraphlawEx.Telemetry.Catalog do
       event: [:graphlaw_ex, :host, :recycle],
       description: "The wasm instance was recycled.",
       measurements: [:count],
-      metadata: [:reason, :wasm_sha256],
+      metadata: [:reason, :wasm_sha512],
       level: :debug
     },
     %{

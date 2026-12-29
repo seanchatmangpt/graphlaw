@@ -4,7 +4,6 @@ defmodule GraphlawEx.KillSwitchDigestTest do
   use ExUnit.Case, async: false
 
   alias GraphlawEx.KillSwitch
-  alias GraphlawEx.KillSwitch.Ed25519
 
   @seed :binary.copy(<<7>>, 32)
   @digest "sha512:" <> String.duplicate("ab", 64)
@@ -13,19 +12,18 @@ defmodule GraphlawEx.KillSwitchDigestTest do
   setup do
     :ok = KillSwitch.reset()
     on_exit(fn -> KillSwitch.reset() end)
-    {public, _sig} = Ed25519.sign(@seed, "x")
-    %{keys: %{"ops" => Base.encode16(public, case: :lower)}}
+    %{keys: %{"ops" => Base.encode16(@seed, case: :lower)}}
   end
 
   defp signed_doc(scope, epoch) do
     rev = %{"epoch" => epoch, "scope" => scope, "issued_unix" => 1, "reason" => "t"}
-    {_pub, sig} = Ed25519.sign(@seed, KillSwitch.canonical_json(rev))
+    sig = KillSwitch.sign_mac(@seed, KillSwitch.canonical_json(rev))
 
     %{
       "revocation" => rev,
       "attestation" => %{
         "key_id" => "ops",
-        "alg" => "ed25519",
+        "alg" => "hmac-sha512",
         "signature" => Base.encode16(sig, case: :lower)
       }
     }

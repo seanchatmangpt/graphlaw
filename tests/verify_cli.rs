@@ -1,5 +1,5 @@
 //! The real `graphlaw-verify` binary against real plans, real receipt stores and
-//! real Ed25519 keys. One command, no network: ADMITTED (0) or REFUSED (1).
+//! real `HMAC-SHA-512` keys. One command, no network: ADMITTED (0) or REFUSED (1).
 #![cfg(feature = "abi")]
 
 use std::fs;

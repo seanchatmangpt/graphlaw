@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://graphlaw.dev/contracts/loop-0xauto-v26.12.19.schema.json",
   "title": "LOOP-0xAUTO v26.12.19 Receipt & Chain Schema",
-  "description": "Canonical JSON Schema (Draft 2020-12) defining LoopReceipt and LoopChain for the LOOP-0xAUTO v26.12.19 fail-closed autonomous execution loop. Enforces single-WIP trunk discipline (wip_active <= 1, wip_ceiling == 1), 64-hex digest chaining (prev_digest -> state_digest), bounded state transitions, and non-negative replan_depth.",
+  "description": "Canonical JSON Schema (Draft 2020-12) defining LoopReceipt and LoopChain for the LOOP-0xAUTO v26.12.19 fail-closed autonomous execution loop. Enforces single-WIP trunk discipline (wip_active <= 1, wip_ceiling == 1), full 64-byte SHA-512 digest chaining (prev_digest -> state_digest), bounded state transitions, and non-negative replan_depth.",
   "oneOf": [
     {
       "$ref": "#/$defs/LoopReceipt"
@@ -12,12 +12,12 @@
     }
   ],
   "$defs": {
-    "HexDigest32": {
+    "Sha512Digest64": {
       "type": "string",
-      "pattern": "^[0-9a-f]{64}$",
-      "minLength": 64,
-      "maxLength": 64,
-      "description": "Lowercase hexadecimal encoding of a 32-byte digest (64 hex characters)."
+      "pattern": "^(?:[0-9a-f]{128}|sha512:[0-9a-f]{128}|ni:///sha-512;[A-Za-z0-9_-]{86})$",
+      "minLength": 100,
+      "maxLength": 135,
+      "description": "Full 64-byte SHA-512 digest encoded as 128 lowercase hex characters, optional 'sha512:' prefix, or RFC 6920 'ni:///sha-512;' base64url URI."
     },
     "LoopState": {
       "type": "string",
@@ -74,12 +74,12 @@
           "description": "Current LOOP-0xAUTO state recorded by this receipt."
         },
         "prev_digest": {
-          "$ref": "#/$defs/HexDigest32",
-          "description": "64-hex digest of the immediately preceding receipt state (or zero/genesis digest when seq == 0)."
+          "$ref": "#/$defs/Sha512Digest64",
+          "description": "Full 64-byte SHA-512 digest of the immediately preceding receipt state (or zero/genesis digest when seq == 0, or last_committed_digest on Rollback -> Sense)."
         },
         "state_digest": {
-          "$ref": "#/$defs/HexDigest32",
-          "description": "64-hex digest attesting the state snapshot at this receipt."
+          "$ref": "#/$defs/Sha512Digest64",
+          "description": "Full 64-byte SHA-512 digest attesting the state snapshot at this receipt."
         },
         "replan_depth": {
           "type": "integer",
@@ -144,12 +144,12 @@
           "description": "Hard trunk WIP ceiling for the chain; always 1 under LOOP-0xAUTO v26.12.19."
         },
         "genesis_digest": {
-          "$ref": "#/$defs/HexDigest32",
-          "description": "Optional 64-hex genesis digest anchoring receipts[0].prev_digest."
+          "$ref": "#/$defs/Sha512Digest64",
+          "description": "Optional full 64-byte SHA-512 genesis digest anchoring receipts[0].prev_digest."
         },
         "head_digest": {
-          "$ref": "#/$defs/HexDigest32",
-          "description": "Optional 64-hex digest matching the final receipt's state_digest."
+          "$ref": "#/$defs/Sha512Digest64",
+          "description": "Optional full 64-byte SHA-512 digest matching the final receipt's state_digest."
         },
         "receipts": {
           "type": "array",

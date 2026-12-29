@@ -2,12 +2,12 @@
 //!
 //! Enforces a fail-closed lifecycle over eight states with a hard WIP ceiling
 //! of `1`, monotonic `(epoch, seq)` progression, bounded `Verify -> Mutate`
-//! replanning, SHA-512 (truncated 32-byte) receipt chaining, and constant-time
+//! replanning, full 64-byte SHA-512 receipt chaining, and constant-time
 //! digest verification via [`crate::canon`].
 
 use std::fmt;
 
-use crate::canon::{ct_eq_bytes, sha512_32};
+use crate::canon::{ct_eq_bytes, sha512_bytes};
 
 /// Domain separation prefix included in every [`LoopReceipt`] digest.
 const DIGEST_DOMAIN: &[u8] = b"LOOP-0xAUTO\0v26.12.19\0";
@@ -120,9 +120,9 @@ pub struct LoopReceipt {
     /// Destination state entered by this receipt.
     pub state: LoopState,
     /// Previous anchor digest (`prev.state_digest`, or `last_committed_digest` on `Rollback -> Sense`).
-    pub prev_digest: [u8; 32],
-    /// Truncated 32-byte SHA-512 digest binding receipt metadata and payload.
-    pub state_digest: [u8; 32],
+    pub prev_digest: [u8; 64],
+    /// Full 64-byte SHA-512 digest binding receipt metadata and payload.
+    pub state_digest: [u8; 64],
     /// Current replan depth at the time this receipt was issued.
     pub replan_depth: u32,
     /// Active WIP count recorded for this transition.
@@ -130,12 +130,12 @@ pub struct LoopReceipt {
 }
 
 impl LoopReceipt {
-    /// Compute the deterministic 32-byte truncated SHA-512 digest over this
+    /// Compute the deterministic 64-byte SHA-512 digest over this
     /// receipt's metadata (excluding `state_digest`) and `payload`.
-    pub fn compute_digest(&self, payload: &[u8]) -> [u8; 32] {
+    pub fn compute_digest(&self, payload: &[u8]) -> [u8; 64] {
         let state_bytes = self.state.as_str().as_bytes();
         let mut buf = Vec::with_capacity(
-            DIGEST_DOMAIN.len() + 8 + 8 + state_bytes.len() + 1 + 32 + 4 + 8 + 8 + payload.len(),
+            DIGEST_DOMAIN.len() + 8 + 8 + state_bytes.len() + 1 + 64 + 4 + 8 + 8 + payload.len(),
         );
         buf.extend_from_slice(DIGEST_DOMAIN);
         buf.extend_from_slice(&self.epoch.to_le_bytes());
@@ -147,11 +147,14 @@ impl LoopReceipt {
         buf.extend_from_slice(&(self.wip_active as u64).to_le_bytes());
         buf.extend_from_slice(&(payload.len() as u64).to_le_bytes());
         buf.extend_from_slice(payload);
-        sha512_32(&buf)
+        sha512_bytes(&buf)
     }
 
-    /// Verify `self.state_digest` against `payload` in constant time.
+    /// Verify `self.state_digest` is non-zero and matches `payload` in constant time.
     pub fn verify_digest(&self, payload: &[u8]) -> bool {
+        if ct_eq_bytes(&self.state_digest, &[0u8; 64]) {
+            return false;
+        }
         let expected = self.compute_digest(payload);
         if ct_eq_bytes(&self.state_digest, &expected) {
             true
@@ -166,7 +169,7 @@ impl LoopReceipt {
 pub struct LoopEngine {
     max_replan_depth: u32,
     state: LoopState,
-    last_committed_digest: [u8; 32],
+    last_committed_digest: [u8; 64],
     epoch: u64,
     seq: u64,
     replan_depth: u32,
@@ -183,7 +186,7 @@ impl LoopEngine {
         Self {
             max_replan_depth,
             state: LoopState::Sense,
-            last_committed_digest: [0u8; 32],
+            last_committed_digest: [0u8; 64],
             epoch: 0,
             seq: 0,
             replan_depth: 0,
@@ -203,7 +206,7 @@ impl LoopEngine {
     }
 
     /// Digest of the most recent [`LoopState::Commit`] receipt (or zero before first commit).
-    pub fn last_committed_digest(&self) -> [u8; 32] {
+    pub fn last_committed_digest(&self) -> [u8; 64] {
         self.last_committed_digest
     }
 
@@ -276,7 +279,7 @@ impl LoopEngine {
         } else if let Some(last) = self.history.last() {
             last.state_digest
         } else {
-            [0u8; 32]
+            [0u8; 64]
         };
 
         let mut receipt = LoopReceipt {
@@ -284,7 +287,7 @@ impl LoopEngine {
             seq,
             state: next,
             prev_digest,
-            state_digest: [0u8; 32],
+            state_digest: [0u8; 64],
             replan_depth: next_replan_depth,
             wip_active,
         };
@@ -333,7 +336,7 @@ fn is_valid_transition(from: LoopState, to: LoopState) -> bool {
 }
 
 /// Verify structural integrity of a [`LoopReceipt`] chain:
-/// WIP ceiling, genesis anchor (`prev_digest == [0u8; 32]`), non-zero `state_digest`,
+/// WIP ceiling, genesis anchor (`prev_digest == [0u8; 64]`), non-zero `state_digest`,
 /// legal state transitions, strict `(epoch, seq)` monotonicity,
 /// and hash linkage (including `last_committed_digest` restoration on `Rollback -> Sense`).
 pub fn verify_chain(receipts: &[LoopReceipt]) -> Result<(), LoopError> {
@@ -345,8 +348,8 @@ pub fn verify_chain(receipts: &[LoopReceipt]) -> Result<(), LoopError> {
             active: first.wip_active,
         });
     }
-    if !ct_eq_bytes(&first.prev_digest, &[0u8; 32])
-        || ct_eq_bytes(&first.state_digest, &[0u8; 32])
+    if !ct_eq_bytes(&first.prev_digest, &[0u8; 64])
+        || ct_eq_bytes(&first.state_digest, &[0u8; 64])
     {
         return Err(LoopError::ChainBroken);
     }
@@ -354,7 +357,7 @@ pub fn verify_chain(receipts: &[LoopReceipt]) -> Result<(), LoopError> {
     let mut last_committed_digest = if first.state == LoopState::Commit {
         first.state_digest
     } else {
-        [0u8; 32]
+        [0u8; 64]
     };
 
     for pair in receipts.windows(2) {
@@ -382,7 +385,7 @@ pub fn verify_chain(receipts: &[LoopReceipt]) -> Result<(), LoopError> {
             prev.state_digest
         };
         if !ct_eq_bytes(&curr.prev_digest, &expected_prev)
-            || ct_eq_bytes(&curr.state_digest, &[0u8; 32])
+            || ct_eq_bytes(&curr.state_digest, &[0u8; 64])
         {
             return Err(LoopError::ChainBroken);
         }
@@ -538,6 +541,13 @@ mod tests {
         let mut tampered = engine.history().to_vec();
         tampered[1].state_digest[0] ^= 0xFF;
         assert_eq!(verify_chain(&tampered), Err(LoopError::ChainBroken));
+
+        // Upper-half byte tamper (byte 63 of 64) must also fail closed, proving
+        // full 64-byte SHA-512 width rather than 32-byte truncation.
+        let mut upper_tamper = engine.history().to_vec();
+        upper_tamper[1].state_digest[63] ^= 0x01;
+        assert!(!upper_tamper[1].verify_digest(b"v"));
+        assert_eq!(verify_chain(&upper_tamper), Err(LoopError::ChainBroken));
     }
 
     #[test]
@@ -561,11 +571,20 @@ mod tests {
         engine.step(LoopState::Validate, 1, 2, 1, b"v").unwrap();
 
         let mut zero_first = engine.history().to_vec();
-        zero_first[0].state_digest = [0u8; 32];
+        zero_first[0].state_digest = [0u8; 64];
         assert_eq!(verify_chain(&zero_first), Err(LoopError::ChainBroken));
 
         let mut zero_tail = engine.history().to_vec();
-        zero_tail[1].state_digest = [0u8; 32];
+        zero_tail[1].state_digest = [0u8; 64];
         assert_eq!(verify_chain(&zero_tail), Err(LoopError::ChainBroken));
+    }
+
+    #[test]
+    fn digest_is_full_64_byte_sha512() {
+        let mut engine = LoopEngine::new(1);
+        let r = engine.step(LoopState::Ingest, 1, 1, 1, b"payload").unwrap();
+        assert_eq!(r.state_digest.len(), 64);
+        assert_eq!(hex::encode(r.state_digest).len(), 128);
+        assert_ne!(r.state_digest[32..], [0u8; 32]);
     }
 }

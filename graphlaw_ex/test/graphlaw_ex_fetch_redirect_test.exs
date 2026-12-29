@@ -11,7 +11,9 @@ defmodule GraphlawExFetchRedirectTest do
   # Minimal raw HTTP/1.1 server on 127.0.0.1: serves `handler.(n)` (the raw
   # response for the n-th connection), then closes each connection.
   defp serve(handler) do
-    {:ok, lsock} = :gen_tcp.listen(0, [:binary, active: false, reuseaddr: true, ip: {127, 0, 0, 1}])
+    {:ok, lsock} =
+      :gen_tcp.listen(0, [:binary, active: false, reuseaddr: true, ip: {127, 0, 0, 1}])
+
     {:ok, port} = :inet.port(lsock)
     pid = spawn_link(fn -> accept_loop(lsock, handler, 0) end)
 
@@ -49,7 +51,8 @@ defmodule GraphlawExFetchRedirectTest do
   end
 
   defp redirect(location),
-    do: "HTTP/1.1 302 Found\r\nLocation: #{location}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+    do:
+      "HTTP/1.1 302 Found\r\nLocation: #{location}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
 
   defp ok(body),
     do:
@@ -143,10 +146,11 @@ defmodule GraphlawExFetchRedirectTest do
     end
 
     test "relative redirect to an allowed loopback target is followed" do
-      port = serve(fn
-        0 -> redirect("/final")
-        _ -> ok("done")
-      end)
+      port =
+        serve(fn
+          0 -> redirect("/final")
+          _ -> ok("done")
+        end)
 
       assert {:ok, "done"} =
                Fetch.fetch_with("http://127.0.0.1:#{port}/a",

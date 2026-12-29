@@ -5,7 +5,7 @@ defmodule GraphlawEx.KillSwitchServerTest do
   @moduledoc """
   Courts for the durable kill-switch owner: install persists, a restart restores
   the trip, a tampered store refuses start, concurrent installs serialize.
-  Real files in a tmp dir, real Ed25519 signatures, no doubles.
+  Real files in a tmp dir, real HMAC-SHA-512 signatures, no doubles.
   """
   use ExUnit.Case, async: false
 
@@ -20,7 +20,7 @@ defmodule GraphlawEx.KillSwitchServerTest do
     path = Path.join(dir, "kill_switch.json")
 
     seed = :crypto.strong_rand_bytes(32)
-    {pub, _} = KillSwitch.Ed25519.sign(seed, "")
+    pub = seed
 
     prev =
       for k <- [:kill_switch_path, :trusted_keys], do: {k, Application.fetch_env(:graphlaw_ex, k)}
@@ -132,13 +132,13 @@ defmodule GraphlawEx.KillSwitchServerTest do
       "reason" => "art14-order-2026-10-28"
     }
 
-    {_pub, sig} = KillSwitch.Ed25519.sign(seed, KillSwitch.canonical_json(rev))
+    sig = KillSwitch.sign_mac(seed, KillSwitch.canonical_json(rev))
 
     %{
       "revocation" => rev,
       "attestation" => %{
         "key_id" => @key_id,
-        "alg" => "ed25519",
+        "alg" => "hmac-sha512",
         "signature" => Base.encode16(sig, case: :lower)
       }
     }

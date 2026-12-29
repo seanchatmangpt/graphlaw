@@ -9,10 +9,10 @@ defmodule GraphlawEx.EngineLoad do
   exists, so a foreign module is refused as a typed `GraphlawEx.Refusal` and
   never crashes a caller through `Wasmex.start_link/1`:
 
-    1. digest pin (`:wasm_digest_mismatch`) when a hex pin is expected: a cheap
-       sha256 comparison that runs BEFORE any untrusted bytes reach the Wasmtime
-       compiler, so a pinned load of a foreign module costs one hash, not a
-       compilation. With `expected_sha256: :unpinned` there is no pin to check.
+    1. digest pin (`:wasm_digest_mismatch`) when a `"sha512:<128 hex>"` pin is expected:
+       a cheap SHA-512 comparison that runs BEFORE any untrusted bytes reach the
+       Wasmtime compiler, so a pinned load of a foreign module costs one hash,
+       not a compilation. With `expected_sha512: :unpinned` there is no pin to check.
     2. import surface: every import must be a function in the manifest's closed
        `wasi_snapshot_preview1` allowlist (`GraphlawEx.WasmConfig.import_allowlist/0`),
        by module, name and type (`:wasm_import_surface_mismatch`)
@@ -23,12 +23,12 @@ defmodule GraphlawEx.EngineLoad do
        which is why the pin and the surface run first)
 
   Only a fully admitted module is cached (via `GraphlawEx.EngineLoad.SingleFlight`,
-  `:persistent_term`, keyed by `{:engine, sha256, fuel?}`, node-local, at most 32
+  `:persistent_term`, keyed by `{:engine, wasm_sha512, fuel?}`, node-local, at most 32
   entries with oldest-first eviction); concurrent cold-start callers for one key
   compile once. `purge_cache/0` drops the cache.
 
   Telemetry: `[:graphlaw_ex, :engine, :admit]` with metadata `outcome`, `code`,
-  `wasm_sha256`; `[:graphlaw_ex, :engine, :compile]` once per actual compile.
+  `wasm_sha512`; `[:graphlaw_ex, :engine, :compile]` once per actual compile.
   """
 
   alias GraphlawEx.EngineLoad.SingleFlight
@@ -42,7 +42,7 @@ defmodule GraphlawEx.EngineLoad do
 
   @typedoc "An admitted engine. `engine`/`module` are handed to the host for instantiation."
   @type admitted :: %{
-          wasm_sha256: String.t(),
+          wasm_sha512: String.t(),
           imports: %{optional(String.t()) => term()},
           exports: %{optional(String.t()) => term()},
           engine: Wasmex.Engine.t(),
@@ -53,25 +53,25 @@ defmodule GraphlawEx.EngineLoad do
   @spec required_exports() :: [String.t()]
   def required_exports, do: @required_exports
 
-  @doc "The pinned engine SHA-256 (`GraphlawEx.WasmConfig.pinned_sha256/0`)."
-  @spec pinned_sha256() :: String.t() | nil
-  def pinned_sha256, do: WasmConfig.pinned_sha256()
+  @doc "The pinned engine SHA-512 (`GraphlawEx.WasmConfig.pinned_sha512/0`)."
+  @spec pinned_sha512() :: String.t() | nil
+  def pinned_sha512, do: WasmConfig.pinned_sha512()
 
   @typedoc "Options for `admit/2`."
-  @type opts :: [expected_sha256: String.t() | :unpinned | nil, fuel?: boolean()]
+  @type opts :: [expected_sha512: String.t() | :unpinned | nil, fuel?: boolean()]
 
   @doc "Compiles and admits `bytes`; see the module doc for the order of checks."
   @spec admit(binary(), opts()) :: {:ok, admitted()} | {:error, Refusal.t()}
   def admit(bytes, opts \\ [])
 
   def admit(bytes, opts) when is_binary(bytes) and is_list(opts) do
-    digest = :crypto.hash(:sha256, bytes) |> Base.encode16(case: :lower)
+    digest = "sha512:" <> (:crypto.hash(:sha512, bytes) |> Base.encode16(case: :lower))
     fuel? = Keyword.get(opts, :fuel?, true)
 
     # The pin is judged per caller BEFORE the flight, so a coalesced waiter
     # with a different pin never inherits the leader's admission.
     result =
-      with :ok <- verify_pin(bytes, digest, opts) do
+      with :ok <- verify_pin(digest, opts) do
         SingleFlight.fetch_or_compile(cache_key(digest, fuel?), fn ->
           compile_and_surface(digest, bytes, fuel?)
         end)
@@ -126,51 +126,68 @@ defmodule GraphlawEx.EngineLoad do
   @spec boot(binary(), keyword()) ::
           {:ok, admitted()} | {:error, {:REFUSED_ARTIFACT_INTEGRITY, map()} | Refusal.t()}
   def boot(bytes, opts \\ []) when is_binary(bytes) do
-    admit(bytes, Keyword.take(opts, [:expected_sha512, :expected_sha256, :fuel?]))
+    admit(bytes, Keyword.take(opts, [:expected_sha512, :fuel?]))
   end
 
   @doc "Drops every cached compiled module."
   @spec purge_cache() :: :ok
   def purge_cache, do: SingleFlight.purge()
 
-  @doc "Whether an admitted module for `{sha256, fuel?}` is cached on this node."
+  @doc "Whether an admitted module for `{wasm_sha512, fuel?}` is cached on this node."
   @spec cached?(String.t(), boolean()) :: boolean()
   def cached?(digest, fuel? \\ true),
     do: SingleFlight.cached(cache_key(digest, fuel?)) != :error
 
   defp cache_key(digest, fuel?), do: {:engine, digest, fuel?}
 
-  defp verify_pin(bytes, sha256_digest, opts) do
-    if Keyword.has_key?(opts, :expected_sha256) do
-      check_digest(sha256_digest, Keyword.fetch!(opts, :expected_sha256))
+  defp verify_pin(digest, opts) do
+    legacy_pin_key =
+      Enum.find(Keyword.keys(opts), fn key ->
+        key != :expected_sha512 and String.starts_with?(Atom.to_string(key), "expected_sha")
+      end)
+
+    if legacy_pin_key do
+      {:error,
+       Refusal.new(
+         :wasm_digest_mismatch,
+         "0xE820: legacy #{legacy_pin_key} option refused; use expected_sha512",
+         %{reason: :invalid_pin, refusal_hex: "0xE820", actual: digest}
+       )}
     else
-      check_sha512(bytes, WasmConfig.expected_sha512(opts))
+      case {Keyword.fetch(opts, :expected_sha512), WasmConfig.expected_sha512(opts)} do
+        {{:ok, val}, nil} when is_binary(val) ->
+          {:error,
+           Refusal.new(
+             :wasm_digest_mismatch,
+             "0xE820: invalid sha512 pin format; expected sha512:<128 lowercase hex>",
+             %{reason: :invalid_pin, refusal_hex: "0xE820", actual: digest}
+           )}
+
+        {_, resolved} ->
+          check_sha512_digest(digest, resolved)
+      end
     end
   end
 
-  defp check_sha512(_bytes, :unpinned), do: :ok
+  defp check_sha512_digest(_digest, :unpinned), do: :ok
 
-  defp check_sha512(bytes, nil) do
-    actual = "sha512:" <> (:crypto.hash(:sha512, bytes) |> Base.encode16(case: :lower))
-
+  defp check_sha512_digest(digest, nil) do
     {:error,
      Refusal.new(
        :wasm_digest_mismatch,
-       "no sha512 pin is configured; pass expected_sha512 or expected_sha512: :unpinned",
-       %{reason: :no_pin, actual: actual}
+       "no valid sha512 pin is configured; pass sha512:<128 hex> or expected_sha512: :unpinned",
+       %{reason: :no_pin, actual: digest}
      )}
   end
 
-  defp check_sha512(bytes, expected) when is_binary(expected) do
-    actual = "sha512:" <> (:crypto.hash(:sha512, bytes) |> Base.encode16(case: :lower))
-
-    if byte_size(actual) == byte_size(expected) and :crypto.hash_equals(actual, expected) do
+  defp check_sha512_digest(digest, expected) when is_binary(expected) do
+    if byte_size(digest) == byte_size(expected) and :crypto.hash_equals(digest, expected) do
       :ok
     else
       {:error,
        Refusal.new(:wasm_digest_mismatch, "engine sha512 does not match the pin", %{
          expected: expected,
-         actual: actual
+         actual: digest
        })}
     end
   end
@@ -181,7 +198,7 @@ defmodule GraphlawEx.EngineLoad do
   # the surface diagnosis is the only check that remains. Only bytes that pass
   # every check are cached.
   defp compile_and_surface(digest, bytes, fuel?) do
-    :telemetry.execute(@compile_event, %{}, %{wasm_sha256: digest, fuel?: fuel?})
+    :telemetry.execute(@compile_event, %{}, %{wasm_sha512: digest, fuel?: fuel?})
 
     with {:ok, engine, module} <- compile(bytes, fuel?),
          imports = Wasmex.Module.imports(module),
@@ -189,7 +206,7 @@ defmodule GraphlawEx.EngineLoad do
          :ok <- check_imports(imports),
          :ok <- check_exports(exports) do
       entry = %{
-        wasm_sha256: digest,
+        wasm_sha512: digest,
         imports: imports,
         exports: exports,
         engine: engine,
@@ -320,29 +337,6 @@ defmodule GraphlawEx.EngineLoad do
     end
   end
 
-  defp check_digest(_digest, :unpinned), do: :ok
-  defp check_digest(digest, digest) when is_binary(digest), do: :ok
-
-  # No pin resolved at all (nil): distinct from a mismatch. The refusal code
-  # table is closed, so the code stays :wasm_digest_mismatch and the typed
-  # `reason: :no_pin` detail (with no `:expected` key) tells the cases apart.
-  defp check_digest(digest, nil) do
-    {:error,
-     Refusal.new(
-       :wasm_digest_mismatch,
-       "no sha256 pin is configured; pass a hex pin or expected_sha256: :unpinned",
-       %{reason: :no_pin, actual: digest}
-     )}
-  end
-
-  defp check_digest(digest, expected) do
-    {:error,
-     Refusal.new(:wasm_digest_mismatch, "engine sha256 does not match the pin", %{
-       expected: expected,
-       actual: digest
-     })}
-  end
-
   defp emit(digest, result) do
     {outcome, code} =
       case result do
@@ -350,6 +344,6 @@ defmodule GraphlawEx.EngineLoad do
         {:error, %Refusal{code: code}} -> {:refused, code}
       end
 
-    :telemetry.execute(@event, %{}, %{outcome: outcome, code: code, wasm_sha256: digest})
+    :telemetry.execute(@event, %{}, %{outcome: outcome, code: code, wasm_sha512: digest})
   end
 end

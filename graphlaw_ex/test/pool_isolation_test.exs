@@ -49,7 +49,7 @@ defmodule GraphlawEx.PoolIsolationTest do
   defp run_storm do
     start_supervised!(
       {Pool,
-       size: @pool_size, wasm_path: @wasm_path, expected_sha256: :unpinned, retry_base_ms: 50}
+       size: @pool_size, wasm_path: @wasm_path, expected_sha512: :unpinned, retry_base_ms: 50}
     )
 
     assert wait_until(&pool_whole?/0), "pool never became whole before the storm"
@@ -155,7 +155,7 @@ defmodule GraphlawEx.PoolIsolationTest do
   test "killed workers are restarted by supervision, leak no slot and no engine" do
     start_supervised!(
       {Pool,
-       size: @pool_size, wasm_path: @wasm_path, expected_sha256: :unpinned, retry_base_ms: 50}
+       size: @pool_size, wasm_path: @wasm_path, expected_sha512: :unpinned, retry_base_ms: 50}
     )
 
     assert wait_until(&pool_whole?/0)
@@ -194,7 +194,7 @@ defmodule GraphlawEx.PoolIsolationTest do
       {Pool,
        size: 2,
        wasm_path: @wasm_path,
-       expected_sha256: :unpinned,
+       expected_sha512: :unpinned,
        retry_base_ms: 50,
        fuel: 10_000,
        timeout_ms: 30_000}
