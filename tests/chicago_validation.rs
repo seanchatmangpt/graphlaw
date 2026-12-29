@@ -788,8 +788,9 @@ fn where_less_delete_refuses_pre_engine_and_database_is_byte_identical() {
     seed(&db);
     let before = readback(&db);
     let err = compile_turtle(refused).expect_err("WHERE-less DELETE must refuse");
+    let msg = err.to_string();
     assert!(
-        err.to_string().contains("MUST carry a WHERE clause"),
+        msg.contains("[REFUSAL-05]") && msg.contains("unbounded mutation refused"),
         "{err}"
     );
     assert_eq!(
