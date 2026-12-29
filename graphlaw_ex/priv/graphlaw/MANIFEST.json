@@ -2,8 +2,8 @@
   "graphlaw_version": "26.12.18",
   "abi_version": 1,
   "artifact": {
-    "sha256": "9aebf9f3c99207af9cb3294aa211d68a26d95fd9f0c569a257bec80f147037b3",
-    "sha512": "sha512:1bdd60d7caba985b977ddad5def188e13f8b083cd340beb58b414aea57f18dd8be93e049c29e832a4b02d4ee58fa84b6ff0cf059e8ac2b38cdd28c271f947419",
+    "sha256": "d33febf14f7e3da9c24997f366546ae9488f30120c6e0f40bae9b955c7d66d90",
+    "sha512": "sha512:724c22a4b7011615017d234b98b79423126db367c4bc6bea7204cce3d51625936817ded9cc346cdfa2b7f8a780c756d27bc93fb3b92baa8fcacf2848540b56d8",
     "url": "https://github.com/seanchatmangpt/graphlaw/releases/tag/v26.12.18"
   },
   "host_abi": {
