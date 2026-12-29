@@ -1,0 +1,47 @@
+# v26.12.29 Ecosystem Rollup Receipt (Phase 0 SHA-512 Chain)
+
+[receipt_meta]
+receipt_id = "V26_12_29_ROLLUP_RECEIPT"
+calver = "v26.12.29"
+wire_calver = "0x2612_2100"
+status = "PARTIAL_ALIVE"
+verdict = "V26_12_29_PHASE0_ROLLUP_SEALED"
+seal_type = "SHA-512-CHAIN-PHASE0"
+crypto_mode = "SHA-512-CHAIN-PHASE0"
+extraction_mode = "PHASE1_SPEC_ONLY_NO_AUTO_EXTRACT"
+ml_dsa_87_binding = "UNAVAILABLE_PHASE0_NO_RAW_MLDSA87_SIGNER"
+crypto_profile_id = "CNSA2-NSS"
+crypto_profile_uri = "urn:oid:1.3.6.1.4.1.0.20.1"
+lean_toolchain_pin = "v4.37.1"
+dcat = false
+ga_eligible = false
+pushed = false
+
+[repos]
+graphlaw_code_head = "f94ff0b98bdbe86c58286132b2dd724ddfff1f3e"
+ggen_head = "4289cce011df6d9125187da9eff226568f3a18c9"
+sjira_head = "0a939a8137615fb38851c7790b99734077047b8e"
+ash_graphlaw_head = "004f2be1023bc2c123c022dde6bd74b6b274de41"
+ash_pplan_head = "296fe3e26b0b0ea43906de65b94501c8d8d6f780"
+ash_a2a_head = "7ecc75ae253a8ae40aff307fadb67e3c9d47b475"
+
+[sha512_pins]
+graphlaw_wasm = "sha512:5a9ceacf934aab3ab1d25fa8ae186393429211d04407bc00281ac9a2d103361d16b1095e5621845e9d06f072f2c79c3210647edf704358dce1bd35f2bb969bbc"
+graphlaw_assets_sha512 = "sha512:e120fe36175d5295eb203f259a3fcb4f522ee607579626ef07a03b6e67fcaf571f070e4abd70f0b9d4e9f713f97a22c5f7e5e7d3a57e6875641c3c0de9a5280e"
+sjira_calver_wafer_bin = "sha512:71d06ab5d27577e023585e3af92519b715036d65f50eafea2c6f1720cbb0881bba45b7da893a41d2476aef89e1e962b2ac550a83272eda0f02d78efb9e93a1e6"
+sjira_snapshot_seal_receipt = "sha512:c83b98d7984c88f2981c05d841a49fb4d5b151c7c6faf1d93eb71235125e4fddd98e4f3a75c32984b8cfd9ae5edeb7798ecee9c3a4053ca35b4fbdc57ad33abd"
+sjira_calver_release_receipt = "sha512:58e092aca67de0d1accb6169b8f6c95dad3b130c4f2682627edb6b9a2d255dfa995d3beef297930013487e282158961bd41f94838cdf57df2aeadc12917f4009"
+lean2star_thesis_pdf = "sha512:0d133fb5d66f4277ae1b29d8f15f2498f86880bec8b5fdfc9e7a9ce1ec4180fc78e1c0c905724e5002e4ddad0c573f3167b44f20b5894c1a01bd08e9bd82e9bf"
+
+[verified_milestones]
+m1_graphlaw = "autonomic_loop 10/10, corpus_conformance 12/12 (1 ignored), cnsa2_profile_isolation_court 7/7, graphlaw_ex 815/815, no_blake3_gate PASS, sync_wasm_copies 5/5 PASS"
+m2_ggen = "crates/ggen-yawl removed, cli_sjira_test PASS, ggen check seal PASS, RW-M2a/b PASS"
+m3_m7_sjira = "courts 253/257/260/261/128/207/222/defcon PASS, calver_wafer PASS, verify_xp_bundle 132/132 PASS, verify_xp_cbom_and_shacl 12/12 PASS, test_v26_12_29_calver_seal_court 9/9 POS + 6/6 RW, sjira-verify-v26-12-29-closure 20/20 RW"
+m4_ash_graphlaw = "1011 passed, 0 failed; RW_M4_PASS; anti-cheat 0 blocking"
+m5_ash_pplan = "1257 passed (43 doctests, 1214 tests), 0 failed; anti-cheat 10/10"
+m6_ash_a2a = "945 passed (50 doctests, 895 tests), 0 failed; just ratchet 27/27 PASS; 14_graphlaw_court_test 11/11 PASS; native/graphlaw_host + native/hddl_cli cargo test --offline PASS"
+
+[honest_limits]
+phase0_standing = "ga_eligible = false, pushed = false, crypto_mode = SHA-512-CHAIN-PHASE0; physical FIPS 140-3 HSM, 3-AZ Linux netem, and BIS CCATS evidence remain absent."
+mldsa87_host_signer = "No raw mldsa/dilithium/pqsig/affi signer binary present; ml_dsa_87_binding = UNAVAILABLE_PHASE0_NO_RAW_MLDSA87_SIGNER."
+protected_dirty_boundaries = "Pre-existing ops/BLOCKED.md left untouched across graphlaw and sjira."
