@@ -8,6 +8,7 @@ Pure Python 3.13 stdlib, zero external deps, zero mocks, zero time.sleep.
 from __future__ import annotations
 
 import argparse
+import base64
 import contextlib
 import datetime
 import hashlib
@@ -35,7 +36,7 @@ DISK_FLOOR_GIB = 110.0
 
 ROLES = ("monitor_analyze", "plan", "execute", "breaker", "crystal_edge")
 ACTUATOR_ROLES = ("monitor_analyze", "plan", "execute", "crystal_edge")
-RUNNABLE_BREAKER_MODES = frozenset({"NOMINAL", "OPEN", "ARMED", "RUNNING"})
+RUNNABLE_BREAKER_MODES = frozenset({"NOMINAL", "OPEN", "ARMED", "RUNNING", "WARN_STAGNANT_1"})
 
 REPO_NAME_RE = re.compile(r"\A[A-Za-z0-9._-]+\Z")
 DONE_ITEM_STATUSES = frozenset({"DONE", "SEALED", "WAVE_SEALED_PASS", "COMPLETED", "PASS", "CLOSED", "SKIPPED"})
@@ -204,13 +205,15 @@ def _append_ocel_lease_event(
         )
 
     ts = now.isoformat()
-    ev_digest = hashlib.sha512(
+    ev_raw = hashlib.sha512(
         f"{event_type}|{repo_name}|{owner}|{ts}|{len(doc['events'])}".encode("utf-8")
-    ).hexdigest()
+    ).digest()
+    ev_b64 = base64.urlsafe_b64encode(ev_raw).rstrip(b"=").decode("ascii")
+    ni_sha512_prefix = "ni:///sha-512;"
     obj_suffix = hashlib.sha512(repo_name.encode("utf-8")).hexdigest()[:12]
     doc["events"].append(
         {
-            "id": f"ni:///sha-512;{ev_digest}",
+            "id": f"{ni_sha512_prefix}{ev_b64}",
             "type": event_type,
             "time": ts,
             "attributes": [
@@ -758,12 +761,29 @@ def run_self_test() -> int:
             lines12,
         )
 
+        # 13. WARN_STAGNANT_1 admits actuator roles while TRIPPED_HALTED (#5) and HALTED_TYPO (#10) halt them
+        warn_breaker = root / "breaker_warn_stagnant_1.toml"
+        warn_breaker.write_text('[receipt_meta]\nbreaker_mode = "WARN_STAGNANT_1"\n', encoding="utf-8")
+        for act_role in ACTUATOR_ROLES:
+            code13, lines13 = run_guard_check(
+                role=act_role,
+                mutex_path=mutex,
+                lease_dir=lease_dir,
+                breaker_receipt=warn_breaker,
+                free_gib_override=200.0,
+                acquire_mutex=True,
+            )
+            assert code13 == EXIT_OK, f"Expected EXIT_OK for {act_role} under WARN_STAGNANT_1, got {code13}: {lines13}"
+            assert any(
+                f"GUARD_OK role={act_role} breaker_mode=WARN_STAGNANT_1" in ln for ln in lines13
+            ), lines13
+
     print(
-        "SELF_TEST_PASS checks=12 "
+        "SELF_TEST_PASS checks=13 "
         "[1:mutex_skip, 2:lease_held_0xE605, 3:lease_reaped, 4:noop_empty_queue, "
         "5:tripped_halted_vs_breaker, 6:push_lock_0xE541, 7:malformed_toml_0xE101, "
         "8:bool_ttl_dot_repo_0xE101, 9:missing_expiry_0xE101, 10:unknown_breaker_halt, "
-        "11:wrong_owner_release_0xE605, 12:disk_floor_breach]"
+        "11:wrong_owner_release_0xE605, 12:disk_floor_breach, 13:warn_stagnant_1_runnable]"
     )
     return EXIT_OK
 
