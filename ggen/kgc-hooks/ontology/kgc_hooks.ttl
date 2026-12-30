@@ -1,0 +1,299 @@
+@prefix rdf:   <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs:  <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix owl:   <http://www.w3.org/2002/07/owl#> .
+@prefix xsd:   <http://www.w3.org/2001/XMLSchema#> .
+@prefix sh:    <http://www.w3.org/ns/shacl#> .
+@prefix odrl:  <http://www.w3.org/ns/odrl/2/> .
+@prefix prov:  <http://www.w3.org/ns/prov#> .
+@prefix pplan: <http://purl.org/net/p-plan#> .
+@prefix time:  <http://www.w3.org/2006/time#> .
+@prefix earl:  <http://www.w3.org/ns/earl#> .
+@prefix skos:  <http://www.w3.org/2004/02/skos/core#> .
+@prefix spdx:  <http://spdx.org/rdf/terms#> .
+@prefix kgc:   <urn:oid:1.3.6.1.4.1.54392.2026.12.22.1#> .
+
+# KGC-Hooks 27.1 Ontology (PRD-KGC-HOOKS-27.1 / ARD-KGC-HOOKS-27.1)
+# Ground IRIs only (zero blank nodes 0xE880), zero private HTTP IRIs (0xE881),
+# zero dcterms (Ruling D-ii), DCAT = false (0xE301), SHA-512 / CNSA2-NSS 0x0014 only (0xE820).
+
+kgc:BundleOntology a owl:Ontology ;
+    rdfs:label "KGC-Hooks 27.1 Cybernetic Autonomic Knowledge-Hook & Workflow Ontology" ;
+    owl:versionInfo "v26.12.22" ;
+    spdx:licenseDeclared "Apache-2.0" .
+
+kgc:BundlePlan a pplan:Plan, prov:Entity ;
+    rdfs:label "KGC-Hooks 27.1 Canonical Admitted Bundle Plan" ;
+    skos:notation "KGC-HOOKS-27.1" ;
+    prov:wasDerivedFrom <ni:///sha-512;od6LOOvr_0tYyu95IBo04FmFiiq1_GfHoDwHCjROzhZ7nXktIGHeiMjqbpKMYri5UudFMmPuncOqowviHjGDUw> ;
+    earl:outcome earl:passed ;
+    kgc:specId "KGC-HOOKS-27.1" ;
+    kgc:releaseTag "v26.12.22" ;
+    kgc:wireCalver "0x2612_2100" ;
+    kgc:oidRoot "urn:oid:1.3.6.1.4.1.54392.2026.12.22.1" ;
+    kgc:cryptoProfileOid <urn:oid:1.3.6.1.4.1.0.20.1> ;
+    kgc:tzdbPinNi <ni:///sha-512;MM2UD6Szu62D38j6FQgmihbbXvFA11tlnozrZ-nqU_jKZsVRSH9JrOtlaoTPn4kTnEL4xem6oOTWDvSsvQeAHw> ;
+    kgc:genesisRootNi <ni:///sha-512;od6LOOvr_0tYyu95IBo04FmFiiq1_GfHoDwHCjROzhZ7nXktIGHeiMjqbpKMYri5UudFMmPuncOqowviHjGDUw> ;
+    kgc:ifrStatus "SATISFIED" ;
+    kgc:dcatEnabled false ;
+    kgc:zeroBlankNodes true ;
+    kgc:zeroPrivateHttpIris true ;
+    kgc:rulingDiiZeroDcterms true .
+
+kgc:TestPolicy a pplan:Entity, prov:Entity ;
+    rdfs:label "KGC-Hooks 27.1 Hermetic Test & Execution Bounds Policy" ;
+    pplan:isVariableOfPlan kgc:BundlePlan ;
+    kgc:specId "KGC-HOOKS-27.1" ;
+    kgc:releaseTag "v26.12.22" ;
+    kgc:wireCalver "0x2612_2100" ;
+    kgc:sourceGraphNi <ni:///sha-512;od6LOOvr_0tYyu95IBo04FmFiiq1_GfHoDwHCjROzhZ7nXktIGHeiMjqbpKMYri5UudFMmPuncOqowviHjGDUw> ;
+    kgc:zeroMocks true ;
+    kgc:hermeticEnvI true ;
+    kgc:redWitnessKillRateMinBps 10000 ;
+    kgc:offlineReplaySloMs 5000 ;
+    kgc:ifrStatus "SATISFIED" ;
+    kgc:dcatEnabled false ;
+    kgc:wipCeiling 1 ;
+    kgc:buildCeiling 1 ;
+    kgc:gaEligible false ;
+    kgc:maxRounds 64 ;
+    kgc:maxFirings 10000 ;
+    kgc:maxStateQuads 1000000 ;
+    kgc:maxWorkQuads 200000 ;
+    kgc:maxAddedQuads 2048 ;
+    kgc:kingmanRhoMaxBps 8000 ;
+    kgc:pccfV2Bytes 768 ;
+    kgc:pccfV2RootSealOffset 704 ;
+    kgc:arrowAlignmentBytes 64 ;
+    kgc:quarantineGraphIsolated true ;
+    kgc:vaultAnonymityZeroEgress true .
+
+kgc:CompliancePolicy a odrl:Policy, prov:Entity ;
+    rdfs:label "KGC-Hooks 27.1 CNSA2-NSS 0x0014 Cryptographic & ODRL Compliance Policy" ;
+    prov:wasDerivedFrom kgc:BundlePlan ;
+    odrl:uid <urn:oid:1.3.6.1.4.1.54392.2026.12.22.1.compliance> ;
+    kgc:profileId "CNSA2-NSS" ;
+    kgc:profileOid <urn:oid:1.3.6.1.4.1.0.20.1> ;
+    kgc:euNatoHybridOid <urn:oid:1.3.6.1.4.1.0.20.2> ;
+    kgc:sealMode "SHA-512-CHAIN-PHASE0" ;
+    kgc:horizonRootClass "H2_SOFTWARE_PHASE0" ;
+    kgc:dcatEnabled false ;
+    kgc:rulingDiiZeroDcterms true ;
+    kgc:zeroDiskCustody true ;
+    kgc:ambientEnvAllowed false ;
+    kgc:gaEligible false .
+
+kgc:algDigestSha512 a kgc:AlgorithmRule ;
+    kgc:belongsToPolicy kgc:CompliancePolicy ;
+    kgc:category "allowed_digest" ;
+    kgc:ordinal 1 ;
+    kgc:value "SHA-512" .
+
+kgc:algSigMldsa87 a kgc:AlgorithmRule ;
+    kgc:belongsToPolicy kgc:CompliancePolicy ;
+    kgc:category "allowed_signature" ;
+    kgc:ordinal 1 ;
+    kgc:value "ML-DSA-87" .
+
+kgc:algSigLms a kgc:AlgorithmRule ;
+    kgc:belongsToPolicy kgc:CompliancePolicy ;
+    kgc:category "allowed_signature" ;
+    kgc:ordinal 2 ;
+    kgc:value "LMS" .
+
+kgc:algKemMlkem1024 a kgc:AlgorithmRule ;
+    kgc:belongsToPolicy kgc:CompliancePolicy ;
+    kgc:category "allowed_kem" ;
+    kgc:ordinal 1 ;
+    kgc:value "ML-KEM-1024" .
+
+kgc:algBanSha384 a kgc:AlgorithmRule ;
+    kgc:belongsToPolicy kgc:CompliancePolicy ;
+    kgc:category "banned_primitive" ;
+    kgc:ordinal 1 ;
+    kgc:value "SHA-384" .
+
+kgc:algBanMldsa65 a kgc:AlgorithmRule ;
+    kgc:belongsToPolicy kgc:CompliancePolicy ;
+    kgc:category "banned_primitive" ;
+    kgc:ordinal 2 ;
+    kgc:value "ML-DSA-65" .
+
+kgc:algBanRsa a kgc:AlgorithmRule ;
+    kgc:belongsToPolicy kgc:CompliancePolicy ;
+    kgc:category "banned_primitive" ;
+    kgc:ordinal 3 ;
+    kgc:value "RSA" .
+
+kgc:refE102 a kgc:RefusalCitation ;
+    kgc:belongsToPolicy kgc:CompliancePolicy ;
+    kgc:code "0xE102" ;
+    kgc:name "ERR_NAMESPACE_SMUGGLING" ;
+    kgc:boundary "private-http-iri" .
+
+kgc:refE201 a kgc:RefusalCitation ;
+    kgc:belongsToPolicy kgc:CompliancePolicy ;
+    kgc:code "0xE201" ;
+    kgc:name "ERR_DFLSS_LEASE_EXPIRED_OR_REPLAYED" ;
+    kgc:boundary "odrl-lease-cas" .
+
+kgc:refE210 a kgc:RefusalCitation ;
+    kgc:belongsToPolicy kgc:CompliancePolicy ;
+    kgc:code "0xE210" ;
+    kgc:name "ERR_KINGMAN_UTILIZATION_CEILING_EXCEEDED" ;
+    kgc:boundary "kingman-rho-0.80" .
+
+kgc:refE301 a kgc:RefusalCitation ;
+    kgc:belongsToPolicy kgc:CompliancePolicy ;
+    kgc:code "0xE301" ;
+    kgc:name "ONTOLOGY_HYGIENE" ;
+    kgc:boundary "dcat-and-decidable-fragment" .
+
+kgc:refE302 a kgc:RefusalCitation ;
+    kgc:belongsToPolicy kgc:CompliancePolicy ;
+    kgc:code "0xE302" ;
+    kgc:name "SHACL_CLOSED_WORLD_VIOLATION" ;
+    kgc:boundary "shacl-closed-world" .
+
+kgc:refE409 a kgc:RefusalCitation ;
+    kgc:belongsToPolicy kgc:CompliancePolicy ;
+    kgc:code "0xE409" ;
+    kgc:name "G_QUARANTINE_PROMOTION_REFUSED" ;
+    kgc:boundary "six-graph-disjointness" .
+
+kgc:refE54B a kgc:RefusalCitation ;
+    kgc:belongsToPolicy kgc:CompliancePolicy ;
+    kgc:code "0xE54B" ;
+    kgc:name "DID_CONCURRENCY_VERIFIER_GATE" ;
+    kgc:boundary "build-ceiling-1" .
+
+kgc:refE597 a kgc:RefusalCitation ;
+    kgc:belongsToPolicy kgc:CompliancePolicy ;
+    kgc:code "0xE597" ;
+    kgc:name "ANONYMITY_ZERO_EGRESS_BREACH" ;
+    kgc:boundary "vault-isolation" .
+
+kgc:refE607 a kgc:RefusalCitation ;
+    kgc:belongsToPolicy kgc:CompliancePolicy ;
+    kgc:code "0xE607" ;
+    kgc:name "ERR_PCCFV2_768B_CONSERVATION_MISMATCH" ;
+    kgc:boundary "pccfv2-768b-envelope" .
+
+kgc:refE811 a kgc:RefusalCitation ;
+    kgc:belongsToPolicy kgc:CompliancePolicy ;
+    kgc:code "0xE811" ;
+    kgc:name "SEAL_TAMPER" ;
+    kgc:boundary "sha512-projection-seal" .
+
+kgc:refE820 a kgc:RefusalCitation ;
+    kgc:belongsToPolicy kgc:CompliancePolicy ;
+    kgc:code "0xE820" ;
+    kgc:name "CRYPTO_ALGORITHM_DOWNGRADE_OR_SIG_INVALID" ;
+    kgc:boundary "cnsa2-0x0014-alg-purity" .
+
+kgc:refE824 a kgc:RefusalCitation ;
+    kgc:belongsToPolicy kgc:CompliancePolicy ;
+    kgc:code "0xE824" ;
+    kgc:name "CRYPTO_PROFILE_MISMATCH_OR_AMBIGUOUS" ;
+    kgc:boundary "cnsa2-0x0014-profile-isolation" .
+
+kgc:refE880 a kgc:RefusalCitation ;
+    kgc:belongsToPolicy kgc:CompliancePolicy ;
+    kgc:code "0xE880" ;
+    kgc:name "CHRONON_BLANK_NODE_FORBIDDEN" ;
+    kgc:boundary "zero-blank-nodes" .
+
+kgc:refE881 a kgc:RefusalCitation ;
+    kgc:belongsToPolicy kgc:CompliancePolicy ;
+    kgc:code "0xE881" ;
+    kgc:name "CHRONON_PRIVATE_HTTP_IRI_FORBIDDEN" ;
+    kgc:boundary "zero-private-http-iris" .
+
+kgc:refE898 a kgc:RefusalCitation ;
+    kgc:belongsToPolicy kgc:CompliancePolicy ;
+    kgc:code "0xE898" ;
+    kgc:name "A2A_UNBOUND_POWL2_ACTION" ;
+    kgc:boundary "powl2-action-binding" .
+
+kgc:vocabRdf a kgc:PinnedVocabulary ;
+    kgc:belongsToPlan kgc:BundlePlan ;
+    kgc:ordinal 1 ;
+    kgc:prefix "rdf" ;
+    kgc:namespaceUri "http://www.w3.org/1999/02/22-rdf-syntax-ns#" ;
+    kgc:authority "W3C" .
+
+kgc:vocabRdfs a kgc:PinnedVocabulary ;
+    kgc:belongsToPlan kgc:BundlePlan ;
+    kgc:ordinal 2 ;
+    kgc:prefix "rdfs" ;
+    kgc:namespaceUri "http://www.w3.org/2000/01/rdf-schema#" ;
+    kgc:authority "W3C" .
+
+kgc:vocabOwl a kgc:PinnedVocabulary ;
+    kgc:belongsToPlan kgc:BundlePlan ;
+    kgc:ordinal 3 ;
+    kgc:prefix "owl" ;
+    kgc:namespaceUri "http://www.w3.org/2002/07/owl#" ;
+    kgc:authority "W3C" .
+
+kgc:vocabXsd a kgc:PinnedVocabulary ;
+    kgc:belongsToPlan kgc:BundlePlan ;
+    kgc:ordinal 4 ;
+    kgc:prefix "xsd" ;
+    kgc:namespaceUri "http://www.w3.org/2001/XMLSchema#" ;
+    kgc:authority "W3C" .
+
+kgc:vocabSh a kgc:PinnedVocabulary ;
+    kgc:belongsToPlan kgc:BundlePlan ;
+    kgc:ordinal 5 ;
+    kgc:prefix "sh" ;
+    kgc:namespaceUri "http://www.w3.org/ns/shacl#" ;
+    kgc:authority "W3C" .
+
+kgc:vocabOdrl a kgc:PinnedVocabulary ;
+    kgc:belongsToPlan kgc:BundlePlan ;
+    kgc:ordinal 6 ;
+    kgc:prefix "odrl" ;
+    kgc:namespaceUri "http://www.w3.org/ns/odrl/2/" ;
+    kgc:authority "W3C" .
+
+kgc:vocabProv a kgc:PinnedVocabulary ;
+    kgc:belongsToPlan kgc:BundlePlan ;
+    kgc:ordinal 7 ;
+    kgc:prefix "prov" ;
+    kgc:namespaceUri "http://www.w3.org/ns/prov#" ;
+    kgc:authority "W3C" .
+
+kgc:vocabPplan a kgc:PinnedVocabulary ;
+    kgc:belongsToPlan kgc:BundlePlan ;
+    kgc:ordinal 8 ;
+    kgc:prefix "pplan" ;
+    kgc:namespaceUri "http://purl.org/net/p-plan#" ;
+    kgc:authority "W3C-Community" .
+
+kgc:vocabTime a kgc:PinnedVocabulary ;
+    kgc:belongsToPlan kgc:BundlePlan ;
+    kgc:ordinal 9 ;
+    kgc:prefix "time" ;
+    kgc:namespaceUri "http://www.w3.org/2006/time#" ;
+    kgc:authority "W3C" .
+
+kgc:vocabEarl a kgc:PinnedVocabulary ;
+    kgc:belongsToPlan kgc:BundlePlan ;
+    kgc:ordinal 10 ;
+    kgc:prefix "earl" ;
+    kgc:namespaceUri "http://www.w3.org/ns/earl#" ;
+    kgc:authority "W3C" .
+
+kgc:vocabSkos a kgc:PinnedVocabulary ;
+    kgc:belongsToPlan kgc:BundlePlan ;
+    kgc:ordinal 11 ;
+    kgc:prefix "skos" ;
+    kgc:namespaceUri "http://www.w3.org/2004/02/skos/core#" ;
+    kgc:authority "W3C" .
+
+kgc:vocabSpdx a kgc:PinnedVocabulary ;
+    kgc:belongsToPlan kgc:BundlePlan ;
+    kgc:ordinal 12 ;
+    kgc:prefix "spdx" ;
+    kgc:namespaceUri "http://spdx.org/rdf/terms#" ;
+    kgc:authority "LinuxFoundation-SPDX" .

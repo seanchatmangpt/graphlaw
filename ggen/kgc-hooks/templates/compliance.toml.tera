@@ -1,0 +1,100 @@
+---
+to: generated/compliance.toml
+force: true
+sparql:
+  compliance: |
+    PREFIX kgc: <urn:oid:1.3.6.1.4.1.54392.2026.12.22.1#>
+    SELECT ?profileId ?profileOid ?euNatoHybridOid ?sealMode ?horizonRootClass
+           ?dcatEnabled ?rulingDiiZeroDcterms ?zeroDiskCustody ?ambientEnvAllowed ?gaEligible
+    WHERE {
+      kgc:CompliancePolicy kgc:profileId ?profileId ;
+        kgc:profileOid ?po ;
+        kgc:euNatoHybridOid ?eo ;
+        kgc:sealMode ?sealMode ;
+        kgc:horizonRootClass ?horizonRootClass ;
+        kgc:dcatEnabled ?de ;
+        kgc:rulingDiiZeroDcterms ?rd ;
+        kgc:zeroDiskCustody ?zd ;
+        kgc:ambientEnvAllowed ?ae ;
+        kgc:gaEligible ?ge .
+      BIND(STR(?po) AS ?profileOid)
+      BIND(STR(?eo) AS ?euNatoHybridOid)
+      BIND(IF(COALESCE(STR(?de), "false") IN ("true", "1"), "true", "false") AS ?dcatEnabled)
+      BIND(IF(COALESCE(STR(?rd), "false") IN ("true", "1"), "true", "false") AS ?rulingDiiZeroDcterms)
+      BIND(IF(COALESCE(STR(?zd), "false") IN ("true", "1"), "true", "false") AS ?zeroDiskCustody)
+      BIND(IF(COALESCE(STR(?ae), "false") IN ("true", "1"), "true", "false") AS ?ambientEnvAllowed)
+      BIND(IF(COALESCE(STR(?ge), "false") IN ("true", "1"), "true", "false") AS ?gaEligible)
+    } ORDER BY ?profileId
+  allowed_digests: |
+    PREFIX kgc: <urn:oid:1.3.6.1.4.1.54392.2026.12.22.1#>
+    SELECT ?value WHERE {
+      ?r a kgc:AlgorithmRule ;
+        kgc:belongsToPolicy kgc:CompliancePolicy ;
+        kgc:category "allowed_digest" ;
+        kgc:ordinal ?ord ;
+        kgc:value ?value .
+    } ORDER BY ?ord
+  allowed_signatures: |
+    PREFIX kgc: <urn:oid:1.3.6.1.4.1.54392.2026.12.22.1#>
+    SELECT ?value WHERE {
+      ?r a kgc:AlgorithmRule ;
+        kgc:belongsToPolicy kgc:CompliancePolicy ;
+        kgc:category "allowed_signature" ;
+        kgc:ordinal ?ord ;
+        kgc:value ?value .
+    } ORDER BY ?ord
+  allowed_kems: |
+    PREFIX kgc: <urn:oid:1.3.6.1.4.1.54392.2026.12.22.1#>
+    SELECT ?value WHERE {
+      ?r a kgc:AlgorithmRule ;
+        kgc:belongsToPolicy kgc:CompliancePolicy ;
+        kgc:category "allowed_kem" ;
+        kgc:ordinal ?ord ;
+        kgc:value ?value .
+    } ORDER BY ?ord
+  banned_primitives: |
+    PREFIX kgc: <urn:oid:1.3.6.1.4.1.54392.2026.12.22.1#>
+    SELECT ?value WHERE {
+      ?r a kgc:AlgorithmRule ;
+        kgc:belongsToPolicy kgc:CompliancePolicy ;
+        kgc:category "banned_primitive" ;
+        kgc:ordinal ?ord ;
+        kgc:value ?value .
+    } ORDER BY ?ord
+  refusals: |
+    PREFIX kgc: <urn:oid:1.3.6.1.4.1.54392.2026.12.22.1#>
+    SELECT ?code ?name ?boundary WHERE {
+      ?r a kgc:RefusalCitation ;
+        kgc:belongsToPolicy kgc:CompliancePolicy ;
+        kgc:code ?code ;
+        kgc:name ?name ;
+        kgc:boundary ?boundary .
+    } ORDER BY ?code
+---
+# Projected from ontology/kgc_hooks.ttl — DO NOT EDIT (0xE811)
+{% for c in compliance -%}
+[compliance]
+profile_id = "{{ c.profileId | safe }}"
+profile_oid = "{{ c.profileOid | safe }}"
+seal_mode = "{{ c.sealMode | safe }}"
+horizon_root_class = "{{ c.horizonRootClass | safe }}"
+dcat_enabled = {{ c.dcatEnabled }}
+ruling_d_ii_zero_dcterms = {{ c.rulingDiiZeroDcterms }}
+zero_disk_custody = {{ c.zeroDiskCustody }}
+ambient_env_allowed = {{ c.ambientEnvAllowed }}
+ga_eligible = {{ c.gaEligible }}
+allowed_digests = [{% for d in allowed_digests %}{% if not loop.first %}, {% endif %}"{{ d.value | safe }}"{% endfor %}]
+allowed_signatures = [{% for s in allowed_signatures %}{% if not loop.first %}, {% endif %}"{{ s.value | safe }}"{% endfor %}]
+allowed_kems = [{% for k in allowed_kems %}{% if not loop.first %}, {% endif %}"{{ k.value | safe }}"{% endfor %}]
+# Excluded from 0x0014 (CNSA2-NSS): legacy 32-byte digests (0xE820) and stateless SLH-DSA / FIPS 205 (0x0015 EU-NATO-HYBRID only; 0xE820 / 0xE824)
+banned_primitives = [{% for b in banned_primitives %}{% if not loop.first %}, {% endif %}"{{ b.value | safe }}"{% endfor %}]
+eu_nato_hybrid_profile_oid = "{{ c.euNatoHybridOid | safe }}"
+{% endfor %}
+{% for r in refusals -%}
+[[refusal_citations]]
+code = "{{ r.code | safe }}"
+name = "{{ r.name | safe }}"
+boundary = "{{ r.boundary | safe }}"
+
+{% endfor -%}
+# SEAL_BODY_END

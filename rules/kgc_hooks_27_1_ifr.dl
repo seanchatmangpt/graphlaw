@@ -1,0 +1,100 @@
+% ==============================================================================
+% STRATIFIED DATALOG COURT: KGC-HOOKS-27.1 PUBLIC-ONTOLOGY IFR ADMISSION
+% Authority: PRD-ARD-KGC-HOOKS-27.1 | Refusals: sjira refusal_registry.toml
+% DCAT = false | Zero private HTTP IRIs (0xE881) | Zero blank nodes (0xE880)
+% ==============================================================================
+
+% EDB predicates (3-tuple compatible: [Pack, pred, Val]):
+% pack_active(Pack, "true").
+% pack_dcat(Pack, "false" | "true").
+% pack_iri_hygiene(Pack, "PUBLIC_ONLY" | "PRIVATE_HTTP").
+% pack_blank_nodes(Pack, "0" | "NONZERO").
+% pack_graph_read(Pack, "G_ADMITTED" | "G_QUARANTINE").
+% pack_vault_zero_egress(Pack, "true" | "false").
+% pack_vault_egress(Pack, "NONE" | "LEAK").
+% pack_profile(Pack, "0x0014" | "0x0015").
+% pack_sig_alg(Pack, "ML-DSA-87" | "LMS-VERIFY" | "SLH-DSA").
+% pack_digest_alg(Pack, "SHA-512" | "OTHER").
+% pack_pccf_bytes(Pack, "768" | "736").
+% pack_conservation(Pack, "BALANCED" | "MISMATCH").
+% pack_rho_within_080(Pack, "true" | "false").
+% pack_wip_ceiling(Pack, "1" | "2").
+% pack_lease_valid(Pack, "true" | "false").
+% pack_powl2_bound(Pack, "true" | "false").
+
+% --- STRATUM 0: Positive Invariant Closure ---
+pack_dcat_ok(Pack)            :- pack_dcat(Pack, "false").
+pack_public_iri_ok(Pack)      :- pack_iri_hygiene(Pack, "PUBLIC_ONLY").
+pack_no_bnode_ok(Pack)        :- pack_blank_nodes(Pack, "0").
+pack_admitted_graph(Pack)     :- pack_graph_read(Pack, "G_ADMITTED").
+pack_no_vault_egress_ok(Pack) :- pack_vault_zero_egress(Pack, "true").
+pack_sha512_ok(Pack)          :- pack_digest_alg(Pack, "SHA-512").
+pack_pccf_768b_ok(Pack)       :- pack_pccf_bytes(Pack, "768").
+pack_conservation_ok(Pack)    :- pack_conservation(Pack, "BALANCED").
+pack_kingman_ok(Pack)         :- pack_rho_within_080(Pack, "true").
+pack_wip_ok(Pack)             :- pack_wip_ceiling(Pack, "1").
+pack_lease_ok(Pack)           :- pack_lease_valid(Pack, "true").
+pack_powl2_ok(Pack)           :- pack_powl2_bound(Pack, "true").
+
+% --- STRATUM 1: Fail-Closed Refusals (Stratified Negation) ---
+open_blocker(Pack, "0xE301", "ONTOLOGY_HYGIENE") :-
+    pack_active(Pack, "true"), !pack_dcat_ok(Pack).
+
+open_blocker(Pack, "0xE881", "CHRONON_PRIVATE_HTTP_IRI_FORBIDDEN") :-
+    pack_active(Pack, "true"), !pack_public_iri_ok(Pack).
+
+open_blocker(Pack, "0xE880", "CHRONON_BLANK_NODE_FORBIDDEN") :-
+    pack_active(Pack, "true"), !pack_no_bnode_ok(Pack).
+
+open_blocker(Pack, "0xE409", "G_QUARANTINE_PROMOTION_REFUSED") :-
+    pack_graph_read(Pack, "G_QUARANTINE").
+
+open_blocker(Pack, "0xE409", "G_ADMITTED_MISSING") :-
+    pack_active(Pack, "true"), !pack_admitted_graph(Pack).
+
+open_blocker(Pack, "0xE597", "ANONYMITY_ZERO_EGRESS_BREACH") :-
+    pack_vault_egress(Pack, "LEAK").
+
+open_blocker(Pack, "0xE597", "ANONYMITY_ZERO_EGRESS_UNATTESTED") :-
+    pack_active(Pack, "true"), !pack_no_vault_egress_ok(Pack).
+
+open_blocker(Pack, "0xE824", "CRYPTO_PROFILE_MISMATCH_OR_AMBIGUOUS") :-
+    pack_profile(Pack, "0x0014"),
+    pack_profile(Pack, "0x0015").
+
+open_blocker(Pack, "0xE401", "CNSA2_NSS_CRYPTO_PROFILE_DOWNGRADE") :-
+    pack_profile(Pack, "0x0014"),
+    pack_sig_alg(Pack, "SLH-DSA").
+
+open_blocker(Pack, "0xE820", "CRYPTO_ALGORITHM_DOWNGRADE_OR_SIG_INVALID") :-
+    pack_active(Pack, "true"), !pack_sha512_ok(Pack).
+
+open_blocker(Pack, "0xE607", "ERR_PCCFV2_768B_CONSERVATION_MISMATCH") :-
+    pack_active(Pack, "true"), !pack_pccf_768b_ok(Pack).
+
+open_blocker(Pack, "0xE607", "ERR_PCCFV2_CONSERVATION_UNBALANCED") :-
+    pack_active(Pack, "true"), !pack_conservation_ok(Pack).
+
+open_blocker(Pack, "0xE210", "ERR_KINGMAN_UTILIZATION_CEILING_EXCEEDED") :-
+    pack_active(Pack, "true"), !pack_kingman_ok(Pack).
+
+open_blocker(Pack, "0xE54B", "DID_CONCURRENCY_VERIFIER_GATE") :-
+    pack_active(Pack, "true"), !pack_wip_ok(Pack).
+
+open_blocker(Pack, "0xE201", "ERR_DFLSS_LEASE_EXPIRED_OR_REPLAYED") :-
+    pack_active(Pack, "true"), !pack_lease_ok(Pack).
+
+open_blocker(Pack, "0xE898", "A2A_UNBOUND_POWL2_ACTION") :-
+    pack_active(Pack, "true"), !pack_powl2_ok(Pack).
+
+open_blocker(Pack, "0xE550", "REFUSAL_SYSTEM5_EXPLORE_HOLD_VIOLATION") :-
+    pack_gamma_ep(Pack, "0"),
+    pack_req_gamma(Pack, "1").
+
+has_open_blocker(Pack) :-
+    open_blocker(Pack, _, _).
+
+% --- STRATUM 2: Final KGC-Hooks-27.1 Admission Seal ---
+kgc_hooks_admitted(Pack, "WAVE_SEALED_PASS") :-
+    pack_active(Pack, "true"),
+    !has_open_blocker(Pack).

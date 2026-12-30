@@ -114,22 +114,26 @@ enum PrimClass {
     Downgrade0xE401,
 }
 
-fn normalize_token(raw: &str) -> String {
+fn normalize_token(raw: &str) -> Option<String> {
     let mut out = String::with_capacity(raw.len());
     let mut prev_dash = false;
-    for ch in raw.trim().chars() {
+    for ch in raw.chars() {
         if ch.is_ascii_alphanumeric() {
             out.push(ch.to_ascii_lowercase());
             prev_dash = false;
-        } else if matches!(ch, '-' | '_' | ' ' | '/' | '^') && !prev_dash && !out.is_empty() {
-            out.push('-');
-            prev_dash = true;
+        } else if matches!(ch, '-' | '_' | ' ' | '/' | '^') {
+            if !prev_dash && !out.is_empty() {
+                out.push('-');
+                prev_dash = true;
+            }
+        } else {
+            return None;
         }
     }
     while out.ends_with('-') {
         out.pop();
     }
-    out
+    Some(out)
 }
 
 /// Refusal-code-tagged rule table so static CBOM scanners (`crypto_scan.py`)
@@ -235,7 +239,17 @@ fn classify_primitive(norm: &str) -> Option<PrimClass> {
 /// - Unknown primitives -> `0xE401`
 pub fn check_primitive(profile_id: u16, primitive: &str) -> Result<(), ProfileRefusal> {
     let profile = CryptoProfile::from_id(profile_id)?;
-    let norm = normalize_token(primitive);
+    let Some(norm) = normalize_token(primitive) else {
+        return Err(ProfileRefusal {
+            code: REFUSAL_CRYPTO_DOWNGRADE_0XE401,
+            label: "ERR_CRYPTO_DOWNGRADE_0xE401",
+            profile: Some(profile_id),
+            primitive: primitive.to_string(),
+            detail: format!(
+                "primitive {primitive:?} contains unexpected characters under 0x{profile_id:04X}"
+            ),
+        });
+    };
     if norm.is_empty() {
         return Err(ProfileRefusal {
             code: REFUSAL_CRYPTO_DOWNGRADE_0XE401,

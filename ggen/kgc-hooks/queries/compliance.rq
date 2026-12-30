@@ -1,0 +1,23 @@
+# Reference copy; the executed query is the sparql: block in templates/compliance.toml.tera.
+PREFIX kgc: <urn:oid:1.3.6.1.4.1.54392.2026.12.22.1#>
+SELECT ?profileId ?profileOid ?euNatoHybridOid ?sealMode ?horizonRootClass
+       ?dcatEnabled ?rulingDiiZeroDcterms ?zeroDiskCustody ?ambientEnvAllowed ?gaEligible
+WHERE {
+  kgc:CompliancePolicy kgc:profileId ?profileId ;
+    kgc:profileOid ?po ;
+    kgc:euNatoHybridOid ?eo ;
+    kgc:sealMode ?sealMode ;
+    kgc:horizonRootClass ?horizonRootClass ;
+    kgc:dcatEnabled ?de ;
+    kgc:rulingDiiZeroDcterms ?rd ;
+    kgc:zeroDiskCustody ?zd ;
+    kgc:ambientEnvAllowed ?ae ;
+    kgc:gaEligible ?ge .
+  BIND(STR(?po) AS ?profileOid)
+  BIND(STR(?eo) AS ?euNatoHybridOid)
+  BIND(IF(COALESCE(STR(?de), "false") IN ("true", "1"), "true", "false") AS ?dcatEnabled)
+  BIND(IF(COALESCE(STR(?rd), "false") IN ("true", "1"), "true", "false") AS ?rulingDiiZeroDcterms)
+  BIND(IF(COALESCE(STR(?zd), "false") IN ("true", "1"), "true", "false") AS ?zeroDiskCustody)
+  BIND(IF(COALESCE(STR(?ae), "false") IN ("true", "1"), "true", "false") AS ?ambientEnvAllowed)
+  BIND(IF(COALESCE(STR(?ge), "false") IN ("true", "1"), "true", "false") AS ?gaEligible)
+} ORDER BY ?profileId

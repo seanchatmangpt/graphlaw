@@ -1,0 +1,29 @@
+# Reference copy; the executed query is the sparql: block in templates/test_policy.toml.tera.
+PREFIX kgc: <urn:oid:1.3.6.1.4.1.54392.2026.12.22.1#>
+SELECT ?specId ?releaseTag ?wireCalver ?sourceGraphNi ?zeroMocks ?hermeticEnvI
+       ?redWitnessKillRateMinBps ?offlineReplaySloMs ?ifrStatus ?dcatEnabled
+       ?wipCeiling ?buildCeiling ?gaEligible
+WHERE {
+  kgc:TestPolicy kgc:specId ?specId ;
+    kgc:releaseTag ?releaseTag ;
+    kgc:wireCalver ?wireCalver ;
+    kgc:sourceGraphNi ?sgNi ;
+    kgc:zeroMocks ?zm ;
+    kgc:hermeticEnvI ?hei ;
+    kgc:redWitnessKillRateMinBps ?rw ;
+    kgc:offlineReplaySloMs ?slo ;
+    kgc:ifrStatus ?ifrStatus ;
+    kgc:dcatEnabled ?de ;
+    kgc:wipCeiling ?wc ;
+    kgc:buildCeiling ?bc ;
+    kgc:gaEligible ?ge .
+  BIND(STR(?sgNi) AS ?sourceGraphNi)
+  BIND(IF(COALESCE(STR(?zm), "false") IN ("true", "1"), "true", "false") AS ?zeroMocks)
+  BIND(IF(COALESCE(STR(?hei), "false") IN ("true", "1"), "true", "false") AS ?hermeticEnvI)
+  BIND(STR(?rw) AS ?redWitnessKillRateMinBps)
+  BIND(STR(?slo) AS ?offlineReplaySloMs)
+  BIND(IF(COALESCE(STR(?de), "false") IN ("true", "1"), "true", "false") AS ?dcatEnabled)
+  BIND(STR(?wc) AS ?wipCeiling)
+  BIND(STR(?bc) AS ?buildCeiling)
+  BIND(IF(COALESCE(STR(?ge), "false") IN ("true", "1"), "true", "false") AS ?gaEligible)
+} ORDER BY ?specId

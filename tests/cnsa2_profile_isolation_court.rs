@@ -221,6 +221,31 @@ fn red_witness_classical_ed25519_attestation_refused_0xe401() {
     assert_eq!(resp["ok"], json!(false), "{resp}");
     assert_eq!(resp["error"]["details"]["code"], json!("0xE401"), "{resp}");
 
+    // Paired positive control: the exact same valid signed lease passes op=law with ML-DSA-87.
+    let ok_resp = graphlaw::abi::call_json(&json!({
+        "op": "law",
+        "data": {"text": "<urn:a> <urn:p> <urn:b> .\n", "dialect": "ntriples"},
+        "signed_lease": {
+            "lease": {
+                "id": "L-cnsa",
+                "holder": "agent",
+                "ceiling": "construct",
+                "scope": ["derive:rdfs"],
+                "expires_unix": 4_000_000_000u64,
+                "issued_unix": 0u64
+            },
+            "attestation": {
+                "alg": "ML-DSA-87",
+                "key_id": signed.attestation.key_id,
+                "payload_sha512": signed.attestation.payload_sha512,
+                "signature": signed.attestation.signature
+            }
+        },
+        "trusted_keys": [key.verifying_key().to_hex()],
+        "steps": [{"step": "rdfs"}]
+    }));
+    assert_eq!(ok_resp["ok"], json!(true), "{ok_resp}");
+
     // ABI op=law refuses `require-signed-receipt` with `"alg": "ed25519"` with 0xE401.
     let step_resp = graphlaw::abi::call_json(&json!({
         "op": "law",
@@ -238,6 +263,78 @@ fn red_witness_classical_ed25519_attestation_refused_0xe401() {
         json!("0xE401"),
         "{step_resp}"
     );
+}
+
+#[test]
+fn red_witness_invalid_and_punctuated_algorithm_tokens_refused_0xe401() {
+    let invalid_tokens = [
+        "sha-512!",
+        "sha\u{200b}512",
+        "\u{200b}sha-512",
+        "sha-512\u{200b}",
+        "ml-dsa-87\n",
+        "\tml-dsa-87",
+        "ml-dsa-87\r\n",
+        "aes-256-gcm\0",
+        "SHA-512;ed25519",
+    ];
+    for profile in [PROFILE_CNSA2_NSS, PROFILE_EU_NATO_HYBRID] {
+        for tok in invalid_tokens {
+            let err = check_primitive(profile, tok)
+                .expect_err(&format!("0x{profile:04X} must refuse {tok:?}"));
+            assert_eq!(
+                err.code, REFUSAL_CRYPTO_DOWNGRADE_0XE401,
+                "expected 0xE401 for {tok:?} under 0x{profile:04X}, got {err:?}"
+            );
+        }
+    }
+
+    for tok in ["sha-512!", "sha\u{200b}512", "ml-dsa-87\n"] {
+        assert!(
+            matches!(
+                check_attest_algorithm(tok),
+                Err(AttestError::ProfileRefused0xE401(_))
+            ),
+            "check_attest_algorithm must refuse {tok:?} with 0xE401"
+        );
+    }
+
+    let key = SigningKey::from_seed([7; 32]);
+    let signed = attest::sign_lease(
+        &key,
+        Lease {
+            id: "L-punct".into(),
+            holder: "agent".into(),
+            ceiling: Ceiling::Construct,
+            scope: vec!["derive:rdfs".into()],
+            expires_unix: 4_000_000_000,
+            issued_unix: 0,
+        },
+    );
+    let resp = graphlaw::abi::call_json(&json!({
+        "op": "law",
+        "data": {"text": "<urn:a> <urn:p> <urn:b> .\n", "dialect": "ntriples"},
+        "signed_lease": {
+            "lease": {
+                "id": "L-punct",
+                "holder": "agent",
+                "ceiling": "construct",
+                "scope": ["derive:rdfs"],
+                "expires_unix": 4_000_000_000u64,
+                "issued_unix": 0u64
+            },
+            "attestation": {
+                "alg": "sha-512!",
+                "key_id": signed.attestation.key_id,
+                "payload_sha512": signed.attestation.payload_sha512,
+                "signature": signed.attestation.signature
+            }
+        },
+        "trusted_keys": [key.verifying_key().to_hex()],
+        "steps": [{"step": "rdfs"}]
+    }));
+    assert_eq!(resp["ok"], json!(false), "{resp}");
+    assert_eq!(resp["error"]["details"]["code"], json!("0xE401"), "{resp}");
 }
 
 #[test]

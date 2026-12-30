@@ -1,0 +1,95 @@
+---
+to: generated/test_policy.toml
+force: true
+sparql:
+  policy: |
+    PREFIX kgc: <urn:oid:1.3.6.1.4.1.54392.2026.12.22.1#>
+    SELECT ?specId ?releaseTag ?wireCalver ?sourceGraphNi ?zeroMocks ?hermeticEnvI
+           ?redWitnessKillRateMinBps ?offlineReplaySloMs ?ifrStatus ?dcatEnabled
+           ?wipCeiling ?buildCeiling ?gaEligible
+    WHERE {
+      kgc:TestPolicy kgc:specId ?specId ;
+        kgc:releaseTag ?releaseTag ;
+        kgc:wireCalver ?wireCalver ;
+        kgc:sourceGraphNi ?sgNi ;
+        kgc:zeroMocks ?zm ;
+        kgc:hermeticEnvI ?hei ;
+        kgc:redWitnessKillRateMinBps ?rw ;
+        kgc:offlineReplaySloMs ?slo ;
+        kgc:ifrStatus ?ifrStatus ;
+        kgc:dcatEnabled ?de ;
+        kgc:wipCeiling ?wc ;
+        kgc:buildCeiling ?bc ;
+        kgc:gaEligible ?ge .
+      BIND(STR(?sgNi) AS ?sourceGraphNi)
+      BIND(IF(COALESCE(STR(?zm), "false") IN ("true", "1"), "true", "false") AS ?zeroMocks)
+      BIND(IF(COALESCE(STR(?hei), "false") IN ("true", "1"), "true", "false") AS ?hermeticEnvI)
+      BIND(STR(?rw) AS ?redWitnessKillRateMinBps)
+      BIND(STR(?slo) AS ?offlineReplaySloMs)
+      BIND(IF(COALESCE(STR(?de), "false") IN ("true", "1"), "true", "false") AS ?dcatEnabled)
+      BIND(STR(?wc) AS ?wipCeiling)
+      BIND(STR(?bc) AS ?buildCeiling)
+      BIND(IF(COALESCE(STR(?ge), "false") IN ("true", "1"), "true", "false") AS ?gaEligible)
+    } ORDER BY ?specId
+  bounds: |
+    PREFIX kgc: <urn:oid:1.3.6.1.4.1.54392.2026.12.22.1#>
+    SELECT ?maxRounds ?maxFirings ?maxStateQuads ?maxWorkQuads ?maxAddedQuads
+           ?kingmanRhoMaxBps ?pccfV2Bytes ?pccfV2RootSealOffset ?arrowAlignmentBytes
+           ?quarantineGraphIsolated ?vaultAnonymityZeroEgress
+    WHERE {
+      kgc:TestPolicy kgc:maxRounds ?mr ;
+        kgc:maxFirings ?mf ;
+        kgc:maxStateQuads ?msq ;
+        kgc:maxWorkQuads ?mwq ;
+        kgc:maxAddedQuads ?maq ;
+        kgc:kingmanRhoMaxBps ?kr ;
+        kgc:pccfV2Bytes ?pb ;
+        kgc:pccfV2RootSealOffset ?po ;
+        kgc:arrowAlignmentBytes ?aa ;
+        kgc:quarantineGraphIsolated ?qi ;
+        kgc:vaultAnonymityZeroEgress ?ve .
+      BIND(STR(?mr) AS ?maxRounds)
+      BIND(STR(?mf) AS ?maxFirings)
+      BIND(STR(?msq) AS ?maxStateQuads)
+      BIND(STR(?mwq) AS ?maxWorkQuads)
+      BIND(STR(?maq) AS ?maxAddedQuads)
+      BIND(STR(?kr) AS ?kingmanRhoMaxBps)
+      BIND(STR(?pb) AS ?pccfV2Bytes)
+      BIND(STR(?po) AS ?pccfV2RootSealOffset)
+      BIND(STR(?aa) AS ?arrowAlignmentBytes)
+      BIND(IF(COALESCE(STR(?qi), "false") IN ("true", "1"), "true", "false") AS ?quarantineGraphIsolated)
+      BIND(IF(COALESCE(STR(?ve), "false") IN ("true", "1"), "true", "false") AS ?vaultAnonymityZeroEgress)
+    } ORDER BY ?maxRounds
+---
+# Projected from ontology/kgc_hooks.ttl — DO NOT EDIT (0xE811)
+{% for p in policy -%}
+[test_policy]
+spec_id = "{{ p.specId | safe }}"
+release_tag = "{{ p.releaseTag | safe }}"
+wire_calver = "{{ p.wireCalver | safe }}"
+source_graph_ni = "{{ p.sourceGraphNi | safe }}"
+zero_mocks = {{ p.zeroMocks }}
+hermetic_env_i = {{ p.hermeticEnvI }}
+red_witness_kill_rate_min_bps = {{ p.redWitnessKillRateMinBps }}
+offline_replay_slo_ms = {{ p.offlineReplaySloMs }}
+ifr_status = "{{ p.ifrStatus | safe }}"
+dcat_enabled = {{ p.dcatEnabled }}
+wip_ceiling = {{ p.wipCeiling }}
+build_ceiling = {{ p.buildCeiling }}
+ga_eligible = {{ p.gaEligible }}
+{% endfor %}
+{% for b in bounds -%}
+[kgc_hooks_bounds]
+max_rounds = {{ b.maxRounds }}
+max_firings = {{ b.maxFirings }}
+max_state_quads = {{ b.maxStateQuads }}
+max_work_quads = {{ b.maxWorkQuads }}
+max_added_quads = {{ b.maxAddedQuads }}
+kingman_rho_max_bps = {{ b.kingmanRhoMaxBps }}
+pccf_v2_bytes = {{ b.pccfV2Bytes }}
+pccf_v2_root_seal_offset = {{ b.pccfV2RootSealOffset }}
+arrow_alignment_bytes = {{ b.arrowAlignmentBytes }}
+quarantine_graph_isolated = {{ b.quarantineGraphIsolated }}
+vault_anonymity_zero_egress = {{ b.vaultAnonymityZeroEgress }}
+{% endfor %}
+# SEAL_BODY_END
