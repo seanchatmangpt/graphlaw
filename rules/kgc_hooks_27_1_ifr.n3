@@ -100,7 +100,7 @@
         skos:note "0xE607 ERR_PCCFV2_768B_CONSERVATION_MISMATCH" .
 } .
 
-# RULE N3-KGC-04: 0xE409 G_QUARANTINE Read / Promotion Isolation (both OID aliases)
+# RULE N3-KGC-04: 0xE409 G_QUARANTINE Read / Promotion Isolation (all 3 active OID aliases)
 {
     ?pack a pplan:Plan ;
         prov:used <urn:oid:1.3.6.1.4.1.54392.2026.12.22.11> .
@@ -119,6 +119,122 @@
 =>
 {
     ?pack earl:outcome earl:failed ;
+        dcterms:requires <urn:oid:1.3.6.1.4.1.0.20.2.409> ;
+        skos:note "0xE409 G_QUARANTINE_PROMOTION_REFUSED" .
+} .
+
+{
+    ?pack a pplan:Plan ;
+        prov:used <urn:oid:1.3.6.1.4.1.0.20.13.graph.G_QUARANTINE> .
+}
+=>
+{
+    ?pack earl:outcome earl:failed ;
+        dcterms:requires <urn:oid:1.3.6.1.4.1.0.20.2.409> ;
+        skos:note "0xE409 G_QUARANTINE_PROMOTION_REFUSED" .
+} .
+
+{
+    ?pack a pplan:Plan ;
+        prov:used ?input .
+    ?input prov:wasDerivedFrom <urn:oid:1.3.6.1.4.1.54392.2026.12.22.11> .
+}
+=>
+{
+    ?pack earl:outcome earl:failed ;
+        dcterms:requires <urn:oid:1.3.6.1.4.1.0.20.2.409> ;
+        skos:note "0xE409 G_QUARANTINE_PROMOTION_REFUSED" .
+} .
+
+{
+    ?pack a pplan:Plan ;
+        prov:used ?input .
+    ?input prov:wasDerivedFrom <urn:oid:2.999.6.6> .
+}
+=>
+{
+    ?pack earl:outcome earl:failed ;
+        dcterms:requires <urn:oid:1.3.6.1.4.1.0.20.2.409> ;
+        skos:note "0xE409 G_QUARANTINE_PROMOTION_REFUSED" .
+} .
+
+{
+    ?pack a pplan:Plan ;
+        prov:used ?input .
+    ?input prov:wasDerivedFrom <urn:oid:1.3.6.1.4.1.0.20.13.graph.G_QUARANTINE> .
+}
+=>
+{
+    ?pack earl:outcome earl:failed ;
+        dcterms:requires <urn:oid:1.3.6.1.4.1.0.20.2.409> ;
+        skos:note "0xE409 G_QUARANTINE_PROMOTION_REFUSED" .
+} .
+
+{
+    ?step a pplan:Step ;
+        prov:used <urn:oid:1.3.6.1.4.1.54392.2026.12.22.11> .
+}
+=>
+{
+    ?step earl:outcome earl:failed ;
+        dcterms:requires <urn:oid:1.3.6.1.4.1.0.20.2.409> ;
+        skos:note "0xE409 G_QUARANTINE_PROMOTION_REFUSED" .
+} .
+
+{
+    ?step a pplan:Step ;
+        prov:used <urn:oid:2.999.6.6> .
+}
+=>
+{
+    ?step earl:outcome earl:failed ;
+        dcterms:requires <urn:oid:1.3.6.1.4.1.0.20.2.409> ;
+        skos:note "0xE409 G_QUARANTINE_PROMOTION_REFUSED" .
+} .
+
+{
+    ?step a pplan:Step ;
+        prov:used <urn:oid:1.3.6.1.4.1.0.20.13.graph.G_QUARANTINE> .
+}
+=>
+{
+    ?step earl:outcome earl:failed ;
+        dcterms:requires <urn:oid:1.3.6.1.4.1.0.20.2.409> ;
+        skos:note "0xE409 G_QUARANTINE_PROMOTION_REFUSED" .
+} .
+
+{
+    ?step a pplan:Step ;
+        prov:used ?input .
+    ?input prov:wasDerivedFrom <urn:oid:1.3.6.1.4.1.54392.2026.12.22.11> .
+}
+=>
+{
+    ?step earl:outcome earl:failed ;
+        dcterms:requires <urn:oid:1.3.6.1.4.1.0.20.2.409> ;
+        skos:note "0xE409 G_QUARANTINE_PROMOTION_REFUSED" .
+} .
+
+{
+    ?step a pplan:Step ;
+        prov:used ?input .
+    ?input prov:wasDerivedFrom <urn:oid:2.999.6.6> .
+}
+=>
+{
+    ?step earl:outcome earl:failed ;
+        dcterms:requires <urn:oid:1.3.6.1.4.1.0.20.2.409> ;
+        skos:note "0xE409 G_QUARANTINE_PROMOTION_REFUSED" .
+} .
+
+{
+    ?step a pplan:Step ;
+        prov:used ?input .
+    ?input prov:wasDerivedFrom <urn:oid:1.3.6.1.4.1.0.20.13.graph.G_QUARANTINE> .
+}
+=>
+{
+    ?step earl:outcome earl:failed ;
         dcterms:requires <urn:oid:1.3.6.1.4.1.0.20.2.409> ;
         skos:note "0xE409 G_QUARANTINE_PROMOTION_REFUSED" .
 } .
@@ -253,4 +369,64 @@
     ?pack earl:outcome earl:failed ;
         dcterms:requires <urn:oid:1.3.6.1.4.1.0.20.2.550> ;
         skos:note "0xE550 REFUSAL_SYSTEM5_EXPLORE_HOLD_VIOLATION" .
+} .
+
+# G_CHARTER (<urn:oid:2.999.6.2>) parity for pplan:Plan and pplan:Step (Court 263/264)
+{
+    <urn:oid:2.999.6.2> odrl:constraint ?charterGamma .
+    ?charterGamma odrl:leftOperand <urn:oid:2.999.27.1.1.1> ;
+        qudt:numericValue ?activeGamma .
+    ?pack a pplan:Plan ;
+        odrl:constraint ?hookGamma .
+    ?hookGamma odrl:leftOperand <urn:oid:2.999.27.1.1.1> ;
+        qudt:numericValue ?reqGamma .
+    ?reqGamma math:greaterThan ?activeGamma .
+}
+=>
+{
+    ?pack earl:outcome earl:failed ;
+        dcterms:requires <urn:oid:1.3.6.1.4.1.0.20.2.550> ;
+        skos:note "0xE550 REFUSAL_SYSTEM5_EXPLORE_HOLD_VIOLATION" .
+} .
+
+{
+    <urn:oid:2.999.6.2> odrl:constraint ?charterGamma .
+    ?charterGamma odrl:leftOperand <urn:oid:2.999.27.1.1.1> ;
+        qudt:numericValue ?activeGamma .
+    ?step a pplan:Step ;
+        odrl:constraint ?hookGamma .
+    ?hookGamma odrl:leftOperand <urn:oid:2.999.27.1.1.1> ;
+        qudt:numericValue ?reqGamma .
+    ?reqGamma math:greaterThan ?activeGamma .
+}
+=>
+{
+    ?step earl:outcome earl:failed ;
+        dcterms:requires <urn:oid:1.3.6.1.4.1.0.20.2.550> ;
+        skos:note "0xE550 REFUSAL_SYSTEM5_EXPLORE_HOLD_VIOLATION" .
+} .
+
+# 0xE550 Human-Only Weekend Hold (Saturday/Sunday PT; autonomous steps remain active)
+{
+    ?step a pplan:Step ;
+        prov:wasAssociatedWith <urn:oid:2.999.27.1.1.3> .
+    <urn:oid:2.999.6.2> time:dayOfWeek time:Saturday .
+}
+=>
+{
+    ?step earl:outcome earl:failed ;
+        dcterms:requires <urn:oid:1.3.6.1.4.1.0.20.2.550> ;
+        skos:note "0xE550 HUMAN_OPERATOR_WEEKEND_HOLD" .
+} .
+
+{
+    ?step a pplan:Step ;
+        prov:wasAssociatedWith <urn:oid:2.999.27.1.1.3> .
+    <urn:oid:2.999.6.2> time:dayOfWeek time:Sunday .
+}
+=>
+{
+    ?step earl:outcome earl:failed ;
+        dcterms:requires <urn:oid:1.3.6.1.4.1.0.20.2.550> ;
+        skos:note "0xE550 HUMAN_OPERATOR_WEEKEND_HOLD" .
 } .

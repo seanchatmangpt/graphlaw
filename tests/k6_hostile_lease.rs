@@ -456,3 +456,19 @@ fn d1_unverified_lane_is_a_loud_downgrade_not_a_bypass() {
     req.as_object_mut().unwrap().remove("unverified_lease");
     assert_eq!(refusal_of(&call(req)).0, "UnverifiedLeaseRefused");
 }
+
+#[test]
+fn d1_required_lease_policy_refuses_unverified_lease_even_with_flag() {
+    let mut req = unverified_req(
+        lease("EX", "construct", json!(["derive:rdfs"]), u64::MAX, 0),
+        0,
+        json!([{"step": "rdfs"}]),
+    );
+    req.as_object_mut()
+        .unwrap()
+        .insert("lease_policy".into(), json!("required"));
+    let r = call(req);
+    assert_eq!(r["ok"], false, "{r}");
+    assert!(r["receipts"].is_null(), "no steps may execute on refusal: {r}");
+    assert_eq!(refusal_of(&r).0, "UnverifiedLeaseRefused");
+}

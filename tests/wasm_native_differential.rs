@@ -6,14 +6,9 @@
 //!
 //! Reuse disclosure: the Host/build helpers are imported from
 //! `tests/common/mod.rs` (extracted from `tests/wasm_abi.rs`), not duplicated.
-//! The only locally duplicated logic is `wasm_artifact()` below, which is the
-//! same cargo invocation as `common::wasm_path` but *fallible* so the suite can
-//! skip loud instead of panicking when the wasm32-wasip1 target is absent.
-//!
-//! Skip policy: loud and counted. If the artifact is unavailable (env-set but
-//! missing, or unset and the one-time build fails), every case is named and
-//! counted in a `[SKIP]` line and the court runs zero comparisons — it never
-//! reports a silent pass.
+//! `wasm_artifact()` resolves `GRAPHLAW_WASM` or builds `graphlaw-wasm`, and
+//! both differential tests fail closed (panic) if the artifact is unavailable —
+//! missing/unbuilt wasm never produces a green pass.
 #![cfg(all(feature = "abi", not(target_arch = "wasm32")))]
 
 use std::path::{Path, PathBuf};
@@ -72,25 +67,6 @@ fn wasm_artifact() -> Result<PathBuf, String> {
     .clone()
 }
 
-/// Loud SKIP, unless a require-env is set, in which case the missing artifact
-/// is a hard failure (a skip must never be the CI outcome).
-fn skip(reason: &str, cases: &[&str]) {
-    if std::env::var("GRAPHLAW_REQUIRE_WASM").as_deref() == Ok("1")
-        || std::env::var("GRAPHLAW_REQUIRE_ENGINE").as_deref() == Ok("1")
-    {
-        panic!(
-            "wasm_native_differential: {reason} — GRAPHLAW_REQUIRE_WASM/GRAPHLAW_REQUIRE_ENGINE=1 forbids skipping ({} cases: {})",
-            cases.len(),
-            cases.join(", ")
-        );
-    }
-    eprintln!(
-        "[SKIP] wasm_native_differential: {reason} — {} cases skipped: {}",
-        cases.len(),
-        cases.join(", ")
-    );
-}
-
 // ---------------------------------------------------------------------------
 // raw-byte differential with a typed Divergence panic
 // ---------------------------------------------------------------------------
@@ -120,18 +96,18 @@ impl Divergence {
     }
 }
 
-fn compare(name: &str, index: usize, req: &Value) {
-    let native = common::native_bytes(req);
-    let wasm = common::wasm_bytes(req);
-    if name == "capabilities" {
-        compare_capabilities(&native, &wasm);
-        return;
-    }
+fn check_byte_identity(
+    _name: &str,
+    index: usize,
+    req: &Value,
+    native: &[u8],
+    wasm: &[u8],
+) -> Result<(), Divergence> {
     if native == wasm {
-        return;
+        return Ok(());
     }
     let first_diff = native.iter().zip(wasm.iter()).position(|(a, b)| a != b);
-    Divergence {
+    Err(Divergence {
         op: req["op"]
             .as_str()
             .expect("differential request missing string `op`")
@@ -140,8 +116,18 @@ fn compare(name: &str, index: usize, req: &Value) {
         native_len: native.len(),
         wasm_len: wasm.len(),
         first_diff,
+    })
+}
+
+fn compare(name: &str, index: usize, req: &Value) {
+    let native = common::native_bytes(req);
+    let wasm = common::wasm_bytes(req);
+    if name == "capabilities" {
+        compare_capabilities(&native, &wasm);
     }
-    .panic_for(name, req, &native, &wasm);
+    if let Err(d) = check_byte_identity(name, index, req, &native, &wasm) {
+        d.panic_for(name, req, &native, &wasm);
+    }
 }
 
 /// Since the EH closure the wasm module links frozen-duckdb as part of the
@@ -152,8 +138,8 @@ fn compare_capabilities(native: &[u8], wasm: &[u8]) {
     let n: Value = serde_json::from_slice(native).expect("native capabilities JSON");
     let w: Value = serde_json::from_slice(wasm).expect("wasm capabilities JSON");
     assert_eq!(
-        n["authorities"], w["authorities"],
-        "native and wasm authority lists diverged: {{native: {n}, wasm: {w}}}"
+        n, w,
+        "native and wasm capabilities JSON diverged: {{native: {n}, wasm: {w}}}"
     );
     assert!(
         n["authorities"]
@@ -507,8 +493,572 @@ fn cases() -> Vec<Case> {
         ("n3_syntax_refused".to_string(), Expect::Refused,
          json!({"op": "n3", "text": "{ ?x a } =>"})),
     ]);
+    v.extend(expansion_cases(&entail_data));
     v.extend(canonical_cases());
     v
+}
+
+/// Deterministic, keyless/clockless admitted + refused cases covering all 25
+/// purrdf 5.1.0 expansion ops and their reachable typed refusal codes.
+fn expansion_cases(entail_data: &Value) -> Vec<Case> {
+    let compiled_shapes = "\n@prefix ex: <http://example.org/> .\n@prefix sh: <http://www.w3.org/ns/shacl#> .\n@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .\nex:PersonShape a sh:NodeShape ;\n  sh:targetClass ex:Person ;\n  sh:property [ sh:path ex:name ; sh:datatype xsd:string ; sh:minCount 1 ; sh:maxCount 1 ] .\n";
+    let compile_prefixes = json!({"ex": "http://example.org/"});
+    let datalog_rules = json!([
+        {"body": [["?x", "http://e/p", "?y"]], "head": ["?x", "http://e/t", "?y"]},
+        {"body": [["?x", "http://e/t", "?y"], ["?y", "http://e/p", "?z"]], "head": ["?x", "http://e/t", "?z"]}
+    ]);
+    let datalog_facts = json!([
+        ["http://e/n0", "http://e/p", "http://e/n1"],
+        ["http://e/n1", "http://e/p", "http://e/n2"],
+        ["http://e/n2", "http://e/p", "http://e/n3"]
+    ]);
+    let sparql_update_data = json!({
+        "dialect": "ntriples",
+        "text": "<https://e/s> <https://e/p> \"1\" .\n<https://e/s> <https://e/p> \"2\" .\n"
+    });
+    let carrier_cover_nquads = concat!(
+        "<https://w3id.org/purrdf/json/document-27bb4c9783a1f00e224404537d7cbba7f264fa36c8a3ba1b1f89054feafff0e7#s0> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://w3id.org/purrdf/json#Structure> .\n",
+        "<https://w3id.org/purrdf/json/document-27bb4c9783a1f00e224404537d7cbba7f264fa36c8a3ba1b1f89054feafff0e7#s0> <https://w3id.org/purrdf/json#byteEnd> \"5\"^^<http://www.w3.org/2001/XMLSchema#integer> .\n",
+        "<https://w3id.org/purrdf/json/document-27bb4c9783a1f00e224404537d7cbba7f264fa36c8a3ba1b1f89054feafff0e7#s0> <https://w3id.org/purrdf/json#byteStart> \"0\"^^<http://www.w3.org/2001/XMLSchema#integer> .\n",
+        "<https://w3id.org/purrdf/json/document-27bb4c9783a1f00e224404537d7cbba7f264fa36c8a3ba1b1f89054feafff0e7#s0> <https://w3id.org/purrdf/json#document> <https://w3id.org/purrdf/json/document-27bb4c9783a1f00e224404537d7cbba7f264fa36c8a3ba1b1f89054feafff0e7> .\n",
+        "<https://w3id.org/purrdf/json/document-27bb4c9783a1f00e224404537d7cbba7f264fa36c8a3ba1b1f89054feafff0e7#s0> <https://w3id.org/purrdf/json#verbatim> \"{\\\"a\\\":\"^^<https://w3id.org/purrdf/json#verbatimText> .\n",
+        "<https://w3id.org/purrdf/json/document-27bb4c9783a1f00e224404537d7cbba7f264fa36c8a3ba1b1f89054feafff0e7#s1> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://w3id.org/purrdf/json#Structure> .\n",
+        "<https://w3id.org/purrdf/json/document-27bb4c9783a1f00e224404537d7cbba7f264fa36c8a3ba1b1f89054feafff0e7#s1> <https://w3id.org/purrdf/json#byteEnd> \"7\"^^<http://www.w3.org/2001/XMLSchema#integer> .\n",
+        "<https://w3id.org/purrdf/json/document-27bb4c9783a1f00e224404537d7cbba7f264fa36c8a3ba1b1f89054feafff0e7#s1> <https://w3id.org/purrdf/json#byteStart> \"6\"^^<http://www.w3.org/2001/XMLSchema#integer> .\n",
+        "<https://w3id.org/purrdf/json/document-27bb4c9783a1f00e224404537d7cbba7f264fa36c8a3ba1b1f89054feafff0e7#s1> <https://w3id.org/purrdf/json#document> <https://w3id.org/purrdf/json/document-27bb4c9783a1f00e224404537d7cbba7f264fa36c8a3ba1b1f89054feafff0e7> .\n",
+        "<https://w3id.org/purrdf/json/document-27bb4c9783a1f00e224404537d7cbba7f264fa36c8a3ba1b1f89054feafff0e7#s1> <https://w3id.org/purrdf/json#verbatim> \"}\"^^<https://w3id.org/purrdf/json#verbatimText> .\n",
+        "<https://w3id.org/purrdf/json/document-27bb4c9783a1f00e224404537d7cbba7f264fa36c8a3ba1b1f89054feafff0e7#v0> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://w3id.org/purrdf/json#Value> .\n",
+        "<https://w3id.org/purrdf/json/document-27bb4c9783a1f00e224404537d7cbba7f264fa36c8a3ba1b1f89054feafff0e7#v0> <https://w3id.org/purrdf/json#byteEnd> \"7\"^^<http://www.w3.org/2001/XMLSchema#integer> .\n",
+        "<https://w3id.org/purrdf/json/document-27bb4c9783a1f00e224404537d7cbba7f264fa36c8a3ba1b1f89054feafff0e7#v0> <https://w3id.org/purrdf/json#byteStart> \"0\"^^<http://www.w3.org/2001/XMLSchema#integer> .\n",
+        "<https://w3id.org/purrdf/json/document-27bb4c9783a1f00e224404537d7cbba7f264fa36c8a3ba1b1f89054feafff0e7#v0> <https://w3id.org/purrdf/json#document> <https://w3id.org/purrdf/json/document-27bb4c9783a1f00e224404537d7cbba7f264fa36c8a3ba1b1f89054feafff0e7> .\n",
+        "<https://w3id.org/purrdf/json/document-27bb4c9783a1f00e224404537d7cbba7f264fa36c8a3ba1b1f89054feafff0e7#v0> <https://w3id.org/purrdf/json#kind> \"object\" .\n",
+        "<https://w3id.org/purrdf/json/document-27bb4c9783a1f00e224404537d7cbba7f264fa36c8a3ba1b1f89054feafff0e7#v0> <https://w3id.org/purrdf/json#occurrence> \"0\"^^<http://www.w3.org/2001/XMLSchema#integer> .\n",
+        "<https://w3id.org/purrdf/json/document-27bb4c9783a1f00e224404537d7cbba7f264fa36c8a3ba1b1f89054feafff0e7#v0> <https://w3id.org/purrdf/json#ordinal> \"0\"^^<http://www.w3.org/2001/XMLSchema#integer> .\n",
+        "<https://w3id.org/purrdf/json/document-27bb4c9783a1f00e224404537d7cbba7f264fa36c8a3ba1b1f89054feafff0e7#v0> <https://w3id.org/purrdf/json#parent> <https://w3id.org/purrdf/json/document-27bb4c9783a1f00e224404537d7cbba7f264fa36c8a3ba1b1f89054feafff0e7> .\n",
+        "<https://w3id.org/purrdf/json/document-27bb4c9783a1f00e224404537d7cbba7f264fa36c8a3ba1b1f89054feafff0e7#v0> <https://w3id.org/purrdf/json#path> \"\" .\n",
+        "<https://w3id.org/purrdf/json/document-27bb4c9783a1f00e224404537d7cbba7f264fa36c8a3ba1b1f89054feafff0e7#v0> <https://w3id.org/purrdf/json#size> \"1\"^^<http://www.w3.org/2001/XMLSchema#integer> .\n",
+        "<https://w3id.org/purrdf/json/document-27bb4c9783a1f00e224404537d7cbba7f264fa36c8a3ba1b1f89054feafff0e7#v1> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://w3id.org/purrdf/json#Value> .\n",
+        "<https://w3id.org/purrdf/json/document-27bb4c9783a1f00e224404537d7cbba7f264fa36c8a3ba1b1f89054feafff0e7#v1> <https://w3id.org/purrdf/json#byteEnd> \"6\"^^<http://www.w3.org/2001/XMLSchema#integer> .\n",
+        "<https://w3id.org/purrdf/json/document-27bb4c9783a1f00e224404537d7cbba7f264fa36c8a3ba1b1f89054feafff0e7#v1> <https://w3id.org/purrdf/json#byteStart> \"5\"^^<http://www.w3.org/2001/XMLSchema#integer> .\n",
+        "<https://w3id.org/purrdf/json/document-27bb4c9783a1f00e224404537d7cbba7f264fa36c8a3ba1b1f89054feafff0e7#v1> <https://w3id.org/purrdf/json#document> <https://w3id.org/purrdf/json/document-27bb4c9783a1f00e224404537d7cbba7f264fa36c8a3ba1b1f89054feafff0e7> .\n",
+        "<https://w3id.org/purrdf/json/document-27bb4c9783a1f00e224404537d7cbba7f264fa36c8a3ba1b1f89054feafff0e7#v1> <https://w3id.org/purrdf/json#kind> \"number\" .\n",
+        "<https://w3id.org/purrdf/json/document-27bb4c9783a1f00e224404537d7cbba7f264fa36c8a3ba1b1f89054feafff0e7#v1> <https://w3id.org/purrdf/json#occurrence> \"1\"^^<http://www.w3.org/2001/XMLSchema#integer> .\n",
+        "<https://w3id.org/purrdf/json/document-27bb4c9783a1f00e224404537d7cbba7f264fa36c8a3ba1b1f89054feafff0e7#v1> <https://w3id.org/purrdf/json#ordinal> \"0\"^^<http://www.w3.org/2001/XMLSchema#integer> .\n",
+        "<https://w3id.org/purrdf/json/document-27bb4c9783a1f00e224404537d7cbba7f264fa36c8a3ba1b1f89054feafff0e7#v1> <https://w3id.org/purrdf/json#parent> <https://w3id.org/purrdf/json/document-27bb4c9783a1f00e224404537d7cbba7f264fa36c8a3ba1b1f89054feafff0e7#v0> .\n",
+        "<https://w3id.org/purrdf/json/document-27bb4c9783a1f00e224404537d7cbba7f264fa36c8a3ba1b1f89054feafff0e7#v1> <https://w3id.org/purrdf/json#path> \"/a\" .\n",
+        "<https://w3id.org/purrdf/json/document-27bb4c9783a1f00e224404537d7cbba7f264fa36c8a3ba1b1f89054feafff0e7#v1> <https://w3id.org/purrdf/json#text> \"1\" .\n",
+        "<https://w3id.org/purrdf/json/document-27bb4c9783a1f00e224404537d7cbba7f264fa36c8a3ba1b1f89054feafff0e7> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://w3id.org/purrdf/json#Document> .\n",
+        "<https://w3id.org/purrdf/json/document-27bb4c9783a1f00e224404537d7cbba7f264fa36c8a3ba1b1f89054feafff0e7> <https://w3id.org/purrdf/json#byteLength> \"7\"^^<http://www.w3.org/2001/XMLSchema#integer> .\n",
+        "<https://w3id.org/purrdf/json/document-27bb4c9783a1f00e224404537d7cbba7f264fa36c8a3ba1b1f89054feafff0e7> <https://w3id.org/purrdf/json#profile> \"46facb1dd2ba6dceed509a9371d2c539a0c7d99eed2dfaed81d6ceb245d0f666\" .\n",
+        "<https://w3id.org/purrdf/json/document-27bb4c9783a1f00e224404537d7cbba7f264fa36c8a3ba1b1f89054feafff0e7> <https://w3id.org/purrdf/json#source> <https://example.org/carrier/source> .\n",
+        "<https://w3id.org/purrdf/json/document-27bb4c9783a1f00e224404537d7cbba7f264fa36c8a3ba1b1f89054feafff0e7> <https://w3id.org/purrdf/json#sourceDigest> \"sha256:015abd7f5cc57a2dd94b7590f04ad8084273905ee33ec5cebeae62276a97f862\"^^<https://w3id.org/purrdf/json#digest> .\n"
+    );
+
+    vec![
+        (
+            "carrier_project_json".into(),
+            Expect::Admitted,
+            json!({"op": "carrier_project", "codec": "json", "text": "{\"a\":1}"}),
+        ),
+        (
+            "carrier_project_malformed_refused".into(),
+            Expect::Refused,
+            json!({"op": "carrier_project", "codec": "json", "text": "{\"a\":"}),
+        ),
+        (
+            "carrier_project_xml_unsupported_refused".into(),
+            Expect::Refused,
+            json!({"op": "carrier_project", "codec": "xml", "text": "<a/>"}),
+        ),
+        (
+            "carrier_decode_json".into(),
+            Expect::Admitted,
+            json!({
+                "op": "carrier_decode",
+                "codec": "json",
+                "root": "https://w3id.org/purrdf/json/document-27bb4c9783a1f00e224404537d7cbba7f264fa36c8a3ba1b1f89054feafff0e7",
+                "data": {"dialect": "nquads", "text": carrier_cover_nquads}
+            }),
+        ),
+        (
+            "carrier_decode_missing_root_refused".into(),
+            Expect::Refused,
+            json!({"op": "carrier_decode", "codec": "json"}),
+        ),
+        (
+            "columnar_project_nquads".into(),
+            Expect::Admitted,
+            json!({
+                "op": "columnar_project",
+                "data": {
+                    "dialect": "nquads",
+                    "text": "<http://example.org/s> <http://example.org/p> \"v\" .\n<http://example.org/s> <http://example.org/q> \"7\"^^<http://www.w3.org/2001/XMLSchema#integer> <http://example.org/g> .\n<http://example.org/s> <http://example.org/r> \"hi\"@en .\n"
+                }
+            }),
+        ),
+        (
+            "columnar_project_missing_data_refused".into(),
+            Expect::Refused,
+            json!({"op": "columnar_project"}),
+        ),
+        (
+            "columnar_read_nquads".into(),
+            Expect::Admitted,
+            json!({
+                "op": "columnar_read",
+                "files": {
+                    "annotations": "UEFSMRUCGVxIBnNjaGVtYRUIABUEJQAYB3JlaWZpZXIAFQQlABgJcHJlZGljYXRlABUEJQAYBXZhbHVlABUEJQIYAWcAFgAZDBksGB5wdXJyZGYuY29sdW1uYXIuc2NoZW1hLXZlcnNpb24YATEAGBVwdXJyZGYuY29sdW1uYXIudGFibGUYC2Fubm90YXRpb25zAClMHAAAHAAAHAAAHAAAAJ8AAABQQVIx",
+                    "blobs": "UEFSMRUCGTxIBnNjaGVtYRUEABUMJQAYBmRpZ2VzdCUATBwAAAAVDCUAGAVieXRlcwAWABkMGSwYHnB1cnJkZi5jb2x1bW5hci5zY2hlbWEtdmVyc2lvbhgBMQAYFXB1cnJkZi5jb2x1bW5hci50YWJsZRgFYmxvYnMAKSwcAAAcAAAAgAAAAFBBUjE=",
+                    "quads": "UEFSMRUGFQoVClwVAhUAFQIVChUAFQASHDYAKAgBAAAAAAAAABgIAQAAAAAAAAAREQAAAIABBAECFQYVChUKXBUCFQAVAhUKFQAVABIcNgAoCAAAAAAAAAAAGAgAAAAAAAAAABERAAAAgAEEAQAVBhUKFQpcFQIVABUCFQoVABUAEhw2ACgIAwAAAAAAAAAYCAMAAAAAAAAAEREAAACAAQQBBhUGFQQVBFwVAhUCFQIVABUEFQASHDYCAAAAAgAZEQIZGAgBAAAAAAAAABkYCAEAAAAAAAAAFQAZFgAAGRwWCBVqFgAAABkRAhkYCAAAAAAAAAAAGRgIAAAAAAAAAAAVABkWAAAZHBZyFWoWAAAAGRECGRgIAwAAAAAAAAAZGAgDAAAAAAAAABUAGRYAABkcFtwBFWoWAAAAGREBGRgAGRgAFQAZFgIAGRwWxgIVOBYAAAAVAhlcSAZzY2hlbWEVCAAVBCUAGAFzABUEJQAYAXAAFQQlABgBbwAVBCUCGAFnABYCGRwZTCYAHBUEGRUKGRgBcxUAFgIWahZqJgg8NgAoCAEAAAAAAAAAGAgBAAAAAAAAABERAAAWvAMVFBb+AhU+ACYAHBUEGRUKGRgBcBUAFgIWahZqJnI8NgAoCAAAAAAAAAAAGAgAAAAAAAAAABERAAAWjgQVFBbQAxU+ACYAHBUEGRUKGRgBbxUAFgIWahZqJtwBPDYAKAgDAAAAAAAAABgIAwAAAAAAAAAREQAAFuAEFRYWogQVPgAmABwVBBklAAYZGAFnFQAWAhY4FjgmxgI8NgIAABaUBRUWFvYEFR4AFvYCFgImCBb2AgAZLBgecHVycmRmLmNvbHVtbmFyLnNjaGVtYS12ZXJzaW9uGAExABgVcHVycmRmLmNvbHVtbmFyLnRhYmxlGAVxdWFkcwApTBwAABwAABwAABwAAABxAQAAUEFSMQ==",
+                    "reifiers": "UEFSMRUCGWxIBnNjaGVtYRUKABUEJQAYB3JlaWZpZXIAFQQlABgBcwAVBCUAGAFwABUEJQAYAW8AFQQlAhgBZwAWABkMGSwYHnB1cnJkZi5jb2x1bW5hci5zY2hlbWEtdmVyc2lvbhgBMQAYFXB1cnJkZi5jb2x1bW5hci50YWJsZRgIcmVpZmllcnMAKVwcAAAcAAAcAAAcAAAcAAAAmwAAAFBBUjE=",
+                    "terms": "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"
+                }
+            }),
+        ),
+        (
+            "columnar_read_files_wrong_type_refused".into(),
+            Expect::Refused,
+            json!({"op": "columnar_read", "files": "AAAA"}),
+        ),
+        (
+            "describe_subject_cbd".into(),
+            Expect::Admitted,
+            json!({
+                "op": "describe",
+                "subject": "http://e/a",
+                "data": {"dialect": "turtle", "text": "@prefix ex: <http://e/> .\nex:a ex:p ex:b .\nex:a ex:q \"hello\" .\nex:c ex:p ex:d .\n"}
+            }),
+        ),
+        (
+            "describe_missing_subject_refused".into(),
+            Expect::Refused,
+            json!({
+                "op": "describe",
+                "data": {"dialect": "turtle", "text": "@prefix ex: <http://e/> .\nex:a ex:p ex:b .\n"}
+            }),
+        ),
+        (
+            "dataset_statistics_nquads".into(),
+            Expect::Admitted,
+            json!({
+                "op": "dataset_statistics",
+                "data": {
+                    "dialect": "nquads",
+                    "text": "<http://e/a> <http://e/p> <http://e/b> .\n<http://e/a> <http://e/q> \"x y\"@en <http://e/g> .\n<http://e/c> <http://e/p> \"1\"^^<http://www.w3.org/2001/XMLSchema#integer> <http://e/g> .\n"
+                }
+            }),
+        ),
+        (
+            "dataset_statistics_missing_data_refused".into(),
+            Expect::Refused,
+            json!({"op": "dataset_statistics"}),
+        ),
+        (
+            "sssom_parse_tsv".into(),
+            Expect::Admitted,
+            json!({
+                "op": "sssom_parse",
+                "rdf": true,
+                "text": "#curie_map:\n#  ex: http://e/\n#  skos: http://www.w3.org/2004/02/skos/core#\n#mapping_set_id: http://e/set\n#license: http://e/license\nsubject_id\tpredicate_id\tobject_id\tmapping_justification\nex:a\tskos:exactMatch\tex:b\tsemapv:ManualMappingCuration\n"
+            }),
+        ),
+        (
+            "sssom_parse_missing_text_refused".into(),
+            Expect::Refused,
+            json!({"op": "sssom_parse"}),
+        ),
+        (
+            "sssom_serialize_mapping_set".into(),
+            Expect::Admitted,
+            json!({
+                "op": "sssom_serialize",
+                "mappings": [{
+                    "mapping_justification": "semapv:ManualMappingCuration",
+                    "object_id": "ex:b",
+                    "object_label": "Beta",
+                    "predicate_id": "skos:exactMatch",
+                    "subject_id": "ex:a",
+                    "subject_label": "Alpha"
+                }],
+                "meta": {
+                    "curie_map": {"ex": "http://e/", "skos": "http://www.w3.org/2004/02/skos/core#"},
+                    "license": "http://e/license",
+                    "mapping_set_id": "http://e/set"
+                }
+            }),
+        ),
+        (
+            "sssom_serialize_missing_subject_refused".into(),
+            Expect::Refused,
+            json!({
+                "op": "sssom_serialize",
+                "mappings": [{
+                    "mapping_justification": "semapv:ManualMappingCuration",
+                    "object_id": "ex:b",
+                    "predicate_id": "skos:exactMatch"
+                }]
+            }),
+        ),
+        (
+            "imports_closure_supplied_documents".into(),
+            Expect::Admitted,
+            json!({
+                "op": "imports_closure",
+                "data": {"dialect": "turtle", "text": "@prefix owl: <http://www.w3.org/2002/07/owl#> .\n<http://e/root> owl:imports <http://e/a> .\n"},
+                "documents": {
+                    "http://e/a": {"dialect": "turtle", "text": "@prefix owl: <http://www.w3.org/2002/07/owl#> .\n<http://e/a> owl:imports <http://e/b> .\n"}
+                }
+            }),
+        ),
+        (
+            "imports_closure_fetch_refused".into(),
+            Expect::Refused,
+            json!({
+                "op": "imports_closure",
+                "data": {"dialect": "turtle", "text": "@prefix owl: <http://www.w3.org/2002/07/owl#> .\n<http://e/root> owl:imports <http://e/a> .\n"},
+                "fetch": true
+            }),
+        ),
+        (
+            "iri_parse".into(),
+            Expect::Admitted,
+            json!({"op": "iri", "action": "parse", "inputs": ["http://u@example.org:8080/a/b?q=1#frag", "no scheme here"]}),
+        ),
+        (
+            "iri_unknown_action_refused".into(),
+            Expect::Refused,
+            json!({"op": "iri", "action": "frobnicate", "inputs": ["x"]}),
+        ),
+        (
+            "datalog_evidence_closure".into(),
+            Expect::Admitted,
+            json!({"op": "datalog_evidence", "facts": datalog_facts, "rules": datalog_rules}),
+        ),
+        (
+            "datalog_evidence_unknown_completeness_refused".into(),
+            Expect::Refused,
+            json!({
+                "op": "datalog_evidence",
+                "completeness": "bogus",
+                "facts": [],
+                "rules": [{"body": [["?x", "http://e/p", "?y"]], "head": ["?x", "http://e/t", "?y"]}]
+            }),
+        ),
+        (
+            "datalog_check_goal".into(),
+            Expect::Admitted,
+            json!({
+                "op": "datalog_check",
+                "facts": datalog_facts,
+                "goal": ["http://e/n0", "http://e/t", "?z"],
+                "rules": datalog_rules
+            }),
+        ),
+        (
+            "datalog_check_missing_goal_refused".into(),
+            Expect::Refused,
+            json!({
+                "op": "datalog_check",
+                "facts": [],
+                "rules": [{"body": [["?x", "http://e/p", "?y"]], "head": ["?x", "http://e/t", "?y"]}]
+            }),
+        ),
+        (
+            "datalog_strata_negation".into(),
+            Expect::Admitted,
+            json!({
+                "op": "datalog_strata",
+                "rules": [
+                    {"body": [["?x", "http://e/p", "?y"], {"not": ["?x", "http://e/t", "?y"]}], "head": ["?x", "http://e/q", "?y"]},
+                    {"body": [["?x", "http://e/p", "?y"]], "head": ["?x", "http://e/t", "?y"]}
+                ]
+            }),
+        ),
+        (
+            "datalog_strata_negation_cycle_refused".into(),
+            Expect::Refused,
+            json!({
+                "op": "datalog_strata",
+                "rules": [
+                    {"body": [["?x", "http://e/p", "?y"], {"not": ["?x", "http://e/t", "?y"]}], "head": ["?x", "http://e/q", "?y"]},
+                    {"body": [["?x", "http://e/p", "?y"], {"not": ["?x", "http://e/q", "?y"]}], "head": ["?x", "http://e/t", "?y"]}
+                ]
+            }),
+        ),
+        (
+            "n3_prove_socrates".into(),
+            Expect::Admitted,
+            json!({
+                "op": "n3_prove",
+                "text": "@prefix : <http://example.org/p01/> .\n@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\n:Socrates a :Human .\n:Human rdfs:subClassOf :Mortal .\n{ ?s a ?a . ?a rdfs:subClassOf ?b } => { ?s a ?b } .\n"
+            }),
+        ),
+        (
+            "n3_prove_fuse_refused".into(),
+            Expect::Refused,
+            json!({
+                "op": "n3_prove",
+                "text": "@prefix : <http://example.org/n3-fuse/> .\n:alice :parent :bob .\n:bob :parent :carol .\n{ ?a :parent ?b . ?b :parent ?c } => { ?a :invalidJoin true } .\n{ ?q :invalidJoin true } => false .\n"
+            }),
+        ),
+        (
+            "n3_check_source_fact".into(),
+            Expect::Admitted,
+            json!({
+                "op": "n3_check",
+                "proof": "@prefix : <http://example.org/p01/> .\n@prefix pe: <https://eyereasoner.github.io/pe#> .\n\n:s :p :o .\n\n{ :s :p :o }\n  pe:fact \"source.n3\" .\n",
+                "source": "@prefix : <http://example.org/p01/> .\n:s :p :o .\n"
+            }),
+        ),
+        (
+            "n3_check_forged_proof_refused".into(),
+            Expect::Refused,
+            json!({
+                "op": "n3_check",
+                "proof": "@prefix : <http://example.org/p01/> .\n@prefix pe: <https://eyereasoner.github.io/pe#> .\n\n:s :t :evil .\n\n{ :s :t :evil } pe:rule 1 ; pe:uses { :s :p :o } .\n",
+                "source": "@prefix : <http://example.org/p01/> .\n:s :p :o .\n{ ?a :p ?b } => { ?a :t ?x } .\n"
+            }),
+        ),
+        (
+            "entail_report_owl_rl".into(),
+            Expect::Admitted,
+            json!({"op": "entail_report", "data": entail_data, "regime": "owl-rl"}),
+        ),
+        (
+            "entail_report_inconsistent_refused".into(),
+            Expect::Refused,
+            json!({
+                "op": "entail_report",
+                "regime": "owl-rl",
+                "data": {
+                    "dialect": "turtle",
+                    "text": "@prefix ex: <https://e/> . @prefix owl: <http://www.w3.org/2002/07/owl#> . @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> . ex:A a owl:Class . ex:B a owl:Class . ex:A owl:disjointWith ex:B . ex:a a ex:A . ex:a a ex:B ."
+                }
+            }),
+        ),
+        (
+            "reason_check_consistency".into(),
+            Expect::Admitted,
+            json!({
+                "op": "reason_check",
+                "service": "consistency",
+                "data": {
+                    "dialect": "turtle",
+                    "text": "@prefix ex: <https://e/> . @prefix owl: <http://www.w3.org/2002/07/owl#> . @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> . ex:Cat a owl:Class . ex:Animal a owl:Class . ex:Cat rdfs:subClassOf ex:Animal . ex:tom a owl:NamedIndividual , ex:Cat ."
+                }
+            }),
+        ),
+        (
+            "reason_check_unsatisfiable_refused".into(),
+            Expect::Refused,
+            json!({
+                "op": "reason_check",
+                "service": "classify",
+                "data": {
+                    "dialect": "turtle",
+                    "text": "@prefix ex: <https://e/> . @prefix owl: <http://www.w3.org/2002/07/owl#> . @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> . ex:A a owl:Class . ex:B a owl:Class . ex:A owl:disjointWith ex:B . ex:a a ex:A , ex:B ."
+                }
+            }),
+        ),
+        (
+            "entail_explain_derived".into(),
+            Expect::Admitted,
+            json!({
+                "op": "entail_explain",
+                "data": entail_data,
+                "regime": "owl-rl",
+                "subject": "https://e/tom",
+                "predicate": "http://www.w3.org/1999/02/22-rdf-syntax-ns#type",
+                "object": "https://e/Animal"
+            }),
+        ),
+        (
+            "entail_explain_not_derived_refused".into(),
+            Expect::Refused,
+            json!({
+                "op": "entail_explain",
+                "data": entail_data,
+                "regime": "owl-rl",
+                "subject": "https://e/tom",
+                "predicate": "http://www.w3.org/1999/02/22-rdf-syntax-ns#type",
+                "object": "https://e/Fish"
+            }),
+        ),
+        (
+            "entail_explain_existential_refused".into(),
+            Expect::Refused,
+            json!({
+                "op": "entail_explain",
+                "data": entail_data,
+                "regime": "rdfs",
+                "subject": "https://e/Fish",
+                "predicate": "http://www.w3.org/2000/01/rdf-schema#subClassOf",
+                "object": "https://e/Cat"
+            }),
+        ),
+        (
+            "shapes_lint_clean".into(),
+            Expect::Admitted,
+            json!({
+                "op": "shapes_lint",
+                "shapes": "@prefix sh: <http://www.w3.org/ns/shacl#> .\n@prefix ex: <http://example.org/> .\nex:S a sh:NodeShape ; sh:targetClass ex:Person ;\nsh:property [ sh:path ex:name ; sh:minCount 1 ] ."
+            }),
+        ),
+        (
+            "shapes_lint_malformed_refused".into(),
+            Expect::Refused,
+            json!({"op": "shapes_lint", "shapes": "<http://example.org/s <http://example.org/p> <http://example.org/o> ."}),
+        ),
+        (
+            "shapes_profile_law_identity".into(),
+            Expect::Admitted,
+            json!({"op": "shapes_profile", "profile": "shacl-ed-2026-11-26"}),
+        ),
+        (
+            "shapes_profile_unknown_profile_refused".into(),
+            Expect::Refused,
+            json!({"op": "shapes_profile", "profile": "shacl-ed-1999-01-01"}),
+        ),
+        (
+            "shapes_rules_triple_rule".into(),
+            Expect::Admitted,
+            json!({
+                "op": "shapes_rules",
+                "data": {
+                    "dialect": "ntriples",
+                    "text": "<http://example.org/alice> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://example.org/Person> .\n"
+                },
+                "shapes": "@prefix sh: <http://www.w3.org/ns/shacl#> .\n@prefix ex: <http://example.org/> .\nex:S a sh:NodeShape ; sh:targetClass ex:Person ;\n    sh:rule [ a sh:TripleRule ; sh:subject sh:this ;\n              sh:predicate ex:kind ; sh:object ex:Human ] ."
+            }),
+        ),
+        (
+            "shapes_rules_malformed_shapes_refused".into(),
+            Expect::Refused,
+            json!({
+                "op": "shapes_rules",
+                "data": {
+                    "dialect": "ntriples",
+                    "text": "<http://example.org/alice> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://example.org/Person> .\n"
+                },
+                "shapes": "@prefix sh: <http://www.w3.org/ns/shacl#> .\n@prefix ex: <http://example.org/> .\nex:S a sh:NodeShape ; sh:rule [ a sh:TripleRule ; sh:subject"
+            }),
+        ),
+        (
+            "shapes_compile_person".into(),
+            Expect::Admitted,
+            json!({
+                "op": "shapes_compile",
+                "prefixes": compile_prefixes,
+                "primary_prefix": "ex",
+                "shapes": compiled_shapes
+            }),
+        ),
+        (
+            "shapes_compile_undeclared_prefix_refused".into(),
+            Expect::Refused,
+            json!({
+                "op": "shapes_compile",
+                "prefixes": compile_prefixes,
+                "primary_prefix": "nope",
+                "shapes": compiled_shapes
+            }),
+        ),
+        (
+            "shapes_compile_malformed_shapes_refused".into(),
+            Expect::Refused,
+            json!({
+                "op": "shapes_compile",
+                "prefixes": compile_prefixes,
+                "primary_prefix": "ex",
+                "shapes": "this is not turtle {{{"
+            }),
+        ),
+        (
+            "shapes_compile_undeclared_target_refused".into(),
+            Expect::Refused,
+            json!({
+                "op": "shapes_compile",
+                "prefixes": compile_prefixes,
+                "primary_prefix": "ex",
+                "shapes": "@prefix ex: <http://example.org/> .\n@prefix sh: <http://www.w3.org/ns/shacl#> .\n@prefix und: <https://undeclared.example/> .\nex:BadShape a sh:NodeShape ;\n  sh:targetClass und:Person ;\n  sh:property [ sh:path ex:name ; sh:minCount 1 ] .\n"
+            }),
+        ),
+        (
+            "shapes_emit_typescript".into(),
+            Expect::Admitted,
+            json!({
+                "op": "shapes_emit",
+                "docstring": "People schema generated through graphlaw.",
+                "format": "typescript",
+                "name": "people",
+                "prefixes": compile_prefixes,
+                "primary_prefix": "ex",
+                "shapes": compiled_shapes
+            }),
+        ),
+        (
+            "shapes_emit_bad_name_refused".into(),
+            Expect::Refused,
+            json!({
+                "op": "shapes_emit",
+                "docstring": "People schema generated through graphlaw.",
+                "format": "typescript",
+                "name": "Not A Valid NPM Name!",
+                "prefixes": compile_prefixes,
+                "primary_prefix": "ex",
+                "shapes": compiled_shapes
+            }),
+        ),
+        (
+            "shapes_import_json_schema".into(),
+            Expect::Admitted,
+            json!({
+                "op": "shapes_import",
+                "format": "json_schema",
+                "prefixes": compile_prefixes,
+                "primary_prefix": "ex",
+                "schema": "{\"$defs\":{\"ex:Person\":{\"properties\":{\"ex:name\":{\"type\":\"string\"}},\"type\":\"object\"}}}"
+            }),
+        ),
+        (
+            "shapes_import_malformed_refused".into(),
+            Expect::Refused,
+            json!({
+                "op": "shapes_import",
+                "format": "json_schema",
+                "prefixes": compile_prefixes,
+                "primary_prefix": "ex",
+                "schema": "{not json"
+            }),
+        ),
+        (
+            "sparql_update_insert_data".into(),
+            Expect::Admitted,
+            json!({
+                "op": "sparql_update",
+                "data": sparql_update_data,
+                "update": "INSERT DATA { <https://e/s> <https://e/p> \"3\" }"
+            }),
+        ),
+        (
+            "sparql_update_load_refused".into(),
+            Expect::Refused,
+            json!({
+                "op": "sparql_update",
+                "data": sparql_update_data,
+                "update": "LOAD <http://example.invalid/g>"
+            }),
+        ),
+        (
+            "sparql_update_service_refused".into(),
+            Expect::Refused,
+            json!({
+                "op": "sparql_update",
+                "data": sparql_update_data,
+                "update": "INSERT { ?s <https://e/q> ?o } WHERE { SERVICE <http://example.invalid/sparql> { ?s ?p ?o } }"
+            }),
+        ),
+    ]
 }
 
 // ---- deterministic SHA-512 keys and signed leases (attest::from_seed) ------
@@ -582,6 +1132,18 @@ const UNWITNESSED: &[(&str, &str)] = &[
     (
         "DuckDb",
         "op `duckdb` is unadvertised from capabilities.ops; covered by the SQL-in-RDF courts",
+    ),
+    (
+        "REASONER-UNDECIDED",
+        "fallback in entail_fail when EntailError::Decision carries an already-decided certificate; undecided certificates map to ResourceLimit via budget_fail",
+    ),
+    (
+        "EXPLAIN-BACKWARD-DISAGREEMENT",
+        "defensive cross-check mismatch when backward SLG resolution finds no proof for a forward-chased goal; unreachable on a sound reasoner run",
+    ),
+    (
+        "EXPLAIN-UNCHECKED",
+        "defensive proof-checker mismatch when a ChaseProof fails re-derivation or goal equality; unreachable unless the proof arena is internally corrupted",
     ),
 ];
 
@@ -675,10 +1237,8 @@ fn refusal_codes_are_witnessed_or_explicitly_unwitnessed() {
 #[test]
 fn all_canonical_inputs_are_byte_identical_native_vs_wasm() {
     let cs = cases();
-    let names: Vec<&str> = cs.iter().map(|(n, _, _)| n.as_str()).collect();
     if let Err(r) = wasm_artifact() {
-        skip(&r, &names);
-        return;
+        panic!("wasm_native_differential: {r}");
     }
     let mut refused_count = 0usize;
     for (index, (name, expect, req)) in cs.iter().enumerate() {
@@ -706,25 +1266,31 @@ fn all_canonical_inputs_are_byte_identical_native_vs_wasm() {
 }
 
 /// Non-vacuity: the byte-identity gate must be able to fail. Corrupt one byte
-/// of a wasm response's receipt digest and assert the corrupt bytes are NOT
-/// equal to the native response.
+/// of a wasm response's receipt digest and assert `check_byte_identity` trips
+/// with `Err(Divergence { first_diff: Some(_), .. })`.
 #[test]
 fn corrupting_one_receipt_digest_byte_breaks_byte_identity() {
     if let Err(r) = wasm_artifact() {
-        skip(
-            &r,
-            &["corrupting_one_receipt_digest_byte_breaks_byte_identity"],
-        );
-        return;
+        panic!("wasm_native_differential: {r}");
     }
     let req = law(
         json!({"text": "<urn:a:C> <http://www.w3.org/2000/01/rdf-schema#subClassOf> <urn:a:D> .\n<urn:a:x> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <urn:a:C> .\n", "dialect": "ntriples"}),
         json!([{"step": "rdfs"}]),
     );
-    // sanity: the uncorrupted pair is identical (this is the gate under test)
+    // sanity: the uncorrupted pair passes check_byte_identity (this is the gate under test)
     let native = common::native_bytes(&req);
     let wasm = common::wasm_bytes(&req);
-    assert_eq!(native, wasm, "uncorrupted pair must be identical");
+    assert!(
+        check_byte_identity(
+            "corrupting_one_receipt_digest_byte_breaks_byte_identity",
+            0,
+            &req,
+            &native,
+            &wasm,
+        )
+        .is_ok(),
+        "uncorrupted pair must pass check_byte_identity"
+    );
 
     // corrupt one hex char of a sha512 digest inside the wasm response
     let hay = String::from_utf8_lossy(&wasm).into_owned();
@@ -736,8 +1302,15 @@ fn corrupting_one_receipt_digest_byte_breaks_byte_identity() {
         *b = if *b == b'0' { b'1' } else { b'0' };
     };
     flip(&mut corrupt[corrupt_at]);
-    assert_ne!(
-        native, corrupt,
-        "corrupting a digest byte must break byte identity (gate is non-vacuous)"
+    let err = check_byte_identity(
+        "corrupting_one_receipt_digest_byte_breaks_byte_identity",
+        0,
+        &req,
+        &native,
+        &corrupt,
+    );
+    assert!(
+        matches!(err, Err(Divergence { first_diff: Some(_), .. })),
+        "corrupting a digest byte must trip check_byte_identity with first_diff: Some(_), got {err:?}"
     );
 }

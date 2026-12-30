@@ -14,7 +14,8 @@ pos_passed = "10/10"
 rw_passed = "1/1"
 anti_cheat_scan = "PASS"
 manifest_seal_check = "SKIPPED"
-sha512_digest = "28f9a71885d8d3f2392d7257eb092988173729dd0972bba5770646646eb4b2642c5da334d181be67933cc6e293dd40b024d5c8505dcfb15fc8ceb76762104629"
+verifier_script = "env -i /opt/homebrew/bin/python3.13 -I -B -c 'import tomllib; tomllib.load(open(\"/Users/sac/graphlaw/receipts/v26.12.22/dfcm_2027_logic/STAGE1_FORENSIC_AUDIT.toml\", \"rb\"))'"
+sha512_digest = "sha512:28f9a71885d8d3f2392d7257eb092988173729dd0972bba5770646646eb4b2642c5da334d181be67933cc6e293dd40b024d5c8505dcfb15fc8ceb76762104629"
 
 [stage1_repos]
 ash_a2a = { status = "[VERIFIED ON DISK]", head = "0156e0defedb", dirty = 461, beams = 18556, so = 7 }

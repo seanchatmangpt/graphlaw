@@ -182,6 +182,15 @@ impl LeaseContext {
                 })
             }
             (None, Some(l)) => {
+                if policy == LeasePolicy::Required {
+                    return Err(Fail {
+                        refusal: bad_refusal(
+                            "an unsigned `lease` is refused under lease policy `required`: \
+                             supply `signed_lease` + `trusted_keys`",
+                        ),
+                        details: Some(json!({"code": "UnverifiedLeaseRefused"})),
+                    });
+                }
                 if v.get("unverified_lease") != Some(&Value::Bool(true)) {
                     return Err(Fail {
                         refusal: bad_refusal(

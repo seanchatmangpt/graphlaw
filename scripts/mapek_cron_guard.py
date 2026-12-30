@@ -20,7 +20,7 @@ import tempfile
 import tomllib
 from typing import Iterator
 
-DEFAULT_MUTEX_PATH = pathlib.Path("/Users/sac/sjira/receipts/v26.12.27/.mapek_build_ceiling_1.lock")
+DEFAULT_MUTEX_PATH = pathlib.Path("/Users/sac/sjira/receipts/v26.12.29/.mapek_build_ceiling_1.lock")
 DEFAULT_LEASE_DIR = pathlib.Path("/Users/sac/sjira/receipts/leases")
 DEFAULT_BREAKER_RECEIPT = pathlib.Path("/Users/sac/sjira/receipts/v26.12.29/mapek_s3star_s5_audit_receipt.toml")
 DEFAULT_OCEL_HISTORY = pathlib.Path("/Users/sac/sjira/exports/sjira_history.ocel.json")
@@ -30,10 +30,12 @@ DEFAULT_ORDER_FILE = pathlib.Path(
 DEFAULT_DISK_PATH = pathlib.Path("/Users/sac")
 
 DEFAULT_TTL_SEC = 1800
+DEFAULT_MUTEX_STALE_SEC = 3600
 DISK_FLOOR_GIB = 110.0
 
 ROLES = ("monitor_analyze", "plan", "execute", "breaker", "crystal_edge")
 ACTUATOR_ROLES = ("monitor_analyze", "plan", "execute", "crystal_edge")
+RUNNABLE_BREAKER_MODES = frozenset({"NOMINAL", "OPEN", "ARMED", "RUNNING"})
 
 REPO_NAME_RE = re.compile(r"\A[A-Za-z0-9._-]+\Z")
 DONE_ITEM_STATUSES = frozenset({"DONE", "SEALED", "WAVE_SEALED_PASS", "COMPLETED", "PASS", "CLOSED", "SKIPPED"})
@@ -81,6 +83,53 @@ def _parse_utc(raw: str) -> datetime.datetime:
     return dt.astimezone(datetime.timezone.utc)
 
 
+def _validate_repo_name(repo_name: str) -> None:
+    if not isinstance(repo_name, str) or repo_name in (".", "..") or not REPO_NAME_RE.fullmatch(repo_name):
+        raise GuardError("0xE101", f"INVALID_LEASE_REPO ({repo_name!r})", EXIT_INVALID)
+
+
+def _pid_alive(pid: int) -> bool:
+    if pid <= 0:
+        return False
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    except OSError:
+        return False
+    return True
+
+
+def _is_mutex_stale(mutex_path: pathlib.Path, stale_sec: int = DEFAULT_MUTEX_STALE_SEC) -> bool:
+    try:
+        st = mutex_path.stat()
+    except OSError:
+        return False
+    age_sec = _utc_now().timestamp() - st.st_mtime
+    if age_sec < stale_sec:
+        return False
+    owner_file = mutex_path / "owner.toml"
+    if not owner_file.is_file():
+        return not any(mutex_path.iterdir())
+    try:
+        owner_data = _load_toml_file(owner_file, "mutex_owner")
+    except GuardError:
+        return True
+    pid = owner_data.get("pid")
+    if isinstance(pid, bool) or not isinstance(pid, int):
+        return True
+    return not _pid_alive(pid)
+
+
+def _reap_stale_mutex_dir(mutex_path: pathlib.Path) -> None:
+    owner_file = mutex_path / "owner.toml"
+    if owner_file.is_file():
+        owner_file.unlink(missing_ok=True)
+    mutex_path.rmdir()
+
+
 @contextlib.contextmanager
 def build_ceiling_mutex(mutex_path: pathlib.Path = DEFAULT_MUTEX_PATH) -> Iterator[pathlib.Path]:
     """Acquire atomic mkdir/rmdir build_ceiling = 1 mutex; skip cleanly if already held."""
@@ -89,9 +138,18 @@ def build_ceiling_mutex(mutex_path: pathlib.Path = DEFAULT_MUTEX_PATH) -> Iterat
         mutex_path.mkdir(exist_ok=False)
     except FileExistsError as exc:
         raise MutexHeldSkip("build_ceiling_mutex: LOCK_HELD_SKIP (mutex directory already exists)") from exc
+    owner_file = mutex_path / "owner.toml"
     try:
+        owner_file.write_text(
+            f"pid = {os.getpid()}\nacquired_utc = {json.dumps(_utc_now().isoformat())}\n",
+            encoding="utf-8",
+        )
         yield mutex_path
     finally:
+        try:
+            owner_file.unlink(missing_ok=True)
+        except OSError:
+            pass
         try:
             mutex_path.rmdir()
         except FileNotFoundError:
@@ -121,7 +179,12 @@ def _append_ocel_lease_event(
 ) -> None:
     ocel_path.parent.mkdir(parents=True, exist_ok=True)
     if ocel_path.is_file():
-        doc = json.loads(ocel_path.read_text(encoding="utf-8"))
+        try:
+            doc = json.loads(ocel_path.read_text(encoding="utf-8"))
+        except (json.JSONDecodeError, UnicodeDecodeError, OSError) as exc:
+            raise GuardError("0xE101", f"INVALID_OCEL2_JSON ({exc})", EXIT_INVALID) from exc
+        if not isinstance(doc, dict):
+            raise GuardError("0xE101", "INVALID_OCEL2_SCHEMA (root)", EXIT_INVALID)
         for key in ("eventTypes", "objectTypes", "events", "objects"):
             if key not in doc or not isinstance(doc[key], list):
                 raise GuardError("0xE101", f"INVALID_OCEL2_SCHEMA ({key})", EXIT_INVALID)
@@ -168,6 +231,24 @@ def _append_ocel_lease_event(
     os.replace(tmp, ocel_path)
 
 
+def _parse_lease_table(lease_path: pathlib.Path, context: str) -> tuple[str, datetime.datetime]:
+    raw_doc = _load_toml_file(lease_path, context)
+    existing = raw_doc.get("lease")
+    if not isinstance(existing, dict):
+        raise GuardError("0xE101", f"ERR_WIRE_GRAMMAR_INVALID ({context}: missing [lease] table)", EXIT_INVALID)
+    exp_raw = existing.get("lease_expires_utc")
+    if not isinstance(exp_raw, str) or not exp_raw.strip():
+        raise GuardError("0xE101", f"ERR_WIRE_GRAMMAR_INVALID ({context}: missing lease_expires_utc)", EXIT_INVALID)
+    try:
+        exp_dt = _parse_utc(exp_raw.strip())
+    except ValueError as exc:
+        raise GuardError("0xE101", f"ERR_WIRE_GRAMMAR_INVALID ({context}: invalid lease_expires_utc)", EXIT_INVALID) from exc
+    prev_owner = existing.get("owner", "")
+    if not isinstance(prev_owner, str):
+        raise GuardError("0xE101", f"ERR_WIRE_GRAMMAR_INVALID ({context}: invalid owner)", EXIT_INVALID)
+    return prev_owner.strip(), exp_dt
+
+
 def acquire_repo_lease(
     repo_name: str,
     owner: str,
@@ -178,12 +259,11 @@ def acquire_repo_lease(
     ocel_path: pathlib.Path | None = None,
 ) -> tuple[pathlib.Path, list[str]]:
     """Acquire an atomic file-backed TOML lease for repo_name with TTL reaping."""
-    if not REPO_NAME_RE.fullmatch(repo_name):
-        raise GuardError("0xE101", f"INVALID_LEASE_REPO ({repo_name})", EXIT_INVALID)
-    if not owner.strip():
+    _validate_repo_name(repo_name)
+    if not isinstance(owner, str) or not owner.strip():
         raise GuardError("0xE101", "INVALID_LEASE_OWNER (empty)", EXIT_INVALID)
-    if ttl_sec <= 0:
-        raise GuardError("0xE101", f"INVALID_LEASE_TTL ({ttl_sec})", EXIT_INVALID)
+    if isinstance(ttl_sec, bool) or not isinstance(ttl_sec, int) or ttl_sec <= 0:
+        raise GuardError("0xE101", f"INVALID_LEASE_TTL ({ttl_sec!r})", EXIT_INVALID)
 
     lease_dir.mkdir(parents=True, exist_ok=True)
     lock_dir = lease_dir / f".{repo_name}.lock"
@@ -197,13 +277,9 @@ def acquire_repo_lease(
         lease_path = lease_dir / f"{repo_name}.toml"
         now = (now_utc or _utc_now()).astimezone(datetime.timezone.utc)
         if lease_path.is_file():
-            existing = _load_toml_file(lease_path, "acquire_repo_lease").get("lease", {})
-            exp_raw = str(existing.get("lease_expires_utc", "")).strip()
-            prev_owner = str(existing.get("owner", "")).strip()
-            if exp_raw:
-                exp_dt = _parse_utc(exp_raw)
-                if exp_dt > now:
-                    raise LeaseHeldError("LEASE_HELD (acquire_repo_lease: active non-expired lease)")
+            prev_owner, exp_dt = _parse_lease_table(lease_path, "acquire_repo_lease")
+            if exp_dt > now:
+                raise LeaseHeldError("LEASE_HELD (acquire_repo_lease: active non-expired lease)")
             events.append(f"LEASE_EXPIRED_REAPED repo={repo_name} prev_owner={prev_owner}")
             if ocel_path is not None:
                 _append_ocel_lease_event(ocel_path, "LEASE_EXPIRED_REAPED", repo_name, owner, prev_owner, now)
@@ -234,8 +310,7 @@ def release_repo_lease(
     lease_dir: pathlib.Path = DEFAULT_LEASE_DIR,
 ) -> None:
     """Release an owned repo lease atomically."""
-    if not REPO_NAME_RE.fullmatch(repo_name):
-        raise GuardError("0xE101", f"INVALID_LEASE_REPO ({repo_name})", EXIT_INVALID)
+    _validate_repo_name(repo_name)
     lease_path = lease_dir / f"{repo_name}.toml"
     if not lease_path.is_file():
         return
@@ -248,8 +323,11 @@ def release_repo_lease(
     try:
         if not lease_path.is_file():
             return
-        existing = _load_toml_file(lease_path, "release_repo_lease").get("lease", {})
-        if str(existing.get("owner", "")) != owner:
+        raw_doc = _load_toml_file(lease_path, "release_repo_lease")
+        existing = raw_doc.get("lease")
+        if not isinstance(existing, dict):
+            raise GuardError("0xE101", "ERR_WIRE_GRAMMAR_INVALID (release_repo_lease: missing [lease])", EXIT_INVALID)
+        if existing.get("owner") != owner:
             raise LeaseHeldError("release_repo_lease: LEASE_OWNER_MISMATCH (owner differs)")
         lease_path.unlink(missing_ok=True)
     finally:
@@ -267,16 +345,13 @@ def inspect_repo_lease(
     now_utc: datetime.datetime | None = None,
 ) -> tuple[bool, str]:
     """Read-only lease inspection: returns (is_available, status_line)."""
-    if not REPO_NAME_RE.fullmatch(repo_name):
-        raise GuardError("0xE101", f"INVALID_LEASE_REPO ({repo_name})", EXIT_INVALID)
+    _validate_repo_name(repo_name)
     lease_path = lease_dir / f"{repo_name}.toml"
     if not lease_path.is_file():
         return True, "LEASE_CLEAR"
-    existing = _load_toml_file(lease_path, "inspect_repo_lease").get("lease", {})
-    exp_raw = str(existing.get("lease_expires_utc", "")).strip()
-    prev_owner = str(existing.get("owner", "")).strip()
+    prev_owner, exp_dt = _parse_lease_table(lease_path, "inspect_repo_lease")
     now = (now_utc or _utc_now()).astimezone(datetime.timezone.utc)
-    if exp_raw and _parse_utc(exp_raw) > now:
+    if exp_dt > now:
         if owner and prev_owner == owner:
             return True, f"LEASE_OWNED_BY_SELF ({repo_name})"
         return False, f"0xE605: LEASE_HELD ({repo_name} by {prev_owner})"
@@ -285,11 +360,15 @@ def inspect_repo_lease(
 
 def read_breaker_mode(breaker_receipt: pathlib.Path = DEFAULT_BREAKER_RECEIPT) -> str:
     if not breaker_receipt.is_file():
-        return "UNKNOWN"
+        raise GuardError("0xE816", f"BREAKER_RECEIPT_MISSING ({breaker_receipt})", EXIT_BREAKER_HALTED)
     data = _load_toml_file(breaker_receipt, "breaker_receipt")
-    meta = data.get("receipt_meta", {})
-    mode = meta.get("breaker_mode", data.get("breaker_mode", "UNKNOWN"))
-    return str(mode).strip() or "UNKNOWN"
+    meta = data.get("receipt_meta")
+    if meta is not None and not isinstance(meta, dict):
+        raise GuardError("0xE101", "ERR_WIRE_GRAMMAR_INVALID (breaker_receipt: [receipt_meta] not table)", EXIT_INVALID)
+    mode = meta.get("breaker_mode") if isinstance(meta, dict) else data.get("breaker_mode")
+    if not isinstance(mode, str) or not mode.strip():
+        raise GuardError("0xE816", "BREAKER_MODE_MISSING_OR_INVALID", EXIT_BREAKER_HALTED)
+    return mode.strip()
 
 
 def measure_free_gib(disk_path: pathlib.Path = DEFAULT_DISK_PATH) -> float:
@@ -386,11 +465,14 @@ def run_guard_check(
         enforce_outbound_ack_gate(push_requested, env=env, ocel_path=ocel_path)
         breaker_mode = read_breaker_mode(breaker_receipt)
     except GuardError as exc:
-        return exc.exit_code, [f"REFUSED {exc}"]
+        if role == "breaker" and exc.exit_code == EXIT_BREAKER_HALTED:
+            breaker_mode = "UNKNOWN"
+        else:
+            return exc.exit_code, [f"REFUSED {exc}"]
 
-    if breaker_mode == "TRIPPED_HALTED" and role != "breaker":
+    if breaker_mode not in RUNNABLE_BREAKER_MODES and role != "breaker":
         return EXIT_BREAKER_HALTED, [
-            f"REFUSED 0xE816: BREAKER_TRIPPED_HALTED role={role} breaker_mode={breaker_mode}"
+            f"REFUSED 0xE816: BREAKER_NOT_RUNNABLE role={role} breaker_mode={breaker_mode}"
         ]
 
     free_gib = free_gib_override if free_gib_override is not None else measure_free_gib(disk_path)
@@ -445,6 +527,11 @@ def run_guard_check(
         return EXIT_OK, messages
 
     if acquire_mutex:
+        if mutex_path.exists() and _is_mutex_stale(mutex_path):
+            if role == "breaker":
+                _reap_stale_mutex_dir(mutex_path)
+            else:
+                return EXIT_OK, ["LOCK_HELD_SKIP", "STALE_LOCK_DETECTED"]
         try:
             with build_ceiling_mutex(mutex_path):
                 return _inside_guard()
@@ -452,6 +539,8 @@ def run_guard_check(
             return EXIT_OK, ["LOCK_HELD_SKIP"]
     else:
         if mutex_path.exists():
+            if _is_mutex_stale(mutex_path):
+                return EXIT_OK, ["LOCK_HELD_SKIP", "STALE_LOCK_DETECTED"]
             return EXIT_OK, ["LOCK_HELD_SKIP"]
         return _inside_guard()
 
@@ -552,7 +641,7 @@ def run_self_test() -> int:
                 acquire_mutex=True,
             )
             assert code5a == EXIT_BREAKER_HALTED, f"Expected halt for {act_role}, got {code5a}: {lines5a}"
-            assert any("BREAKER_TRIPPED_HALTED" in ln for ln in lines5a), lines5a
+            assert any("BREAKER_NOT_RUNNABLE" in ln for ln in lines5a), lines5a
 
         code5b, lines5b = run_guard_check(
             role="breaker",
@@ -606,10 +695,75 @@ def run_self_test() -> int:
             lines7,
         )
 
+        # 8. Bool as int for ttl_sec and dot-only repo names fail closed with 0xE101
+        for bad_fn in (
+            lambda: acquire_repo_lease("graphlaw", "w", lease_dir=lease_dir, ttl_sec=True),  # type: ignore[arg-type]
+            lambda: acquire_repo_lease("..", "w", lease_dir=lease_dir, ttl_sec=60),
+        ):
+            try:
+                bad_fn()
+            except GuardError as exc:
+                assert exc.code == "0xE101", f"Expected 0xE101, got {exc}"
+            else:
+                raise AssertionError("Expected GuardError 0xE101")
+
+        # 9. Missing lease_expires_utc fails closed (0xE101, never reaped)
+        corrupt_lease = lease_dir / "corrupt.toml"
+        corrupt_lease.write_text('[lease]\nrepo = "corrupt"\nowner = "x"\n', encoding="utf-8")
+        try:
+            acquire_repo_lease("corrupt", "y", lease_dir=lease_dir, ttl_sec=60)
+        except GuardError as exc:
+            assert exc.code == "0xE101", f"Expected 0xE101 on missing lease_expires_utc, got {exc}"
+        else:
+            raise AssertionError("Expected GuardError 0xE101 on missing lease_expires_utc")
+        corrupt_lease.unlink(missing_ok=True)
+
+        # 10. Unknown/missing breaker_mode fails closed for actuators
+        unknown_breaker = root / "breaker_unknown.toml"
+        unknown_breaker.write_text('[receipt_meta]\nbreaker_mode = "HALTED_TYPO"\n', encoding="utf-8")
+        code10, lines10 = run_guard_check(
+            role="execute",
+            mutex_path=mutex,
+            lease_dir=lease_dir,
+            breaker_receipt=unknown_breaker,
+            free_gib_override=200.0,
+            acquire_mutex=True,
+        )
+        assert code10 == EXIT_BREAKER_HALTED and any("BREAKER_NOT_RUNNABLE" in ln for ln in lines10), (
+            code10,
+            lines10,
+        )
+
+        # 11. Wrong-owner release_repo_lease fails closed with 0xE605
+        acquire_repo_lease("ggen", "owner-1", lease_dir=lease_dir, ttl_sec=60)
+        try:
+            release_repo_lease("ggen", "owner-2", lease_dir=lease_dir)
+        except LeaseHeldError as exc:
+            assert exc.code == "0xE605", f"Expected 0xE605, got {exc}"
+        else:
+            raise AssertionError("Expected LeaseHeldError on wrong-owner release")
+        release_repo_lease("ggen", "owner-1", lease_dir=lease_dir)
+
+        # 12. Disk floor breach (< 110 GiB) halts actuators with EXIT_DISK_FLOOR
+        code12, lines12 = run_guard_check(
+            role="execute",
+            mutex_path=mutex,
+            lease_dir=lease_dir,
+            breaker_receipt=clean_breaker,
+            free_gib_override=50.0,
+            acquire_mutex=True,
+        )
+        assert code12 == EXIT_DISK_FLOOR and any("DISK_FLOOR_BREACH" in ln for ln in lines12), (
+            code12,
+            lines12,
+        )
+
     print(
-        "SELF_TEST_PASS checks=7 "
+        "SELF_TEST_PASS checks=12 "
         "[1:mutex_skip, 2:lease_held_0xE605, 3:lease_reaped, 4:noop_empty_queue, "
-        "5:tripped_halted_vs_breaker, 6:push_lock_0xE541, 7:malformed_toml_0xE101]"
+        "5:tripped_halted_vs_breaker, 6:push_lock_0xE541, 7:malformed_toml_0xE101, "
+        "8:bool_ttl_dot_repo_0xE101, 9:missing_expiry_0xE101, 10:unknown_breaker_halt, "
+        "11:wrong_owner_release_0xE605, 12:disk_floor_breach]"
     )
     return EXIT_OK
 
