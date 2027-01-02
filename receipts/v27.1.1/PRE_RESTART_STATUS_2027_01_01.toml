@@ -1,0 +1,34 @@
+# Pre-Restart Corpus Status Snapshot (2027-01-01 PST)
+# Honest Standing: status = "PARTIAL_ALIVE", ga_eligible = false, pushed = false.
+
+[receipt_meta]
+calver = "v27.1.1"
+timestamp_pst = "2027-01-01T16:50:05-08:00"
+status = "PARTIAL_ALIVE"
+standing = "PARTIAL_ALIVE"
+ga_eligible = false
+pushed = false
+dcat = false
+crypto_mode = "SHA-512-CHAIN-PHASE0"
+extraction_mode = "PHASE1_SPEC_ONLY_NO_AUTO_EXTRACT"
+free_gib = 296.04
+refusal_registry_valid = 210
+bad_hex = 0
+mapek_cron_guard_self_test = "16/16 PASS"
+skills_sync = "PASS"
+build_ceiling = 1
+
+[daemons]
+note = "3 staggered hourly daemons running cleanly under Zero-Churn No-Op Law; re-schedule after reboot if session closes."
+worker_cron = "0 * * * * (Chronon + Knowledge-Hook Worker, NO_UNBLOCKED_WORK)"
+lithographer_cron = "20 * * * * (Crystal Edge CalVer Lithographer, v27.1.1 verified)"
+auditor_cron = "45 * * * * (Independent S3* Stagnation Auditor, free_gib >= 110, bad_hex = 0)"
+
+[repos]
+graphlaw = { head = "9ddb488d", ahead = 0, note = "ops/BLOCKED.md protected/unstaged" }
+ash_a2a = { head = "c6796e789", ahead = 0, clean = true }
+ash_pplan = { head = "2dd557f", ahead = 0, clean = true }
+ash_graphlaw = { head = "f484d1d", ahead = 0, clean = true }
+smalt = { head = "190aa847", ahead = 0, clean = true }
+anti_cheat = { head = "77aeee0", ahead = 0, clean = true }
+sjira = { head = "73575e4", ahead = 0, note = "runtime/manifest files left unstaged" }
