@@ -1,0 +1,50 @@
+# DfCM 2027 Logic Wave W4 Receipt — Ecosystem Rollup, 5 Staggered MAPEK Cron Agents & Honest Phase 0 Closure
+# Phase 0 Honest Standing: ga_eligible = false, pushed = false, crypto_mode = SHA-512-CHAIN-PHASE0.
+
+[receipt_meta]
+wave = "W4"
+release_tag = "v27.1.1"
+wire_calver = "0x2612_2100"
+seal_type = "SHA-512-CHAIN-PHASE0"
+crypto_mode = "SHA-512-CHAIN-PHASE0"
+extraction_mode = "PHASE1_SPEC_ONLY_NO_AUTO_EXTRACT"
+knowledge_hooks_mode = "DRY_RUN_INTENT_ONLY"
+standing = "PARTIAL_ALIVE"
+status = "PARTIAL_ALIVE"
+verdict = "WAVE_SEALED_PASS"
+ga_eligible = false
+pushed = false
+dcat = false
+pre_head_sha = "e2783f084ce57d5494be3008385df4db46870acd"
+post_head_sha = "e2783f084ce57d5494be3008385df4db46870acd"
+pos_passed = "7/7"
+rw_passed = "7/7"
+anti_cheat_scan = "PASS"
+verifier_script = "env -i HOME=\"$HOME\" LANG=C.UTF-8 PATH=\"/opt/homebrew/bin:/usr/bin:/bin\" /opt/homebrew/bin/python3.13 -I -B /Users/sac/graphlaw/scripts/mapek_cron_guard.py --self-test"
+sha512_digest = "sha512:7ff2b6c2090a5e6e04d58528a1b264539d160816f9e831d49a666c17a3d59b59aee05ff5a4e995e980d7d5289131431cdb7fa7a4b51fc26d20403758b29bfd2b"
+
+[w4_cron_and_closure]
+mapek_cron_guard_self_test = "SELF_TEST_PASS checks=7 [1:mutex_skip, 2:lease_held_0xE605, 3:lease_reaped, 4:noop_empty_queue, 5:tripped_halted_vs_breaker, 6:push_lock_0xE541, 7:malformed_toml_0xE101] (0.06s)"
+mapek_schedules_zero_overlap = true
+mapek_cron_schedules = [
+  "Monitor/Analyze: 2,17,32,47 * * * *",
+  "Plan: 8,23,38,53 * * * *",
+  "Execute: 13,28,43,58 * * * *",
+  "Breaker (S3*): 5,35 * * * *",
+  "Crystal Edge: 20,50 * * * *",
+]
+shared_mutex_path = "/Users/sac/sjira/receipts/v26.12.27/.mapek_build_ceiling_1.lock"
+anti_cheat_mapek_cron_guard_py = "9/10, 0 blocking"
+anti_cheat_mapek_cron_agents_toml = "9/10, 0 blocking"
+receipt_chain_sync_excluded = true
+
+[artifact_digests]
+stage1_forensic_audit_toml = "sha512:c0285c24bdec6f8a38e60bb70b7ec9a08a91bc91ceba8001dcaab535ac669006176ad66a215ec05caffd1a1fee34139a2afa58dd19587629b53c904db0d88003"
+v26_12_29_rollup_receipt_toml = "sha512:c09b458c05f79edce9b53e0dde9e1a6b790c150321c3c1bee8c7b71e6fd11f5cab7137576d778f49946bcae51a2f9b3170eaf51a7fbbdd95fb5f0e217e52196e"
+mapek_cron_agents_toml = "sha512:4d69a80528918de9faceffa19c3375fa8ea92174d7b44dd7e507c8cec3c36c995e1c426c0c36b628235373a848ddde44a9f6eae0766adf151164afb4de8d0845"
+mapek_cron_guard_py = "sha512:7ff2b6c2090a5e6e04d58528a1b264539d160816f9e831d49a666c17a3d59b59aee05ff5a4e995e980d7d5289131431cdb7fa7a4b51fc26d20403758b29bfd2b"
+
+[honest_limits]
+phase0_standing = "ga_eligible = false, pushed = false, crypto_mode = SHA-512-CHAIN-PHASE0; physical FIPS 140-3 HSM, 3-AZ Linux netem, and BIS CCATS evidence remain absent."
+mldsa87_host_signer = "UNAVAILABLE_PHASE0_NO_RAW_MLDSA87_SIGNER"
+receipt_chain_sync_note = "scripts/receipt_chain_sync.sh was NOT invoked and is excluded from W4 execution gates because receipts/CHAIN.sha512 still holds pre-existing 64-hex legacy digests from commit 849f695 (TAMPER-DETECTED exit 1 until an explicit chain re-mint wave)."

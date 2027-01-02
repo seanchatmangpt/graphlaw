@@ -1,0 +1,38 @@
+# DfCM 2027 Logic Wave W2 Receipt — Control Plane & Cross-Repo ABI v2 sha512: Convergence
+# Phase 0 Honest Standing: ga_eligible = false, pushed = false, crypto_mode = SHA-512-CHAIN-PHASE0.
+
+[receipt_meta]
+wave = "W2"
+release_tag = "v27.1.1"
+wire_calver = "0x2612_2100"
+seal_type = "SHA-512-CHAIN-PHASE0"
+crypto_mode = "SHA-512-CHAIN-PHASE0"
+extraction_mode = "PHASE1_SPEC_ONLY_NO_AUTO_EXTRACT"
+knowledge_hooks_mode = "DRY_RUN_INTENT_ONLY"
+standing = "PARTIAL_ALIVE"
+status = "PARTIAL_ALIVE"
+verdict = "WAVE_SEALED_PASS"
+ga_eligible = false
+pushed = false
+dcat = false
+pre_head_sha = "e2783f084ce57d5494be3008385df4db46870acd"
+post_head_sha = "e2783f084ce57d5494be3008385df4db46870acd"
+pos_passed = "210/210"
+rw_passed = "2/2"
+anti_cheat_scan = "PASS"
+verifier_script = "env -i HOME=\"$HOME\" LANG=C.UTF-8 PATH=\"/opt/homebrew/bin:/usr/bin:/bin\" /opt/homebrew/bin/python3.13 -I -B -c \"import re, tomllib; r=tomllib.load(open('/Users/sac/sjira/rules/graphlaw/refusal_registry.toml','rb')); codes=[c['code'] for c in r.get('code',[])]; assert len(codes)==210 and all(re.fullmatch(r'0x[0-9A-F]{4}',x) for x in codes)\""
+sha512_digest = "sha512:c09b458c05f79edce9b53e0dde9e1a6b790c150321c3c1bee8c7b71e6fd11f5cab7137576d778f49946bcae51a2f9b3170eaf51a7fbbdd95fb5f0e217e52196e"
+
+[w2_gates]
+sjira_head = "ddd26e1fe31c140f9e4c9bf9b7953eeddd0ad46a"
+sjira_refusal_registry = "entries=210, unique_codes=210, bad_hex=0, aliases=13, all_hex_tokens=525, unique_hex_tokens=233 (read-only untouched)"
+ash_graphlaw_head = "004f2be1023bc2c123c022dde6bd74b6b274de41"
+ash_graphlaw_rollup_provenance = "V26_12_29_ROLLUP_RECEIPT.toml m4_ash_graphlaw: 1011 passed, 0 failed; RW_M4_PASS; anti-cheat 0 blocking"
+ash_pplan_head = "7219a516d894af59c73d55326b1254a89e3d0359"
+ash_pplan_rollup_provenance = "V26_12_29_ROLLUP_RECEIPT.toml m5_ash_pplan: 1257 passed (43 doctests, 1214 tests), 0 failed; anti-cheat lib/ 0 blocking"
+reserve_route = "Re-run read-only sjira/rules/graphlaw/refusal_registry.toml audit and isolated ash_graphlaw/ash_pplan courts if rollup provenance drifts"
+alternative_route = "Alternative W2 verification path with reserve_capacity: run mix test directly inside /Users/sac/ash_graphlaw and /Users/sac/ash_pplan under env -i with pinned OTP 29.2.1 / Elixir 1.20.5"
+rollback_route = "git -C /Users/sac/graphlaw restore -- receipts/v26.12.22/dfcm_2027_logic/WAVE_W2_RECEIPT.toml"
+
+[honest_limits]
+cross_repo_provenance = "sjira registry was re-verified live in Gate 1 (210/210 valid hex, bad_hex=0); ash_graphlaw (004f2be1) and ash_pplan (7219a516) suites are cited directly from immutable V26_12_29_ROLLUP_RECEIPT.toml at unchanged HEADs."

@@ -1,0 +1,57 @@
+# DfCM 2027 Logic Wave W3 Receipt — KGC-Hooks 27.1 (PRD/ARD/ggen/IFR) + ash_a2a AAIF Conformance
+# Phase 0 Honest Standing: ga_eligible = false, pushed = false, crypto_mode = SHA-512-CHAIN-PHASE0.
+
+[receipt_meta]
+wave = "W3"
+release_tag = "v27.1.1"
+wire_calver = "0x2612_2100"
+seal_type = "SHA-512-CHAIN-PHASE0"
+crypto_mode = "SHA-512-CHAIN-PHASE0"
+extraction_mode = "PHASE1_SPEC_ONLY_NO_AUTO_EXTRACT"
+knowledge_hooks_mode = "DRY_RUN_INTENT_ONLY"
+standing = "PARTIAL_ALIVE"
+status = "PARTIAL_ALIVE"
+verdict = "WAVE_SEALED_PASS"
+ga_eligible = false
+pushed = false
+dcat = false
+pre_head_sha = "e2783f084ce57d5494be3008385df4db46870acd"
+post_head_sha = "e2783f084ce57d5494be3008385df4db46870acd"
+ash_a2a_head = "7ecc75ae253a8ae40aff307fadb67e3c9d47b475"
+pos_passed = "1736/1736"
+rw_passed = "16/16"
+anti_cheat_scan = "PASS"
+verifier_script = "env -i HOME=\"$HOME\" LANG=C.UTF-8 PATH=\"/opt/homebrew/opt/erlang/bin:/opt/homebrew/opt/elixir/bin:/Users/sac/.cargo/bin:/opt/homebrew/bin:/usr/bin:/bin\" bash -lc 'cargo test --manifest-path /Users/sac/graphlaw/Cargo.toml --test kgc_hooks_27_1_ifr_court && cd /Users/sac/ash_a2a && MIX_ENV=test ASH_A2A_LOCAL_DEPS=1 mix ash_a2a.v1_conformance_report'"
+sha512_digest = "sha512:9a00edfdcc438a7da38712b309d97541651af1b664651eff56ad4a2b7461ef7aa1dfac5cedb16960d971f120daa008967699ee0fea995a8702f8a53559da0117"
+
+[w3_graphlaw_kgc_hooks]
+kgc_hooks_27_1_ifr_court = "4 passed; 0 failed (1.09s)"
+glaw_turtle_parse = "quad_count=247, digest_sha512=sha512:df1fb6142c6bfcf311c2b2611f3197529b4c172b7503a6671b3d04ad2bac75e6595ea1f5912d99e33bfd313554be98ce249c000f7805536d805632e6b3369171"
+glaw_n3_derive = "status=complete; Challenger Probe 2 Red Witness derived 24 triples emitting 11/11 expected refusals (0xE824, 0xE607, 0xE409, 0xE597, 0xE210, 0xE54B, 0xE401, 0xE820, 0xE201, 0xE881, 0xE301) and 0xE549=0"
+ggen_kgc_hooks_sync = "ggen@26.11.5 emitted 3 TOMLs (compliance.toml, ontology_pins.toml, test_policy.toml), tomllib parse OK, 0xE811 tamper Red Witness exit 1, 0xE301 DCAT=true Red Witness exit 1"
+anti_cheat_prd_ard = "10/10, 0 blocking"
+anti_cheat_ifr_court = "9/10, 0 blocking (1 non-blocking Medium AC-TEST-024 at line 655)"
+
+[w3_ash_a2a]
+test_file_ratchet = "27 *_test.exs files (exact match with test_policy.toml max_test_files=27)"
+verifiers_foundry_test = "21 passed; 0 failed"
+full_mix_test = "956 passed (50 doctests, 906 tests), 0 failed (129.42s)"
+v1_conformance_report = "MIX_ENV=test ASH_A2A_LOCAL_DEPS=1 mix ash_a2a.v1_conformance_report: 18 PASS, 0 FAIL, 18/18 courts, 751 tests executed (376.58s)"
+compile_time_red_witness_str = "signature_alg \"SLH-DSA\" -> exit 1 (Spark.Options.ValidationError)"
+compile_time_red_witness_atom = "signature_alg :slh_dsa via Code.with_diagnostics -> exit 1, stderr emits 0xE820: SLH-DSA is excluded from 0x0014 CNSA2-NSS"
+anti_cheat_scan_ash_a2a = "10/10 across lib/ash_a2a.ex, dsl.ex, skill.ex, lib/ash_a2a/verifiers (7 files), test/ash_a2a/verifiers_foundry_test.exs (0 blocking)"
+
+[artifact_digests]
+prd_ard_kgc_hooks_27_1_md = "sha512:9a00edfdcc438a7da38712b309d97541651af1b664651eff56ad4a2b7461ef7aa1dfac5cedb16960d971f120daa008967699ee0fea995a8702f8a53559da0117"
+ggen_toml = "sha512:88593fcdb9b26cce15c3d76737557e966b2d83ceb5c4728d782a2ef91f300670a8f75a589fabe328213fcdfc73c679f23872047a1b20137bc5ef6309261431d8"
+kgc_hooks_ttl = "sha512:6df865cd41840dfbd4fcd889b8cfe75f0f7aa91f8ca443ae89b8e75121a7b5bd05196f08e9208ec57d9d3a792321721c0a6829091c61de09050f4c8f3e141408"
+rules_kgc_hooks_27_1_ifr_dl = "sha512:d06cd32ba6a5e9b2d69fafd7ccd8278a210908f21ef3a2a1ab1ed7dfafd8a46b046c65e0e3bd938444fe92a31d9e070013b4536d7687674db1776c27ff518315"
+rules_kgc_hooks_27_1_ifr_n3 = "sha512:645e6a9ef1bd3000b2b48d3d37b81118b16c0e1f39c14d2cc58b8dabe0bdb3ec86307bc63089a532abbdbc3cfe4776faa6e95cf315fecb843c97ce715030b8ad"
+tests_kgc_hooks_27_1_ifr_court_rs = "sha512:d3f52db2a27e77111998a2a8f1a5eaaf695dc2fc2f25c5a921c75324c387680d9c30cf511a09fd6395417ed1bcf19d5fff781735e1592e7494209629ada0d3c0"
+ash_a2a_ex = "sha512:7bafb860d364664c746f6994f6f6c9067d16ac0aec1807aa9b5796efe6dce2dad58942156c849dbcb15324e7479945c10268a5c02be27a049e349716beb28103"
+ash_a2a_dsl_ex = "sha512:663d6a1875379d00b3a275607578733188bac466fecdd2dccba8f5c052ad57e2470334e8d2742d169567d407949e41a9932bbb88169eff11506c7f5ac5790803"
+ash_a2a_skill_ex = "sha512:c2d813127542e40efdf289e1d950f5722eed6ab9f88535895ca9da32583422e96da67d5fd7b52c03996d92f6ab6994660e4f8bbcefc57b80cbeec33040a9eb37"
+ash_a2a_verifiers_foundry_test_exs = "sha512:44f41dbefa71b1bbbea3f74688baba97fc7690c80280299027b0be6e251e972bfac4146ef6a85aff24eacf0339c6e4b0d7aca46bcdd22551b0ff58985a91b69a"
+
+[honest_limits]
+ash_a2a_conformance_env = "mix ash_a2a.v1_conformance_report must run under MIX_ENV=test under pinned Erlang/Elixir PATH (default MIX_ENV=dev invokes cargo via dev-only dep ggen_igniter)."

@@ -28,6 +28,7 @@ DEFAULT_OCEL_HISTORY = pathlib.Path("/Users/sac/sjira/exports/sjira_history.ocel
 DEFAULT_ORDER_FILE = pathlib.Path(
     "/Users/sac/graphlaw/receipts/v26.12.22/dfcm_2027_logic/IMPLEMENTATION_EXECUTION_ORDER.toml"
 )
+DEFAULT_REFUSAL_REGISTRY = pathlib.Path("/Users/sac/sjira/rules/graphlaw/refusal_registry.toml")
 DEFAULT_DISK_PATH = pathlib.Path("/Users/sac")
 
 DEFAULT_TTL_SEC = 1800
@@ -39,6 +40,7 @@ ACTUATOR_ROLES = ("monitor_analyze", "plan", "execute", "crystal_edge")
 RUNNABLE_BREAKER_MODES = frozenset({"NOMINAL", "OPEN", "ARMED", "RUNNING", "WARN_STAGNANT_1"})
 
 REPO_NAME_RE = re.compile(r"\A[A-Za-z0-9._-]+\Z")
+HEX_CODE_RE = re.compile(r"\A0x[0-9A-F]{4}\Z")
 DONE_ITEM_STATUSES = frozenset({"DONE", "SEALED", "WAVE_SEALED_PASS", "COMPLETED", "PASS", "CLOSED", "SKIPPED"})
 BLOCKED_ITEM_STATUSES = frozenset({"BLOCKED", "HALTED", "REFUSED"})
 
@@ -380,20 +382,52 @@ def measure_free_gib(disk_path: pathlib.Path = DEFAULT_DISK_PATH) -> float:
     return (st.f_bavail * st.f_frsize) / float(1024**3)
 
 
+def _is_wave_sealed(order_dir: pathlib.Path, wave: str, cache: dict[str, bool]) -> bool:
+    """Check whether a sibling WAVE_<wave>_RECEIPT.toml seals the wave."""
+    if wave in cache:
+        return cache[wave]
+    receipt_path = order_dir / f"WAVE_{wave}_RECEIPT.toml"
+    if not receipt_path.is_file():
+        cache[wave] = False
+        return False
+    rdoc = _load_toml_file(receipt_path, f"wave_receipt:{wave}")
+    meta = rdoc.get("receipt_meta")
+    meta_dict = meta if isinstance(meta, dict) else {}
+    sealed = any(
+        isinstance(val, str) and val.strip().upper() in DONE_ITEM_STATUSES
+        for val in (
+            meta_dict.get("verdict"),
+            meta_dict.get("status"),
+            rdoc.get("verdict"),
+            rdoc.get("status"),
+        )
+    )
+    cache[wave] = sealed
+    return sealed
+
+
 def count_unblocked_work(order_file: pathlib.Path) -> int:
     if not order_file.is_file():
         return 0
     data = _load_toml_file(order_file, "order_file")
     if "work_items" in data:
         items = [it for it in data.get("work_items", []) if isinstance(it, dict)]
-        status_by_id = {
-            str(it.get("id", "")): str(it.get("status", "PENDING")).strip().upper()
-            for it in items
-            if it.get("id")
-        }
-        ready = 0
+        wave_cache: dict[str, bool] = {}
+        eff_statuses: list[str] = []
+        status_by_id: dict[str, str] = {}
         for it in items:
-            status = str(it.get("status", "PENDING")).strip().upper()
+            wave = it.get("wave")
+            sealed_by_wave = (
+                isinstance(wave, str)
+                and bool(wave.strip())
+                and _is_wave_sealed(order_file.parent, wave.strip(), wave_cache)
+            )
+            eff = "SEALED" if sealed_by_wave else str(it.get("status", "PENDING")).strip().upper()
+            eff_statuses.append(eff)
+            if it.get("id"):
+                status_by_id[str(it.get("id", ""))] = eff
+        ready = 0
+        for it, status in zip(items, eff_statuses):
             if status in DONE_ITEM_STATUSES or status in BLOCKED_ITEM_STATUSES:
                 continue
             deps = it.get("depends_on", [])
@@ -416,6 +450,34 @@ def count_unblocked_work(order_file: pathlib.Path) -> int:
                 ready += 1
         return ready
     return 0
+
+
+def validate_refusal_registry(registry_path: pathlib.Path = DEFAULT_REFUSAL_REGISTRY) -> tuple[int, list[str]]:
+    """Validate that every entry in refusal_registry.toml uses ^0x[0-9A-F]{4}$ hex grammar."""
+    if not registry_path.is_file():
+        raise GuardError("0xE101", f"REFUSAL_REGISTRY_MISSING ({registry_path})", EXIT_INVALID)
+    data = _load_toml_file(registry_path, "refusal_registry")
+    entries = data.get("code") if "code" in data else data.get("refusal")
+    if not isinstance(entries, list):
+        raise GuardError("0xE101", "ERR_WIRE_GRAMMAR_INVALID (refusal_registry: missing [[code]] list)", EXIT_INVALID)
+    valid_count = 0
+    bad_entries: list[str] = []
+    for idx, entry in enumerate(entries):
+        if not isinstance(entry, dict):
+            bad_entries.append(f"non-dict#{idx}")
+            continue
+        raw_code = entry.get("code")
+        if not isinstance(raw_code, str) or not HEX_CODE_RE.fullmatch(raw_code):
+            bad_entries.append(repr(raw_code))
+        else:
+            valid_count += 1
+    if bad_entries:
+        raise GuardError(
+            "0xE101",
+            f"ERR_WIRE_GRAMMAR_INVALID (refusal_registry bad_hex={len(bad_entries)}: {bad_entries[:5]})",
+            EXIT_INVALID,
+        )
+    return valid_count, bad_entries
 
 
 def enforce_outbound_ack_gate(
@@ -778,12 +840,81 @@ def run_self_test() -> int:
                 f"GUARD_OK role={act_role} breaker_mode=WARN_STAGNANT_1" in ln for ln in lines13
             ), lines13
 
+        # 14. Stale mutex detection and breaker-only reaping
+        stale_mutex = root / ".stale_mutex.lock"
+        stale_mutex.mkdir()
+        (stale_mutex / "owner.toml").write_text('pid = -1\nacquired_utc = "2020-01-01T00:00:00+00:00"\n', encoding="utf-8")
+        os.utime(stale_mutex, (1000, 1000))
+        code14a, lines14a = run_guard_check(
+            role="execute",
+            mutex_path=stale_mutex,
+            lease_dir=lease_dir,
+            breaker_receipt=clean_breaker,
+            free_gib_override=200.0,
+            acquire_mutex=True,
+        )
+        assert code14a == EXIT_OK and "LOCK_HELD_SKIP" in lines14a and "STALE_LOCK_DETECTED" in lines14a, (
+            code14a,
+            lines14a,
+        )
+        assert stale_mutex.exists(), "Non-breaker role must not reap stale mutex"
+
+        code14b, lines14b = run_guard_check(
+            role="breaker",
+            mutex_path=stale_mutex,
+            lease_dir=lease_dir,
+            breaker_receipt=clean_breaker,
+            free_gib_override=200.0,
+            acquire_mutex=True,
+        )
+        assert code14b == EXIT_OK and any("GUARD_OK role=breaker" in ln for ln in lines14b), (code14b, lines14b)
+        assert not stale_mutex.exists(), "Breaker role should have reaped stale mutex"
+
+        # 15. validate_refusal_registry positive and Red Witness negative check
+        good_reg = root / "good_registry.toml"
+        good_reg.write_text('[[code]]\ncode = "0xE101"\n', encoding="utf-8")
+        v_count, bad_list = validate_refusal_registry(good_reg)
+        assert v_count == 1 and not bad_list, (v_count, bad_list)
+
+        bad_reg = root / "bad_registry.toml"
+        bad_reg.write_text('[[code]]\ncode = "0xZZZZ"\n', encoding="utf-8")
+        try:
+            validate_refusal_registry(bad_reg)
+        except GuardError as exc:
+            assert exc.code == "0xE101", f"Expected 0xE101 on bad hex, got {exc}"
+        else:
+            raise AssertionError("Expected GuardError 0xE101 on malformed refusal code")
+
+        # 16. Sibling WAVE_<wave>_RECEIPT.toml seals PARTIAL_ALIVE items -> NO_UNBLOCKED_WORK
+        sealed_dir = root / "sealed_wave"
+        sealed_dir.mkdir()
+        (sealed_dir / "WAVE_W0_RECEIPT.toml").write_text(
+            '[receipt_meta]\nstatus = "PARTIAL_ALIVE"\nverdict = "WAVE_SEALED_PASS"\n',
+            encoding="utf-8",
+        )
+        sealed_order = sealed_dir / "ORDER.toml"
+        sealed_order.write_text(
+            '[[work_items]]\nid = "WI-1"\nwave = "W0"\nstatus = "PARTIAL_ALIVE"\ndepends_on = []\n',
+            encoding="utf-8",
+        )
+        code16, lines16 = run_guard_check(
+            role="execute",
+            mutex_path=mutex,
+            lease_dir=lease_dir,
+            breaker_receipt=clean_breaker,
+            order_file=sealed_order,
+            free_gib_override=200.0,
+            acquire_mutex=True,
+        )
+        assert code16 == EXIT_OK and "NO_UNBLOCKED_WORK" in lines16, (code16, lines16)
+
     print(
-        "SELF_TEST_PASS checks=13 "
+        "SELF_TEST_PASS checks=16 "
         "[1:mutex_skip, 2:lease_held_0xE605, 3:lease_reaped, 4:noop_empty_queue, "
         "5:tripped_halted_vs_breaker, 6:push_lock_0xE541, 7:malformed_toml_0xE101, "
         "8:bool_ttl_dot_repo_0xE101, 9:missing_expiry_0xE101, 10:unknown_breaker_halt, "
-        "11:wrong_owner_release_0xE605, 12:disk_floor_breach, 13:warn_stagnant_1_runnable]"
+        "11:wrong_owner_release_0xE605, 12:disk_floor_breach, 13:warn_stagnant_1_runnable, "
+        "14:stale_mutex_reap, 15:registry_hex_audit, 16:sealed_wave_receipt_noop]"
     )
     return EXIT_OK
 
@@ -828,6 +959,9 @@ def main(argv: list[str] | None = None) -> int:
     p_rel.add_argument("--repo", required=True)
     p_rel.add_argument("--owner", required=True)
     p_rel.add_argument("--lease-dir", type=pathlib.Path, default=DEFAULT_LEASE_DIR)
+
+    p_reg = subparsers.add_parser("audit-registry", help="Validate refusal_registry.toml 0x[0-9A-F]{4} hex codes.")
+    p_reg.add_argument("--registry-path", type=pathlib.Path, default=DEFAULT_REFUSAL_REGISTRY)
 
     args = parser.parse_args(argv)
     if args.self_test:
@@ -881,6 +1015,15 @@ def main(argv: list[str] | None = None) -> int:
             print(f"REFUSED {exc}", file=sys.stderr)
             return exc.exit_code
         print(f"LEASE_RELEASED={args.repo}")
+        return EXIT_OK
+
+    if args.command == "audit-registry":
+        try:
+            valid_count, _ = validate_refusal_registry(args.registry_path)
+        except GuardError as exc:
+            print(f"REFUSED {exc}", file=sys.stderr)
+            return exc.exit_code
+        print(f"REGISTRY_OK valid={valid_count} bad_hex=0")
         return EXIT_OK
 
     parser.print_help(sys.stderr)

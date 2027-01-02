@@ -1,0 +1,386 @@
+@prefix rdf:              <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs:             <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix owl:              <http://www.w3.org/2002/07/owl#> .
+@prefix xsd:              <http://www.w3.org/2001/XMLSchema#> .
+@prefix sh:               <http://www.w3.org/ns/shacl#> .
+@prefix odrl:             <http://www.w3.org/ns/odrl/2/> .
+@prefix pplan:            <http://purl.org/net/p-plan#> .
+@prefix prov:             <http://www.w3.org/ns/prov#> .
+@prefix qudt:             <http://qudt.org/schema/qudt/> .
+@prefix time:             <http://www.w3.org/2006/time#> .
+@prefix earl:             <http://www.w3.org/ns/earl#> .
+@prefix skos:             <http://www.w3.org/2004/02/skos/core#> .
+@prefix oslc_cm:          <http://open-services.net/ns/cm#> .
+@prefix cmns-id:          <https://www.omg.org/spec/Commons/Identifiers/> .
+@prefix cmns-dsg:         <https://www.omg.org/spec/Commons/Designators/> .
+@prefix fibo-fnd-agr-ctr: <https://spec.edmcouncil.org/fibo/ontology/FND/Agreements/Contracts/> .
+@prefix fibo-fnd-rel-rel: <https://spec.edmcouncil.org/fibo/ontology/FND/Relations/Relations/> .
+@prefix fibo-fnd-acc-aeq: <https://spec.edmcouncil.org/fibo/ontology/FND/Accounting/AccountingEquity/> .
+@prefix fibo-fnd-acc-cur: <https://spec.edmcouncil.org/fibo/ontology/FND/Accounting/CurrencyAmount/> .
+@prefix fibo-be-corp-corp: <https://spec.edmcouncil.org/fibo/ontology/BE/Corporations/Corporations/> .
+@prefix fibo-be-le-lp:    <https://spec.edmcouncil.org/fibo/ontology/BE/LegalEntities/LegalPersons/> .
+@prefix fibo-actus:       <https://spec.edmcouncil.org/fibo/ontology/ACTUS/ACTUSContractTerms/> .
+@prefix aporia:           <urn:oid:2.25.27110000#> .
+
+# ==============================================================================
+# v27.1.1 FIBO & ACTUS ARIZ-85AS Aporia Knowledge-Hook Court Dataset (TriG)
+# Graphs:
+#   G_TBOX      <urn:oid:2.25.27110001>
+#   G_CHARTER   <urn:oid:2.25.27110002>
+#   G_TELEMETRY <urn:oid:2.25.27110003>
+#   G_DESIGN    <urn:oid:2.25.27110004>
+#   G_VERDICT   <urn:oid:2.25.27110005>
+# Quarantine Sink (isolated, never read on admission): <urn:oid:2.999.6.6>
+# Hygiene: DCAT = false | Zero blank nodes (0xE880) | Zero private HTTP IRIs (0xE881)
+# ==============================================================================
+
+GRAPH <urn:oid:2.25.27110001> {
+    aporia:FiboActusAporiaOntology a owl:Ontology ;
+        rdfs:label "v27.1.1 FIBO & ACTUS ARIZ-85AS Aporia Court Ontology" ;
+        owl:versionInfo "v27.1.1-phase0-audit" ;
+        owl:disjointWith <urn:oid:2.999.6.6> ;
+        aporia:dcatEnabled false ;
+        aporia:zeroBlankNodes true ;
+        aporia:zeroPrivateHttpIris true .
+
+    aporia:AporiaCase a owl:Class ;
+        rdfs:subClassOf pplan:Plan, prov:Entity ;
+        rdfs:label "ARIZ-85AS Aporia Contradiction Entry" .
+
+    aporia:CharterPolicy a owl:Class ;
+        rdfs:subClassOf odrl:Policy, prov:Entity ;
+        rdfs:label "Non-Custodial Explore-Hold Governance Charter" .
+
+    aporia:ACTUSScheduleContract a owl:Class ;
+        rdfs:subClassOf fibo-fnd-agr-ctr:Contract, prov:Entity ;
+        rdfs:label "ACTUS Chronological Schedule Contract" .
+
+    aporia:TRIZSeparation a owl:Class ;
+        rdfs:subClassOf skos:Concept ;
+        rdfs:label "TRIZ Four-Axis Separation & Trimming Specification" .
+
+    aporia:RefusalBinding a owl:Class ;
+        rdfs:subClassOf oslc_cm:ChangeRequest, earl:Assertion ;
+        rdfs:label "Canonical Sjira Refusal Registry Binding" .
+
+    aporia:ActusMonotonicityShape a sh:NodeShape ;
+        sh:targetClass aporia:ACTUSScheduleContract ;
+        skos:note "Enforces CDD <= IED <= XX <= OPXED <= MD <= AMD <= STD in xsd:date" .
+
+    aporia:PrincipalSettlementEntity a owl:Class ;
+        rdfs:subClassOf fibo-be-le-lp:LegalEntity, fibo-be-corp-corp:StockCorporation ;
+        rdfs:label "Direct Principal Settlement Legal Entity (C_custody = 0)" .
+}
+
+GRAPH <urn:oid:2.25.27110002> {
+    aporia:CharterV27_1_1 a aporia:CharterPolicy, odrl:Policy, pplan:Plan ;
+        rdfs:label "v27.1.1 DRY_RUN_INTENT_ONLY Non-Custodial Explore-Hold Charter" ;
+        odrl:uid <urn:oid:2.25.27110002> ;
+        owl:disjointWith <urn:oid:2.999.6.6> ;
+        skos:notation "DRY_RUN_INTENT_ONLY" ;
+        aporia:standing "DRY_RUN_INTENT_ONLY" ;
+        aporia:releaseTag "v27.1.1-phase0-audit" ;
+        aporia:wireCalver "0x2612_2100" ;
+        aporia:custodyCount 0 ;
+        aporia:gammaEp 0 ;
+        aporia:buildCeiling 1 ;
+        aporia:operatorWipCeiling 1 ;
+        aporia:dcatEnabled false ;
+        aporia:gaEligible false ;
+        aporia:pushed false ;
+        aporia:cryptoProfileId "0x0014" ;
+        aporia:cryptoProfileName "CNSA2-NSS" ;
+        aporia:cryptoProfileOid <urn:oid:1.3.6.1.4.1.0.20.1> ;
+        aporia:excludedHybridOid <urn:oid:1.3.6.1.4.1.0.20.2> ;
+        aporia:pccfV2Bytes 768 ;
+        aporia:quarantineSinkOid <urn:oid:2.999.6.6> ;
+        aporia:genesisRootNi <ni:///sha-512;od6LOOvr_0tYyu95IBo04FmFiiq1_GfHoDwHCjROzhZ7nXktIGHeiMjqbpKMYri5UudFMmPuncOqowviHjGDUw> ;
+        aporia:tzdbPinNi <ni:///sha-512;MM2UD6Szu62D38j6FQgmihbbXvFA11tlnozrZ-nqU_jKZsVRSH9JrOtlaoTPn4kTnEL4xem6oOTWDvSsvQeAHw> ;
+        aporia:zeroBlankNodes true ;
+        aporia:zeroPrivateHttpIris true .
+}
+
+GRAPH <urn:oid:2.25.27110003> {
+    aporia:CounterpartyIssuer_01 a aporia:PrincipalSettlementEntity, fibo-be-le-lp:LegalEntity ;
+        rdfs:label "Originator Principal Legal Entity" ;
+        fibo-fnd-rel-rel:hasIdentity aporia:CounterpartyIssuerId_01 .
+
+    aporia:CounterpartyIssuerId_01 a cmns-id:Identifier ;
+        cmns-dsg:hasTextualName "PRINCIPAL-ORIGINATOR-C0" .
+
+    aporia:ContractSample_V27_1_1 a aporia:ACTUSScheduleContract, fibo-fnd-agr-ctr:Contract ;
+        rdfs:label "v27.1.1 Canonical FIBO/ACTUS Schedule Reference" ;
+        fibo-fnd-rel-rel:hasIdentity aporia:ContractSampleId_V27_1_1 ;
+        fibo-fnd-agr-ctr:hasContractParty aporia:CounterpartyIssuer_01 ;
+        aporia:businessDayConventionShiftCalc fibo-actus:ACTUSBusinessDayConvention-SCF ;
+        aporia:businessDayConventionCalcShift fibo-actus:ACTUSBusinessDayConvention-CSF ;
+        aporia:currencyKind fibo-fnd-acc-cur:Currency ;
+        aporia:equityLink fibo-fnd-acc-aeq:OwnersEquity ;
+        aporia:actusCDD "2026-12-01"^^xsd:date ;
+        aporia:actusIED "2026-12-15"^^xsd:date ;
+        aporia:actusXX "2027-03-01"^^xsd:date ;
+        aporia:actusOPXED "2027-03-15"^^xsd:date ;
+        aporia:actusMD "2027-06-30"^^xsd:date ;
+        aporia:actusAMD "2027-07-15"^^xsd:date ;
+        aporia:actusSTD "2027-07-30"^^xsd:date ;
+        qudt:numericValue 1000000 ;
+        qudt:value 900000 ;
+        qudt:lowerBound 100000 ;
+        aporia:pccfV2Bytes 768 ;
+        aporia:custodyCount 0 ;
+        aporia:gammaEp 0 .
+
+    aporia:ContractSampleId_V27_1_1 a cmns-id:Identifier ;
+        cmns-dsg:hasTextualName "ACTUS-PAM-V27-1-1-REF" .
+
+    aporia:ElenchusDiskSnapshot_V27_1_1 a prov:Entity, time:Instant ;
+        rdfs:label "Observed On-Disk Elenchus Snapshot" ;
+        time:inXSDDateTimeStamp "2026-12-30T07:55:00Z"^^xsd:dateTimeStamp ;
+        aporia:mutexLockPath "/Users/sac/sjira/receipts/v26.12.29/.mapek_build_ceiling_1.lock" ;
+        aporia:retiredPccfBytes 736 ;
+        aporia:reconciledPccfBytes 768 ;
+        aporia:durabilityClass "0xE308_FSYNC_ONLY_PHASE0" ;
+        aporia:cryptoMode "SHA-512-CHAIN-PHASE0" .
+}
+
+GRAPH <urn:oid:2.25.27110004> {
+    aporia:APO-FA-01 a aporia:AporiaCase, aporia:TRIZSeparation ;
+        skos:notation "APO-FA-01" ;
+        rdfs:label "ACTUS Temporal Monotonicity & SC/CS Shift Drift" ;
+        aporia:custodyCount 0 ;
+        aporia:gammaEp 0 ;
+        aporia:dcatEnabled false ;
+        aporia:standing "DRY_RUN_INTENT_ONLY" ;
+        aporia:suFieldModel "Tool=BusinessDayConvention(:sc/:cs); Object=ACTUSSchedule; Field=ImplicitDateShift" ;
+        aporia:ifrStatement "G_DESIGN binds explicit ACTUSBusinessDayConvention and enforces CDD <= IED <= XX <= OPXED <= MD <= AMD <= STD" ;
+        aporia:trizAxisSpace "Explicit per-contract convention URI in G_TELEMETRY" ;
+        aporia:trizAxisTime "Ordered 7-date lattice CDD <= IED <= XX <= OPXED <= MD <= AMD <= STD" ;
+        aporia:trizAxisCondition "Separate calculation (:cs) from settlement (:sc)" ;
+        aporia:trizAxisScale "7 xsd:date atoms verified in O(N)" ;
+        aporia:chestertonFence "Preserve pinned holiday centers in AshPPlan.Chronon.FiboActus (0xE864)" ;
+        aporia:hookBinding "graphlaw::n3 + fibo_actus_aporia_court.rs + AshPPlan.Chronon.FiboActus" ;
+        aporia:primaryRefusalCode "0xE893" .
+
+    aporia:APO-FA-02 a aporia:AporiaCase, aporia:TRIZSeparation ;
+        skos:notation "APO-FA-02" ;
+        rdfs:label "Non-Custodial Principal Settlement & 768B PccfV2 Conservation" ;
+        aporia:custodyCount 0 ;
+        aporia:gammaEp 0 ;
+        aporia:dcatEnabled false ;
+        aporia:standing "DRY_RUN_INTENT_ONLY" ;
+        aporia:suFieldModel "Tool=CgapBridge/ActuationEngine; Object=SettlementEnvelope; Field=736B_SHA256_Drift" ;
+        aporia:ifrStatement "Direct principal settlement (C_custody=0) verified inside 768B PCCFV2 + 128-hex sha512: digests" ;
+        aporia:trizAxisSpace "Line 11 SHA-512 root seal at 0x2C0..0x300" ;
+        aporia:trizAxisTime "cwa_issued_epoch_sec <= return_cutoff_epoch_sec" ;
+        aporia:trizAxisCondition "Additive verify_pccf_v2/1 & verify_digest_v2/1 alongside legacy compatibility" ;
+        aporia:trizAxisScale "Exact 768B (12 x 64B cache lines)" ;
+        aporia:chestertonFence "Preserve graphlaw::pccf::verify_pccf_v2_nss 768B length & conservation gate (0xE864)" ;
+        aporia:hookBinding "graphlaw::pccf + AshGraphLaw.CgapBridge + AshA2A.Actuation.Engine" ;
+        aporia:primaryRefusalCode "0xE607" .
+
+    aporia:APO-FA-03 a aporia:AporiaCase, aporia:TRIZSeparation ;
+        skos:notation "APO-FA-03" ;
+        rdfs:label "Sole-Actuator Explore-Hold & Mutex Split" ;
+        aporia:custodyCount 0 ;
+        aporia:gammaEp 0 ;
+        aporia:dcatEnabled false ;
+        aporia:standing "DRY_RUN_INTENT_ONLY" ;
+        aporia:suFieldModel "Tool=mapek_cron_guard.py; Object=build_ceiling=1_Mutex; Field=v26.12.27_vs_v26.12.29_Split" ;
+        aporia:ifrStatement "gamma_ep=0 permits DRY_RUN_INTENT_ONLY and refuses explore actuation under one canonical v26.12.29 mutex path" ;
+        aporia:trizAxisSpace "Isolated TemporaryDirectory() for --self-test; read-only sjira boundary" ;
+        aporia:trizAxisTime "gamma_ep=0 hold during Gates 1..5; 1800s TTL lease" ;
+        aporia:trizAxisCondition "Sole authorized Ash boundary AshPPlan.Action.EvaluateHook" ;
+        aporia:trizAxisScale "build_ceiling=1, operator_wip_ceiling=1" ;
+        aporia:chestertonFence "Never mutate /Users/sac/sjira or drop build_ceiling=1 mutex (0xE864)" ;
+        aporia:hookBinding "mapek_cron_guard.py + rules/kgc_hooks_27_1_ifr.{n3,dl}" ;
+        aporia:primaryRefusalCode "0xE550" .
+
+    aporia:APO-FA-04 a aporia:AporiaCase, aporia:TRIZSeparation ;
+        skos:notation "APO-FA-04" ;
+        rdfs:label "Six-Graph Quarantine & Heuristic Subordination Leak" ;
+        aporia:custodyCount 0 ;
+        aporia:gammaEp 0 ;
+        aporia:dcatEnabled false ;
+        aporia:standing "DRY_RUN_INTENT_ONLY" ;
+        aporia:suFieldModel "Tool=Ring2Ingest; Object=AdmittedGraphs(G_TBOX..G_VERDICT); Field=G_QUARANTINE_Leak" ;
+        aporia:ifrStatement "Six disjoint named graphs (5 admitted OIDs + isolated G_QUARANTINE sink) with zero heuristic upward promotion" ;
+        aporia:trizAxisSpace "Disjoint named graph OIDs 2.25.27110001..05 vs sink 2.999.6.6" ;
+        aporia:trizAxisTime "Pre-admission isolation before Step::Hooks / Step::DeriveN3" ;
+        aporia:trizAxisCondition "Admission read blocks G_QUARANTINE with 0xE409 and heuristic commit with 0xE620" ;
+        aporia:trizAxisScale "O(1) graph-URI membership check per quad" ;
+        aporia:chestertonFence "Preserve AshPPlan.Hooks.Quarantine and VerifyGraphDisjointness (0xE864)" ;
+        aporia:hookBinding "rules/kgc_hooks_27_1_ifr.{n3,dl} + AshPPlan.Hooks.Quarantine" ;
+        aporia:primaryRefusalCode "0xE409" .
+
+    aporia:APO-FA-05 a aporia:AporiaCase, aporia:TRIZSeparation ;
+        skos:notation "APO-FA-05" ;
+        rdfs:label "Public-Ontology Hygiene & Legacy IRI/Manifest Drift" ;
+        aporia:custodyCount 0 ;
+        aporia:gammaEp 0 ;
+        aporia:dcatEnabled false ;
+        aporia:standing "DRY_RUN_INTENT_ONLY" ;
+        aporia:suFieldModel "Tool=ggen/glaw; Object=OntologyManifestSurface; Field=DCAT_BlankNode_PrivateHTTP_Tamper" ;
+        aporia:ifrStatement "100% public W3C/OMG/FIBO/ACTUS + urn:oid / ni-sha512 IRIs, DCAT=false, zero blank nodes, verified SHA-512 seals" ;
+        aporia:trizAxisSpace "Isolate legacy KH constants to HookPack::load; enforce public-only IRIs on v27.1.1 TriG" ;
+        aporia:trizAxisTime "Compile-time admission check prior to projection or execution" ;
+        aporia:trizAxisCondition "Reject DCAT (0xE301), blank nodes (0xE880), private HTTP (0xE881), seal tamper (0xE811)" ;
+        aporia:trizAxisScale "Linear pass over all dataset quads and terms" ;
+        aporia:chestertonFence "Keep legacy HookPack::load tests passing while gating new v27.1.1 packs strictly (0xE864)" ;
+        aporia:hookBinding "graphlaw::dialect::Dialect::TriG + glaw + ggen check seal" ;
+        aporia:primaryRefusalCode "0xE301" .
+
+    aporia:APO-FA-06 a aporia:AporiaCase, aporia:TRIZSeparation ;
+        skos:notation "APO-FA-06" ;
+        rdfs:label "0x0014 CNSA2-NSS Profile Isolation & Durability Boundary" ;
+        aporia:custodyCount 0 ;
+        aporia:gammaEp 0 ;
+        aporia:dcatEnabled false ;
+        aporia:standing "DRY_RUN_INTENT_ONLY" ;
+        aporia:suFieldModel "Tool=CryptoProfileGate; Object=WireAndReceiptSignatures; Field=ProfileMix_SLHDSA_BLAKE3" ;
+        aporia:ifrStatement "Strict 0x0014 CNSA2-NSS exclusivity with honest Phase-0 fsync disclosure (ga_eligible=false)" ;
+        aporia:trizAxisSpace "Compile-time profile isolation for 0x0014 (urn:oid:1.3.6.1.4.1.0.20.1); non-NSS profiles live at urn:oid:1.3.6.1.4.1.0.20.2" ;
+        aporia:trizAxisTime "Fail-closed at admission before receipt sealing" ;
+        aporia:trizAxisCondition "Refuse downgraded or hybrid signatures under 0x0014 (0xE401), disallowed hash (0xE820), profile mix (0xE824)" ;
+        aporia:trizAxisScale "192B wire header + 768B PccfV2 + 128-hex SHA-512" ;
+        aporia:chestertonFence "Preserve graphlaw::crypto_profile and honest Phase-0 standing (0xE864)" ;
+        aporia:hookBinding "graphlaw::crypto_profile + smalt::aoq_wire + AshA2A.VerifyProfileIsolation" ;
+        aporia:primaryRefusalCode "0xE401" .
+
+    aporia:APO-FA-07 a aporia:AporiaCase, aporia:TRIZSeparation ;
+        skos:notation "APO-FA-07" ;
+        rdfs:label "Bounded CONSTRUCT8, Saga Compensation & Chesterton's Fence Preservation" ;
+        aporia:custodyCount 0 ;
+        aporia:gammaEp 0 ;
+        aporia:dcatEnabled false ;
+        aporia:standing "DRY_RUN_INTENT_ONLY" ;
+        aporia:suFieldModel "Tool=HookSagaEnforcer; Object=RdfDeltaAndCompensationLineage; Field=UnboundedCONSTRUCT_MissingCompensator_FenceRemoval" ;
+        aporia:ifrStatement "Hook repairs <= 8 triples (0xE892), reverse-order Saga compensators (0xE891), zero fence removal (0xE864), zero mock/unwrap_or laundering" ;
+        aporia:trizAxisSpace "Disjoint files per milestone; no DuckDB in Ring 0 (0xE304)" ;
+        aporia:trizAxisTime "LIFO reverse-order Saga compensation unwind" ;
+        aporia:trizAxisCondition "Refuse fence removal (0xE864), >8 triples (0xE892), incomplete Saga (0xE891)" ;
+        aporia:trizAxisScale "MAX_ROUNDS=64, CONSTRUCT8 <= 8 triples, MAX_ADDED_QUADS=2048" ;
+        aporia:chestertonFence "Preserve VerifyPowl2ActionBinding, LeasePolicy::Required, and no_mock_markers (0xE864)" ;
+        aporia:hookBinding "graphlaw::hooks + AshPPlan.Hooks.Enforcement + AshA2A.VerifyPowl2ActionBinding" ;
+        aporia:primaryRefusalCode "0xE864" .
+}
+
+GRAPH <urn:oid:2.25.27110005> {
+    aporia:VerdictEnvelope_V27_1_1 a earl:Assertion, oslc_cm:ChangeRequest ;
+        rdfs:label "v27.1.1 FIBO/ACTUS Aporia Court Verification Envelope" ;
+        earl:outcome earl:passed ;
+        oslc_cm:status "DRY_RUN_INTENT_ONLY" ;
+        aporia:coversAporia aporia:APO-FA-01, aporia:APO-FA-02, aporia:APO-FA-03, aporia:APO-FA-04, aporia:APO-FA-05, aporia:APO-FA-06, aporia:APO-FA-07 .
+
+    aporia:Refusal_0xE301 a aporia:RefusalBinding ;
+        skos:notation "0xE301" ;
+        cmns-dsg:hasTextualName "ONTOLOGY_HYGIENE" ;
+        earl:outcome earl:failed ;
+        oslc_cm:status "FAIL_CLOSED_RED_WITNESS" ;
+        pplan:isStepOfPlan aporia:APO-FA-05 .
+
+    aporia:Refusal_0xE892 a aporia:RefusalBinding ;
+        skos:notation "0xE892" ;
+        cmns-dsg:hasTextualName "KAPPA_GATE_PARTIAL_OR_CONSTRUCT8_OVERFLOW" ;
+        earl:outcome earl:failed ;
+        oslc_cm:status "FAIL_CLOSED_RED_WITNESS" ;
+        pplan:isStepOfPlan aporia:APO-FA-07 .
+
+    aporia:Refusal_0xE891 a aporia:RefusalBinding ;
+        skos:notation "0xE891" ;
+        cmns-dsg:hasTextualName "PPLAN_SAGA_OR_PIVOT_INCOMPLETE" ;
+        earl:outcome earl:failed ;
+        oslc_cm:status "FAIL_CLOSED_RED_WITNESS" ;
+        pplan:isStepOfPlan aporia:APO-FA-07 .
+
+    aporia:Refusal_0xE620 a aporia:RefusalBinding ;
+        skos:notation "0xE620" ;
+        cmns-dsg:hasTextualName "CORE_PROOF_HOLD_VACUITY" ;
+        earl:outcome earl:failed ;
+        oslc_cm:status "FAIL_CLOSED_RED_WITNESS" ;
+        pplan:isStepOfPlan aporia:APO-FA-04 .
+
+    aporia:Refusal_0xE893 a aporia:RefusalBinding ;
+        skos:notation "0xE893" ;
+        cmns-dsg:hasTextualName "CHRONON_FIBO_ACTUS_DRIFT" ;
+        earl:outcome earl:failed ;
+        oslc_cm:status "FAIL_CLOSED_RED_WITNESS" ;
+        pplan:isStepOfPlan aporia:APO-FA-01 .
+
+    aporia:Refusal_0xE607 a aporia:RefusalBinding ;
+        skos:notation "0xE607" ;
+        cmns-dsg:hasTextualName "ERR_PCCFV2_768B_CONSERVATION_MISMATCH" ;
+        earl:outcome earl:failed ;
+        oslc_cm:status "FAIL_CLOSED_RED_WITNESS" ;
+        pplan:isStepOfPlan aporia:APO-FA-02 .
+
+    aporia:Refusal_0xE409 a aporia:RefusalBinding ;
+        skos:notation "0xE409" ;
+        cmns-dsg:hasTextualName "G_QUARANTINE_PROMOTION_REFUSED" ;
+        earl:outcome earl:failed ;
+        oslc_cm:status "FAIL_CLOSED_RED_WITNESS" ;
+        pplan:isStepOfPlan aporia:APO-FA-04 .
+
+    aporia:Refusal_0xE550 a aporia:RefusalBinding ;
+        skos:notation "0xE550" ;
+        cmns-dsg:hasTextualName "REFUSAL_SYSTEM5_EXPLORE_HOLD_VIOLATION" ;
+        earl:outcome earl:failed ;
+        oslc_cm:status "FAIL_CLOSED_RED_WITNESS" ;
+        pplan:isStepOfPlan aporia:APO-FA-03 .
+
+    aporia:Refusal_0xE401 a aporia:RefusalBinding ;
+        skos:notation "0xE401" ;
+        cmns-dsg:hasTextualName "CNSA2_NSS_CRYPTO_PROFILE_DOWNGRADE" ;
+        earl:outcome earl:failed ;
+        oslc_cm:status "FAIL_CLOSED_RED_WITNESS" ;
+        pplan:isStepOfPlan aporia:APO-FA-06 .
+
+    aporia:Refusal_0xE820 a aporia:RefusalBinding ;
+        skos:notation "0xE820" ;
+        cmns-dsg:hasTextualName "CRYPTO_ALGORITHM_DOWNGRADE_OR_SIG_INVALID" ;
+        earl:outcome earl:failed ;
+        oslc_cm:status "FAIL_CLOSED_RED_WITNESS" ;
+        pplan:isStepOfPlan aporia:APO-FA-06 .
+
+    aporia:Refusal_0xE824 a aporia:RefusalBinding ;
+        skos:notation "0xE824" ;
+        cmns-dsg:hasTextualName "CRYPTO_PROFILE_MISMATCH_OR_AMBIGUOUS" ;
+        earl:outcome earl:failed ;
+        oslc_cm:status "FAIL_CLOSED_RED_WITNESS" ;
+        pplan:isStepOfPlan aporia:APO-FA-06 .
+
+    aporia:Refusal_0xE864 a aporia:RefusalBinding ;
+        skos:notation "0xE864" ;
+        cmns-dsg:hasTextualName "CHESTERTON_FENCE_REMOVAL" ;
+        earl:outcome earl:failed ;
+        oslc_cm:status "FAIL_CLOSED_RED_WITNESS" ;
+        pplan:isStepOfPlan aporia:APO-FA-07 .
+
+    aporia:Refusal_0xE880 a aporia:RefusalBinding ;
+        skos:notation "0xE880" ;
+        cmns-dsg:hasTextualName "CHRONON_BLANK_NODE_FORBIDDEN" ;
+        earl:outcome earl:failed ;
+        oslc_cm:status "FAIL_CLOSED_RED_WITNESS" ;
+        pplan:isStepOfPlan aporia:APO-FA-05 .
+
+    aporia:Refusal_0xE881 a aporia:RefusalBinding ;
+        skos:notation "0xE881" ;
+        cmns-dsg:hasTextualName "CHRONON_PRIVATE_HTTP_IRI_FORBIDDEN" ;
+        earl:outcome earl:failed ;
+        oslc_cm:status "FAIL_CLOSED_RED_WITNESS" ;
+        pplan:isStepOfPlan aporia:APO-FA-05 .
+
+    aporia:Refusal_0xE811 a aporia:RefusalBinding ;
+        skos:notation "0xE811" ;
+        cmns-dsg:hasTextualName "SEAL_TAMPER" ;
+        earl:outcome earl:failed ;
+        oslc_cm:status "FAIL_CLOSED_RED_WITNESS" ;
+        pplan:isStepOfPlan aporia:APO-FA-05 .
+}
+
+GRAPH <urn:oid:2.999.6.6> {
+    <urn:oid:2.999.6.6> a prov:Entity ;
+        rdfs:label "G_QUARANTINE Isolated Sink (Admission Reads Refused 0xE409)" ;
+        owl:disjointWith <urn:oid:2.25.27110001>, <urn:oid:2.25.27110002>, <urn:oid:2.25.27110003>, <urn:oid:2.25.27110004>, <urn:oid:2.25.27110005> ;
+        aporia:autoStanding false ;
+        aporia:admissionReadable false .
+}

@@ -1,0 +1,116 @@
+[receipt_meta]
+receipt_id = "mapek-cron-agents-v26.12.29-manifest"
+release_tag = "v26.12.22"
+spec_calver = "v26.12.29"
+wire_calver = "0x2612_2100"
+status = "PARTIAL_ALIVE"
+standing = "PARTIAL_ALIVE"
+ga_eligible = false
+pushed = false
+seal_type = "SHA-512-CHAIN-PHASE0"
+crypto_mode = "SHA-512-CHAIN-PHASE0"
+extraction_mode = "PHASE1_SPEC_ONLY_NO_AUTO_EXTRACT"
+dcat = false
+shared_mutex_path = "/Users/sac/sjira/receipts/v26.12.27/.mapek_build_ceiling_1.lock"
+lease_dir = "/Users/sac/sjira/receipts/leases"
+lease_ttl_sec = 1800
+is_daemon = true
+exact_timing = false
+zero_minute_overlap = true
+guard_script = "/Users/sac/graphlaw/scripts/mapek_cron_guard.py"
+verifier_script = "/opt/homebrew/bin/python3.13 -I -B /Users/sac/graphlaw/scripts/mapek_cron_guard.py --self-test"
+self_test_cmd = "/opt/homebrew/bin/python3.13 -I -B /Users/sac/graphlaw/scripts/mapek_cron_guard.py --self-test"
+notes = "Authoritative schedule, mutex, 1800s TOML lease, and Red Witness specification for the 5 staggered autonomic MAPE-K + S3* Breaker + Crystal Edge daemon crons. Top-level caller registers these 5 schedule(IsDaemon=true, ExactTiming=false) daemons outside ephemeral subagents."
+
+[[cron_agents]]
+id = "mapek_monitor_analyze"
+name = "Monitor/Analyze"
+role = "monitor_analyze"
+cron_expression = "2,17,32,47 * * * *"
+is_daemon = true
+exact_timing = false
+verifier_neq_actuator = false
+guard_cmd = "/opt/homebrew/bin/python3.13 -I -B /Users/sac/graphlaw/scripts/mapek_cron_guard.py pre-tick --role monitor_analyze"
+prompt = """Run MAPE-K Stage 1-2 (Monitor/Analyze) read-only telemetry tick under build_ceiling = 1:
+1. Run pre-tick guard first: `/opt/homebrew/bin/python3.13 -I -B /Users/sac/graphlaw/scripts/mapek_cron_guard.py pre-tick --role monitor_analyze`.
+   - If stdout prints `LOCK_HELD_SKIP`, exit 0 immediately without touching files or stealing `/Users/sac/sjira/receipts/v26.12.27/.mapek_build_ceiling_1.lock`.
+   - If breaker_mode == "TRIPPED_HALTED" or `free_gib < 110`, halt immediately (exit non-zero).
+2. Acquire `/Users/sac/sjira/receipts/v26.12.27/.mapek_build_ceiling_1.lock` via atomic `mkdir` with guaranteed `rmdir` cleanup while sampling read-only dirty/ahead/Lyapunov V(t) across the repo corpus (`env -i HOME="$HOME" LANG=C.UTF-8 PATH="/opt/homebrew/opt/erlang/bin:/opt/homebrew/opt/elixir/bin:/Users/sac/.local/bin:/Users/sac/.cargo/bin:/opt/homebrew/bin:/usr/bin:/bin"`).
+3. Zero-Churn No-Op Law: If no measurable defect drift or state delta exists compared to the latest telemetry receipt, exit 0 cleanly (`NO_STATE_CHANGE`) with zero receipt bumps and zero commits.
+4. Only on measurable state delta, update `/Users/sac/sjira/receipts/v26.12.27/mapek_m_a_telemetry_receipt.toml` using SHA-512 digests (`shasum -a 512` only, zero legacy 32B hashes per 0xE820) and `status = "PARTIAL_ALIVE"`, `ga_eligible = false`, `pushed = false`.
+5. Never run `git push` without `SAC_MANUAL_PUSH_ACK=1`; never use `rm -rf`, worktrees, `stash`, `rebase`, `reset --hard`, `clean -fd`, `--force`, or `git add -A`; never mutate Protected Read-Only Boundaries (`graphlaw/ops/BLOCKED.md`, `sjira/ops/BLOCKED.md`, `sjira/rules/graphlaw/refusal_registry.toml` slot `0xE501`, `GALL.ttl`, `GENESIS.ttl`, `affidavit_v26_12_19_seal.toml`, `~/planlaw`, `~/fmam`, `~/loupe`, `~/praxis/tools/paper-factory/lean-pilot/`, `receipts/v26.12.13/lanes`, `receipts/v26.12.20/smalt_byte_for_byte_receipt.json`)."""
+
+[[cron_agents]]
+id = "mapek_plan"
+name = "Plan"
+role = "plan"
+cron_expression = "8,23,38,53 * * * *"
+is_daemon = true
+exact_timing = false
+verifier_neq_actuator = false
+guard_cmd = "/opt/homebrew/bin/python3.13 -I -B /Users/sac/graphlaw/scripts/mapek_cron_guard.py pre-tick --role plan --order-file /Users/sac/graphlaw/receipts/v26.12.22/dfcm_2027_logic/IMPLEMENTATION_EXECUTION_ORDER.toml"
+prompt = """Run MAPE-K Stage 3 (Plan) work-order dispatch evaluation under build_ceiling = 1:
+1. Run pre-tick guard first: `/opt/homebrew/bin/python3.13 -I -B /Users/sac/graphlaw/scripts/mapek_cron_guard.py pre-tick --role plan --order-file /Users/sac/graphlaw/receipts/v26.12.22/dfcm_2027_logic/IMPLEMENTATION_EXECUTION_ORDER.toml`.
+   - If `LOCK_HELD_SKIP`, exit 0 immediately without stealing `/Users/sac/sjira/receipts/v26.12.27/.mapek_build_ceiling_1.lock`.
+   - If `breaker_mode == "TRIPPED_HALTED"` or `free_gib < 110`, halt immediately.
+   - Zero-Churn No-Op Law: If `NO_UNBLOCKED_WORK` (no unblocked item is ready), exit 0 immediately with zero commits and zero receipt bumps.
+2. Acquire `/Users/sac/sjira/receipts/v26.12.27/.mapek_build_ceiling_1.lock` atomically (`mkdir` / `rmdir` trap) and evaluate acyclic POWL 2.0 / HTN dependency admissibility (`rho_max = 0.80`, `0xE210`, `0xE301`, `0xE302`, `0xE409`) inside `env -i` with pinned toolchains (OTP 29.2.1 `/opt/homebrew/opt/erlang/bin/erl`, Elixir 1.20.5-otp-29 `/opt/homebrew/opt/elixir/bin/elixir`, Lean `/Users/sac/.elan/toolchains/leanprover--lean4---v4.37.1/bin/lean`, Python `/opt/homebrew/bin/python3.13 -I -B`, `/Users/sac/.local/bin/glaw`, `/Users/sac/.cargo/bin/ggen`, `/Users/sac/.cargo/bin/anti-cheat`, `shasum -a 512` only).
+3. Emit or update plan dispatch only when an unblocked item transitions state (`status = "PARTIAL_ALIVE"`, `ga_eligible = false`, `pushed = false`).
+4. Never run `git push` without `SAC_MANUAL_PUSH_ACK=1`; never use `rm -rf`, worktrees, `stash`, `rebase`, `reset --hard`, `clean -fd`, `--force`, or `git add -A`; never mutate Protected Read-Only Boundaries (`graphlaw/ops/BLOCKED.md`, `sjira/ops/BLOCKED.md`, `sjira/rules/graphlaw/refusal_registry.toml` slot `0xE501`, `GALL.ttl`, `GENESIS.ttl`, `affidavit_v26_12_19_seal.toml`, `~/planlaw`, `~/fmam`, `~/loupe`, `~/praxis/tools/paper-factory/lean-pilot/`, `receipts/v26.12.13/lanes`, `receipts/v26.12.20/smalt_byte_for_byte_receipt.json`)."""
+
+[[cron_agents]]
+id = "mapek_execute"
+name = "Execute"
+role = "execute"
+cron_expression = "13,28,43,58 * * * *"
+is_daemon = true
+exact_timing = false
+verifier_neq_actuator = false
+lease_ttl_sec = 1800
+guard_cmd = "/opt/homebrew/bin/python3.13 -I -B /Users/sac/graphlaw/scripts/mapek_cron_guard.py pre-tick --role execute --order-file /Users/sac/graphlaw/receipts/v26.12.22/dfcm_2027_logic/IMPLEMENTATION_EXECUTION_ORDER.toml"
+prompt = """Run MAPE-K Stage 4 (Execute) single-item foreground actuation under build_ceiling = 1 and atomic 1800s TOML repo leases:
+1. Run pre-tick guard first: `/opt/homebrew/bin/python3.13 -I -B /Users/sac/graphlaw/scripts/mapek_cron_guard.py pre-tick --role execute --order-file /Users/sac/graphlaw/receipts/v26.12.22/dfcm_2027_logic/IMPLEMENTATION_EXECUTION_ORDER.toml`.
+   - If `LOCK_HELD_SKIP`, exit 0 immediately without stealing `/Users/sac/sjira/receipts/v26.12.27/.mapek_build_ceiling_1.lock`.
+   - If `breaker_mode == "TRIPPED_HALTED"` or `free_gib < 110`, halt immediately.
+   - Zero-Churn No-Op Law: If `NO_UNBLOCKED_WORK`, exit 0 immediately with zero commits and zero receipt bumps.
+2. Acquire `/Users/sac/sjira/receipts/v26.12.27/.mapek_build_ceiling_1.lock` via `mkdir` (guaranteed `rmdir` cleanup) AND claim an atomic 30-minute (`1800s`) TOML lease via `/opt/homebrew/bin/python3.13 -I -B /Users/sac/graphlaw/scripts/mapek_cron_guard.py acquire-lease --repo <repo> --owner mapek-execute --ttl-sec 1800` (fails closed with `0xE605: LEASE_HELD` on active contention; reaps expired leases with `LEASE_EXPIRED_REAPED`; always release via `release-lease` in cleanup).
+3. Execute strictly ONE unblocked work item in foreground `env -i` with pinned toolchains (OTP 29.2.1, Elixir 1.20.5-otp-29, Lean `v4.37.1`, Python 3.13 `-I -B`, `/Users/sac/.local/bin/glaw`, `/Users/sac/.cargo/bin/ggen`, `/Users/sac/.cargo/bin/anti-cheat`, `shasum -a 512` only; zero mocks, zero sleeps, zero legacy 32B hashes per `0xE820`).
+4. Commit explicit paths on trunk `main` via `git commit -F <msgfile>` (`ga_eligible = false`, `pushed = false`). Never run `git push` without `SAC_MANUAL_PUSH_ACK=1`; never use `rm -rf`, worktrees, `stash`, `rebase`, `reset --hard`, `clean -fd`, `--force`, or `git add -A`; never mutate Protected Read-Only Boundaries (`graphlaw/ops/BLOCKED.md`, `sjira/ops/BLOCKED.md`, `sjira/rules/graphlaw/refusal_registry.toml` slot `0xE501`, `GALL.ttl`, `GENESIS.ttl`, `affidavit_v26_12_19_seal.toml`, `~/planlaw`, `~/fmam`, `~/loupe`, `~/praxis/tools/paper-factory/lean-pilot/`, `receipts/v26.12.13/lanes`, `receipts/v26.12.20/smalt_byte_for_byte_receipt.json`)."""
+
+[[cron_agents]]
+id = "mapek_s3star_breaker"
+name = "Breaker (Independent S3* Stagnation Auditor)"
+role = "breaker"
+cron_expression = "5,35 * * * *"
+is_daemon = true
+exact_timing = false
+verifier_neq_actuator = true
+guard_cmd = "/opt/homebrew/bin/python3.13 -I -B /Users/sac/graphlaw/scripts/mapek_cron_guard.py pre-tick --role breaker"
+prompt = """Run Independent S3* Stagnation Auditor (verifier != actuator, ZERO product-code edits):
+1. Run pre-tick guard first: `/opt/homebrew/bin/python3.13 -I -B /Users/sac/graphlaw/scripts/mapek_cron_guard.py pre-tick --role breaker`.
+   - If `LOCK_HELD_SKIP`, exit 0 immediately without stealing `/Users/sac/sjira/receipts/v26.12.27/.mapek_build_ceiling_1.lock`.
+   - Note: `breaker` is explicitly allowed to run even when `breaker_mode == "TRIPPED_HALTED"` or `free_gib < 110`.
+2. Acquire `/Users/sac/sjira/receipts/v26.12.27/.mapek_build_ceiling_1.lock` via `mkdir` (guaranteed `rmdir` cleanup) inside `env -i` with pinned toolchains (`Python /opt/homebrew/bin/python3.13 -I -B`, `shasum -a 512`).
+3. Audit:
+   - `free_gib >= 110`: if `< 110`, invoke `/Users/sac/sjira/bin/oclnr-fenced-autoclean` once under the lock and re-measure; trip `breaker_mode = "TRIPPED_HALTED"` (`halt_reason = "DISK_FLOOR_BREACH"`) only if `free_gib` remains `< 110`.
+   - `/Users/sac/sjira/rules/graphlaw/refusal_registry.toml` hex codes (`^0x[0-9A-F]{4}$`, `bad_hex = 0`).
+   - Protected Read-Only Boundaries (`graphlaw/ops/BLOCKED.md`, `sjira/ops/BLOCKED.md`, `sjira/rules/graphlaw/refusal_registry.toml` slot `0xE501`, `GALL.ttl`, `GENESIS.ttl`, `affidavit_v26_12_19_seal.toml`, `~/planlaw`, `~/fmam`, `~/loupe`, `~/praxis/tools/paper-factory/lean-pilot/`, `receipts/v26.12.13/lanes`, `receipts/v26.12.20/smalt_byte_for_byte_receipt.json`) untouched.
+   - Real non-receipt `git log` commits across the corpus; trip `breaker_mode = "TRIPPED_HALTED"` (`STAGNATION_0xE816`) on 2 consecutive stagnant cycles.
+4. Zero-Churn No-Op Law: Write `/Users/sac/sjira/receipts/v26.12.29/mapek_s3star_s5_audit_receipt.toml` ONLY on state change or breach (`status = "PARTIAL_ALIVE"`, `ga_eligible = false`, `pushed = false`). Never edit product code and never run `git push` without `SAC_MANUAL_PUSH_ACK=1`."""
+
+[[cron_agents]]
+id = "mapek_crystal_edge"
+name = "Crystal Edge (CalVer Lithographer)"
+role = "crystal_edge"
+cron_expression = "20,50 * * * *"
+is_daemon = true
+exact_timing = false
+verifier_neq_actuator = false
+guard_cmd = "/opt/homebrew/bin/python3.13 -I -B /Users/sac/graphlaw/scripts/mapek_cron_guard.py pre-tick --role crystal_edge"
+prompt = """Run Crystal Edge (CalVer Lithographer / ggen Seal Pass) under build_ceiling = 1:
+1. Run pre-tick guard first: `/opt/homebrew/bin/python3.13 -I -B /Users/sac/graphlaw/scripts/mapek_cron_guard.py pre-tick --role crystal_edge`.
+   - If `LOCK_HELD_SKIP`, exit 0 immediately without stealing `/Users/sac/sjira/receipts/v26.12.27/.mapek_build_ceiling_1.lock`.
+   - If `breaker_mode == "TRIPPED_HALTED"` or `free_gib < 110`, halt immediately.
+2. Zero-Churn No-Op Law: Check whether relevant ontology/manifest/source files changed or Pacific CalVer (`America/Los_Angeles`) rolled over since the last sealed Crystal Edge artifact; if unchanged (`NO_SOURCE_CHANGE`), exit 0 immediately with zero commits and zero receipt bumps.
+3. Acquire `/Users/sac/sjira/receipts/v26.12.27/.mapek_build_ceiling_1.lock` via `mkdir` (guaranteed `rmdir` cleanup) and run ONE foreground `env -i` Quench + `/Users/sac/.cargo/bin/ggen check seal --manifest <PATH>` + `/Users/sac/.local/bin/glaw` + `/Users/sac/.cargo/bin/anti-cheat scan` pass with pinned toolchains (`OTP 29.2.1`, `Elixir 1.20.5-otp-29`, `Lean v4.37.1`, `Python 3.13 -I -B`, `shasum -a 512` only; zero legacy 32B hashes per `0xE820`).
+4. Record `status = "PARTIAL_ALIVE"`, `ga_eligible = false`, `pushed = false`. Never run `git push` without `SAC_MANUAL_PUSH_ACK=1`; never use `rm -rf`, worktrees, `stash`, `rebase`, `reset --hard`, `clean -fd`, `--force`, or `git add -A`; never mutate Protected Read-Only Boundaries (`graphlaw/ops/BLOCKED.md`, `sjira/ops/BLOCKED.md`, `sjira/rules/graphlaw/refusal_registry.toml` slot `0xE501`, `GALL.ttl`, `GENESIS.ttl`, `affidavit_v26_12_19_seal.toml`, `~/planlaw`, `~/fmam`, `~/loupe`, `~/praxis/tools/paper-factory/lean-pilot/`, `receipts/v26.12.13/lanes`, `receipts/v26.12.20/smalt_byte_for_byte_receipt.json`)."""

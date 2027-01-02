@@ -1,0 +1,55 @@
+[receipt_meta]
+wave = "STAGE4_TRIZ_ARIZ_CLOSURE"
+release_tag = "v26.12.30-phase0-closure"
+wire_calver = "0x2612_2100"
+seal_type = "SHA-512-CHAIN-PHASE0"
+crypto_mode = "SHA-512-CHAIN-PHASE0"
+extraction_mode = "PHASE1_SPEC_ONLY_NO_AUTO_EXTRACT"
+standing = "PARTIAL_ALIVE"
+ga_eligible = false
+pushed = false
+dcat = false
+verified_by = "teamwork_gate1_gate2_hermetic_env_i"
+verifier_cmd = "env -i mix test + mix ash_a2a.v1_conformance_report + cargo test --workspace --locked + anti-cheat scan --include-claims"
+target_artifact_path = "/Users/sac/smalt/lib/smalt/cgap/bridge.ex"
+sha512_digest = "sha512:afbba34ac4d12fdda816a0876b8f316c709264852dab471e17833040c4336129d0a3f621ef4841a70f377e362e32ce564e32b930e5a163efd7b32641966187e0"
+smalt_head = "190aa847967049a44329785aa6e07b8365d72eb5"
+ash_a2a_head = "c6796e789a34703398fa9643797ad5c7f80bed46"
+anti_cheat_head = "5f5e91739208011bf8a597791a361c1b3b9fadb9"
+graphlaw_head = "7cb0fb9762a685babea995e2cfd5b54b7e77d151"
+ash_graphlaw_head = "f484d1ddebce5139ccbd76e5247e43e85555d287"
+
+[execution_discipline]
+build_ceiling = 1
+operator_wip_ceiling = 1
+verifier_equals_actuator = false
+hermetic_env = "env -i"
+python_isolated = "/opt/homebrew/bin/python3.13 -I -B"
+darwin_apfs_durability = "0xE308_FSYNC_ONLY_NON_GA"
+receipt_chain_sync_excluded = true
+
+[verification_summary]
+pos_passed = true
+rw_passed = true
+anti_cheat_scan = "10/10 PASS (0 findings, 0 blocking)"
+zero_forged_projection_seal = true
+smalt_aoq_and_integration = "PASS (307/307 passed, 0 failed without --no-deps-check; mix.lock synced on mint 1.12.2, sourceror 1.13.3, spitfire 0.5.0; 11 edited files anti-cheat 10/10, 0 blocking; challenger Bridge.decode_aoq1_header bit-flip RW + 0x0014 TcpListener RW + NatoLocalBoundary RW PASS)"
+ash_a2a_conformance = "PASS (18/18 courts PASS, 0 FAIL, 740 tests executed; hddl_cli release built; *_test.exs 27/27 at max_test_files=27; Court 12 policy ratchet 10/10 PASS; vacuity --only __nonexistent_court_rw__ RW exit 1 REFUSED[v1_conformance_vacuous]; Court 11 anti-cheat 10/10, 0 blocking)"
+anti_cheat_workspace = "PASS (459 passed, 0 failed, 2 ignored via cargo test --workspace --locked; clippy -D warnings exit 0; ac_gov_013_detects_untyped_refused_and_allows_typed PASS at governed_exec.rs:4529-4651; AC-CLAIM-023 + AC-GOV-013 CLI Red Witnesses exit non-zero)"
+prior_completed_baseline = "graphlaw fibo_actus_aporia_court 6/6 + mapek_cron_guard --self-test 12/12; ash_graphlaw VersionSyncTest 6/6 + cgap_bridge_test 21/21; ash_pplan courts 61/61; skills sync-check.sh exit 0; 3 staggered hourly crons"
+
+[artifact_digests]
+smalt_cgap_bridge_sha512 = "sha512:afbba34ac4d12fdda816a0876b8f316c709264852dab471e17833040c4336129d0a3f621ef4841a70f377e362e32ce564e32b930e5a163efd7b32641966187e0"
+smalt_aoq_transport_sha512 = "sha512:86906477f996571e5ef955c96c0cbefdde152230ba8ad93b18d15da178bc5a03c15acbdaaf5582143ae325399506181c266179edd348590a2ac20b1d0e8d08ef"
+smalt_aoq_admission_test_sha512 = "sha512:0cefbb97d13e65f7ee9effbe2b2eb7faab0afd9f4fa60b8344c1ed05d6f2fbb0e7a82c84983327fbec3b03d9af076c82dac0d7adb40e2ab06187e531aa6ff19a"
+ash_a2a_court_11_test_sha512 = "sha512:c5c039c3b0cc0b757c369d3fc7715d6120c00b1a4fa0226b9fb517771ac18151b54d9abb25c5e20ef4c31764a4877b2f281e97e7343ce565b51d656bb851216d"
+ash_a2a_hddl_cli_release_sha512 = "sha512:1d382a59c347917f018b5d90973c51875a4f1b06356c046a246e3c11a93e0f711943f9a727c3e1bc47f92262eae8ede78f9dd118eec2885b856f3ee1cb5019e6"
+anti_cheat_governed_exec_rs_sha512 = "sha512:70d93ddb8587afe9bc274d15c1c0c446c53d821114dd6fc6b0570fcfbf09148c852b1005ebb36db343bfabe545d2f50ad2a06ac02098add3d63177f8e3f8a27d"
+anti_cheat_bin_sha512 = "sha512:9bc0407d2ef1b4604f6e5e538b2d4be83b1aa6d1f3a0db96b7c6880d207586319ad59ad873dc0f442fb52d64ff7b79d1d4e4e4655f72973b20228c4f7b1f35f1"
+graphlaw_fibo_actus_aporia_trig_sha512 = "sha512:ef13ca3039004c77d61e21e49c9456154a358860090a5ef3f35f9826a586386039381ef4ce646ebf63d808ea1533df845dc5c444707b5465ffbc0e4cb9d0c1ab"
+
+[honest_limits]
+phase0_non_ga_boundaries = "ga_eligible = false; pushed = false; crypto_mode = SHA-512-CHAIN-PHASE0; Darwin APFS 0xE308 fsync-only; no physical FIPS 140-3 HSM; no 3-AZ Linux netem; no BIS CCATS / 11n; scripts/receipt_chain_sync.sh excluded due to legacy 64-hex receipts/CHAIN.sha512."
+ash_a2a_court_11_note = "Hex-pin mode (ash_pplan 26.11.10) guards the 5 AshPPlan.{Cron.Lease,Breaker} path-mode legs consistently with Courts 06 and 07 via Code.ensure_loaded?/1; local path-mode (ASH_A2A_LOCAL_DEPS=1) requires path-dep build alignment."
+smalt_aoq_tls_dev_note = "Dev TLS/QUIC tests (quic_session_test.exs, tcp443_supervision_test.exs, tcp443_gap02_test.exs) run under 0x0015 (eu-nato-hybrid) with ephemeral /tmp/lane4-certs ECDSA P-256 + mTLS client leaf while keeping prod 0x0014 (cnsa2-nss) strictness untouched."
+untouched_working_trees_note = "Pre-existing untouched working-tree entries remain in ~/graphlaw (including protected read-only ops/BLOCKED.md), ~/anti-cheat, ~/ash_pplan, and ~/fnox; pushed = false across all repos."

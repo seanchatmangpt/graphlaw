@@ -1,0 +1,76 @@
+# v27.1.1 Stage 4 FIBO & ACTUS Aporia Court Verification Receipt
+# Honest Phase 0 Standing: DRY_RUN_INTENT_ONLY (ga_eligible = false, pushed = false, crypto_mode = SHA-512-CHAIN-PHASE0)
+
+[receipt_meta]
+wave = "STAGE2_TO_STAGE4_FIBO_ACTUS_APORIA_COURT"
+release_tag = "v27.1.1-phase0-audit"
+wire_calver = "0x2612_2100"
+seal_type = "SHA-512-CHAIN-PHASE0"
+crypto_mode = "SHA-512-CHAIN-PHASE0"
+extraction_mode = "PHASE1_SPEC_ONLY_NO_AUTO_EXTRACT"
+knowledge_hooks_mode = "DRY_RUN_INTENT_ONLY"
+verdict = "DRY_RUN_INTENT_ONLY"
+ga_eligible = false
+pushed = false
+dcat = false
+pre_head_sha = "c5f5aa954d5ae883db92c479c1c53f81c0add4cc"
+post_head_sha = "c5f5aa954d5ae883db92c479c1c53f81c0add4cc"
+target_artifact_path = "/Users/sac/graphlaw/ontologies/c3_cpa/fibo_actus_aporia_v27_1_1.trig"
+sha512_digest = "sha512:ef13ca3039004c77d61e21e49c9456154a358860090a5ef3f35f9826a586386039381ef4ce646ebf63d808ea1533df845dc5c444707b5465ffbc0e4cb9d0c1ab"
+
+[execution_discipline]
+build_ceiling = 1
+operator_wip_ceiling = 1
+verifier_equals_actuator = false
+hermetic_env = "env -i"
+python_isolated = "/opt/homebrew/bin/python3.13 -I -B"
+darwin_apfs_durability = "0xE308_FSYNC_ONLY_NON_GA"
+receipt_chain_sync_excluded = true
+
+[aporia_court_summary]
+aporia_archetypes = [
+  "APO-FA-01",
+  "APO-FA-02",
+  "APO-FA-03",
+  "APO-FA-04",
+  "APO-FA-05",
+  "APO-FA-06",
+  "APO-FA-07",
+]
+pos_passed = "22/22"
+rw_passed = "35/35"
+anti_cheat_scan = "PASS (0 blocking: mapek_cron_guard.py 9/10, fibo_actus_aporia_v27_1_1.trig 10/10, fibo_actus_aporia_court.rs 9/10)"
+zero_forged_projection_seal = true
+count_basis = "pos_passed=22 (fibo_actus_aporia_court:2 + cgap_bridge_test:11 + M3_actuation:2 + Gate1_CLI_pos:5 + no_mock_markers:2); rw_passed=35 (fibo_actus_aporia_court:4 incl. https://w3.org/ns/dcat 0xE301 + cgap_bridge_test:10 + M3_actuation:2 + sync_wasm_self_test:4 + glaw_malformed_trig:1 + ggen_tamper_0xE811:1 + mapek_self_test:12 + ash_pplan_0xE304:1)"
+
+[five_gate_matrix]
+gate1_sha512_admission = "PASS (8/8 checks; no_blake3_gate, sync_wasm_copies 3/3 + 4/4 RW, glaw TriG + malformed TriG RW, ggen sync/check seal 0xE811 RW, sjira refusal_registry 210/210, anti-cheat 0 blocking)"
+gate2_wire_crypto_isolation = "FAIL_CROSS_REPO_DRIFT (graphlaw Cargo 24/24 PASS; smalt aoq-wire 149/149 PASS; ash_graphlaw cgap_bridge_test 21/21 PASS + VersionSyncTest 6/6 PASS + anti-cheat 10/10; FAIL: smalt mix.lock drift on mint/sourceror/spitfire & --no-deps-check test/smalt/aoq 243/297 PASS, 54 FAIL on AdmissionTest byte_size(digest)==64)"
+gate3_dual_witness_saga_fibo_actus = "PASS_TARGETED_COURTS_DRIFT_REMAINING (graphlaw fibo_actus_aporia_court 6/6 PASS [6-graph TriG + https DCAT 0xE301 RW + RULES_DL open_blocker parity]; ash_pplan targeted worker_and_parity/joe_armstrong/a2a_facade 25/25 PASS [30 excluded]; ash_a2a hddl_cli release built + courts 10 & 12 16/16 PASS [27/27 *_test.exs at ratchet])"
+gate4_red_witness_court = "PASS_SCOPED_LEGACY_ALLOWLIST_OPEN (no_mock_markers 2/2 filtered PASS + 0 violations in fibo_actus_aporia_court.rs; mapek_cron_guard.py --self-test 12/12 PASS; ash_pplan 0xE304 RW 1/1 PASS; anti-cheat 0 blocking)"
+gate5_receipt_meta_seal = "PASS (single receipt_meta table, zero forged projection_seal table, non-circular target_artifact_path SHA-512, ga_eligible=false, pushed=false)"
+
+[artifact_digests]
+fibo_actus_aporia_v27_1_1_trig = "sha512:ef13ca3039004c77d61e21e49c9456154a358860090a5ef3f35f9826a586386039381ef4ce646ebf63d808ea1533df845dc5c444707b5465ffbc0e4cb9d0c1ab"
+fibo_actus_aporia_court_rs = "sha512:bba1464d9578373f00e544be5cee6c4fa269bcbe395a9c4ab407294eb0a195231387f8b84103b03cbb44f938fc3c3f7a3b49d08d0ce60bcfd5055d46362f7dd6"
+mapek_cron_guard_py = "sha512:38acfebe4f1592d173e45d56f215f8d8d2d9058f6d189a9773d4524f3fa8b9907c189e496745234ae7e64c07c108c85bc96d715b79fb53c29d9be86572bb1200"
+ash_graphlaw_cgap_bridge_ex = "sha512:8096bd8d77312029eead8450b1cbc85f12c78099d9fd2df4093387480314189c47b32fd4794f55f64533b47fa6573ef8a6f9e7d51c4e4a68d20609af0d903b5b"
+ash_a2a_actuation_engine_ex = "sha512:7d3186bae75bdd82b28d55f4ac28301df76f2282a2a0388d942d73b256c64133608e5cb97676ef5895d332c2c98d18731e5ee9f984fe064c2f24dc7cfd5d5649"
+ash_a2a_actuation_adapter_ex = "sha512:14b4721fc159f5bd5d1b827592e5efcfe528328ca68d2085e66c1691a48b48046f5c133dd7d828702428ab6f64e63066569324ac7dccd3072bbb5107f3219956"
+
+[honest_limits]
+phase0_standing = "ga_eligible = false, pushed = false, crypto_mode = SHA-512-CHAIN-PHASE0; DRY_RUN_INTENT_ONLY held across all runtime actuators until Gates 2 & 3 cross-repo drift and Phase-0 HSM/3-AZ-netem/BIS-CCATS gaps are resolved."
+cross_repo_gate2_gate3_failures = [
+  "ash_graphlaw VersionSyncTest: FIXED (6/6 PASS after updating /Users/sac/fnox/vendor/graphlaw/PIN-TABLE.md:15 to 26.12.29).",
+  "smalt mix test: mix.lock mismatch on mint/sourceror/spitfire under HEX_OFFLINE=true; with --no-deps-check test/smalt/aoq runs 243/297 PASS, 54 FAIL (Smalt.Aoq.AdmissionTest:42 byte_size(digest)==64).",
+  "ash_pplan targeted courts (worker_and_parity_test, joe_armstrong_regression_court_test, a2a_facade_test): FIXED (25/25 PASS, 30 excluded after mix deps.compile mint); full mix test.full not yet re-run.",
+  "ash_a2a conformance: FIXED (27/27 *_test.exs at max_test_files=27, hddl_cli release binary built, courts 10 & 12 16/16 PASS); full v1_conformance_report not yet re-run.",
+]
+legacy_receipts_and_chain = [
+  "receipts/v26.12.22/dfcm_2027_logic/*.toml retain historical HEADs (d9263098/e2783f08) and duplicated sha512_digest fields; left unmodified rather than falsely re-stamped as WAVE_SEALED_PASS.",
+  "scripts/receipt_chain_sync.sh remains excluded because receipts/CHAIN.sha512 holds pre-existing 64-hex legacy digests (commit 849f695).",
+  "no_mock_markers::no_test_local_oracles_or_unwrap_or_laundering_in_tests fails on pre-existing older test files (0 violations in fibo_actus_aporia_court.rs).",
+  "Orphaned empty /Users/sac/sjira/receipts/v26.12.29/.mapek_build_ceiling_1.lock (Dec 29 20:38, 0 active processes) was reaped via rmdir during DEFCON Stage 3.",
+  "Pre-existing dirty working trees across 6 repos (graphlaw/ops/BLOCKED.md and sjira/ops/BLOCKED.md are pre-existing M and were left untouched per Protected Read-Only Boundaries): graphlaw c5f5aa95 (8M, 11??), sjira 9c4c7282 (33+M, 21??), ggen ce36039b (30+M, 50+??), ash_a2a 7ecc75ae (19M), ash_graphlaw 004f2be1 (4M), ash_pplan 7219a516 (15M, 1D, 17??).",
+]
+pccf_v2_differential_note = "Elixir AshGraphLaw.CgapBridge.verify_pccf_v2/1 enforces strict SHA-512 hash-chaining across the 8-rung ladder (stronger than Rust graphlaw::pccf::verify_pccf_v2, which allows 0x11-filled sample ladders); forward Elixir->Rust 768B parity is byte-identical."

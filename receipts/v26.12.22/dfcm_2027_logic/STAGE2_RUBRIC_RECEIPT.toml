@@ -1,0 +1,45 @@
+# DfCM 2027 Logic + AAIF Stack Stage 2 Execution Order Rubric Receipt
+# Phase 0 Honest Standing: ga_eligible = false, pushed = false, crypto_mode = SHA-512-CHAIN-PHASE0.
+
+[receipt_meta]
+wave = "STAGE2"
+release_tag = "v27.1.1"
+wire_calver = "0x2612_2100"
+seal_type = "SHA-512-CHAIN-PHASE0"
+crypto_mode = "SHA-512-CHAIN-PHASE0"
+extraction_mode = "PHASE1_SPEC_ONLY_NO_AUTO_EXTRACT"
+knowledge_hooks_mode = "DRY_RUN_INTENT_ONLY"
+standing = "PARTIAL_ALIVE"
+status = "PARTIAL_ALIVE"
+verdict = "WAVE_SEALED_PASS"
+ga_eligible = false
+pushed = false
+dcat = false
+pre_head_sha = "e2783f084ce57d5494be3008385df4db46870acd"
+post_head_sha = "e2783f084ce57d5494be3008385df4db46870acd"
+ash_a2a_head = "7ecc75ae253a8ae40aff307fadb67e3c9d47b475"
+pos_passed = "10/10"
+rw_passed = "10/10"
+anti_cheat_scan = "PASS"
+verifier_script = "env -i HOME=\"$HOME\" LANG=C.UTF-8 PATH=\"/opt/homebrew/bin:/usr/bin:/bin\" /opt/homebrew/bin/python3.13 -I -B -c \"import tomllib, glob; [tomllib.loads(open(p,'rb').read().decode()) for p in sorted(glob.glob('/Users/sac/graphlaw/receipts/v26.12.22/dfcm_2027_logic/*.toml'))]\""
+sha512_digest = "sha512:c0285c24bdec6f8a38e60bb70b7ec9a08a91bc91ceba8001dcaab535ac669006176ad66a215ec05caffd1a1fee34139a2afa58dd19587629b53c904db0d88003"
+
+[rubric]
+stage1_audit_receipt = "receipts/v26.12.22/dfcm_2027_logic/STAGE1_FORENSIC_AUDIT.toml"
+stage1_audit_live_sha512 = "sha512:c0285c24bdec6f8a38e60bb70b7ec9a08a91bc91ceba8001dcaab535ac669006176ad66a215ec05caffd1a1fee34139a2afa58dd19587629b53c904db0d88003"
+stage1_audit_head_f94ff0b9_sha512 = "sha512:2af938543de9728786b24877f8572a8fbccf31c5529c5913f0057d609e94efcd5838f528b28843271bf41d659bd3a421740894e14f75bcd1d68777346799bbef"
+rollup_receipt = "receipts/v26.12.29/V26_12_29_ROLLUP_RECEIPT.toml"
+rollup_receipt_sha512 = "sha512:c09b458c05f79edce9b53e0dde9e1a6b790c150321c3c1bee8c7b71e6fd11f5cab7137576d778f49946bcae51a2f9b3170eaf51a7fbbdd95fb5f0e217e52196e"
+execution_order_path = "receipts/v26.12.22/dfcm_2027_logic/IMPLEMENTATION_EXECUTION_ORDER.toml"
+mapek_cron_agents_path = "receipts/v26.12.22/dfcm_2027_logic/MAPEK_CRON_AGENTS.toml"
+mapek_cron_agents_sha512 = "sha512:4d69a80528918de9faceffa19c3375fa8ea92174d7b44dd7e507c8cec3c36c995e1c426c0c36b628235373a848ddde44a9f6eae0766adf151164afb4de8d0845"
+acyclic_wave_dag = ["W0", "W1", "W2", "W3", "W4"]
+work_item_count = 10
+cron_agent_count = 5
+zero_forged_projection_seal = true
+protected_boundaries_untouched = true
+receipt_chain_sync_excluded = true
+
+[honest_limits]
+phase0_standing = "ga_eligible = false, pushed = false, crypto_mode = SHA-512-CHAIN-PHASE0; physical FIPS 140-3 HSM, 3-AZ Linux netem, and BIS CCATS evidence remain absent."
+receipt_chain_sync_note = "scripts/receipt_chain_sync.sh excluded from W4 gates because receipts/CHAIN.sha512 retains pre-existing 64-hex legacy digests from commit 849f695 (TAMPER-DETECTED exit 1 until explicit chain re-mint wave)."

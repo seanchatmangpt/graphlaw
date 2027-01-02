@@ -1,0 +1,42 @@
+# DfCM 2027 Logic Wave W1 Receipt — Ring 0 Substrate, 0x0014 CNSA2-NSS Profile Purity & 768B PccfV2
+# Phase 0 Honest Standing: ga_eligible = false, pushed = false, crypto_mode = SHA-512-CHAIN-PHASE0.
+
+[receipt_meta]
+wave = "W1"
+release_tag = "v27.1.1"
+wire_calver = "0x2612_2100"
+seal_type = "SHA-512-CHAIN-PHASE0"
+crypto_mode = "SHA-512-CHAIN-PHASE0"
+extraction_mode = "PHASE1_SPEC_ONLY_NO_AUTO_EXTRACT"
+knowledge_hooks_mode = "DRY_RUN_INTENT_ONLY"
+standing = "PARTIAL_ALIVE"
+status = "PARTIAL_ALIVE"
+verdict = "WAVE_SEALED_PASS"
+ga_eligible = false
+pushed = false
+dcat = false
+pre_head_sha = "e2783f084ce57d5494be3008385df4db46870acd"
+post_head_sha = "e2783f084ce57d5494be3008385df4db46870acd"
+pos_passed = "38/38"
+rw_passed = "4/4"
+anti_cheat_scan = "PASS"
+verifier_script = "env -i HOME=\"$HOME\" LANG=C.UTF-8 PATH=\"/Users/sac/.cargo/bin:/opt/homebrew/bin:/usr/bin:/bin\" cargo test --manifest-path /Users/sac/graphlaw/Cargo.toml --lib autonomic_loop --test knowledge_hooks --test cnsa2_profile_isolation_court --test hooks_refuse_idempotency_court"
+sha512_digest = "sha512:dbd6074b82ac54d00feae20d7b6213a4697c6f2c27e2b0eda7a4453a6df6ae748f4c649e4b50f0815f3e534a407de9eb1020954811338b372345ec8bdb0f3c7e"
+
+[w1_gates]
+autonomic_loop_lib = "10 passed; 0 failed (11.58s)"
+knowledge_hooks_test = "13 passed; 0 failed"
+cnsa2_profile_isolation_court = "8 passed; 0 failed (0x0014 vs 0x0015, 0xE401/0xE820/0xE824 Red Witnesses)"
+hooks_refuse_idempotency_court = "5 passed; 0 failed"
+no_mock_markers_source_and_nonvacuity = "2 passed (no_banned_mock_markers_in_source, gate_flags_planted_violations_nonvacuity); 1 pre-existing failure (no_test_local_oracles_or_unwrap_or_laundering_in_tests on older test files; 0 violations in tests/kgc_hooks_27_1_ifr_court.rs)"
+rollup_provenance_m1 = "V26_12_29_ROLLUP_RECEIPT.toml m1_graphlaw: abi 8/8, corpus_conformance 12/12 (1 ignored), graphlaw_ex 815/815"
+
+[artifact_digests]
+src_abi_lease_rs = "sha512:cdb7b27caa54900ff7567e68e0c52354bf6832141749310fe0d8ffee937b6cde70b22bdcb6b788313235b8a7fdc3b671d624f5129cc6d22bb2df4e661417507f"
+src_crypto_profile_rs = "sha512:dbd6074b82ac54d00feae20d7b6213a4697c6f2c27e2b0eda7a4453a6df6ae748f4c649e4b50f0815f3e534a407de9eb1020954811338b372345ec8bdb0f3c7e"
+tests_cnsa2_profile_isolation_court_rs = "sha512:45788cc37bed6a59ed90b3e51e26fb6c5d9b417633ad745b19a6e77d089695dc06219505390c553b04ae10ebc7e43fe428b7bbe6f291e8bf7fbcecb756c60fd6"
+tests_k6_hostile_lease_rs = "sha512:648dc4a88484a5b5f6d0aaf598e2c2cd25862a4c33f6cefb4ccd0e531abd9bfcc538f54103c4a14ab4808f32978ed283307e1951fbb3fca9a1d0155d2e5b6e9c"
+tests_wasm_native_differential_rs = "sha512:6ef8d3737a1ef5be9fa53a74320a67af8db227af836d630b4f90d0bc13a5b100bde330f9c43bca0d97d35517620b9e91173aeb6aafcfa715ed9865e2acd60b8d"
+
+[honest_limits]
+no_mock_markers_limit = "tests/no_mock_markers.rs::no_test_local_oracles_or_unwrap_or_laundering_in_tests failed on pre-existing older test files (exit 101); new court tests/kgc_hooks_27_1_ifr_court.rs recorded 0 violations."

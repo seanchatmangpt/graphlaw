@@ -1,0 +1,42 @@
+# DfCM 2027 Logic Wave W0 Receipt — Hygiene, Broken-Build Unblocking & Cryptographic Surface Gates
+# Phase 0 Honest Standing: ga_eligible = false, pushed = false, crypto_mode = SHA-512-CHAIN-PHASE0.
+
+[receipt_meta]
+wave = "W0"
+release_tag = "v27.1.1"
+wire_calver = "0x2612_2100"
+seal_type = "SHA-512-CHAIN-PHASE0"
+crypto_mode = "SHA-512-CHAIN-PHASE0"
+extraction_mode = "PHASE1_SPEC_ONLY_NO_AUTO_EXTRACT"
+knowledge_hooks_mode = "DRY_RUN_INTENT_ONLY"
+standing = "PARTIAL_ALIVE"
+status = "PARTIAL_ALIVE"
+verdict = "WAVE_SEALED_PASS"
+ga_eligible = false
+pushed = false
+dcat = false
+pre_head_sha = "e2783f084ce57d5494be3008385df4db46870acd"
+post_head_sha = "e2783f084ce57d5494be3008385df4db46870acd"
+pos_passed = "3/3"
+rw_passed = "1/1"
+anti_cheat_scan = "PASS"
+verifier_script = "bash /Users/sac/graphlaw/scripts/graphlaw_no_blake3_gate.sh /Users/sac/graphlaw && bash /Users/sac/graphlaw/scripts/sync_wasm_copies.sh --check"
+sha512_digest = "sha512:5a9ceacf934aab3ab1d25fa8ae186393429211d04407bc00281ac9a2d103361d16b1095e5621845e9d06f072f2c79c3210647edf704358dce1bd35f2bb969bbc"
+
+[w0_gates]
+free_disk_gib = 201
+disk_floor_gib = 110
+disk_device = "/dev/disk3s5"
+no_legacy_hash_gate = "PASS (0.07s)"
+sync_wasm_copies_check = "PASS (3/3 copies match pinned sha512, 0.44s)"
+ggen_yawl_edge_provenance = "crates/ggen-yawl workspace edge removed at ggen 60db43a5dba8dae90becc77462f99312c02f08c3 / V26_12_29_ROLLUP_RECEIPT.toml m2_ggen (cli_sjira_test 21/21 PASS, cargo check --workspace PASS)"
+protected_mtimes_verified = [
+  "graphlaw/ops/BLOCKED.md (Dec 21 14:48:33 2026, untouched)",
+  "sjira/ops/BLOCKED.md (Dec 13 16:59:00 2026, untouched)",
+  "sjira/rules/graphlaw/refusal_registry.toml (Dec 29 11:24:22 2026, untouched)",
+  "sjira/ontologies/GALL.ttl (Dec 15 09:24:04 2026, untouched)",
+  "sjira/ontologies/GENESIS.ttl (Dec 15 11:22:30 2026, untouched)",
+]
+
+[honest_limits]
+phase0_standing = "ga_eligible = false, pushed = false; W0 relies on Gate 1 live disk/hash/WASM checks plus V26_12_29_ROLLUP_RECEIPT.toml m2_ggen provenance for ggen workspace removal."
